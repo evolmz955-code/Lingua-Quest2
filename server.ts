@@ -567,7 +567,7 @@ function acquireLiveConnection(clientWs: WebSocket, req: import('node:http').Inc
 
       const liveAi = getLiveAiClient();
       session = await liveAi.live.connect({
-        model: process.env.GEMINI_LIVE_MODEL?.trim() || 'gemini-4-live',
+        model: process.env.GEMINI_LIVE_MODEL?.trim() || 'gemini-3.8-live',
         config: {
           responseModalities: [Modality.AUDIO],
           inputAudioTranscription: {},
