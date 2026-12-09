@@ -18,7 +18,7 @@ the 121 MB speech model. On first use, download the model from Audio Studio sett
 ## Server setup
 Set `GEMINI_API_KEY` and `CORS_ORIGINS` on the server. Android WebView origin is
 `https://localhost`. Set `DATABASE_URL` to enable registration, sign-in and cloud chat
-history. On server startup, Lingua Quest creates its account and chat tables in PostgreSQL.
+history. On server startup, Lingua Quest creates its account and chat tables in PostgreSQL. Set `PORT` if your host does not provide it automatically.
 Passwords are bcrypt-hashed. Browser sessions use random HttpOnly cookies and hashed
 session identifiers in the database.
 
