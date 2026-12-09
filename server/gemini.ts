@@ -259,80 +259,76 @@ export async function generateSingleVoiceTts(params: {
     ? params.voiceName!
     : 'Kore';
   const extraTone = params.style?.trim() || '';
-  const style = `${SPAIN_CASTILIAN_VOICE_RULE} Delivery: ${
-    extraTone || 'warm, expressive native Spaniard speaker'
-  }`;
+  const style = extraTone
+    ? `${SPAIN_CASTILIAN_VOICE_RULE} Delivery: ${extraTone}`
+    : SPAIN_CASTILIAN_VOICE_RULE;
   const trimmedText = params.text.trim();
-  const cacheKey = `es-ES-v3::${voiceName}::${extraTone}::${trimmedText}`;
+  const cacheKey = `es-ES-v4::${voiceName}::${extraTone}::${trimmedText}`;
 
   const cached = getCachedTts(cacheKey);
   if (cached) return cached;
 
-  // Keep Gemini TTS usage down for short phrases. The Google Translate TTS endpoint below is an
-  // undocumented best-effort fallback (not a guaranteed public API) and may be throttled or removed.
-  const isShortPhrase = !params.preferStudio && !extraTone && trimmedText.length <= 85;
-  const inCooldown = Date.now() < geminiTtsCooldownUntil;
-
-  if (isShortPhrase || inCooldown) {
-    const mp3 = await synthesizeFreeSpainMp3(trimmedText);
-    setCachedTts(cacheKey, mp3);
-    return mp3;
-  }
-
-  try {
-    const ttsAi = getTtsAiClient();
-    const callModel = async (model: string) =>
-      ttsAi.models.generateContent({
-        model,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: trimmedText,
-                speechMetadata: {
-                  style,
-                },
-              },
-            ],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName },
-            },
-          },
-        },
-      });
-
-    let response;
+  // Prefer Gemini 3.8 TTS for natural, controllable speech, including short
+  // vocabulary items. The Lite model is the everyday default; Studio requests
+  // use the higher-fidelity Flash model first.
+  if (Date.now() >= geminiTtsCooldownUntil) {
     try {
-      response = await withRetry(() => callModel(TTS_PRIMARY_MODEL), 1);
-    } catch (err) {
-      const status = getErrorStatus(err);
+      const ttsAi = getTtsAiClient();
+      const modelOrder = params.preferStudio
+        ? [TTS_FALLBACK_MODEL, TTS_PRIMARY_MODEL]
+        : [TTS_PRIMARY_MODEL, TTS_FALLBACK_MODEL];
+
+      let response: Awaited<ReturnType<typeof ttsAi.interactions.create>> | null = null;
+      let lastError: unknown = null;
+
+      for (const model of modelOrder) {
+        try {
+          response = await withRetry(() => ttsAi.interactions.create({
+            model,
+            input: [{
+              type: 'user_input',
+              content: [{
+                type: 'text',
+                text: trimmedText,
+                annotations: [{
+                  type: 'speech_metadata',
+                  style,
+                }],
+              }],
+            }],
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [{ voice: voiceName }],
+            },
+          }), 1);
+          break;
+        } catch (error) {
+          lastError = error;
+          const status = getErrorStatus(error);
+          if (status === 429 || status === 503) continue;
+          // A model-specific availability error should not prevent trying the
+          // configured alternate TTS model.
+          continue;
+        }
+      }
+
+      if (!response) throw lastError || new Error('Gemini TTS did not return an audio response.');
+      const base64Audio = response.output_audio?.data;
+      if (base64Audio) {
+        const wavEntry: CachedAudioEntry = { audioBase64: base64Audio, mimeType: 'audio/wav' };
+        setCachedTts(cacheKey, wavEntry);
+        return wavEntry;
+      }
+    } catch (error) {
+      const status = getErrorStatus(error);
       if (status === 429 || status === 503) {
-        response = await callModel(TTS_FALLBACK_MODEL);
-      } else {
-        throw err;
+        geminiTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
       }
     }
-
-    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-    if (base64Audio) {
-      const wavEntry: CachedAudioEntry = { audioBase64: base64Audio, mimeType: 'audio/wav' };
-      setCachedTts(cacheKey, wavEntry);
-      return wavEntry;
-    }
-  } catch (err) {
-    const status = getErrorStatus(err);
-    if (status === 429 || status === 503) {
-      geminiTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
-    }
   }
 
-  // Best-effort Peninsular Castilian Spanish fallback; this endpoint is not a guaranteed public API.
+  // Free best-effort fallback; this endpoint is undocumented and may be
+  // throttled or removed. It is not treated as the primary natural-voice engine.
   const mp3 = await synthesizeFreeSpainMp3(trimmedText);
   setCachedTts(cacheKey, mp3);
   return mp3;
@@ -351,9 +347,12 @@ export async function generateDialogueTts(params: {
     mimeType: 'audio/wav' | 'audio/mpeg';
   }>;
 }> {
-  const cleanLines = params.lines.filter((l) => l.text.trim().length > 0);
+  const cleanLines = params.lines.filter((line) => line.text.trim().length > 0);
   if (cleanLines.length === 0) {
     throw new Error('متنی برای تولید گفت‌وگوی صوتی ارسال نشده است.');
+  }
+  if (cleanLines.length > 40 || cleanLines.some((line) => line.text.length > 2000)) {
+    throw new Error('گفت‌وگو بیش از حد طولانی است؛ تعداد خطوط یا طول هر خط را کاهش بده.');
   }
 
   const maleVoice = ['Puck', 'Charon', 'Fenrir'].includes(params.maleVoice || '')
@@ -363,64 +362,58 @@ export async function generateDialogueTts(params: {
     ? params.femaleVoice!
     : 'Kore';
 
-  const dialogueKey = `es-ES-dlg-v1::${maleVoice}::${femaleVoice}::${JSON.stringify(cleanLines)}`;
+  const dialogueKey = `es-ES-dlg-v2::${maleVoice}::${femaleVoice}::${JSON.stringify(cleanLines)}`;
   const cached = getCachedTts(dialogueKey);
   if (cached) return cached;
 
   if (Date.now() >= geminiTtsCooldownUntil) {
     try {
       const ttsAi = getTtsAiClient();
-      const parts = cleanLines.map((line) => {
+      const content = cleanLines.map((line) => {
         const speakerName = line.speaker === 'male' ? 'Carlos' : 'Lucía';
+        const style = line.speaker === 'male'
+          ? `${SPAIN_CASTILIAN_VOICE_RULE} Conversational adult male speaker from Madrid.`
+          : `${SPAIN_CASTILIAN_VOICE_RULE} Clear, warm adult female speaker from Madrid.`;
         return {
-          text: `${speakerName}: ${line.text.trim()}`,
-          speechMetadata: {
+          type: 'text',
+          text: line.text.trim(),
+          annotations: [{
+            type: 'speech_metadata',
             speaker: speakerName,
-            style:
-              line.speaker === 'male'
-                ? `${SPAIN_CASTILIAN_VOICE_RULE} Conversational adult male speaker from Madrid.`
-                : `${SPAIN_CASTILIAN_VOICE_RULE} Clear, warm adult female speaker from Madrid.`,
-          },
+            style,
+          }],
         };
       });
 
-      const response = await ttsAi.models.generateContent({
+      const response = await ttsAi.interactions.create({
         model: TTS_FALLBACK_MODEL,
-        contents: [{ role: 'user', parts }],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            multiSpeakerVoiceConfig: {
-              speakerVoiceConfigs: [
-                {
-                  speaker: 'Carlos',
-                  voiceConfig: { prebuiltVoiceConfig: { voiceName: maleVoice } },
-                },
-                {
-                  speaker: 'Lucía',
-                  voiceConfig: { prebuiltVoiceConfig: { voiceName: femaleVoice } },
-                },
-              ],
-            },
+        input: [{ type: 'user_input', content }],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: {
+            speakers: [
+              { speaker: 'Carlos', voice: maleVoice },
+              { speaker: 'Lucía', voice: femaleVoice },
+            ],
           },
         },
       });
 
-      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      const base64Audio = response.output_audio?.data;
       if (base64Audio) {
         const entry: CachedAudioEntry = { audioBase64: base64Audio, mimeType: 'audio/wav' };
         setCachedTts(dialogueKey, entry);
         return entry;
       }
-    } catch (err) {
-      const status = getErrorStatus(err);
+    } catch (error) {
+      const status = getErrorStatus(error);
       if (status === 429 || status === 503) {
         geminiTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
       }
     }
   }
 
-  // Best-effort segmented fallback. The generic Google Translate voice does not preserve the selected speaker voices.
+  // The generic fallback cannot preserve two different character voices.
   const segments: Array<{
     speaker: 'male' | 'female';
     audioBase64: string;
@@ -441,6 +434,7 @@ export async function generateDialogueTts(params: {
 
   return { segments };
 }
+
 
 function normalizeAudioMime(rawMime: string | undefined, fileName?: string): string {
   const clean = (rawMime || '').split(';')[0].trim().toLowerCase();
