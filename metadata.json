@@ -1,0 +1,6 @@
+{
+  "name": "Lingua Quest — آموزش هوشمند زبان اسپانیایی",
+  "description": "برنامه جامع یادگیری زبان اسپانیایی با ترجمه فارسی، تلفظ طبیعی، مکالمه زنده با هوش مصنوعی، کتابخانه تعاملی، استودیو صدا، گرامر A1 تا B2 و بارگذاری PDF مناسب اندروید ۱۳.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

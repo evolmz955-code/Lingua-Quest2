@@ -1,0 +1,444 @@
+import 'dotenv/config';
+import express from 'express';
+import http from 'http';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { WebSocketServer, WebSocket } from 'ws';
+import { LiveServerMessage, Modality } from '@google/genai';
+import {
+  conjugateSpanishVerb,
+  generateDialogueTts,
+  generateSingleVoiceTts,
+  getLiveAiClient,
+  importPdfToModule,
+  lookupSpanishWord,
+  reviewConversationMistakes,
+  runTutorChatTurn,
+  transcribeAudioAndMaybeTranslate,
+  translateDialogueBatch,
+  translateText,
+} from './server/gemini';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT || 3000);
+const isProduction = process.env.NODE_ENV === 'production';
+
+function formatServerError(
+  err: unknown,
+  fallbackMessage: string
+): { status: number; code: string; error: string } {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  const upper = raw.toUpperCase();
+
+  if (raw.includes('429') || upper.includes('RESOURCE_EXHAUSTED') || upper.includes('QUOTA')) {
+    return {
+      status: 429,
+      code: 'QUOTA_EXCEEDED',
+      error: 'سهمیه رایگان سرویس هوش مصنوعی موقتاً تکمیل شده است؛ چند لحظه بعد دوباره امتحان کنید.',
+    };
+  }
+  if (raw.includes('503') || upper.includes('UNAVAILABLE') || upper.includes('HIGH DEMAND')) {
+    return {
+      status: 503,
+      code: 'SERVICE_BUSY',
+      error: 'سرویس هوش مصنوعی موقتاً شلوغ است؛ لطفاً چند ثانیه دیگر دوباره تلاش کنید.',
+    };
+  }
+  if (raw.includes('API_KEY_INVALID') || raw.includes('PERMISSION_DENIED') || raw.includes('403')) {
+    return {
+      status: 403,
+      code: 'API_KEY_ERROR',
+      error: 'کلید GEMINI_API_KEY معتبر نیست یا دسترسی ندارد. تنظیمات کلید را بررسی کنید.',
+    };
+  }
+  if (raw.startsWith('{') || raw.includes('"error":')) {
+    return { status: 500, code: 'UPSTREAM_ERROR', error: fallbackMessage };
+  }
+  return {
+    status: 500,
+    code: 'SERVER_ERROR',
+    error: raw.trim() || fallbackMessage,
+  };
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '30mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      hasApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    });
+  });
+
+  app.post('/api/tts', async (req, res) => {
+    try {
+      const { text, voiceName, style, preferStudio } = req.body ?? {};
+      if (!text || typeof text !== 'string' || !text.trim()) {
+        res.status(400).json({ error: 'متن برای تبدیل به صدا الزامی است.' });
+        return;
+      }
+      const result = await generateSingleVoiceTts({
+        text,
+        voiceName,
+        style,
+        preferStudio: Boolean(preferStudio),
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در تولید صدا');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/tts-dialogue', async (req, res) => {
+    try {
+      const { lines, maleVoice, femaleVoice } = req.body ?? {};
+      if (!Array.isArray(lines) || lines.length === 0) {
+        res.status(400).json({ error: 'حداقل یک خط مکالمه وارد کنید.' });
+        return;
+      }
+      const result = await generateDialogueTts({ lines, maleVoice, femaleVoice });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در تولید گفت‌وگوی دوصدا');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/transcribe', async (req, res) => {
+    try {
+      const { audioBase64, mimeType, fileName, translateToPersian } = req.body ?? {};
+      if (!audioBase64 || typeof audioBase64 !== 'string') {
+        res.status(400).json({ error: 'داده صوتی ارسال نشده است.' });
+        return;
+      }
+      const cleanMime =
+        typeof mimeType === 'string' && mimeType
+          ? mimeType.split(';')[0].trim()
+          : 'audio/wav';
+      const result = await transcribeAudioAndMaybeTranslate({
+        audioBase64,
+        mimeType: cleanMime,
+        fileName: typeof fileName === 'string' ? fileName : undefined,
+        translateToPersian: Boolean(translateToPersian),
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در تبدیل صدا به متن');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/translate', async (req, res) => {
+    try {
+      const { text, targetLang } = req.body ?? {};
+      if (!text || typeof text !== 'string') {
+        res.status(400).json({ error: 'متن برای ترجمه خالی است.' });
+        return;
+      }
+      const result = await translateText({
+        text,
+        targetLang: targetLang === 'es' ? 'es' : 'fa',
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در ترجمه');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/translate-batch', async (req, res) => {
+    try {
+      const { lines } = req.body ?? {};
+      if (!Array.isArray(lines) || lines.length === 0) {
+        res.status(400).json({ error: 'حداقل یک خط برای ترجمه ارسال کنید.' });
+        return;
+      }
+      const translations = await translateDialogueBatch({
+        lines: lines.filter((l): l is string => typeof l === 'string'),
+      });
+      res.json({ translations });
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در ترجمه گروهی مکالمه');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/lookup-word', async (req, res) => {
+    try {
+      const { word, contextSentence } = req.body ?? {};
+      if (!word || typeof word !== 'string') {
+        res.status(400).json({ error: 'کلمه‌ای برای جستجو مشخص نشده است.' });
+        return;
+      }
+      const result = await lookupSpanishWord({ word, contextSentence });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در جستجوی معنی کلمه');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/conjugate', async (req, res) => {
+    const { verb, tense } = req.body ?? {};
+    if (!verb || typeof verb !== 'string') {
+      res.status(400).json({ error: 'مصدر فعل اسپانیایی را وارد کنید.' });
+      return;
+    }
+    const cleanVerb = verb.trim().toLowerCase();
+    const validTense =
+      typeof tense === 'string' && tense ? tense : 'Presente';
+    try {
+      const result = await conjugateSpanishVerb({
+        verb: cleanVerb,
+        tense: validTense,
+      });
+      res.json(result);
+    } catch {
+      const { buildOfflineVerbEntry, buildVerbTenseExample } = await import(
+        './src/utils/spanishConjugator'
+      );
+      const fallback = buildOfflineVerbEntry(cleanVerb, `فعل اسپانیایی (${cleanVerb})`);
+      const tenseKey = validTense as keyof typeof fallback.tenses;
+      const forms = fallback.tenses[tenseKey] || fallback.tenses.Presente;
+      const example = buildVerbTenseExample(fallback, tenseKey);
+      res.json({
+        infinitive: fallback.infinitive,
+        translationFa: fallback.translationFa,
+        tenseLabelFa: validTense,
+        forms,
+        exampleEs: example.es,
+        exampleFa: example.fa,
+      });
+    }
+  });
+
+  app.post('/api/chat-tutor', async (req, res) => {
+    try {
+      const { history, userMessage, scenario, level, includeVoice } = req.body ?? {};
+      if (!userMessage || typeof userMessage !== 'string') {
+        res.status(400).json({ error: 'پیام کاربر خالی است.' });
+        return;
+      }
+      const result = await runTutorChatTurn({
+        history: Array.isArray(history) ? history : [],
+        userMessage,
+        scenario: typeof scenario === 'string' ? scenario : 'کافه در مادرید',
+        level: typeof level === 'string' ? level : 'A2',
+        includeVoice: Boolean(includeVoice),
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در مکالمه با مربی هوشمند');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/chat-review', async (req, res) => {
+    try {
+      const { history, scenario, level } = req.body ?? {};
+      const cleanHistory = Array.isArray(history)
+        ? history.filter(
+            (m): m is { role: 'user' | 'model'; text: string } =>
+              Boolean(m && typeof m.text === 'string' && m.text.trim().length > 0)
+          )
+        : [];
+      if (cleanHistory.length === 0) {
+        res.status(400).json({ error: 'مکالمه‌ای برای تحلیل وجود ندارد.' });
+        return;
+      }
+      const result = await reviewConversationMistakes({
+        history: cleanHistory,
+        scenario: typeof scenario === 'string' ? scenario : 'گفت‌وگوی آزاد',
+        level: typeof level === 'string' ? level : 'A2',
+      });
+      res.json(result);
+    } catch (err) {
+      console.error('/api/chat-review error:', err);
+      const info = formatServerError(err, 'خطا در تحلیل ایرادهای مکالمه');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/import-pdf', async (req, res) => {
+    try {
+      const { targetModule, fileBase64, mimeType, fileName } = req.body ?? {};
+      if (!fileBase64 || typeof fileBase64 !== 'string') {
+        res.status(400).json({ error: 'فایل برای پردازش ارسال نشده است.' });
+        return;
+      }
+      const moduleKey =
+        targetModule === 'grammar' || targetModule === 'library' || targetModule === 'slang'
+          ? targetModule
+          : 'vocab';
+      const result = await importPdfToModule({
+        targetModule: moduleKey,
+        fileBase64,
+        mimeType: typeof mimeType === 'string' ? mimeType : 'application/pdf',
+        fileName: typeof fileName === 'string' ? fileName : 'document.pdf',
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در پردازش فایل PDF');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  const server = http.createServer(app);
+  const hmrDisabled = process.env.DISABLE_HMR === 'true';
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        hmr: hmrDisabled ? false : true,
+        ws: { server },
+      },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (request, socket, head) => {
+    try {
+      const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
+      if (url.pathname === '/ws/live-tutor') {
+        wss.handleUpgrade(request, socket, head, (ws) => {
+          wss.emit('connection', ws, request);
+        });
+        return;
+      }
+      if (isProduction) {
+        socket.destroy();
+      }
+    } catch {
+      socket.destroy();
+    }
+  });
+
+  wss.on('connection', async (clientWs: WebSocket, req) => {
+    let session: Awaited<ReturnType<ReturnType<typeof getLiveAiClient>['live']['connect']>> | null =
+      null;
+    try {
+      const url = new URL(req.url || '/ws/live-tutor', `http://${req.headers.host || 'localhost'}`);
+      const level = url.searchParams.get('level') || 'A2';
+      const scenario = url.searchParams.get('scenario') || 'کافه در مادرید';
+      const voiceName = url.searchParams.get('voice') || 'Kore';
+
+      const liveAi = getLiveAiClient();
+      session = await liveAi.live.connect({
+        model: 'gemini-4-live',
+        config: {
+          responseModalities: [Modality.AUDIO],
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName },
+            },
+          },
+          systemInstruction: `You are Sofía from Madrid, Spain. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses concise (1-3 sentences) and ask engaging follow-up questions.`,
+        },
+        callbacks: {
+          onmessage: (message: LiveServerMessage) => {
+            if (clientWs.readyState !== WebSocket.OPEN) return;
+            const content = message.serverContent;
+            if (content?.inputTranscription?.text) {
+              clientWs.send(
+                JSON.stringify({ type: 'inputTranscript', text: content.inputTranscription.text })
+              );
+            }
+            if (content?.outputTranscription?.text) {
+              clientWs.send(
+                JSON.stringify({ type: 'outputTranscript', text: content.outputTranscription.text })
+              );
+            }
+            for (const part of content?.modelTurn?.parts ?? []) {
+              if (part.inlineData?.data) {
+                clientWs.send(JSON.stringify({ type: 'audio', data: part.inlineData.data }));
+              }
+            }
+            if (content?.interrupted) {
+              clientWs.send(JSON.stringify({ type: 'interrupted' }));
+            }
+            if (content?.turnComplete) {
+              clientWs.send(JSON.stringify({ type: 'turnComplete' }));
+            }
+          },
+          onerror: (err) => {
+            if (clientWs.readyState === WebSocket.OPEN) {
+              const info = formatServerError(err, 'خطا در اتصال مکالمه زنده');
+              clientWs.send(
+                JSON.stringify({
+                  type: 'error',
+                  message: info.error,
+                })
+              );
+            }
+          },
+        },
+      });
+
+      if (clientWs.readyState === WebSocket.OPEN) {
+        clientWs.send(JSON.stringify({ type: 'ready' }));
+      }
+
+      clientWs.on('message', (raw) => {
+        if (!session) return;
+        try {
+          const msg = JSON.parse(raw.toString());
+          if (msg.type === 'audio' && msg.data) {
+            session.sendRealtimeInput({
+              audio: { data: msg.data, mimeType: 'audio/pcm;rate=16000' },
+            });
+          } else if (msg.type === 'text' && msg.text) {
+            session.sendRealtimeInput({
+              text: msg.text,
+            });
+          }
+        } catch {
+          // Ignore malformed client message
+        }
+      });
+
+      clientWs.on('close', () => {
+        try {
+          session?.close();
+        } catch {
+          // ignore
+        }
+      });
+    } catch (err) {
+      if (clientWs.readyState === WebSocket.OPEN) {
+        const info = formatServerError(err, 'امکان اتصال به مکالمه زنده وجود ندارد.');
+        clientWs.send(
+          JSON.stringify({
+            type: 'error',
+            message: info.error,
+          })
+        );
+        clientWs.close();
+      }
+    }
+  });
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Lingua Quest server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();

@@ -1,0 +1,402 @@
+import type { ConjugationForm, VerbEntry, VerbTenseKey } from '../types';
+
+export const SPANISH_PRONOUNS = [
+  'yo',
+  'tú',
+  'él/ella',
+  'nosotros',
+  'vosotros',
+  'ellos',
+] as const;
+
+const PRESENT_IRREGULAR: Record<string, string[]> = {
+  ser: ['soy', 'eres', 'es', 'somos', 'sois', 'son'],
+  estar: ['estoy', 'estás', 'está', 'estamos', 'estáis', 'están'],
+  ir: ['voy', 'vas', 'va', 'vamos', 'vais', 'van'],
+  tener: ['tengo', 'tienes', 'tiene', 'tenemos', 'tenéis', 'tienen'],
+  hacer: ['hago', 'haces', 'hace', 'hacemos', 'hacéis', 'hacen'],
+  decir: ['digo', 'dices', 'dice', 'decimos', 'decís', 'dicen'],
+  venir: ['vengo', 'vienes', 'viene', 'venimos', 'venís', 'vienen'],
+  poner: ['pongo', 'pones', 'pone', 'ponemos', 'ponéis', 'ponen'],
+  salir: ['salgo', 'sales', 'sale', 'salimos', 'salís', 'salen'],
+  poder: ['puedo', 'puedes', 'puede', 'podemos', 'podéis', 'pueden'],
+  querer: ['quiero', 'quieres', 'quiere', 'queremos', 'queréis', 'quieren'],
+  dormir: ['duermo', 'duermes', 'duerme', 'dormimos', 'dormís', 'duermen'],
+  pedir: ['pido', 'pides', 'pide', 'pedimos', 'pedís', 'piden'],
+  jugar: ['juego', 'juegas', 'juega', 'jugamos', 'jugáis', 'juegan'],
+  saber: ['sé', 'sabes', 'sabe', 'sabemos', 'sabéis', 'saben'],
+  ver: ['veo', 'ves', 've', 'vemos', 'veis', 'ven'],
+  dar: ['doy', 'das', 'da', 'damos', 'dais', 'dan'],
+};
+
+const PRETERITE_IRREGULAR: Record<string, string[]> = {
+  ser: ['fui', 'fuiste', 'fue', 'fuimos', 'fuisteis', 'fueron'],
+  ir: ['fui', 'fuiste', 'fue', 'fuimos', 'fuisteis', 'fueron'],
+  estar: ['estuve', 'estuviste', 'estuvo', 'estuvimos', 'estuvisteis', 'estuvieron'],
+  tener: ['tuve', 'tuviste', 'tuvo', 'tuvimos', 'tuvisteis', 'tuvieron'],
+  hacer: ['hice', 'hiciste', 'hizo', 'hicimos', 'hicisteis', 'hicieron'],
+  decir: ['dije', 'dijiste', 'dijo', 'dijimos', 'dijisteis', 'dijeron'],
+  venir: ['vine', 'viniste', 'vino', 'vinimos', 'vinisteis', 'vinieron'],
+  poner: ['puse', 'pusiste', 'puso', 'pusimos', 'pusisteis', 'pusieron'],
+  poder: ['pude', 'pudiste', 'pudo', 'pudimos', 'pudisteis', 'pudieron'],
+  querer: ['quise', 'quisiste', 'quiso', 'quisimos', 'quisisteis', 'quisieron'],
+  saber: ['supe', 'supiste', 'supo', 'supimos', 'supisteis', 'supieron'],
+  traer: ['traje', 'trajiste', 'trajo', 'trajimos', 'trajisteis', 'trajeron'],
+  dar: ['di', 'diste', 'dio', 'dimos', 'disteis', 'dieron'],
+  ver: ['vi', 'viste', 'vio', 'vimos', 'visteis', 'vieron'],
+};
+
+const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
+  ser: ['sea', 'seas', 'sea', 'seamos', 'seáis', 'sean'],
+  estar: ['esté', 'estés', 'esté', 'estemos', 'estéis', 'estén'],
+  ir: ['vaya', 'vayas', 'vaya', 'vayamos', 'vayáis', 'vayan'],
+  haber: ['haya', 'hayas', 'haya', 'hayamos', 'hayáis', 'hayan'],
+  saber: ['sepa', 'sepas', 'sepa', 'sepamos', 'sepáis', 'sepan'],
+  dar: ['dé', 'des', 'dé', 'demos', 'deis', 'den'],
+  tener: ['tenga', 'tengas', 'tenga', 'tengamos', 'tengáis', 'tengan'],
+  hacer: ['haga', 'hagas', 'haga', 'hagamos', 'hagáis', 'hagan'],
+  decir: ['diga', 'digas', 'diga', 'digamos', 'digáis', 'digan'],
+  venir: ['venga', 'vengas', 'venga', 'vengamos', 'vengáis', 'vengan'],
+  poner: ['ponga', 'pongas', 'ponga', 'pongamos', 'pongáis', 'pongan'],
+  salir: ['salga', 'salgas', 'salga', 'salgamos', 'salgáis', 'salgan'],
+  poder: ['pueda', 'puedas', 'pueda', 'podamos', 'podáis', 'puedan'],
+  querer: ['quiera', 'quieras', 'quiera', 'queramos', 'queráis', 'quieran'],
+  dormir: ['duerma', 'duermas', 'duerma', 'durmamos', 'durmáis', 'duerman'],
+  pedir: ['pida', 'pidas', 'pida', 'pidamos', 'pidáis', 'pidan'],
+};
+
+const FUTURE_STEMS: Record<string, string> = {
+  tener: 'tendr',
+  salir: 'saldr',
+  poner: 'pondr',
+  venir: 'vendr',
+  poder: 'podr',
+  saber: 'sabr',
+  querer: 'querr',
+  hacer: 'har',
+  decir: 'dir',
+  caber: 'cabr',
+  haber: 'habr',
+};
+
+const FUTURE_ENDINGS = ['é', 'ás', 'á', 'emos', 'éis', 'án'];
+const CONDITIONAL_ENDINGS = ['ía', 'ías', 'ía', 'íamos', 'íais', 'ían'];
+
+const IRREGULAR_PARTICIPLES: Record<string, string> = {
+  abrir: 'abierto',
+  decir: 'dicho',
+  escribir: 'escrito',
+  hacer: 'hecho',
+  morir: 'muerto',
+  poner: 'puesto',
+  romper: 'roto',
+  ver: 'visto',
+  volver: 'vuelto',
+  cubrir: 'cubierto',
+};
+
+const HABER_AUX = ['he', 'has', 'ha', 'hemos', 'habéis', 'han'];
+
+const IMPERATIVE_OVERRIDES: Record<string, string[]> = {
+  ser: ['sé', 'sea', 'seamos', 'sed', 'sean'],
+  ir: ['ve', 'vaya', 'vayamos', 'id', 'vayan'],
+  tener: ['ten', 'tenga', 'tengamos', 'tened', 'tengan'],
+  hacer: ['haz', 'haga', 'hagamos', 'haced', 'hagan'],
+  decir: ['di', 'diga', 'digamos', 'decid', 'digan'],
+  venir: ['ven', 'venga', 'vengamos', 'venid', 'vengan'],
+  poner: ['pon', 'ponga', 'pongamos', 'poned', 'pongan'],
+  salir: ['sal', 'salga', 'salgamos', 'salid', 'salgan'],
+};
+
+const REGULAR_ENDINGS: Record<string, string[]> = {
+  Presente_ar: ['o', 'as', 'a', 'amos', 'áis', 'an'],
+  Presente_er: ['o', 'es', 'e', 'emos', 'éis', 'en'],
+  Presente_ir: ['o', 'es', 'e', 'imos', 'ís', 'en'],
+  'Pretérito Indefinido_ar': ['é', 'aste', 'ó', 'amos', 'asteis', 'aron'],
+  'Pretérito Indefinido_er': ['í', 'iste', 'ió', 'imos', 'isteis', 'ieron'],
+  'Pretérito Indefinido_ir': ['í', 'iste', 'ió', 'imos', 'isteis', 'ieron'],
+  'Pretérito Imperfecto_ar': ['aba', 'abas', 'aba', 'ábamos', 'abais', 'aban'],
+  'Pretérito Imperfecto_er': ['ía', 'ías', 'ía', 'íamos', 'íais', 'ían'],
+  'Pretérito Imperfecto_ir': ['ía', 'ías', 'ía', 'íamos', 'íais', 'ían'],
+  'Presente de Subjuntivo_ar': ['e', 'es', 'e', 'emos', 'éis', 'en'],
+  'Presente de Subjuntivo_er': ['a', 'as', 'a', 'amos', 'áis', 'an'],
+  'Presente de Subjuntivo_ir': ['a', 'as', 'a', 'amos', 'áis', 'an'],
+};
+
+export function isKnownIrregularVerb(verbInput: string): boolean {
+  const v = verbInput.trim().toLowerCase();
+  return Boolean(
+    PRESENT_IRREGULAR[v] ||
+      PRETERITE_IRREGULAR[v] ||
+      SUBJUNCTIVE_IRREGULAR[v] ||
+      FUTURE_STEMS[v] ||
+      IRREGULAR_PARTICIPLES[v] ||
+      IMPERATIVE_OVERRIDES[v]
+  );
+}
+
+export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey): string[] {
+  const verb = verbInput.trim().toLowerCase().replace(/\s+/g, '');
+  const ending = verb.slice(-2);
+  if (!['ar', 'er', 'ir'].includes(ending)) return [];
+  const stem = verb.slice(0, -2);
+
+  if (tense === 'Presente') {
+    if (PRESENT_IRREGULAR[verb]) return PRESENT_IRREGULAR[verb];
+    return REGULAR_ENDINGS[`Presente_${ending}`].map((s) => stem + s);
+  }
+
+  if (tense === 'Pretérito Indefinido') {
+    if (PRETERITE_IRREGULAR[verb]) return PRETERITE_IRREGULAR[verb];
+    return REGULAR_ENDINGS[`Pretérito Indefinido_${ending}`].map((s) => stem + s);
+  }
+
+  if (tense === 'Pretérito Imperfecto') {
+    if (verb === 'ser') return ['era', 'eras', 'era', 'éramos', 'erais', 'eran'];
+    if (verb === 'ir') return ['iba', 'ibas', 'iba', 'íbamos', 'ibais', 'iban'];
+    if (verb === 'ver') return ['veía', 'veías', 'veía', 'veíamos', 'veíais', 'veían'];
+    return REGULAR_ENDINGS[`Pretérito Imperfecto_${ending}`].map((s) => stem + s);
+  }
+
+  if (tense === 'Futuro Simple' || tense === 'Condicional Simple') {
+    const base = FUTURE_STEMS[verb] || verb;
+    const endings = tense === 'Futuro Simple' ? FUTURE_ENDINGS : CONDITIONAL_ENDINGS;
+    return endings.map((s) => base + s);
+  }
+
+  if (tense === 'Pretérito Perfecto') {
+    if (verb === 'ser') return HABER_AUX.map((aux) => `${aux} sido`);
+    if (verb === 'ir') return HABER_AUX.map((aux) => `${aux} ido`);
+    const participle =
+      IRREGULAR_PARTICIPLES[verb] || `${stem}${ending === 'ar' ? 'ado' : 'ido'}`;
+    return HABER_AUX.map((aux) => `${aux} ${participle}`);
+  }
+
+  if (tense === 'Presente de Subjuntivo') {
+    if (SUBJUNCTIVE_IRREGULAR[verb]) return SUBJUNCTIVE_IRREGULAR[verb];
+    return REGULAR_ENDINGS[`Presente de Subjuntivo_${ending}`].map((s) => stem + s);
+  }
+
+  if (tense === 'Imperativo') {
+    if (IMPERATIVE_OVERRIDES[verb]) {
+      const ov = IMPERATIVE_OVERRIDES[verb];
+      return ['—', ov[0], ov[1], ov[2], ov[3], ov[4]];
+    }
+    const present = conjugateSpanishOffline(verb, 'Presente');
+    const subjunctive = conjugateSpanishOffline(verb, 'Presente de Subjuntivo');
+    const vosotrosCmd = `${stem}${ending === 'ar' ? 'ad' : ending === 'er' ? 'ed' : 'id'}`;
+    return ['—', present[2], subjunctive[2], subjunctive[3], vosotrosCmd, subjunctive[5]];
+  }
+
+  return [];
+}
+
+const PRONOUN_PREFIX_FA = ['من', 'تو', 'او', 'ما', 'شما', 'آن‌ها'] as const;
+
+export function buildPersianConjugationHint(
+  translationFa: string,
+  tense: VerbTenseKey,
+  pronounIdx: number
+): string {
+  const who = PRONOUN_PREFIX_FA[pronounIdx] || '';
+  if (tense === 'Imperativo') {
+    if (pronounIdx === 0) return 'حالت اول‌شخص ندارد';
+    if (pronounIdx === 1) return `امر (تو): ${translationFa}`;
+    if (pronounIdx === 2) return `امر محترمانه: ${translationFa}`;
+    if (pronounIdx === 3) return `پیشنهاد جمع (بیایید): ${translationFa}`;
+    if (pronounIdx === 4) return `امر جمع (شما): ${translationFa}`;
+    return `امر محترمانه جمع: ${translationFa}`;
+  }
+  const tenseHint: Record<Exclude<VerbTenseKey, 'Imperativo'>, string> = {
+    Presente: 'حال',
+    'Pretérito Indefinido': 'گذشته ساده',
+    'Pretérito Imperfecto': 'گذشته استمراری',
+    'Futuro Simple': 'آینده',
+    'Condicional Simple': 'شرطی / مؤدبانه',
+    'Pretérito Perfecto': 'ماضی نقلی',
+    'Presente de Subjuntivo': 'التزامی',
+  };
+  return `${who} · ${translationFa} (${tenseHint[tense]})`;
+}
+
+export function buildOfflineVerbEntry(
+  infinitive: string,
+  translationFa: string
+): VerbEntry {
+  const clean = infinitive.trim().toLowerCase();
+  const tensesList: VerbTenseKey[] = [
+    'Presente',
+    'Pretérito Indefinido',
+    'Pretérito Imperfecto',
+    'Futuro Simple',
+    'Condicional Simple',
+    'Pretérito Perfecto',
+    'Presente de Subjuntivo',
+    'Imperativo',
+  ];
+
+  const tenses = {} as Record<VerbTenseKey, ConjugationForm[]>;
+  for (const t of tensesList) {
+    const forms = conjugateSpanishOffline(clean, t);
+    tenses[t] = SPANISH_PRONOUNS.map((pronoun, idx) => ({
+      pronoun,
+      form: forms[idx] || '—',
+      translationFa: buildPersianConjugationHint(translationFa, t, idx),
+    }));
+  }
+
+  return {
+    infinitive: clean,
+    translationFa,
+    type: isKnownIrregularVerb(clean) ? 'بی‌قاعده' : 'منظم (-ar/-er/-ir)',
+    tenses,
+  };
+}
+
+const CORE_VERB_EXAMPLES: Record<
+  string,
+  Partial<Record<VerbTenseKey, { es: string; fa: string }>>
+> = {
+  hablar: {
+    Presente: { es: 'Hoy hablo español con mis amigos en Madrid.', fa: 'امروز با دوستانم در مادرید اسپانیایی صحبت می‌کنم.' },
+    'Pretérito Indefinido': { es: 'Ayer hablé con Sofía por teléfono.', fa: 'دیروز با سوفیا تلفنی صحبت کردم.' },
+    'Pretérito Imperfecto': { es: 'De niño hablaba muy rápido.', fa: 'در کودکی خیلی تند صحبت می‌کردم.' },
+    'Futuro Simple': { es: 'Mañana hablaré con el profesor.', fa: 'فردا با استاد صحبت خواهم کرد.' },
+    'Condicional Simple': { es: 'Yo hablaría más despacio en clase.', fa: 'من در کلاس آرام‌تر صحبت می‌کردم.' },
+    'Pretérito Perfecto': { es: 'Esta semana he hablado mucho en español.', fa: 'این هفته خیلی به اسپانیایی صحبت کرده‌ام.' },
+    'Presente de Subjuntivo': { es: 'Espero que hables pronto con ella.', fa: 'امیدوارم زودتر با او صحبت کنی.' },
+    Imperativo: { es: '¡Habla más alto, por favor!', fa: 'لطفاً بلندتر صحبت کن!' },
+  },
+  comer: {
+    Presente: { es: 'Normalmente como paella los domingos.', fa: 'معمولاً یکشنبه‌ها پائیا می‌خورم.' },
+    'Pretérito Indefinido': { es: 'Anoche comimos en una terraza del centro.', fa: 'دیشب در تراس یک رستوران مرکز شهر غذا خوردیم.' },
+    'Pretérito Imperfecto': { es: 'Antes comía fruta todos los días.', fa: 'قبلاً هر روز میوه می‌خوردم.' },
+    'Futuro Simple': { es: 'Luego comeremos juntos en casa.', fa: 'بعداً با هم در خانه غذا می‌خوریم.' },
+    'Condicional Simple': { es: 'Me comería unos churros ahora mismo.', fa: 'الان با کمال میل کمی چوروس می‌خوردم.' },
+    'Pretérito Perfecto': { es: 'Hoy ya he comido bastante.', fa: 'امروز دیگر به اندازه کافی غذا خورده‌ام.' },
+    'Presente de Subjuntivo': { es: 'Quiero que comas algo antes de salir.', fa: 'می‌خواهم قبل از بیرون رفتن چیزی بخوری.' },
+    Imperativo: { es: '¡Come despacio, que está muy caliente!', fa: 'آرام بخور که خیلی داغ است!' },
+  },
+  vivir: {
+    Presente: { es: 'Vivo cerca de la Plaza Mayor.', fa: 'نزدیک میدان پلاسا مایور زندگی می‌کنم.' },
+    'Pretérito Indefinido': { es: 'Viví dos años en Valencia.', fa: 'دو سال در والنسیا زندگی کردم.' },
+    'Pretérito Imperfecto': { es: 'Cuando era joven vivía con mis abuelos.', fa: 'وقتی جوان بودم با پدربزرگ و مادربزرگم زندگی می‌کردم.' },
+    'Futuro Simple': { es: 'El año que viene viviré en España.', fa: 'سال آینده در اسپانیا زندگی خواهم کرد.' },
+    'Condicional Simple': { es: 'Viviría encantado frente al mar.', fa: 'با کمال میل روبه‌روی دریا زندگی می‌کردم.' },
+    'Pretérito Perfecto': { es: 'Siempre he vivido en esta ciudad.', fa: 'همیشه در این شهر زندگی کرده‌ام.' },
+    'Presente de Subjuntivo': { es: 'Ojalá vivas una experiencia increíble.', fa: 'امیدوارم تجربه شگفت‌انگیزی را زندگی/تجربه کنی.' },
+    Imperativo: { es: '¡Vive cada día con alegría!', fa: 'هر روز را با شادی زندگی کن!' },
+  },
+  ser: {
+    Presente: { es: 'Soy estudiante de español en Madrid.', fa: 'من دانشجوی زبان اسپانیایی در مادرید هستم.' },
+    'Pretérito Indefinido': { es: 'Ayer fue un día inolvidable.', fa: 'دیروز روز فراموش‌نشدنی‌ای بود.' },
+    'Pretérito Imperfecto': { es: 'De pequeño era bastante tímido.', fa: 'در بچگی خیلی خجالتی بودم.' },
+    'Futuro Simple': { es: 'Mañana será un gran día para vosotros.', fa: 'فردا برای شما روز بزرگی خواهد بود.' },
+    'Condicional Simple': { es: 'Sería genial visitar Sevilla en primavera.', fa: 'عالی می‌شد بهار به سویا سفر کنیم.' },
+    'Pretérito Perfecto': { es: 'Este viaje ha sido maravilloso.', fa: 'این سفر فوق‌العاده بوده است.' },
+    'Presente de Subjuntivo': { es: 'Espero que todo sea fácil para ti.', fa: 'امیدوارم همه‌چیز برایت آسان باشد.' },
+    Imperativo: { es: '¡Sé paciente y practica un poco cada día!', fa: 'صبور باش و هر روز کمی تمرین کن!' },
+  },
+  estar: {
+    Presente: { es: 'Hoy estoy muy contento con mi progreso.', fa: 'امروز از پیشرفتم خیلی خوشحالم.' },
+    'Pretérito Indefinido': { es: 'El sábado estuve en el Museo del Prado.', fa: 'شنبه در موزه پرادو بودم.' },
+    'Pretérito Imperfecto': { es: 'Antes estaba nervioso al hablar.', fa: 'قبلاً موقع صحبت کردن استرس داشتم.' },
+    'Futuro Simple': { es: 'A las ocho estaré en la estación.', fa: 'ساعت هشت در ایستگاه خواهم بود.' },
+    'Condicional Simple': { es: 'Estaría mejor descansar un rato.', fa: 'بهتر است کمی استراحت کنیم.' },
+    'Pretérito Perfecto': { es: 'Nunca he estado en Toledo.', fa: 'تا حالا در تولدو نبوده‌ام.' },
+    'Presente de Subjuntivo': { es: 'Avísame cuando estés listo.', fa: 'وقتی آماده بودی به من خبر بده.' },
+    Imperativo: { es: '¡Estate tranquilo, lo haces muy bien!', fa: 'آرام باش، خیلی خوب انجامش می‌دهی!' },
+  },
+  tener: {
+    Presente: { es: 'Tengo clase de español por la tarde.', fa: 'بعدازظهر کلاس اسپانیایی دارم.' },
+    'Pretérito Indefinido': { es: 'Tuve mucha suerte con el tiempo.', fa: 'درباره آب‌وهوا خیلی شانس آوردم.' },
+    'Pretérito Imperfecto': { es: 'De niño tenía una bicicleta azul.', fa: 'در کودکی یک دوچرخه آبی داشتم.' },
+    'Futuro Simple': { es: 'Pronto tendrás tu propio piso.', fa: 'به‌زودی آپارتمان خودت را خواهی داشت.' },
+    'Condicional Simple': { es: 'Tendría que estudiar un poco más.', fa: 'باید کمی بیشتر مطالعه می‌کردم.' },
+    'Pretérito Perfecto': { es: 'Esta mañana he tenido una reunión.', fa: 'امروز صبح یک جلسه داشته‌ام.' },
+    'Presente de Subjuntivo': { es: 'Espero que tengáis un buen viaje.', fa: 'امیدوارم سفر خوبی داشته باشید.' },
+    Imperativo: { es: '¡Ten cuidado al cruzar la calle!', fa: 'موقع رد شدن از خیابان مواظب باش!' },
+  },
+  ir: {
+    Presente: { es: 'Voy al trabajo en metro cada mañana.', fa: 'هر صبح با مترو سر کار می‌روم.' },
+    'Pretérito Indefinido': { es: 'El domingo fuimos al Parque del Retiro.', fa: 'یکشنبه به پارک رتیرو رفتیم.' },
+    'Pretérito Imperfecto': { es: 'Antes iba al gimnasio los lunes.', fa: 'قبلاً دوشنبه‌ها به باشگاه می‌رفتم.' },
+    'Futuro Simple': { es: 'Este verano iré a Granada.', fa: 'این تابستان به گرانادا خواهم رفت.' },
+    'Condicional Simple': { es: 'Yo iría contigo sin pensarlo.', fa: 'من بی‌درنگ همراه تو می‌رفتم.' },
+    'Pretérito Perfecto': { es: 'Ya he ido dos veces a Barcelona.', fa: 'تا الان دو بار به بارسلونا رفته‌ام.' },
+    'Presente de Subjuntivo': { es: 'Quiero que vayamos al cine hoy.', fa: 'می‌خواهم امروز به سینما برویم.' },
+    Imperativo: { es: '¡Ve recto y gira a la derecha!', fa: 'مستقیم برو و بپیچ به راست!' },
+  },
+  hacer: {
+    Presente: { es: 'Hoy hace un tiempo estupendo en España.', fa: 'امروز هوای اسپانیا فوق‌العاده است.' },
+    'Pretérito Indefinido': { es: 'Ayer hice todos los ejercicios.', fa: 'دیروز همه تمرین‌ها را انجام دادم.' },
+    'Pretérito Imperfecto': { es: 'Siempre hacía los deberes después de cenar.', fa: 'همیشه تکالیفم را بعد از شام انجام می‌دادم.' },
+    'Futuro Simple': { es: 'Mañana haré una tortilla española.', fa: 'فردا یک تورتیلای اسپانیایی درست خواهم کرد.' },
+    'Condicional Simple': { es: '¿Qué harías tú en mi lugar?', fa: 'تو جای من بودی چکار می‌کردی؟' },
+    'Pretérito Perfecto': { es: 'Ya he hecho la maleta para el viaje.', fa: 'چمدان سفر را از قبل بسته‌ام.' },
+    'Presente de Subjuntivo': { es: 'Es importante que hagas una pausa.', fa: 'مهم است که یک استراحت کوتاه بکنی.' },
+    Imperativo: { es: '¡Haz la prueba ahora mismo!', fa: 'همین الان امتحان را انجام بده!' },
+  },
+};
+
+export function buildVerbTenseExample(
+  entry: VerbEntry,
+  tense: VerbTenseKey
+): { es: string; fa: string } {
+  const customSaved = entry.exampleSentences?.[tense];
+  if (customSaved && customSaved.es.trim()) {
+    return customSaved;
+  }
+
+  const cleanInf = entry.infinitive.trim().toLowerCase();
+  const preset = CORE_VERB_EXAMPLES[cleanInf]?.[tense];
+  if (preset) return preset;
+
+  const forms = entry.tenses[tense] || [];
+  const formYo = forms[0]?.form && forms[0].form !== '—' ? forms[0].form : cleanInf;
+  const formTu = forms[1]?.form && forms[1].form !== '—' ? forms[1].form : formYo;
+  const meaningfulFa = entry.translationFa.replace(/^فعل\s+/, '').trim();
+
+  switch (tense) {
+    case 'Presente':
+      return {
+        es: `Hoy ${formYo} con tranquilidad en Madrid.`,
+        fa: `امروز با خیال راحت در مادرید ${meaningfulFa} را انجام می‌دهم.`,
+      };
+    case 'Pretérito Indefinido':
+      return {
+        es: `Ayer ${formYo} durante la tarde.`,
+        fa: `دیروز عصر این کار (${meaningfulFa}) را انجام دادم.`,
+      };
+    case 'Pretérito Imperfecto':
+      return {
+        es: `Antes ${formYo} cada fin de semana.`,
+        fa: `قبلاً هر آخر هفته ${meaningfulFa} را انجام می‌دادم.`,
+      };
+    case 'Futuro Simple':
+      return {
+        es: `Mañana ${formYo} sin falta.`,
+        fa: `فردا حتماً ${meaningfulFa} را انجام خواهم داد.`,
+      };
+    case 'Condicional Simple':
+      return {
+        es: `Con más tiempo, yo ${formYo} ahora mismo.`,
+        fa: `با زمان بیشتر، همین الان ${meaningfulFa} را انجام می‌دادم.`,
+      };
+    case 'Pretérito Perfecto':
+      return {
+        es: `Esta semana ya ${formYo} dos veces.`,
+        fa: `این هفته تا الان دو بار ${meaningfulFa} را انجام داده‌ام.`,
+      };
+    case 'Presente de Subjuntivo':
+      return {
+        es: `Espero que tú ${formTu} pronto.`,
+        fa: `امیدوارم تو به‌زودی ${meaningfulFa} را انجام بدهی.`,
+      };
+    case 'Imperativo':
+      return {
+        es: `¡${formTu.charAt(0).toUpperCase() + formTu.slice(1)} ahora mismo, por favor!`,
+        fa: `لطفاً همین الان انجامش بده (${meaningfulFa})!`,
+      };
+  }
+}

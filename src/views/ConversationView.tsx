@@ -1,0 +1,1622 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Bookmark,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  Edit3,
+  Languages,
+  Loader2,
+  Mic,
+  MicOff,
+  Play,
+  Plus,
+  Radio,
+  RotateCcw,
+  Save,
+  Send,
+  Sparkles,
+  Square,
+  Trash2,
+  User,
+  Volume2,
+  Wand2,
+} from 'lucide-react';
+import type {
+  CefrLevel,
+  ChatTurn,
+  ConversationReviewReport,
+  DialogueLine,
+  SavedDialogue,
+  UiLanguage,
+  VaultWord,
+} from '../types';
+import {
+  createWavRecorder,
+  fileToBase64,
+  normalizeClientErrorMessage,
+  playAudioBase64,
+  playDialogueTts,
+  safeFetchJson,
+  sanitizeBase64,
+  type WavMicRecorder,
+} from '../utils/audioPlayer';
+import { getUiStrings } from '../utils/i18n';
+import { parseBulkDialogue, validateDialogueDraft } from '../utils/linguaLogic';
+import { playSfx } from '../utils/soundEffects';
+import {
+  ClickableSpanishText,
+  type TapWordHandler,
+} from '../components/ClickableSpanishText';
+import { SectionMascot } from '../components/SectionMascot';
+import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
+
+interface ConversationViewProps {
+  uiLang: UiLanguage;
+  savedDialogues: SavedDialogue[];
+  onSaveDialogue: (dialogue: SavedDialogue) => void;
+  onDeleteDialogue: (id: string) => void;
+  onSaveToVault: (entry: Omit<VaultWord, 'id' | 'mastered' | 'savedAt'>) => void;
+  onTapWord: TapWordHandler;
+  onAudioError: (msg: string) => void;
+}
+
+const SCENARIOS: Array<{ id: string; label: Record<UiLanguage, string> }> = [
+  {
+    id: 'free',
+    label: {
+      fa: '✨ مکالمه آزاد (درباره هر موضوعی که بخواهید)',
+      en: '✨ Free Conversation (Any Topic)',
+      es: '✨ Charla Libre (Cualquier tema)',
+    },
+  },
+  {
+    id: 'Café y tapas en Madrid (es-ES)',
+    label: {
+      fa: 'سفارش قهوه و غذا در کافه مادرید (es-ES)',
+      en: 'Ordering coffee & tapas in Madrid (es-ES)',
+      es: 'Pedir café y tapas en Madrid (es-ES)',
+    },
+  },
+  {
+    id: 'Charla cotidiana en España',
+    label: {
+      fa: 'آشنایی و گپ دوستانه روزمره در اسپانیا',
+      en: 'Everyday friendly chat in Spain',
+      es: 'Charla cotidiana en España',
+    },
+  },
+  {
+    id: 'Billetes de tren AVE y direcciones en España',
+    label: {
+      fa: 'پرسیدن آدرس و خرید بلیط قطار AVE',
+      en: 'Directions & AVE train tickets in Spain',
+      es: 'Direcciones y billetes del tren AVE',
+    },
+  },
+  {
+    id: 'Entrevista de trabajo en Madrid',
+    label: {
+      fa: 'مصاحبه کاری به زبان اسپانیایی',
+      en: 'Job interview in Madrid Spanish',
+      es: 'Entrevista de trabajo en España',
+    },
+  },
+];
+
+function resampleTo16k(input: Float32Array, sourceRate: number): Float32Array {
+  if (sourceRate === 16000 || sourceRate <= 0) return input;
+  const ratio = sourceRate / 16000;
+  const newLength = Math.max(1, Math.round(input.length / ratio));
+  const out = new Float32Array(newLength);
+  for (let i = 0; i < newLength; i++) {
+    const pos = i * ratio;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const a = input[idx] ?? 0;
+    const b = input[Math.min(idx + 1, input.length - 1)] ?? a;
+    out[i] = a + (b - a) * frac;
+  }
+  return out;
+}
+
+function floatTo16BitPcmBase64(float32: Float32Array): string {
+  const int16 = new Int16Array(float32.length);
+  for (let i = 0; i < float32.length; i++) {
+    const s = Math.max(-1, Math.min(1, float32[i]));
+    int16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  const bytes = new Uint8Array(int16.buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64PcmToAudioBuffer(ctx: AudioContext, base64: string): AudioBuffer | null {
+  try {
+    const clean = sanitizeBase64(base64);
+    if (!clean) return null;
+    const padded = clean.length % 4 === 0 ? clean : clean + '='.repeat(4 - (clean.length % 4));
+    const binary = atob(padded);
+    const evenLen = binary.length - (binary.length % 2);
+    if (evenLen <= 0) return null;
+    const bytes = new Uint8Array(evenLen);
+    for (let i = 0; i < evenLen; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const int16 = new Int16Array(bytes.buffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) {
+      float32[i] = int16[i] / 32768;
+    }
+    const buffer = ctx.createBuffer(1, float32.length, 24000);
+    buffer.copyToChannel(float32, 0);
+    return buffer;
+  } catch {
+    return null;
+  }
+}
+
+function mergeTranscriptText(existing: string, incoming: string): string {
+  if (!existing) return incoming.trimStart();
+  if (!incoming) return existing;
+  const endsWithSpace = /\s$/.test(existing);
+  const startsWithSpace = /^\s/.test(incoming);
+  const startsWithPunct = /^[.,!?¿¡;:)\]]/.test(incoming);
+  const needsSpace = !endsWithSpace && !startsWithSpace && !startsWithPunct;
+  return `${existing}${needsSpace ? ' ' : ''}${incoming}`;
+}
+
+export const ConversationView: React.FC<ConversationViewProps> = ({
+  uiLang,
+  savedDialogues,
+  onSaveDialogue,
+  onDeleteDialogue,
+  onSaveToVault,
+  onTapWord,
+  onAudioError,
+}) => {
+  const t = getUiStrings(uiLang);
+  const [part, setPart] = useState<'ai' | 'custom'>('ai');
+
+  // Part 1: AI Tutor state
+  const [scenario, setScenario] = useState(SCENARIOS[0].id);
+  const [freeTopic, setFreeTopic] = useState('');
+  const [level, setLevel] = useState<CefrLevel>('A2');
+  const [turns, setTurns] = useState<ChatTurn[]>([
+    {
+      id: 'init-1',
+      role: 'model',
+      textEs:
+        '¡Hola! Soy Sofía de Madrid. ¿De qué te gustaría hablar hoy? Puedes preguntarme o contarme lo que quieras.',
+      textFa:
+        'سلام! من سوفیا از مادرید هستم. امروز دوست داری درباره چه موضوعی صحبت کنیم؟ هر چی بخواهی می‌تونی بگی یا بپرسی.',
+      quickTipFa: 'در مکالمه آزاد می‌توانی درباره روزت، فیلم، سفر، کار یا هر موضوع دلخواه صحبت کنی.',
+    },
+  ]);
+  const [userInput, setUserInput] = useState('');
+  const [sendingTurn, setSendingTurn] = useState(false);
+  const [translatingTurnId, setTranslatingTurnId] = useState<string | null>(null);
+  const [autoSpeakReply, setAutoSpeakReply] = useState(true);
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewReport, setReviewReport] = useState<ConversationReviewReport | null>(null);
+  const [chatError, setChatError] = useState<string | null>(null);
+
+  // Live WebSocket voice state
+  const [liveActive, setLiveActive] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string>('');
+  const wsRef = useRef<WebSocket | null>(null);
+  const inputCtxRef = useRef<AudioContext | null>(null);
+  const outputCtxRef = useRef<AudioContext | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const nextPlayTimeRef = useRef<number>(0);
+  const liveTurnIdsRef = useRef<{ user: string | null; model: string | null }>({
+    user: null,
+    model: null,
+  });
+  const sealedTurnIdsRef = useRef<Set<string>>(new Set());
+  const liveTurnTextsRef = useRef<Record<string, string>>({});
+
+  // Voice note turn recorder (cross-platform 16kHz WAV)
+  const [recordingTurn, setRecordingTurn] = useState(false);
+  const wavRecRef = useRef<WavMicRecorder | null>(null);
+
+  // Part 2: Custom 2-voice dialogue builder state (Paste-first!)
+  const [dlgTitle, setDlgTitle] = useState('گفت‌وگوی جدید در مادرید');
+  const [bulkPasteText, setBulkPasteText] = useState('');
+  const [translatingAll, setTranslatingAll] = useState(false);
+  const [showManualEditor, setShowManualEditor] = useState(false);
+  const [dlgLines, setDlgLines] = useState<DialogueLine[]>([
+    {
+      id: 'c-1',
+      speaker: 'male',
+      textEs: 'Hola Lucía, ¿habéis visitado ya el Museo del Prado?',
+      textFa: 'سلام لوسیا، آیا موزه پرادو را دیده‌اید؟',
+    },
+    {
+      id: 'c-2',
+      speaker: 'female',
+      textEs: 'Todavía no, pero me encantaría ir este sábado contigo.',
+      textFa: 'هنوز نه، ولی خیلی دوست دارم این شنبه با تو بروم.',
+    },
+  ]);
+  const [playingDialogue, setPlayingDialogue] = useState(false);
+  const [translatingIdx, setTranslatingIdx] = useState<string | null>(null);
+  const [dlgMessage, setDlgMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const effectiveScenario =
+    scenario === 'free'
+      ? freeTopic.trim()
+        ? `گفت‌وگوی آزاد (Free Conversation) درباره: ${freeTopic.trim()}`
+        : 'گفت‌وگوی آزاد (Free Conversation on any topic)'
+      : scenario;
+
+  const translateTurnToFa = async (turnId: string, spanishText: string, manual = false) => {
+    const cleanEs = spanishText.trim();
+    if (!cleanEs) return;
+    if (manual) setTranslatingTurnId(turnId);
+    try {
+      const data = await safeFetchJson<{ translation?: string }>(
+        '/api/translate',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: cleanEs, targetLang: 'fa' }),
+        },
+        'خطا در ترجمه جمله'
+      );
+      if (data.translation) {
+        setTurns((prev) =>
+          prev.map((turn) =>
+            turn.id === turnId ? { ...turn, textFa: data.translation!.trim() } : turn
+          )
+        );
+      }
+    } catch (err) {
+      if (manual) {
+        setChatError(normalizeClientErrorMessage(err, 'ترجمه فارسی در دسترس نشد.'));
+      }
+    } finally {
+      if (manual) setTranslatingTurnId(null);
+    }
+  };
+
+  const sealAndTranslateActiveModelTurn = () => {
+    const modelId = liveTurnIdsRef.current.model;
+    if (!modelId) return;
+    sealedTurnIdsRef.current.add(modelId);
+    liveTurnIdsRef.current.model = null;
+    const accumulated = (liveTurnTextsRef.current[modelId] || '').trim();
+    if (accumulated) {
+      void translateTurnToFa(modelId, accumulated, false);
+    }
+  };
+
+  const appendLiveChunk = (role: 'user' | 'model', chunk: string) => {
+    const hasLexical = /[\p{L}\p{N}]/u.test(chunk);
+    // Ignore stray ambient punctuation/noise chunks from mic while tutor is speaking
+    if (role === 'user' && !hasLexical) {
+      return;
+    }
+
+    const otherRole = role === 'user' ? 'model' : 'user';
+    if (role === 'user' && liveTurnIdsRef.current.model) {
+      // Only break AI speech bubble if real user words (at least 2 letters) arrive
+      if (/[\p{L}]{2,}/u.test(chunk)) {
+        sealAndTranslateActiveModelTurn();
+      } else {
+        return;
+      }
+    } else if (role === 'model' && liveTurnIdsRef.current.user) {
+      sealedTurnIdsRef.current.add(liveTurnIdsRef.current.user);
+      liveTurnIdsRef.current.user = null;
+    }
+
+    const existingId = liveTurnIdsRef.current[role];
+    if (existingId && !sealedTurnIdsRef.current.has(existingId)) {
+      const prevText = liveTurnTextsRef.current[existingId] || '';
+      const merged = mergeTranscriptText(prevText, chunk);
+      liveTurnTextsRef.current[existingId] = merged;
+      setTurns((prev) =>
+        prev.map((turn) => (turn.id === existingId ? { ...turn, textEs: merged } : turn))
+      );
+      return;
+    }
+
+    const newId = `live-${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    liveTurnIdsRef.current[role] = newId;
+    const initial = chunk.trimStart();
+    liveTurnTextsRef.current[newId] = initial;
+    setTurns((prev) => [
+      ...prev,
+      {
+        id: newId,
+        role,
+        textEs: initial,
+      },
+    ]);
+  };
+
+  const handleResetChat = (nextScenario?: string) => {
+    const activeScen = nextScenario ?? scenario;
+    playSfx('pop');
+    setReviewReport(null);
+    setChatError(null);
+    liveTurnIdsRef.current = { user: null, model: null };
+    if (activeScen === 'free') {
+      setTurns([
+        {
+          id: `init-${Date.now()}`,
+          role: 'model',
+          textEs: freeTopic.trim()
+            ? `¡Genial! Hablemos libremente sobre «${freeTopic.trim()}». ¿Qué opinas tú?`
+            : '¡Hola! Soy Sofía de Madrid. Podemos hablar de cualquier tema que quieras. ¿Cómo ha ido tu día?',
+          textFa: freeTopic.trim()
+            ? `عالیه! بیا آزادانه درباره «${freeTopic.trim()}» صحبت کنیم. نظر تو چیه؟`
+            : 'سلام! من سوفیا از مادریدم. درباره هر موضوعی بخواهی می‌تونیم گپ بزنیم. روزت چطور گذشت؟',
+          quickTipFa: 'با جملات ساده یا هر ایده‌ای که داری به اسپانیایی پاسخ بده.',
+        },
+      ]);
+    } else {
+      setTurns([
+        {
+          id: `init-${Date.now()}`,
+          role: 'model',
+          textEs: '¡Hola! Bienvenido a Madrid. ¿Qué te gustaría practicar en esta situación?',
+          textFa: 'سلام! به مادرید خوش آمدی. دوست داری در این موقعیت چه چیزی تمرین کنی؟',
+          quickTipFa: 'می‌توانی با سلام و معرفی یا سوال پرسیدن شروع کنی (es-ES).',
+        },
+      ]);
+    }
+  };
+
+  const sendTurnMessage = async (textToSend: string) => {
+    const trimmed = textToSend.trim();
+    if (!trimmed || sendingTurn) return;
+    playSfx('pop');
+    setChatError(null);
+    const userTurn: ChatTurn = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      textEs: trimmed,
+    };
+    const priorHistory = turns
+      .filter((turn) => turn.textEs.trim().length > 0)
+      .map((turn) => ({ role: turn.role, text: turn.textEs }));
+    setTurns((prev) => [...prev, userTurn]);
+    setUserInput('');
+    setSendingTurn(true);
+
+    try {
+      const data = await safeFetchJson<{
+        replyEs?: string;
+        replyFa?: string;
+        quickTipFa?: string;
+        audioBase64?: string;
+        audioMimeType?: string;
+      }>(
+        '/api/chat-tutor',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            history: priorHistory,
+            userMessage: trimmed,
+            scenario: effectiveScenario,
+            level,
+            includeVoice: autoSpeakReply,
+          }),
+        },
+        'خطا در پاسخ مربی هوشمند'
+      );
+
+      const modelTurn: ChatTurn = {
+        id: `m-${Date.now()}`,
+        role: 'model',
+        textEs: data.replyEs || '¡Claro! Cuéntame un poco más.',
+        textFa: data.replyFa || '',
+        quickTipFa: data.quickTipFa || '',
+      };
+      setTurns((prev) => [...prev, modelTurn]);
+
+      if (data.audioBase64) {
+        try {
+          playAudioBase64(data.audioBase64, data.audioMimeType || 'audio/wav', undefined, {
+            activeText: modelTurn.textEs,
+            activeKey: `Kore::${modelTurn.textEs}`,
+          });
+        } catch {
+          // Non-fatal if browser blocks autoplay
+        }
+      }
+    } catch (err) {
+      playSfx('wrong');
+      setChatError(normalizeClientErrorMessage(err, 'خطا در ارتباط با مربی هوشمند'));
+    } finally {
+      setSendingTurn(false);
+    }
+  };
+
+  const handleEndAndReview = async () => {
+    const userMessages = turns.filter(
+      (turn) => turn.role === 'user' && turn.textEs.trim().length > 0
+    );
+    if (userMessages.length === 0) {
+      playSfx('wrong');
+      setChatError(
+        uiLang === 'fa'
+          ? 'ابتدا حداقل یک جمله در مکالمه بنویسید یا بگویید تا ایرادهایتان بررسی شود.'
+          : 'Send at least one message first to analyze your Spanish.'
+      );
+      return;
+    }
+    setReviewing(true);
+    setChatError(null);
+    try {
+      const data = await safeFetchJson<ConversationReviewReport>(
+        '/api/chat-review',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            history: turns
+              .filter((turn) => turn.textEs.trim().length > 0)
+              .map((turn) => ({ role: turn.role, text: turn.textEs.trim() })),
+            scenario: effectiveScenario,
+            level,
+          }),
+        },
+        'خطا در تحلیل ایرادهای مکالمه'
+      );
+
+      playSfx('fanfare');
+      setReviewReport({
+        overallScore: typeof data.overallScore === 'number' ? data.overallScore : 82,
+        summaryFa: data.summaryFa || '',
+        strengthsFa: Array.isArray(data.strengthsFa) ? data.strengthsFa : [],
+        mistakes: Array.isArray(data.mistakes) ? data.mistakes : [],
+        suggestedVocab: Array.isArray(data.suggestedVocab) ? data.suggestedVocab : [],
+      });
+    } catch (err) {
+      playSfx('wrong');
+      setChatError(normalizeClientErrorMessage(err, 'خطا در دریافت گزارش ایرادها'));
+    } finally {
+      setReviewing(false);
+    }
+  };
+
+  const startLiveVoiceSession = async () => {
+    setChatError(null);
+    liveTurnIdsRef.current = { user: null, model: null };
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/live-tutor?level=${encodeURIComponent(
+        level
+      )}&scenario=${encodeURIComponent(effectiveScenario)}&voice=Kore`;
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+
+      let inputCtx: AudioContext;
+      try {
+        inputCtx = new AudioCtx({ sampleRate: 16000 });
+      } catch {
+        inputCtx = new AudioCtx();
+      }
+      let outputCtx: AudioContext;
+      try {
+        outputCtx = new AudioCtx({ sampleRate: 24000 });
+      } catch {
+        outputCtx = new AudioCtx();
+      }
+      if (inputCtx.state === 'suspended') await inputCtx.resume().catch(() => {});
+      if (outputCtx.state === 'suspended') await outputCtx.resume().catch(() => {});
+
+      inputCtxRef.current = inputCtx;
+      outputCtxRef.current = outputCtx;
+      nextPlayTimeRef.current = outputCtx.currentTime;
+
+      setLiveStatus(
+        uiLang === 'fa'
+          ? 'در حال اتصال به مکالمه زنده اسپانیا (es-ES)...'
+          : 'Connecting live Madrid Spanish tutor...'
+      );
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'ready') {
+            playSfx('correct');
+            setLiveActive(true);
+            setLiveStatus(
+              uiLang === 'fa'
+                ? 'مکالمه زنده فعال است — به اسپانیایی صحبت کنید'
+                : 'Live voice active — speak in Spanish'
+            );
+            const source = inputCtx.createMediaStreamSource(stream);
+            const processor = inputCtx.createScriptProcessor(4096, 1, 1);
+            const muteGain = inputCtx.createGain();
+            muteGain.gain.value = 0;
+            source.connect(processor);
+            processor.connect(muteGain);
+            muteGain.connect(inputCtx.destination);
+            processor.onaudioprocess = (e) => {
+              if (ws.readyState === WebSocket.OPEN) {
+                const rawPcm = e.inputBuffer.getChannelData(0);
+                const resampled = resampleTo16k(rawPcm, inputCtx.sampleRate);
+                const b64 = floatTo16BitPcmBase64(resampled);
+                ws.send(JSON.stringify({ type: 'audio', data: b64 }));
+              }
+            };
+          } else if (msg.type === 'audio' && msg.data) {
+            const buf = base64PcmToAudioBuffer(outputCtx, msg.data);
+            if (buf) {
+              const src = outputCtx.createBufferSource();
+              src.buffer = buf;
+              src.connect(outputCtx.destination);
+              const startAt = Math.max(outputCtx.currentTime, nextPlayTimeRef.current);
+              src.start(startAt);
+              nextPlayTimeRef.current = startAt + buf.duration;
+            }
+          } else if (msg.type === 'inputTranscript' && msg.text) {
+            appendLiveChunk('user', msg.text);
+          } else if (msg.type === 'outputTranscript' && msg.text) {
+            appendLiveChunk('model', msg.text);
+          } else if (msg.type === 'interrupted') {
+            sealAndTranslateActiveModelTurn();
+            if (liveTurnIdsRef.current.user) {
+              sealedTurnIdsRef.current.add(liveTurnIdsRef.current.user);
+              liveTurnIdsRef.current.user = null;
+            }
+          } else if (msg.type === 'turnComplete') {
+            sealAndTranslateActiveModelTurn();
+            if (liveTurnIdsRef.current.user) {
+              sealedTurnIdsRef.current.add(liveTurnIdsRef.current.user);
+              liveTurnIdsRef.current.user = null;
+            }
+          } else if (msg.type === 'error') {
+            setChatError(msg.message || 'خطا در مکالمه زنده');
+            stopLiveVoiceSession();
+          }
+        } catch {
+          // Ignore malformed WS message
+        }
+      };
+
+      ws.onerror = () => {
+        setChatError('برقراری اتصال زنده صوتی ممکن نشد. می‌توانید از ضبط پیام یا چت متنی استفاده کنید.');
+        stopLiveVoiceSession();
+      };
+      ws.onclose = () => {
+        stopLiveVoiceSession();
+      };
+    } catch (err) {
+      setChatError(normalizeClientErrorMessage(err, 'دسترسی به میکروفون در مرورگر مجاز نیست.'));
+      stopLiveVoiceSession();
+    }
+  };
+
+  const stopLiveVoiceSession = () => {
+    sealAndTranslateActiveModelTurn();
+    setLiveActive(false);
+    setLiveStatus('');
+    liveTurnIdsRef.current = { user: null, model: null };
+    try {
+      wsRef.current?.close();
+    } catch {
+      // ignore
+    }
+    wsRef.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    void inputCtxRef.current?.close().catch(() => {});
+    void outputCtxRef.current?.close().catch(() => {});
+    inputCtxRef.current = null;
+    outputCtxRef.current = null;
+  };
+
+  useEffect(() => {
+    return () => {
+      stopLiveVoiceSession();
+      wavRecRef.current?.cancel();
+      wavRecRef.current = null;
+    };
+  }, []);
+
+  const toggleVoiceNoteTurn = async () => {
+    if (recordingTurn) {
+      const rec = wavRecRef.current;
+      wavRecRef.current = null;
+      setRecordingTurn(false);
+      if (!rec) return;
+      setSendingTurn(true);
+      try {
+        const wavBlob = await rec.stop();
+        const audioBase64 = await fileToBase64(wavBlob);
+        const trData = await safeFetchJson<{ transcript?: string; error?: string }>(
+          '/api/transcribe',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              audioBase64,
+              mimeType: 'audio/wav',
+              fileName: 'voice-note.wav',
+              translateToPersian: false,
+            }),
+          },
+          'صدای شما تشخیص داده نشد.'
+        );
+        if (!trData.transcript) {
+          throw new Error(trData.error || 'صدای شما تشخیص داده نشد.');
+        }
+        setSendingTurn(false);
+        await sendTurnMessage(trData.transcript);
+      } catch (err) {
+        setSendingTurn(false);
+        setChatError(normalizeClientErrorMessage(err, 'خطا در تبدیل صدای شما'));
+      }
+      return;
+    }
+
+    setChatError(null);
+    try {
+      const rec = await createWavRecorder();
+      wavRecRef.current = rec;
+      setRecordingTurn(true);
+    } catch (err) {
+      setChatError(normalizeClientErrorMessage(err, 'امکان دسترسی به میکروفون وجود ندارد.'));
+    }
+  };
+
+  const handleAddLine = () => {
+    playSfx('pop');
+    const lastSpeaker = dlgLines[dlgLines.length - 1]?.speaker || 'female';
+    setDlgLines((prev) => [
+      ...prev,
+      {
+        id: `c-${Date.now()}`,
+        speaker: lastSpeaker === 'male' ? 'female' : 'male',
+        textEs: '',
+        textFa: '',
+      },
+    ]);
+  };
+
+  const handleAutoTranslateLine = async (lineId: string, textEs: string) => {
+    if (!textEs.trim()) return;
+    setTranslatingIdx(lineId);
+    try {
+      const data = await safeFetchJson<{ translation?: string }>(
+        '/api/translate',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: textEs, targetLang: 'fa' }),
+        },
+        'خطا در ترجمه خط'
+      );
+      if (data.translation) {
+        playSfx('correct');
+        setDlgLines((prev) =>
+          prev.map((l) => (l.id === lineId ? { ...l, textFa: data.translation! } : l))
+        );
+      }
+    } catch (err) {
+      setDlgMessage({
+        type: 'err',
+        text: normalizeClientErrorMessage(err, 'خطا در ترجمه خط'),
+      });
+    } finally {
+      setTranslatingIdx(null);
+    }
+  };
+
+  const handlePlayTwoVoices = async () => {
+    const check = validateDialogueDraft(dlgTitle, dlgLines);
+    if (!check.valid) {
+      playSfx('wrong');
+      setDlgMessage({ type: 'err', text: check.errorFa || 'مکالمه کامل نیست.' });
+      return;
+    }
+    playSfx('pop');
+    setPlayingDialogue(true);
+    setDlgMessage(null);
+    const result = await playDialogueTts({
+      lines: dlgLines
+        .filter((l) => l.textEs.trim())
+        .map((l) => ({ speaker: l.speaker, text: l.textEs })),
+      activeKey: `dlg-${dlgTitle}`,
+      onEnded: () => setPlayingDialogue(false),
+    });
+    if (!result.ok) {
+      setPlayingDialogue(false);
+      setDlgMessage({ type: 'err', text: result.error || 'خطا در پخش مکالمه' });
+    }
+  };
+
+  const translateLinesAutomatically = async (linesToTranslate: DialogueLine[]) => {
+    const nonEmpty = linesToTranslate.filter((l) => l.textEs.trim().length > 0);
+    if (nonEmpty.length === 0) return;
+    setTranslatingAll(true);
+    try {
+      const data = await safeFetchJson<{ translations?: string[] }>(
+        '/api/translate-batch',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lines: nonEmpty.map((l) => l.textEs) }),
+        },
+        'خطا در ترجمه گروهی'
+      );
+      if (Array.isArray(data.translations)) {
+        let trCursor = 0;
+        setDlgLines((prev) =>
+          prev.map((line) => {
+            if (!line.textEs.trim()) return line;
+            const fa = data.translations?.[trCursor++] || line.textFa;
+            return { ...line, textFa: fa };
+          })
+        );
+      }
+    } catch (err) {
+      setDlgMessage({
+        type: 'err',
+        text: normalizeClientErrorMessage(err, 'خطا در ترجمه گروهی'),
+      });
+    } finally {
+      setTranslatingAll(false);
+    }
+  };
+
+  const handleApplyBulkPaste = async (withAutoTranslate = true) => {
+    const parsed = parseBulkDialogue(bulkPasteText);
+    if (parsed.length === 0) {
+      playSfx('wrong');
+      setDlgMessage({
+        type: 'err',
+        text:
+          uiLang === 'fa'
+            ? 'لطفاً متن کامل مکالمه را در کادر بالا وارد کنید.'
+            : 'Please paste your full conversation above.',
+      });
+      return;
+    }
+    playSfx('correct');
+    setDlgLines(parsed);
+    setBulkPasteText('');
+    setDlgMessage({
+      type: 'ok',
+      text:
+        uiLang === 'fa'
+          ? `${parsed.length} جمله به‌صورت خودکار بین کارلوس (مرد) و لوسیا (زن) تقسیم شد!`
+          : `Split ${parsed.length} turns automatically between Carlos & Lucía!`,
+    });
+    if (withAutoTranslate) {
+      await translateLinesAutomatically(parsed);
+    }
+  };
+
+  const handleSaveCurrentDialogue = () => {
+    const check = validateDialogueDraft(dlgTitle, dlgLines);
+    if (!check.valid) {
+      playSfx('wrong');
+      setDlgMessage({ type: 'err', text: check.errorFa || 'عنوان یا متن وارد نشده است.' });
+      return;
+    }
+    const item: SavedDialogue = {
+      id: `dlg-${Date.now()}`,
+      title: dlgTitle.trim(),
+      createdAt: new Date().toISOString().slice(0, 10),
+      lines: dlgLines.filter((l) => l.textEs.trim()),
+    };
+    onSaveDialogue(item);
+    setDlgMessage({ type: 'ok', text: `مکالمه «${item.title}» ذخیره شد.` });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
+            {t.sections.conversationTitle}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80">
+            {t.sections.conversationSub}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942] self-start">
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('pop');
+              setPart('ai');
+            }}
+            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+              part === 'ai'
+                ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
+                : 'text-slate-700 dark:text-purple-200/80'
+            }`}
+          >
+            {t.tabs.conversation.ai}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('pop');
+              setPart('custom');
+            }}
+            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+              part === 'custom'
+                ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
+                : 'text-slate-700 dark:text-purple-200/80'
+            }`}
+          >
+            {t.tabs.conversation.custom}
+          </button>
+        </div>
+      </div>
+
+      <SectionMascot section="conversation" uiLang={uiLang} badgeText="Madrid es-ES" />
+
+      {part === 'ai' ? (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+              <div className="flex flex-wrap items-end gap-3 flex-1">
+                <div className="min-w-[210px] flex-1 sm:flex-initial">
+                  <label className="block text-[11px] text-slate-500 dark:text-purple-300/80 mb-1">
+                    {uiLang === 'fa'
+                      ? 'حالت و موضوع مکالمه'
+                      : uiLang === 'es'
+                        ? 'Modo / Escenario'
+                        : 'Mode / Scenario'}
+                  </label>
+                  <select
+                    value={scenario}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setScenario(next);
+                      handleResetChat(next);
+                    }}
+                    className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm text-purple-950 dark:text-white"
+                  >
+                    {SCENARIOS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label[uiLang]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {scenario === 'free' && (
+                  <div className="min-w-[200px] flex-1">
+                    <label className="block text-[11px] text-slate-500 dark:text-purple-300/80 mb-1">
+                      {uiLang === 'fa'
+                        ? 'موضوع دلخواه (اختیاری — یا آزاد صحبت کنید)'
+                        : uiLang === 'es'
+                          ? 'Tema libre (opcional)'
+                          : 'Free topic (optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={freeTopic}
+                      onChange={(e) => setFreeTopic(e.target.value)}
+                      placeholder={
+                        uiLang === 'fa'
+                          ? 'مثلاً: سفر به بارسلونا، فیلم، فوتبال، زندگی روزمره...'
+                          : 'e.g. travel, cinema, daily life...'
+                      }
+                      className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm text-purple-950 dark:text-white"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] text-slate-500 dark:text-purple-300/80 mb-1">
+                    CEFR
+                  </label>
+                  <select
+                    value={level}
+                    onChange={(e) => setLevel(e.target.value as CefrLevel)}
+                    className="min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm text-purple-950 dark:text-white"
+                  >
+                    <option value="A1">A1</option>
+                    <option value="A2">A2</option>
+                    <option value="B1">B1</option>
+                    <option value="B2">B2</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleResetChat()}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-purple-800 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 whitespace-nowrap"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>{uiLang === 'fa' ? 'مکالمه جدید' : 'New Chat'}</span>
+                </button>
+
+                {!liveActive ? (
+                  <button
+                    type="button"
+                    onClick={startLiveVoiceSession}
+                    className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 hover:opacity-95 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-xs"
+                  >
+                    <Radio className="h-4 w-4" />
+                    <span>
+                      {uiLang === 'fa'
+                        ? 'تماس صوتی زنده (مادرید)'
+                        : uiLang === 'es'
+                          ? 'Llamada en vivo (Madrid)'
+                          : 'Live Voice Call (Spain)'}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={stopLiveVoiceSession}
+                    className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                  >
+                    <Square className="h-4 w-4" />
+                    <span>{uiLang === 'fa' ? 'قطع تماس' : 'End Call'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleEndAndReview}
+                  disabled={reviewing}
+                  className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                >
+                  {reviewing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ClipboardCheck className="h-4 w-4" />
+                  )}
+                  <span>
+                    {uiLang === 'fa'
+                      ? 'پایان و گزارش ایرادها'
+                      : uiLang === 'es'
+                        ? 'Analizar errores'
+                        : 'Review Mistakes'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {liveStatus && (
+            <div className="rounded-xl bg-gradient-to-r from-purple-50 to-amber-50 dark:from-purple-950/60 dark:to-amber-950/40 border border-purple-300 dark:border-amber-600/50 px-4 py-2.5 text-xs sm:text-sm font-medium text-purple-900 dark:text-amber-200">
+              {liveStatus}
+            </div>
+          )}
+
+          {chatError && (
+            <div className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 px-4 py-2.5 flex items-center gap-2 text-xs sm:text-sm text-red-800 dark:text-red-200">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{chatError}</span>
+            </div>
+          )}
+
+          <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-200/70 dark:border-purple-800/60 pb-3">
+              <span className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                {uiLang === 'fa'
+                  ? 'گفت‌وگو با سوفیا از مادرید (لهجه اسپانیا es-ES)'
+                  : 'Chat with Sofía from Madrid (es-ES)'}
+              </span>
+              <div className="flex items-center gap-3 flex-wrap">
+                <AudioPauseBar uiLang={uiLang} showWhenIdle compact />
+                <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-purple-300/80 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoSpeakReply}
+                    onChange={(e) => setAutoSpeakReply(e.target.checked)}
+                    className="rounded border-purple-300 accent-purple-700"
+                  />
+                  <span>{uiLang === 'fa' ? 'پخش خودکار صدا' : 'Auto voice'}</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-3 max-h-[360px] overflow-y-auto pl-1">
+              {turns.map((turn) => (
+                <div
+                  key={turn.id}
+                  className={`flex flex-col ${
+                    turn.role === 'user' ? 'items-start' : 'items-end'
+                  }`}
+                >
+                  <div
+                    className={`max-w-[90%] sm:max-w-[78%] rounded-2xl p-3.5 space-y-1.5 ${
+                      turn.role === 'user'
+                        ? 'bg-gradient-to-r from-purple-700 to-violet-600 text-white'
+                        : 'bg-purple-50/80 dark:bg-[#1E1638] text-purple-950 dark:text-purple-50'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p dir="ltr" className="font-es text-sm font-medium leading-relaxed">
+                        <ClickableSpanishText
+                          text={turn.textEs}
+                          onTapWord={onTapWord}
+                          inverted={turn.role === 'user'}
+                          sourceLabel={t.sections.conversationTitle}
+                        />
+                      </p>
+                      {turn.role === 'model' && (
+                        <SpeakButton text={turn.textEs} compact onError={onAudioError} />
+                      )}
+                    </div>
+                    {turn.textFa ? (
+                      <p
+                        className={`text-xs pt-1.5 border-t ${
+                          turn.role === 'user'
+                            ? 'text-purple-100 border-white/25'
+                            : 'text-slate-600 dark:text-purple-200/85 border-purple-200/70 dark:border-purple-800'
+                        }`}
+                      >
+                        {turn.textFa}
+                      </p>
+                    ) : (
+                      <div className="pt-1 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={translatingTurnId === turn.id}
+                          onClick={() => void translateTurnToFa(turn.id, turn.textEs, true)}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                            turn.role === 'user'
+                              ? 'bg-white/15 hover:bg-white/25 text-amber-200'
+                              : 'bg-purple-100/80 hover:bg-purple-200/80 dark:bg-purple-900/50 text-purple-800 dark:text-amber-300'
+                          }`}
+                        >
+                          {translatingTurnId === turn.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Languages className="h-3 w-3" />
+                          )}
+                          <span>{uiLang === 'fa' ? 'ترجمه فارسی' : 'Translate'}</span>
+                        </button>
+                      </div>
+                    )}
+                    {turn.quickTipFa && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                        {turn.quickTipFa}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendTurnMessage(userInput);
+              }}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-3 border-t border-purple-200/70 dark:border-purple-800/60"
+            >
+              <input
+                type="text"
+                dir="ltr"
+                value={userInput}
+                onChange={(e) => setUserInput(e.target.value)}
+                placeholder="Quiero un café con leche..."
+                aria-label="Spanish chat message"
+                className="flex-1 min-h-[44px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-4 text-sm font-es text-slate-900 dark:text-white"
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleVoiceNoteTurn}
+                  aria-label="Voice note"
+                  className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
+                    recordingTurn
+                      ? 'bg-red-600 text-white'
+                      : 'bg-purple-50 dark:bg-[#1E1638] text-purple-900 dark:text-purple-200 border border-purple-200 dark:border-purple-800'
+                  }`}
+                >
+                  {recordingTurn ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  <span>
+                    {uiLang === 'fa' ? (recordingTurn ? 'ارسال صدا' : 'میکروفون') : 'Mic'}
+                  </span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={sendingTurn || !userInput.trim()}
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white px-5 text-xs sm:text-sm font-semibold"
+                >
+                  {sendingTurn ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  <span>{t.common.send}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {reviewReport && (
+            <section className="rounded-3xl border border-amber-300 dark:border-amber-700/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-3">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
+                    {uiLang === 'fa' ? 'گزارش نهایی ایرادها و نقاط قوت' : 'Mistake Review'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/90">
+                    {reviewReport.summaryFa}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-4 py-2 text-center">
+                  <div className="text-lg font-bold text-amber-800 dark:text-amber-300 tabular-nums">
+                    {reviewReport.overallScore} / 100
+                  </div>
+                </div>
+              </div>
+
+              {reviewReport.mistakes.length === 0 ? (
+                <div className="rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 p-4 flex items-center gap-2 text-xs sm:text-sm text-purple-900 dark:text-amber-200">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-purple-700 dark:text-amber-300" />
+                  <span>
+                    {uiLang === 'fa'
+                      ? 'عالی بود! در جملات این مکالمه خطای مهمی دیده نشد.'
+                      : 'Great job! No significant mistakes found.'}
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {reviewReport.mistakes.map((m, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/50 dark:bg-[#1E1638] p-3.5 space-y-1.5"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="space-y-0.5">
+                          <p dir="ltr" className="font-es text-xs text-red-700 dark:text-red-300 line-through">
+                            <ClickableSpanishText
+                              text={m.original}
+                              onTapWord={onTapWord}
+                              sourceLabel={t.sections.conversationTitle}
+                            />
+                          </p>
+                          <p dir="ltr" className="font-es text-sm font-bold text-purple-800 dark:text-amber-300">
+                            <ClickableSpanishText
+                              text={m.corrected}
+                              onTapWord={onTapWord}
+                              sourceLabel={t.sections.conversationTitle}
+                            />
+                          </p>
+                        </div>
+                        <SpeakButton
+                          text={m.corrected}
+                          label={t.common.pronounce}
+                          compact
+                          onError={onAudioError}
+                        />
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-700 dark:text-purple-100">
+                        {m.explanationFa}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-purple-300/80">{m.ruleTipFa}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {reviewReport.suggestedVocab.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {reviewReport.suggestedVocab.map((sv, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() =>
+                        onSaveToVault({
+                          es: sv.es,
+                          fa: sv.fa,
+                          pronunciation: '',
+                          source: 'Conversation Review',
+                        })
+                      }
+                      className="min-h-[38px] inline-flex items-center gap-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#1E1638] px-3 py-1.5 text-xs font-medium hover:border-purple-500"
+                    >
+                      <Bookmark className="h-3.5 w-3.5 text-purple-600 dark:text-amber-300" />
+                      <span className="font-es font-bold">{sv.es}</span>
+                      <span className="text-slate-500 dark:text-purple-300/80">· {sv.fa}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-8 rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
+            {/* Primary Paste-First Full Conversation Card */}
+            <div className="rounded-2xl border border-purple-300/80 dark:border-purple-700/70 bg-gradient-to-br from-purple-50/90 via-white to-amber-50/50 dark:from-[#211542] dark:via-[#1B1336] dark:to-[#241A36] p-4 sm:p-5 space-y-3.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Wand2 className="h-4.5 w-4.5 text-purple-700 dark:text-amber-300" />
+                  <h2 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+                    {uiLang === 'fa'
+                      ? 'کل مکالمه را یکجا وارد کنید (تقسیم خودکار بین کارلوس و لوسیا)'
+                      : uiLang === 'es'
+                        ? 'Pega todo el diálogo a la vez (Carlos y Lucía)'
+                        : 'Paste Entire Conversation at Once (Auto-Split)'}
+                  </h2>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-600 dark:text-purple-200/85 leading-relaxed">
+                {uiLang === 'fa'
+                  ? 'نیازی به افزودن خط به خط نیست! کل متن مکالمه اسپانیایی خود را (با نام گوینده، در خط‌های جدا یا حتی یک پاراگراف پشت‌سرهم) این پایین بگذارید تا برنامه خودش بین صدای مرد (Carlos) و زن (Lucía) تقسیم و ترجمه کند.'
+                  : 'Paste your full Spanish dialogue at once—with or without speaker names—and it splits automatically between Carlos and Lucía.'}
+              </p>
+
+              <textarea
+                rows={5}
+                dir="ltr"
+                value={bulkPasteText}
+                onChange={(e) => setBulkPasteText(e.target.value)}
+                placeholder={`Carlos: ¡Hola Lucía! ¿Qué tal el fin de semana?\nLucía: ¡Fenomenal! Fuimos a Toledo en tren.\nCarlos: ¡Qué guay! ¿Me recomiendas ir?`}
+                aria-label="Bulk dialogue paste"
+                className="w-full rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#140E29] p-3.5 text-xs sm:text-sm font-es text-purple-950 dark:text-white placeholder:text-slate-400"
+              />
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleApplyBulkPaste(true)}
+                  disabled={!bulkPasteText.trim() || translatingAll}
+                  className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white px-4 py-2 text-xs sm:text-sm font-semibold shadow-xs"
+                >
+                  {translatingAll ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" />
+                  )}
+                  <span>
+                    {uiLang === 'fa'
+                      ? 'تقسیم خودکار و ترجمه فارسی مکالمه'
+                      : uiLang === 'es'
+                        ? 'Dividir y traducir automáticamente'
+                        : 'Auto-Split & Translate'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void translateLinesAutomatically(dlgLines)}
+                  disabled={translatingAll || dlgLines.every((l) => !l.textEs.trim())}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+                >
+                  <Languages className="h-4 w-4" />
+                  <span>
+                    {uiLang === 'fa' ? 'به‌روزرسانی ترجمه کل مکالمه' : 'Translate All Lines'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Title + Play + Pause + Save Controls */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
+              <div className="flex-1">
+                <label className="block text-xs font-semibold text-slate-600 dark:text-purple-300/80 mb-1">
+                  {uiLang === 'fa' ? 'عنوان مکالمه برای ذخیره' : 'Dialogue Title'}
+                </label>
+                <input
+                  type="text"
+                  value={dlgTitle}
+                  onChange={(e) => setDlgTitle(e.target.value)}
+                  className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3.5 text-sm font-semibold text-purple-950 dark:text-white"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePlayTwoVoices}
+                  disabled={playingDialogue}
+                  className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-60 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                >
+                  {playingDialogue ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Volume2 className="h-4 w-4" />
+                  )}
+                  <span>
+                    {uiLang === 'fa' ? 'پخش دوصدا (اسپانیا)' : 'Play 2 Voices (es-ES)'}
+                  </span>
+                </button>
+
+                <AudioPauseBar uiLang={uiLang} showWhenIdle />
+
+                <button
+                  type="button"
+                  onClick={handleSaveCurrentDialogue}
+                  className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 to-amber-600 hover:opacity-95 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>{t.common.save}</span>
+                </button>
+              </div>
+            </div>
+
+            {dlgMessage && (
+              <div
+                className={`rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium ${
+                  dlgMessage.type === 'ok'
+                    ? 'bg-purple-50 text-purple-900 border border-purple-300 dark:bg-purple-950/60 dark:text-amber-200 dark:border-amber-600/50'
+                    : 'bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/50 dark:text-red-200'
+                }`}
+              >
+                {dlgMessage.text}
+              </div>
+            )}
+
+            {/* Ready Two-Voice Script Preview (with quick speaker swap + Persian subtitles underneath) */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h3 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                  {uiLang === 'fa'
+                    ? `اسکریپت تقسیم‌شده (${dlgLines.filter((l) => l.textEs.trim()).length} نوبت)`
+                    : `Split Dialogue (${dlgLines.filter((l) => l.textEs.trim()).length} lines)`}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowManualEditor((s) => !s)}
+                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-1 text-xs font-semibold text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-[#1E1638]"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>
+                    {uiLang === 'fa' ? 'ویرایش دستی خط‌ها' : 'Manual Line Editor'}
+                  </span>
+                  {showManualEditor ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+
+              {dlgLines
+                .filter((l) => l.textEs.trim())
+                .map((l) => (
+                  <div
+                    key={`pv-${l.id}`}
+                    className={`rounded-2xl border p-3.5 flex items-start justify-between gap-3 ${
+                      l.speaker === 'male'
+                        ? 'border-purple-200/90 dark:border-purple-800/70 bg-purple-50/70 dark:bg-[#1E1638]'
+                        : 'border-amber-200/90 dark:border-amber-800/60 bg-amber-50/50 dark:bg-[#231B38]'
+                    }`}
+                  >
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDlgLines((prev) =>
+                              prev.map((item) =>
+                                item.id === l.id
+                                  ? { ...item, speaker: item.speaker === 'male' ? 'female' : 'male' }
+                                  : item
+                              )
+                            )
+                          }
+                          title={uiLang === 'fa' ? 'تغییر گوینده بین مرد و زن' : 'Switch speaker'}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                            l.speaker === 'male'
+                              ? 'bg-purple-700 text-white'
+                              : 'bg-amber-600 text-white'
+                          }`}
+                        >
+                          <User className="h-3 w-3" />
+                          <span>
+                            {l.speaker === 'male' ? 'Carlos (مرد)' : 'Lucía (زن)'}
+                          </span>
+                        </button>
+                      </div>
+                      <p dir="ltr" className="font-es text-sm font-semibold text-purple-950 dark:text-white">
+                        <ClickableSpanishText
+                          text={l.textEs}
+                          onTapWord={onTapWord}
+                          sourceLabel={dlgTitle}
+                        />
+                      </p>
+                      {l.textFa && (
+                        <p className="text-xs text-slate-600 dark:text-purple-200/85 pt-1 border-t border-purple-200/60 dark:border-purple-800/60">
+                          {l.textFa}
+                        </p>
+                      )}
+                    </div>
+                    <SpeakButton
+                      text={l.textEs}
+                      voiceName={l.speaker === 'male' ? 'Puck' : 'Kore'}
+                      compact
+                      onError={onAudioError}
+                    />
+                  </div>
+                ))}
+            </div>
+
+            {/* Optional Collapsible Line-by-Line Editor */}
+            {showManualEditor && (
+              <div className="pt-4 border-t border-purple-200/70 dark:border-purple-800/60 space-y-3.5">
+                {dlgLines.map((line, index) => (
+                  <div
+                    key={line.id}
+                    className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-500 tabular-nums">
+                          #{index + 1}
+                        </span>
+                        <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200 dark:border-purple-800">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDlgLines((prev) =>
+                                prev.map((l) => (l.id === line.id ? { ...l, speaker: 'male' } : l))
+                              )
+                            }
+                            className={`min-h-[32px] inline-flex items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${
+                              line.speaker === 'male'
+                                ? 'bg-purple-700 text-white'
+                                : 'text-slate-600 dark:text-purple-200/80'
+                            }`}
+                          >
+                            <User className="h-3.5 w-3.5" />
+                            <span>Carlos</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDlgLines((prev) =>
+                                prev.map((l) => (l.id === line.id ? { ...l, speaker: 'female' } : l))
+                              )
+                            }
+                            className={`min-h-[32px] inline-flex items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${
+                              line.speaker === 'female'
+                                ? 'bg-amber-600 text-white'
+                                : 'text-slate-600 dark:text-purple-200/80'
+                            }`}
+                          >
+                            <User className="h-3.5 w-3.5" />
+                            <span>Lucía</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleAutoTranslateLine(line.id, line.textEs)}
+                          disabled={translatingIdx === line.id || !line.textEs.trim()}
+                          className="min-h-[34px] rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs font-medium text-purple-700 dark:text-amber-300"
+                        >
+                          {translatingIdx === line.id
+                            ? '...'
+                            : uiLang === 'fa'
+                              ? 'ترجمه فارسی'
+                              : 'Translate'}
+                        </button>
+                        {dlgLines.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label={`Remove line ${index + 1}`}
+                            onClick={() =>
+                              setDlgLines((prev) => prev.filter((l) => l.id !== line.id))
+                            }
+                            className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={line.textEs}
+                      onChange={(e) =>
+                        setDlgLines((prev) =>
+                          prev.map((l) => (l.id === line.id ? { ...l, textEs: e.target.value } : l))
+                        )
+                      }
+                      placeholder="Español de España..."
+                      className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3.5 text-sm font-es text-purple-950 dark:text-white"
+                    />
+
+                    <input
+                      type="text"
+                      value={line.textFa}
+                      onChange={(e) =>
+                        setDlgLines((prev) =>
+                          prev.map((l) => (l.id === line.id ? { ...l, textFa: e.target.value } : l))
+                        )
+                      }
+                      placeholder={
+                        uiLang === 'fa'
+                          ? 'ترجمه زیر خط مکالمه...'
+                          : uiLang === 'es'
+                            ? 'Traducción debajo de la línea...'
+                            : 'Translation under line...'
+                      }
+                      className="w-full min-h-[38px] rounded-xl border border-purple-200/70 dark:border-purple-800/70 bg-white/80 dark:bg-[#17112E]/80 px-3.5 text-xs text-slate-700 dark:text-purple-200"
+                    />
+                  </div>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={handleAddLine}
+                  className="min-h-[42px] w-full rounded-xl border border-dashed border-purple-300 dark:border-purple-700 py-2 text-xs sm:text-sm font-semibold text-purple-900 dark:text-purple-200 hover:border-purple-500 inline-flex items-center justify-center gap-2"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{uiLang === 'fa' ? 'افزودن خط جدید' : 'Add line'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <aside className="lg:col-span-4 rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 space-y-3.5">
+            <h2 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+              {uiLang === 'fa'
+                ? `مکالمه‌های ذخیره‌شده (${savedDialogues.length})`
+                : `Saved (${savedDialogues.length})`}
+            </h2>
+            {savedDialogues.map((d) => (
+              <div
+                key={d.id}
+                className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-3.5 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-purple-950 dark:text-white">{d.title}</h3>
+                    <p className="text-xs text-slate-500 dark:text-purple-300/80 tabular-nums">
+                      {d.lines.length} · {d.createdAt}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${d.title}`}
+                    onClick={() => onDeleteDialogue(d.id)}
+                    className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('pop');
+                    setDlgTitle(d.title);
+                    setDlgLines(d.lines);
+                  }}
+                  className="min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200 dark:border-purple-800 text-xs font-semibold text-purple-700 dark:text-amber-300"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  <span>{uiLang === 'fa' ? 'بارگذاری' : 'Load'}</span>
+                </button>
+              </div>
+            ))}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+};
