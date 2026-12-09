@@ -625,6 +625,8 @@ function acquireLiveConnection(clientWs: WebSocket, req: import('node:http').Inc
             voiceConfig: {
               prebuiltVoiceConfig: { voiceName },
             },
+            // Avoid the API's default en-US conditioning; this tutor always speaks Spain Spanish.
+            languageCode: 'es-ES',
           },
           systemInstruction: `You are Sofía from Madrid, Spain. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses concise (1-3 sentences) and ask engaging follow-up questions.`,
         },
