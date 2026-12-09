@@ -500,7 +500,7 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
 
       const liveAi = getLiveAiClient();
       session = await liveAi.live.connect({
-        model: 'gemini-4-live',
+        model: process.env.GEMINI_LIVE_MODEL?.trim() || 'gemini-4-live',
         config: {
           responseModalities: [Modality.AUDIO],
           inputAudioTranscription: {},
