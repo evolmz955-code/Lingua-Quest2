@@ -80,10 +80,22 @@ const allowedOrigins = new Set(
     .split(',').map((origin) => origin.trim()).filter(Boolean)
 );
 
+function isAllowedRequestOrigin(origin: string, hostHeader: string | undefined): boolean {
+  if (allowedOrigins.has(origin)) return true;
+  if (!hostHeader) return false;
+  try {
+    // The production UI and API may share one host; allow that host without requiring
+    // developers to duplicate their generated platform URL in the CORS allowlist.
+    return new URL(origin).host.toLowerCase() === hostHeader.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && !allowedOrigins.has(origin)) { res.status(403).json({ error: 'Origin is not allowed by this API.' }); return; }
+  if (origin && !isAllowedRequestOrigin(origin, req.get('host'))) { res.status(403).json({ error: 'Origin is not allowed by this API.' }); return; }
   if (origin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -506,7 +518,7 @@ function acquireLiveConnection(clientWs: WebSocket, req: import('node:http').Inc
     try {
       const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
       const origin = request.headers.origin;
-      if ((isProduction && !origin) || (origin && !allowedOrigins.has(origin))) {
+      if ((isProduction && !origin) || (origin && !isAllowedRequestOrigin(origin, request.headers.host))) {
         socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         socket.destroy(); return;
       }
