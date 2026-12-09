@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import {
   AlertCircle,
   Bookmark,
@@ -53,7 +52,7 @@ import {
 } from '../components/ClickableSpanishText';
 import { SectionMascot } from '../components/SectionMascot';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
-import { isPocketTtsEnabled } from '../utils/pocketTts';
+import { isPocketTtsAvailable, isPocketTtsEnabled } from '../utils/pocketTts';
 import { playNaturalTts } from '../utils/audioPlayer';
 
 interface ConversationViewProps {
@@ -210,6 +209,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   });
   const [userInput, setUserInput] = useState('');
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [savedConversations, setSavedConversations] = useState<Array<{ id: string; title: string; scenario: string; level: string }>>([]);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [accountRevision, setAccountRevision] = useState(0);
   const [sendingTurn, setSendingTurn] = useState(false);
   const [translatingTurnId, setTranslatingTurnId] = useState<string | null>(null);
   const [autoSpeakReply, setAutoSpeakReply] = useState(true);
@@ -263,31 +265,70 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     try { window.localStorage.setItem('lq_guest_chat_turns', JSON.stringify(turns)); } catch { /* storage may be disabled */ }
   }, [turns]);
   useEffect(() => {
+    const onAccountChanged = () => setAccountRevision((value) => value + 1);
+    window.addEventListener('lq-account-changed', onAccountChanged);
+    return () => window.removeEventListener('lq-account-changed', onAccountChanged);
+  }, []);
+
+  const loadSavedConversation = async (id: string) => {
+    setHistoryBusy(true);
+    setChatError(null);
+    try {
+      const history = await safeFetchJson<{ conversationId: string; messages: Array<{ sender: 'user' | 'assistant'; textEs: string; textFa?: string; quickTipFa?: string }> }>(
+        `/api/chat/history?conversationId=${encodeURIComponent(id)}`,
+        { credentials: 'include', cache: 'no-store' },
+        'بارگیری تاریخچهٔ مکالمه ناموفق بود.'
+      );
+      setConversationId(history.conversationId || id);
+      setTurns(history.messages.map((message, index) => ({
+        id: `restored-${index}-${Date.now()}`,
+        role: message.sender === 'user' ? 'user' : 'model',
+        textEs: message.textEs,
+        textFa: message.textFa || '',
+        quickTipFa: message.quickTipFa || '',
+      })));
+      setReviewReport(null);
+    } catch (error) {
+      setChatError(normalizeClientErrorMessage(error, 'تاریخچهٔ مکالمه در دسترس نیست.'));
+    } finally {
+      setHistoryBusy(false);
+    }
+  };
+
+  useEffect(() => {
     let cancelled = false;
     const restoreLatest = async () => {
       try {
-        const session = await safeFetchJson<{ user?: { id: string } }>('/api/auth/session', { credentials: 'include', cache: 'no-store' }, 'No active account');
-        if (!session.user) return;
-        const list = await safeFetchJson<{ conversations?: Array<{ id: string }> }>('/api/chat/conversations', { credentials: 'include', cache: 'no-store' }, 'History unavailable');
-        const latest = list.conversations?.[0];
-        if (!latest || cancelled) return;
-        const history = await safeFetchJson<{ conversationId: string; messages: Array<{ sender: 'user' | 'assistant'; textEs: string; textFa?: string; quickTipFa?: string }> }>(`/api/chat/history?conversationId=${encodeURIComponent(latest.id)}`, { credentials: 'include', cache: 'no-store' }, 'History unavailable');
-        if (cancelled || !Array.isArray(history.messages)) return;
-        setConversationId(history.conversationId || latest.id);
-        setTurns(history.messages.map((message, index) => ({
-          id: `restored-${index}-${Date.now()}`,
-          role: message.sender === 'user' ? 'user' : 'model',
-          textEs: message.textEs,
-          textFa: message.textFa || '',
-          quickTipFa: message.quickTipFa || '',
-        })));
+        const session = await safeFetchJson<{ user?: { id: string } }>(
+          '/api/auth/session',
+          { credentials: 'include', cache: 'no-store' },
+          'No active account'
+        );
+        if (!session.user) {
+          if (!cancelled) {
+            setSavedConversations([]);
+            setConversationId(null);
+          }
+          return;
+        }
+        const list = await safeFetchJson<{ conversations?: Array<{ id: string; title: string; scenario: string; level: string }> }>(
+          '/api/chat/conversations',
+          { credentials: 'include', cache: 'no-store' },
+          'History unavailable'
+        );
+        const items = list.conversations || [];
+        if (cancelled) return;
+        setSavedConversations(items);
+        const latest = items[0];
+        if (latest) await loadSavedConversation(latest.id);
       } catch {
+        if (!cancelled) setSavedConversations([]);
         // Guests and deployments without a database keep local chat history.
       }
     };
     void restoreLatest();
     return () => { cancelled = true; };
-  }, []);
+  }, [accountRevision]);
 
   const effectiveScenario =
     scenario === 'free'
@@ -452,7 +493,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             scenario: effectiveScenario,
             level,
             conversationId,
-            includeVoice: autoSpeakReply,
+            includeVoice: autoSpeakReply && !(isPocketTtsAvailable() && isPocketTtsEnabled()),
           }),
         },
         'خطا در پاسخ مربی هوشمند'
@@ -466,10 +507,17 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         quickTipFa: data.quickTipFa || '',
       };
       setTurns((prev) => [...prev, modelTurn]);
-      if (data.conversationId) setConversationId(String(data.conversationId));
+      if (data.conversationId) {
+        setConversationId(String(data.conversationId));
+        void safeFetchJson<{ conversations?: Array<{ id: string; title: string; scenario: string; level: string }> }>(
+          '/api/chat/conversations',
+          { credentials: 'include', cache: 'no-store' },
+          'History refresh failed'
+        ).then((list) => setSavedConversations(list.conversations || [])).catch(() => undefined);
+      }
 
       if (autoSpeakReply && modelTurn.textEs.trim()) {
-        if (Capacitor.isNativePlatform() && isPocketTtsEnabled()) {
+        if (isPocketTtsAvailable() && isPocketTtsEnabled()) {
           // The online tutor still supplies the text reply, while audio is synthesized
           // locally when the user has enabled the downloaded Spain-Spanish Lola model.
           await playNaturalTts({
@@ -924,6 +972,29 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       </div>
 
       <SectionMascot section="conversation" uiLang={uiLang} badgeText="Madrid es-ES" />
+
+      {part === 'ai' && savedConversations.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-purple-200/70 dark:border-purple-800/60 bg-white/80 dark:bg-[#17112E] px-3 py-2">
+          <label htmlFor="saved-chat-history" className="text-[11px] font-semibold text-slate-600 dark:text-purple-200">
+            {uiLang === 'fa' ? 'تاریخچهٔ مکالمه‌ها' : uiLang === 'es' ? 'Historial de conversaciones' : 'Conversation history'}
+          </label>
+          <select
+            id="saved-chat-history"
+            value={conversationId || ''}
+            disabled={historyBusy}
+            onChange={(event) => { if (event.target.value) void loadSavedConversation(event.target.value); }}
+            className="min-h-[36px] min-w-[180px] flex-1 rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-[#1E1638] px-2 text-xs text-purple-950 dark:text-white"
+          >
+            <option value="">{uiLang === 'fa' ? 'انتخاب مکالمهٔ ذخیره‌شده' : uiLang === 'es' ? 'Elegir conversación' : 'Choose a saved chat'}</option>
+            {savedConversations.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title || item.scenario || `Chat ${item.id}`} · {item.level}
+              </option>
+            ))}
+          </select>
+          {historyBusy ? <Loader2 className="h-4 w-4 animate-spin text-purple-600" /> : null}
+        </div>
+      )}
 
       {part === 'ai' ? (
         <div className="space-y-4">
