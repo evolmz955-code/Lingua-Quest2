@@ -60,6 +60,16 @@ try {
   assert(healthData.status === 'ok' && healthData.service === 'lingua-quest-api', 'The health endpoint returned an unexpected response.');
   assert(healthData.databaseConfigured === true, 'The API did not detect the PostgreSQL test database.');
 
+  const sameHostPreflight = await fetch(`${baseUrl}/api/user-state`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: baseUrl,
+      'Access-Control-Request-Method': 'PUT',
+      'Access-Control-Request-Headers': 'content-type',
+    },
+  });
+  assert(sameHostPreflight.status === 204, 'The same-host browser app origin was not accepted.');
+
   const preflight = await request('/api/user-state', {
     method: 'OPTIONS',
     headers: {
