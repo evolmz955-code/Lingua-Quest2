@@ -47,6 +47,7 @@ import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
 import { WordLookupModal } from './components/WordLookupModal';
 import { AccountPanel } from './components/AccountPanel';
+import { ServerConnectionCard } from './components/ServerConnectionCard';
 import { HomeView } from './views/HomeView';
 import { GamesView } from './views/GamesView';
 import { VocabView } from './views/VocabView';
@@ -690,7 +691,7 @@ export default function App() {
               <div
                 className={`absolute top-12 ${
                   t.dir === 'rtl' ? 'left-0' : 'right-0'
-                } z-50 w-64 rounded-2xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-xl p-3 space-y-3`}
+                } z-50 w-[min(88vw,22rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-xl p-3 space-y-3`}
               >
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80">
@@ -781,6 +782,9 @@ export default function App() {
                   </button>
                 </div>
               </div>
+                <div className="pt-2 border-t border-purple-100 dark:border-purple-800/60">
+                  <ServerConnectionCard uiLang={uiLang} />
+                </div>
             )}
           </div>
         </div>
