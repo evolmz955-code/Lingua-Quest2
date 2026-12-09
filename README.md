@@ -15,6 +15,15 @@ The Capacitor Android shell is generated in CI. The integration branch builds a 
 and uploads it as a GitHub Actions artifact. The APK does not contain API secrets or
 the 121 MB speech model. On first use, download the model from Audio Studio settings.
 
+## Run locally
+
+1. Copy `.env.example` to `.env` and set `GEMINI_API_KEY`; add `DATABASE_URL` to enable accounts and cloud history.
+2. Install dependencies with `npm install`.
+3. Build the client with `npm run build`.
+4. Start the server with `npm start`.
+
+In production, set environment variables in the hosting provider rather than storing secrets in Git. The same Node server serves the built web app and its `/api` and `/ws` endpoints. A Docker image can be built from the repository root with `docker build -t lingua-quest2 .`.
+
 ## Server setup
 Set `GEMINI_API_KEY` and `CORS_ORIGINS` on the server. Android WebView origin is
 `https://localhost`. Set `DATABASE_URL` to enable registration, sign-in and cloud chat
