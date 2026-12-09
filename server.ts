@@ -130,6 +130,17 @@ const apiLimiter = createRateLimiter(120, 60000);
 const aiLimiter = createRateLimiter(20, 60000);
 const authLimiter = createRateLimiter(10, 15 * 60_000);
 
+function boundedText(value: unknown, maxLength: number): string | null {
+  if (typeof value !== 'string') return null;
+  const clean = value.trim();
+  return clean && clean.length <= maxLength ? clean : null;
+}
+
+function safeCefrLevel(value: unknown): string {
+  const level = typeof value === 'string' ? value.toUpperCase() : '';
+  return ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(level) ? level : 'A2';
+}
+
   app.use(express.json({ limit: '20mb' }));
   app.use('/api', apiLimiter);
 
@@ -233,14 +244,16 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
   app.post('/api/tts', aiLimiter, async (req, res) => {
     try {
       const { text, voiceName, style, preferStudio } = req.body ?? {};
-      if (!text || typeof text !== 'string' || !text.trim()) {
-        res.status(400).json({ error: 'متن برای تبدیل به صدا الزامی است.' });
+      const cleanText = boundedText(text, 5_000);
+      if (!cleanText) {
+        res.status(400).json({ error: 'متن صدا باید بین ۱ تا ۵۰۰۰ نویسه باشد.' });
         return;
       }
+      const cleanStyle = typeof style === 'string' ? style.trim().slice(0, 500) : undefined;
       const result = await generateSingleVoiceTts({
-        text,
+        text: cleanText,
         voiceName,
-        style,
+        style: cleanStyle,
         preferStudio: Boolean(preferStudio),
       });
       res.json(result);
@@ -253,11 +266,30 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
   app.post('/api/tts-dialogue', aiLimiter, async (req, res) => {
     try {
       const { lines, maleVoice, femaleVoice } = req.body ?? {};
-      if (!Array.isArray(lines) || lines.length === 0) {
-        res.status(400).json({ error: 'حداقل یک خط مکالمه وارد کنید.' });
+      if (!Array.isArray(lines) || lines.length === 0 || lines.length > 80) {
+        res.status(400).json({ error: 'گفت‌وگو باید بین ۱ تا ۸۰ خط داشته باشد.' });
         return;
       }
-      const result = await generateDialogueTts({ lines, maleVoice, femaleVoice });
+      const cleanLines: Array<{ speaker: 'male' | 'female'; text: string }> = [];
+      let totalCharacters = 0;
+      for (const line of lines) {
+        if (!line || (line.speaker !== 'male' && line.speaker !== 'female')) {
+          res.status(400).json({ error: 'گویندهٔ هر خط باید مرد یا زن باشد.' });
+          return;
+        }
+        const cleanLine = boundedText(line.text, 1_500);
+        if (!cleanLine) {
+          res.status(400).json({ error: 'هر خط گفت‌وگو باید بین ۱ تا ۱۵۰۰ نویسه باشد.' });
+          return;
+        }
+        totalCharacters += cleanLine.length;
+        cleanLines.push({ speaker: line.speaker, text: cleanLine });
+      }
+      if (totalCharacters > 10_000) {
+        res.status(400).json({ error: 'حجم کل گفت‌وگو نباید از ۱۰ هزار نویسه بیشتر شود.' });
+        return;
+      }
+      const result = await generateDialogueTts({ lines: cleanLines, maleVoice, femaleVoice });
       res.json(result);
     } catch (err) {
       const info = formatServerError(err, 'خطا در تولید گفت‌وگوی دوصدا');
@@ -268,8 +300,8 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
   app.post('/api/transcribe', aiLimiter, async (req, res) => {
     try {
       const { audioBase64, mimeType, fileName, translateToPersian } = req.body ?? {};
-      if (!audioBase64 || typeof audioBase64 !== 'string') {
-        res.status(400).json({ error: 'داده صوتی ارسال نشده است.' });
+      if (typeof audioBase64 !== 'string' || audioBase64.length < 32 || audioBase64.length > 15 * 1024 * 1024) {
+        res.status(400).json({ error: 'فایل صوتی نامعتبر است یا از اندازهٔ مجاز ۱۵ مگابایت بیشتر است.' });
         return;
       }
       const cleanMime =
@@ -292,12 +324,13 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
   app.post('/api/translate', aiLimiter, async (req, res) => {
     try {
       const { text, targetLang } = req.body ?? {};
-      if (!text || typeof text !== 'string') {
-        res.status(400).json({ error: 'متن برای ترجمه خالی است.' });
+      const cleanText = boundedText(text, 6_000);
+      if (!cleanText) {
+        res.status(400).json({ error: 'متن ترجمه باید بین ۱ تا ۶۰۰۰ نویسه باشد.' });
         return;
       }
       const result = await translateText({
-        text,
+        text: cleanText,
         targetLang: targetLang === 'es' ? 'es' : 'fa',
       });
       res.json(result);
@@ -310,12 +343,17 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
   app.post('/api/translate-batch', aiLimiter, async (req, res) => {
     try {
       const { lines } = req.body ?? {};
-      if (!Array.isArray(lines) || lines.length === 0) {
-        res.status(400).json({ error: 'حداقل یک خط برای ترجمه ارسال کنید.' });
+      if (!Array.isArray(lines) || lines.length === 0 || lines.length > 80) {
+        res.status(400).json({ error: 'فهرست ترجمه باید بین ۱ تا ۸۰ خط داشته باشد.' });
+        return;
+      }
+      const cleanLines = lines.map((line) => boundedText(line, 1_200));
+      if (cleanLines.some((line) => !line)) {
+        res.status(400).json({ error: 'هر خط ترجمه باید بین ۱ تا ۱۲۰۰ نویسه باشد.' });
         return;
       }
       const translations = await translateDialogueBatch({
-        lines: lines.filter((l): l is string => typeof l === 'string'),
+        lines: cleanLines as string[],
       });
       res.json({ translations });
     } catch (err) {
@@ -376,25 +414,35 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
   app.post('/api/chat-tutor', aiLimiter, async (req, res) => {
     try {
       const { history, userMessage, scenario, level, includeVoice } = req.body ?? {};
-      if (!userMessage || typeof userMessage !== 'string') {
-        res.status(400).json({ error: 'پیام کاربر خالی است.' });
+      const cleanMessage = boundedText(userMessage, 6_000);
+      if (!cleanMessage) {
+        res.status(400).json({ error: 'پیام مکالمه باید بین ۱ تا ۶۰۰۰ نویسه باشد.' });
         return;
       }
+      const cleanHistory = Array.isArray(history)
+        ? history.slice(-16).flatMap((item) => {
+            if (!item || (item.role !== 'user' && item.role !== 'model')) return [];
+            const text = boundedText(item.text, 3_000);
+            return text ? [{ role: item.role as 'user' | 'model', text }] : [];
+          })
+        : [];
+      const cleanScenario = boundedText(scenario, 160) || 'کافه در مادرید';
+      const cleanLevel = safeCefrLevel(level);
       const user = await getCurrentUser(req);
       const result = await runTutorChatTurn({
-        history: Array.isArray(history) ? history : [],
-        userMessage,
-        scenario: typeof scenario === 'string' ? scenario : 'کافه در مادرید',
-        level: typeof level === 'string' ? level : 'A2',
+        history: cleanHistory,
+        userMessage: cleanMessage,
+        scenario: cleanScenario,
+        level: cleanLevel,
         includeVoice: Boolean(includeVoice),
       });
       const conversationId = user
         ? await persistChatTurn({
             userId: user.id,
             conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
-            scenario: typeof scenario === 'string' ? scenario : 'گفت‌وگوی آزاد',
-            level: typeof level === 'string' ? level : 'A2',
-            userMessage,
+            scenario: cleanScenario,
+            level: cleanLevel,
+            userMessage: cleanMessage,
             assistant: result,
           })
         : null;
@@ -409,10 +457,11 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
     try {
       const { history, scenario, level } = req.body ?? {};
       const cleanHistory = Array.isArray(history)
-        ? history.filter(
-            (m): m is { role: 'user' | 'model'; text: string } =>
-              Boolean(m && typeof m.text === 'string' && m.text.trim().length > 0)
-          )
+        ? history.slice(-30).flatMap((message) => {
+            if (!message || (message.role !== 'user' && message.role !== 'model')) return [];
+            const text = boundedText(message.text, 3_000);
+            return text ? [{ role: message.role as 'user' | 'model', text }] : [];
+          })
         : [];
       if (cleanHistory.length === 0) {
         res.status(400).json({ error: 'مکالمه‌ای برای تحلیل وجود ندارد.' });
@@ -420,8 +469,8 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
       }
       const result = await reviewConversationMistakes({
         history: cleanHistory,
-        scenario: typeof scenario === 'string' ? scenario : 'گفت‌وگوی آزاد',
-        level: typeof level === 'string' ? level : 'A2',
+        scenario: boundedText(scenario, 160) || 'گفت‌وگوی آزاد',
+        level: safeCefrLevel(level),
       });
       res.json(result);
     } catch (err) {
@@ -434,8 +483,8 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
   app.post('/api/import-pdf', aiLimiter, async (req, res) => {
     try {
       const { targetModule, fileBase64, mimeType, fileName } = req.body ?? {};
-      if (!fileBase64 || typeof fileBase64 !== 'string') {
-        res.status(400).json({ error: 'فایل برای پردازش ارسال نشده است.' });
+      if (typeof fileBase64 !== 'string' || fileBase64.length < 32 || fileBase64.length > 15 * 1024 * 1024) {
+        res.status(400).json({ error: 'فایل PDF نامعتبر است یا از اندازهٔ مجاز ۱۵ مگابایت بیشتر است.' });
         return;
       }
       const moduleKey =
