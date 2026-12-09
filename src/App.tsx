@@ -46,6 +46,7 @@ import { getUiStrings } from './utils/i18n';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
 import { WordLookupModal } from './components/WordLookupModal';
+import { AccountPanel } from './components/AccountPanel';
 import { HomeView } from './views/HomeView';
 import { GamesView } from './views/GamesView';
 import { VocabView } from './views/VocabView';
@@ -503,6 +504,8 @@ export default function App() {
               </button>
             ))}
           </nav>
+
+          <AccountPanel uiLang={uiLang} />
 
           {/* Desktop full utility controls */}
           <div className="hidden lg:flex items-center gap-1.5 shrink-0">

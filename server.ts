@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import type { Request as ExpressRequest, Response as ExpressResponse, NextFunction } from 'express';
+import { initializeDatabase, isDatabaseConfigured, registerAccount, loginAccount, getCurrentUser, setSessionCookie, clearSessionCookie, deleteCurrentSession, persistChatTurn, listUserConversations, getUserConversationHistory } from './server/database';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -106,9 +107,73 @@ function createRateLimiter(limit: number, windowMs: number) {
 }
 const apiLimiter = createRateLimiter(120, 60000);
 const aiLimiter = createRateLimiter(20, 60000);
+const authLimiter = createRateLimiter(10, 15 * 60_000);
 
   app.use(express.json({ limit: '20mb' }));
   app.use('/api', apiLimiter);
+
+  app.post('/api/auth/register', authLimiter, async (req, res) => {
+    try {
+      const result = await registerAccount(req.body?.email, req.body?.password, req.body?.displayName);
+      setSessionCookie(res, result.token);
+      res.status(201).json({ user: result.user });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ساخت حساب ناموفق بود.';
+      const status = (error as { code?: string } | null)?.code === 'EMAIL_IN_USE' ? 409 : (error as { code?: string } | null)?.code === 'DB_NOT_CONFIGURED' ? 503 : 400;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/auth/login', authLimiter, async (req, res) => {
+    try {
+      const result = await loginAccount(req.body?.email, req.body?.password);
+      setSessionCookie(res, result.token);
+      res.json({ user: result.user });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ورود ناموفق بود.';
+      const code = (error as { code?: string } | null)?.code;
+      res.status(code === 'DB_NOT_CONFIGURED' ? 503 : 401).json({ error: message });
+    }
+  });
+
+  app.get('/api/auth/session', async (req, res) => {
+    if (!isDatabaseConfigured()) { res.status(503).json({ configured: false, error: 'Database is not configured.' }); return; }
+    try {
+      const user = await getCurrentUser(req);
+      if (!user) { res.status(401).json({ user: null }); return; }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ user });
+    } catch { res.status(500).json({ error: 'Could not validate the current session.' }); }
+  });
+
+  app.post('/api/auth/logout', async (req, res) => {
+    try { await deleteCurrentSession(req); } catch { /* clear the browser cookie regardless */ }
+    clearSessionCookie(res);
+    res.json({ success: true });
+  });
+
+  app.get('/api/chat/conversations', async (req, res) => {
+    try {
+      const user = await getCurrentUser(req);
+      if (!user) { res.status(401).json({ error: 'برای دیدن تاریخچه وارد حساب شو.' }); return; }
+      const conversations = await listUserConversations(user.id);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ conversations });
+    } catch { res.status(503).json({ error: 'تاریخچهٔ مکالمه در دسترس نیست.' }); }
+  });
+
+  app.get('/api/chat/history', async (req, res) => {
+    try {
+      const user = await getCurrentUser(req);
+      if (!user) { res.status(401).json({ error: 'برای دیدن تاریخچه وارد حساب شو.' }); return; }
+      const conversationId = typeof req.query.conversationId === 'string' ? req.query.conversationId : '';
+      if (!conversationId) { res.status(400).json({ error: 'شناسهٔ مکالمه مشخص نشده است.' }); return; }
+      const history = await getUserConversationHistory(user.id, conversationId);
+      if (!history) { res.status(404).json({ error: 'مکالمه پیدا نشد.' }); return; }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(history);
+    } catch { res.status(503).json({ error: 'تاریخچهٔ مکالمه در دسترس نیست.' }); }
+  });
 
   app.get('/api/healthz', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -272,6 +337,7 @@ const aiLimiter = createRateLimiter(20, 60000);
         res.status(400).json({ error: 'پیام کاربر خالی است.' });
         return;
       }
+      const user = await getCurrentUser(req);
       const result = await runTutorChatTurn({
         history: Array.isArray(history) ? history : [],
         userMessage,
@@ -279,7 +345,17 @@ const aiLimiter = createRateLimiter(20, 60000);
         level: typeof level === 'string' ? level : 'A2',
         includeVoice: Boolean(includeVoice),
       });
-      res.json(result);
+      const conversationId = user
+        ? await persistChatTurn({
+            userId: user.id,
+            conversationId: typeof req.body?.conversationId === 'string' ? req.body.conversationId : null,
+            scenario: typeof scenario === 'string' ? scenario : 'گفت‌وگوی آزاد',
+            level: typeof level === 'string' ? level : 'A2',
+            userMessage,
+            assistant: result,
+          })
+        : null;
+      res.json({ ...result, conversationId });
     } catch (err) {
       const info = formatServerError(err, 'خطا در مکالمه با مربی هوشمند');
       res.status(info.status).json({ error: info.error, code: info.code });
@@ -488,6 +564,8 @@ const aiLimiter = createRateLimiter(20, 60000);
       }
     }
   });
+
+  if (isDatabaseConfigured()) await initializeDatabase();
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Lingua Quest server running on http://0.0.0.0:${PORT}`);
