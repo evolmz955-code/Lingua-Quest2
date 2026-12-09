@@ -62,6 +62,7 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
       voiceName,
       style,
       activeKey: itemKey,
+      onError,
     });
     setLoading(false);
     if (!result.ok && onError && result.error) {

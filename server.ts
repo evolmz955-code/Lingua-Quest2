@@ -365,7 +365,7 @@ const aiLimiter = createRateLimiter(20, 60000);
       const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
       const origin = request.headers.origin;
       if (origin && !allowedOrigins.has(origin)) {
-        socket.write('HTTP/1.1 403 Forbidden\\r\\nConnection: close\\r\\n\\r\\n');
+        socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         socket.destroy(); return;
       }
       if (url.pathname === '/ws/live-tutor') {

@@ -1,5 +1,4 @@
-import { Capacitor } from '@capacitor/core';
-import { isPocketTtsEnabled, pausePocketTts, resumePocketTts, speakPocketTts, stopPocketTts } from './pocketTts';
+import { isPocketTtsAvailable, isPocketTtsEnabled, pausePocketTts, resumePocketTts, speakPocketTts, stopPocketTts } from './pocketTts';
 import { loadStorage, saveStorage, STORAGE_KEYS } from './storage';
 
 export type AudioStatus = 'idle' | 'playing' | 'paused';
@@ -452,7 +451,7 @@ export async function playNaturalTts(params: {
   const activeKey = params.activeKey || trimmed;
   const requestedVoice = params.voiceName || 'Kore';
   const isMaleVoice = ['Puck', 'Charon', 'Fenrir'].includes(requestedVoice);
-  if (Capacitor.isNativePlatform() && isPocketTtsEnabled() && !isMaleVoice) {
+  if (isPocketTtsAvailable() && isPocketTtsEnabled() && !isMaleVoice) {
     stopActiveAudio();
     const token = ++nativePocketToken;
     nativePocketSpeechActive = true;

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   AlertCircle,
   Bookmark,
@@ -52,6 +53,8 @@ import {
 } from '../components/ClickableSpanishText';
 import { SectionMascot } from '../components/SectionMascot';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
+import { isPocketTtsEnabled } from '../utils/pocketTts';
+import { playNaturalTts } from '../utils/audioPlayer';
 
 interface ConversationViewProps {
   uiLang: UiLanguage;
@@ -423,14 +426,25 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       };
       setTurns((prev) => [...prev, modelTurn]);
 
-      if (data.audioBase64) {
-        try {
-          playAudioBase64(data.audioBase64, data.audioMimeType || 'audio/wav', undefined, {
-            activeText: modelTurn.textEs,
+      if (autoSpeakReply && modelTurn.textEs.trim()) {
+        if (Capacitor.isNativePlatform() && isPocketTtsEnabled()) {
+          // The online tutor still supplies the text reply, while audio is synthesized
+          // locally when the user has enabled the downloaded Spain-Spanish Lola model.
+          await playNaturalTts({
+            text: modelTurn.textEs,
+            voiceName: 'Kore',
             activeKey: `Kore::${modelTurn.textEs}`,
+            onError: setChatError,
           });
-        } catch {
-          // Non-fatal if browser blocks autoplay
+        } else if (data.audioBase64) {
+          try {
+            playAudioBase64(data.audioBase64, data.audioMimeType || 'audio/wav', undefined, {
+              activeText: modelTurn.textEs,
+              activeKey: `Kore::${modelTurn.textEs}`,
+            });
+          } catch {
+            // Non-fatal if browser blocks autoplay
+          }
         }
       }
     } catch (err) {
