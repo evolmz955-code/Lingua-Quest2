@@ -65,7 +65,54 @@ function formatServerError(
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '30mb' }));
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGINS || 'https://localhost,capacitor://localhost,http://localhost:5173,http://127.0.0.1:5173')
+    .split(',').map((origin) => origin.trim()).filter(Boolean)
+);
+
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && !allowedOrigins.has(origin)) { res.status(403).json({ error: 'Origin is not allowed by this API.' }); return; }
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+  if (req.method === 'OPTIONS') { res.status(204).end(); return; }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+function createRateLimiter(limit, windowMs) {
+  const buckets = new Map();
+  return (req, res, next) => {
+    const now = Date.now(); const key = req.socket.remoteAddress || 'unknown';
+    let entry = buckets.get(key);
+    if (!entry || entry.resetAt <= now) { entry = { count: 0, resetAt: now + windowMs }; buckets.set(key, entry); }
+    if (entry.count >= limit) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((entry.resetAt - now) / 1000))));
+      res.status(429).json({ error: 'تعداد درخواست‌ها زیاد شده است؛ کمی بعد دوباره تلاش کن.' }); return;
+    }
+    entry.count += 1;
+    if (buckets.size > 2000) for (const [k,v] of buckets) if (v.resetAt <= now) buckets.delete(k);
+    next();
+  };
+}
+const apiLimiter = createRateLimiter(120, 60000);
+const aiLimiter = createRateLimiter(20, 60000);
+
+  app.use(express.json({ limit: '20mb' }));
+  app.use('/api', apiLimiter);
+
+  app.get('/api/healthz', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ status: 'ok', service: 'lingua-quest-api', hasApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()), databaseConfigured: Boolean(process.env.DATABASE_URL?.trim()) });
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -74,7 +121,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/tts', async (req, res) => {
+  app.post('/api/tts', aiLimiter, async (req, res) => {
     try {
       const { text, voiceName, style, preferStudio } = req.body ?? {};
       if (!text || typeof text !== 'string' || !text.trim()) {
@@ -94,7 +141,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/tts-dialogue', async (req, res) => {
+  app.post('/api/tts-dialogue', aiLimiter, async (req, res) => {
     try {
       const { lines, maleVoice, femaleVoice } = req.body ?? {};
       if (!Array.isArray(lines) || lines.length === 0) {
@@ -109,7 +156,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/transcribe', async (req, res) => {
+  app.post('/api/transcribe', aiLimiter, async (req, res) => {
     try {
       const { audioBase64, mimeType, fileName, translateToPersian } = req.body ?? {};
       if (!audioBase64 || typeof audioBase64 !== 'string') {
@@ -133,7 +180,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/translate', async (req, res) => {
+  app.post('/api/translate', aiLimiter, async (req, res) => {
     try {
       const { text, targetLang } = req.body ?? {};
       if (!text || typeof text !== 'string') {
@@ -151,7 +198,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/translate-batch', async (req, res) => {
+  app.post('/api/translate-batch', aiLimiter, async (req, res) => {
     try {
       const { lines } = req.body ?? {};
       if (!Array.isArray(lines) || lines.length === 0) {
@@ -168,7 +215,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/lookup-word', async (req, res) => {
+  app.post('/api/lookup-word', aiLimiter, async (req, res) => {
     try {
       const { word, contextSentence } = req.body ?? {};
       if (!word || typeof word !== 'string') {
@@ -183,7 +230,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/conjugate', async (req, res) => {
+  app.post('/api/conjugate', aiLimiter, async (req, res) => {
     const { verb, tense } = req.body ?? {};
     if (!verb || typeof verb !== 'string') {
       res.status(400).json({ error: 'مصدر فعل اسپانیایی را وارد کنید.' });
@@ -217,7 +264,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/chat-tutor', async (req, res) => {
+  app.post('/api/chat-tutor', aiLimiter, async (req, res) => {
     try {
       const { history, userMessage, scenario, level, includeVoice } = req.body ?? {};
       if (!userMessage || typeof userMessage !== 'string') {
@@ -238,7 +285,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/chat-review', async (req, res) => {
+  app.post('/api/chat-review', aiLimiter, async (req, res) => {
     try {
       const { history, scenario, level } = req.body ?? {};
       const cleanHistory = Array.isArray(history)
@@ -264,7 +311,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/import-pdf', async (req, res) => {
+  app.post('/api/import-pdf', aiLimiter, async (req, res) => {
     try {
       const { targetModule, fileBase64, mimeType, fileName } = req.body ?? {};
       if (!fileBase64 || typeof fileBase64 !== 'string') {
@@ -316,6 +363,11 @@ async function startServer() {
   server.on('upgrade', (request, socket, head) => {
     try {
       const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
+      const origin = request.headers.origin;
+      if (origin && !allowedOrigins.has(origin)) {
+        socket.write('HTTP/1.1 403 Forbidden\\r\\nConnection: close\\r\\n\\r\\n');
+        socket.destroy(); return;
+      }
       if (url.pathname === '/ws/live-tutor') {
         wss.handleUpgrade(request, socket, head, (ws) => {
           wss.emit('connection', ws, request);
