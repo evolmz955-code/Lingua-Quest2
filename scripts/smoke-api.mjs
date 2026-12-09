@@ -182,13 +182,14 @@ try {
   });
   assert(oversizedDialogue.status === 400, 'The dialogue TTS route did not enforce its line-count limit.');
 
-  for (let index = 0; index < 21; index++) {
+  // Three earlier validation requests already consumed the shared AI limiter.
+  for (let index = 0; index < 18; index++) {
     const rateLimited = await request('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: '' }),
     });
-    if (index < 20) assert(rateLimited.status !== 429, 'The AI rate limit triggered before the configured 20 requests/minute threshold.');
+    if (index < 17) assert(rateLimited.status !== 429, 'The AI rate limit triggered before the configured 20 requests/minute threshold.');
     else assert(rateLimited.status === 429, 'The AI endpoint did not enforce its configured rate limit.');
   }
 
