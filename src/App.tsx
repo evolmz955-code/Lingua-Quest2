@@ -781,10 +781,10 @@ export default function App() {
                     <span>{theme === 'dark' ? t.controls.themeLight : t.controls.themeDark}</span>
                   </button>
                 </div>
-              </div>
                 <div className="pt-2 border-t border-purple-100 dark:border-purple-800/60">
                   <ServerConnectionCard uiLang={uiLang} />
                 </div>
+              </div>
             )}
           </div>
         </div>
