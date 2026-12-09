@@ -21,6 +21,12 @@ let cachedAi: GoogleGenAI | null = null;
 let cachedTtsAi: GoogleGenAI | null = null;
 let cachedLiveAi: GoogleGenAI | null = null;
 
+// Keep model IDs configurable on the server so model deprecations or API access
+// differences can be handled without shipping a new Android APK.
+const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL?.trim() || 'gemini-4-hydrogen';
+const TTS_PRIMARY_MODEL = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-lite-tts';
+const TTS_FALLBACK_MODEL = process.env.GEMINI_TTS_FALLBACK_MODEL?.trim() || 'gemini-3.8-flash-tts';
+
 export function getAiClient(): GoogleGenAI {
   const apiKey = requireApiKey();
   if (!cachedAi) {
@@ -303,11 +309,11 @@ export async function generateSingleVoiceTts(params: {
 
     let response;
     try {
-      response = await withRetry(() => callModel('gemini-3.8-flash-lite-tts'), 1);
+      response = await withRetry(() => callModel(TTS_PRIMARY_MODEL), 1);
     } catch (err) {
       const status = getErrorStatus(err);
       if (status === 429 || status === 503) {
-        response = await callModel('gemini-3.8-flash-tts');
+        response = await callModel(TTS_FALLBACK_MODEL);
       } else {
         throw err;
       }
@@ -379,7 +385,7 @@ export async function generateDialogueTts(params: {
       });
 
       const response = await ttsAi.models.generateContent({
-        model: 'gemini-3.8-flash-tts',
+        model: TTS_FALLBACK_MODEL,
         contents: [{ role: 'user', parts }],
         config: {
           responseModalities: ['AUDIO'],
@@ -474,7 +480,7 @@ export async function transcribeAudioAndMaybeTranslate(params: {
   const safeMime = normalizeAudioMime(params.mimeType, params.fileName);
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: [
         {
           role: 'user',
@@ -534,7 +540,7 @@ export async function translateText(params: {
 
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `${directionNote}\n\nText:\n${params.text}`,
       config: {
         responseMimeType: 'application/json',
@@ -583,7 +589,7 @@ export async function lookupSpanishWord(params: {
   const ai = getAiClient();
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `Analyze the Castilian Spanish word "${params.word}" (Spain es-ES standard)${
         params.contextSentence ? ` in context: "${params.contextSentence}"` : ''
       }. Provide its base dictionary form (lemma), part of speech in Persian, clear Persian meaning, Persian phonetic pronunciation following Castilian Spanish from Spain (use ث for z and ce/ci), and a short natural Spain Spanish example sentence with its Persian translation.`,
@@ -630,7 +636,7 @@ export async function conjugateSpanishVerb(params: {
 }> {
   const ai = getAiClient();
   const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+    model: TEXT_MODEL,
     contents: `Conjugate the Castilian Spanish verb "${params.verb}" (Peninsular Spain standard, es-ES) in the tense "${params.tense}". Provide all 6 standard Spain Spanish pronouns (yo, tú, él/ella/usted, nosotros/as, vosotros/as, ellos/ellas/ustedes) with natural Persian translations for each conjugated form, PLUS exactly ONE short natural Peninsular Castilian Spanish example sentence using this verb in the "${params.tense}" tense (exampleEs) and its Persian translation (exampleFa).`,
     config: {
       responseMimeType: 'application/json',
@@ -673,7 +679,7 @@ export async function translateDialogueBatch(params: {
 
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `Translate each numbered Castilian Spanish (Spain es-ES) dialogue line below into natural, fluent Persian (فارسی). Return an array with the EXACT same count (${cleanLines.length}) in the exact same order.\n\nLines:\n${numbered}`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -735,7 +741,7 @@ export async function runTutorChatTurn(params: {
 
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `${scenarioDirective}\nTarget CEFR Level: ${params.level}\n\nConversation so far:\n${transcriptText}\nLearner: ${params.userMessage}\n\nRespond naturally as Sofía, a friendly native Spaniard from Madrid (Castilian Spanish es-ES, using Spain expressions and vosotros where natural) at level ${params.level}. Keep your reply engaging (1-3 sentences) and ask a follow-up question in Spain Spanish. Provide a natural Persian translation and a brief encouraging tip in Persian.`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -834,7 +840,7 @@ export async function reviewConversationMistakes(params: {
 
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `Review this Castilian Spanish (Spain es-ES) practice conversation (Scenario: ${params.scenario}, Level: ${params.level}). Examine ONLY the Learner messages for grammar, verb conjugation, gender/number agreement, spelling, or Spain-Spanish phrasing improvements (using Madrid es-ES standard). Explain everything clearly in Persian. If the learner wrote well without errors, return an empty mistakes array and praise them.\n\nTranscript:\n${transcript}`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -953,7 +959,7 @@ export async function importPdfToModule(params: {
   if (params.targetModule === 'slang') {
     const response = await withRetry(() =>
       ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: TEXT_MODEL,
         contents: {
           parts: [
             docPart,
@@ -994,7 +1000,7 @@ export async function importPdfToModule(params: {
   if (params.targetModule === 'vocab') {
     const response = await withRetry(() =>
       ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: TEXT_MODEL,
         contents: {
           parts: [
             docPart,
@@ -1036,7 +1042,7 @@ export async function importPdfToModule(params: {
   if (params.targetModule === 'grammar') {
     const response = await withRetry(() =>
       ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: TEXT_MODEL,
         contents: {
           parts: [
             docPart,
@@ -1105,7 +1111,7 @@ export async function importPdfToModule(params: {
   // library story
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: {
         parts: [
           docPart,
