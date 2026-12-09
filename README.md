@@ -30,6 +30,7 @@ Set `GEMINI_API_KEY` and `CORS_ORIGINS` on the server. Android WebView origin is
 history. On server startup, Lingua Quest creates its account and chat tables in PostgreSQL. Set `PORT` if your host does not provide it automatically.
 Passwords are bcrypt-hashed. Browser sessions use random HttpOnly cookies and hashed
 session identifiers in the database.
+When deploying behind a trusted reverse proxy, set `TRUST_PROXY=1` so API rate limits use the client IP forwarded by the host; keep it `false` for direct/local deployments.
 
 The Android live voice feature needs microphone access and an internet connection to the deployed Gemini Live server. Capacitor handles the runtime permission prompt; the Android build adds the required audio permissions.
 

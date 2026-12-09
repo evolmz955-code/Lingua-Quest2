@@ -208,6 +208,7 @@ public class PocketTtsPlugin extends Plugin {
 
         stopPlayback();
         worker.execute(() -> {
+            AudioTrack track = null;
             try {
                 stopRequested = false;
                 paused = false;
@@ -215,44 +216,79 @@ public class PocketTtsPlugin extends Plugin {
                 if (currentEngine == null) {
                     throw new IllegalStateException("موتور گفتار آماده نیست؛ ابتدا آن را فعال کن.");
                 }
+
                 AudioResult audio = currentEngine.synthesize(text, new SynthesisOptions("lola", "es-ES"));
-                if (stopRequested || audio.getSamples().length == 0) {
+                if (stopRequested) {
                     call.resolve();
                     return;
                 }
+                float[] floatSamples = audio.getSamples();
+                int sampleRate = audio.getSampleRateHz();
+                if (floatSamples == null || floatSamples.length == 0) {
+                    call.resolve();
+                    return;
+                }
+                if (sampleRate < 8000 || sampleRate > 96000) {
+                    throw new IllegalStateException("نرخ نمونه‌برداری صدای تولیدشده معتبر نیست.");
+                }
 
-                float[] samples = audio.getSamples();
-                AudioTrack track = new AudioTrack.Builder()
+                // PCM16 is widely supported by Android audio devices. Streaming avoids
+                // the large static AudioTrack buffer limits on mid-range phones.
+                short[] pcmSamples = new short[floatSamples.length];
+                for (int i = 0; i < floatSamples.length; i++) {
+                    float sample = floatSamples[i];
+                    if (Float.isNaN(sample) || Float.isInfinite(sample)) sample = 0.0f;
+                    sample = Math.max(-1.0f, Math.min(1.0f, sample));
+                    pcmSamples[i] = (short) Math.round(sample * 32767.0f);
+                }
+
+                int minBufferBytes = AudioTrack.getMinBufferSize(
+                    sampleRate,
+                    AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT
+                );
+                if (minBufferBytes < 0) {
+                    throw new IllegalStateException("پخش صدای PCM16 روی این دستگاه پشتیبانی نمی‌شود.");
+                }
+
+                track = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build())
                     .setAudioFormat(new AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                        .setSampleRate(audio.getSampleRateHz())
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build())
-                    .setBufferSizeInBytes(Math.max(samples.length * Float.BYTES, 64 * 1024))
-                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(Math.max(minBufferBytes, 64 * 1024))
+                    .setTransferMode(AudioTrack.MODE_STREAM)
                     .build();
 
                 if (track.getState() != AudioTrack.STATE_INITIALIZED) {
-                    track.release();
                     throw new IllegalStateException("پخش صدا روی این دستگاه راه‌اندازی نشد.");
                 }
                 activeTrack = track;
-                int written = track.write(samples, 0, samples.length, AudioTrack.WRITE_BLOCKING);
-                if (written != samples.length) {
-                    throw new IllegalStateException("نوشتن دادهٔ صوتی کامل نشد.");
-                }
-                if (stopRequested) {
-                    call.resolve();
-                    return;
-                }
-                track.setPlaybackRate(Math.max(1, (int) (audio.getSampleRateHz() * rate)));
+                track.setPlaybackRate(Math.max(1, (int) (sampleRate * rate)));
                 track.play();
-                while (!stopRequested && track.getPlaybackHeadPosition() < samples.length) {
-                    Thread.sleep(25);
+
+                int offset = 0;
+                final int chunkSamples = 4096;
+                while (offset < pcmSamples.length && !stopRequested) {
+                    int requested = Math.min(chunkSamples, pcmSamples.length - offset);
+                    int written = track.write(pcmSamples, offset, requested, AudioTrack.WRITE_BLOCKING);
+                    if (written < 0) {
+                        throw new IllegalStateException("ارسال دادهٔ صوتی به خروجی دستگاه ناموفق بود.");
+                    }
+                    if (written == 0) {
+                        Thread.sleep(10);
+                        continue;
+                    }
+                    offset += written;
+                }
+
+                while (!stopRequested && track.getPlaybackHeadPosition() < offset) {
+                    Thread.sleep(20);
                 }
                 call.resolve();
             } catch (InterruptedException error) {
@@ -261,10 +297,9 @@ public class PocketTtsPlugin extends Plugin {
             } catch (Exception error) {
                 call.reject(error.getMessage() != null ? error.getMessage() : "تولید یا پخش گفتار ناموفق بود.");
             } finally {
-                AudioTrack track = activeTrack;
-                activeTrack = null;
+                if (activeTrack == track) activeTrack = null;
                 if (track != null) {
-                    try { track.stop(); } catch (Exception ignored) {}
+                    try { if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop(); } catch (Exception ignored) {}
                     track.release();
                 }
             }

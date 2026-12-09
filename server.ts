@@ -67,6 +67,11 @@ function formatServerError(
 
 async function startServer() {
   const app = express();
+  const trustProxy = (process.env.TRUST_PROXY || '').trim().toLowerCase();
+  if (trustProxy && trustProxy !== 'false' && trustProxy !== '0') {
+    const trustProxySetting = trustProxy === 'true' ? 1 : /^\\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy;
+    app.set('trust proxy', trustProxySetting);
+  }
 const defaultAllowedOrigins = isProduction
   ? 'https://localhost,capacitor://localhost'
   : 'https://localhost,capacitor://localhost,http://localhost:5173,http://127.0.0.1:5173';
@@ -96,7 +101,7 @@ app.use((req, res, next) => {
 function createRateLimiter(limit: number, windowMs: number) {
   const buckets = new Map();
   return (req: ExpressRequest, res: ExpressResponse, next: NextFunction) => {
-    const now = Date.now(); const key = req.socket.remoteAddress || 'unknown';
+    const now = Date.now(); const key = req.ip || req.socket.remoteAddress || 'unknown';
     let entry = buckets.get(key);
     if (!entry || entry.resetAt <= now) { entry = { count: 0, resetAt: now + windowMs }; buckets.set(key, entry); }
     if (entry.count >= limit) {

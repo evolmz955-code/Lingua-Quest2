@@ -46,7 +46,8 @@ export function installApiFetchRouting(): void {
     try { parsed = new URL(rawUrl, window.location.href); } catch { return originalFetch(input, init); }
     if (!parsed.pathname.startsWith('/api/')) return originalFetch(input, init);
     const base = getApiBaseUrl();
-    if (!base || parsed.origin !== window.location.origin) return originalFetch(input, { ...init, credentials: init?.credentials ?? 'include' });
+    if (parsed.origin !== window.location.origin) return originalFetch(input, init);
+    if (!base) return originalFetch(input, { ...init, credentials: init?.credentials ?? 'include' });
     const target = new URL(parsed.pathname + parsed.search, base).toString();
     const request = input instanceof Request ? new Request(target, input) : target;
     return originalFetch(request, { ...init, credentials: 'include' });

@@ -12,6 +12,9 @@ const SESSION_COOKIE = 'lq_session';
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 
 export function isDatabaseConfigured(): boolean { return db !== null; }
+export async function closeDatabase(): Promise<void> {
+  if (db) await db.end({ timeout: 5 });
+}
 function requireDb() {
   if (!db) {
     const error = new Error('ورود و ذخیرهٔ آنلاین به دیتابیس نیاز دارد؛ سرور هنوز DATABASE_URL ندارد.');
