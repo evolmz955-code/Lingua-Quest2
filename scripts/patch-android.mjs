@@ -84,7 +84,7 @@ for (const permission of requiredPermissions) {
   const applicationTag = xml.indexOf("<application");
   if (applicationTag < 0) throw new Error("Could not locate <application> in AndroidManifest.xml.");
   xml = xml.slice(0, applicationTag)
-    + `    <uses-permission android:name="${permission}" />\\n`
+    + `    <uses-permission android:name="${permission}" />\n`
     + xml.slice(applicationTag);
 }
 fs.writeFileSync(manifest, xml);
