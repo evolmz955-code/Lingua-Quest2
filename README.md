@@ -34,6 +34,27 @@ When deploying behind a trusted reverse proxy, set `TRUST_PROXY=true` (or `1`) s
 
 The Android live voice feature needs microphone access and an internet connection to the deployed Gemini Live server. Capacitor handles the runtime permission prompt; the Android build adds the required audio permissions.
 
+## Deploying the API on Render
+
+The repository includes a `render.yaml` Blueprint for a separate Docker Web Service. The existing
+`Lingua-Quest2` Static Site can remain unchanged.
+
+1. In Render, create a Blueprint from this repository and select
+   `feature/integrated-android-offline-tts`.
+2. Set `GEMINI_API_KEY` as a secret in the Render dashboard. Do not commit it.
+3. Set `DATABASE_URL` to a persistent PostgreSQL connection string. Do not use Render's
+   Free Postgres for long-term learning history: Render documents that Free Postgres expires
+   after 30 days. A Free Web Service also spins down after 15 minutes without traffic, so it
+   is suitable for testing rather than always-on production.
+4. Add the exact public frontend origin to `CORS_ORIGINS` when it is on a different host.
+   The blueprint includes the current `https://lingua-quest2.onrender.com` Static Site origin.
+5. Copy the deployed Web Service URL into Lingua Quest's **AI server connection** setting
+   (available in the mobile settings menu and Audio Studio), then use **Test connection**.
+
+The Blueprint deliberately does not create a database or set an API key automatically.
+These resources and secrets must be supplied by the owner. See [Render free-instance
+limitations](https://render.com/docs/free) before choosing a plan.
+
 ## Environment
 Copy `.env.example` and configure server-side variables only. Never put Gemini API
 keys in client code or the APK.
