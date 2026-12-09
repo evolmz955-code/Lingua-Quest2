@@ -268,8 +268,8 @@ export async function generateSingleVoiceTts(params: {
   const cached = getCachedTts(cacheKey);
   if (cached) return cached;
 
-  // Save Gemini daily TTS quota for longer multi-sentence studio/story playback:
-  // short everyday taps & words use unlimited free Castilian es-ES neural MP3 directly (and any cooldown falls back seamlessly too).
+  // Keep Gemini TTS usage down for short phrases. The Google Translate TTS endpoint below is an
+  // undocumented best-effort fallback (not a guaranteed public API) and may be throttled or removed.
   const isShortPhrase = !params.preferStudio && !extraTone && trimmedText.length <= 85;
   const inCooldown = Date.now() < geminiTtsCooldownUntil;
 
@@ -332,7 +332,7 @@ export async function generateSingleVoiceTts(params: {
     }
   }
 
-  // Unlimited free Peninsular Castilian Spanish (es-ES) fallback — never robotic, never runs out
+  // Best-effort Peninsular Castilian Spanish fallback; this endpoint is not a guaranteed public API.
   const mp3 = await synthesizeFreeSpainMp3(trimmedText);
   setCachedTts(cacheKey, mp3);
   return mp3;
@@ -420,7 +420,7 @@ export async function generateDialogueTts(params: {
     }
   }
 
-  // Quota-free dual-speaker segmented Castilian Spanish (es-ES) synthesis fallback
+  // Best-effort segmented fallback. The generic Google Translate voice does not preserve the selected speaker voices.
   const segments: Array<{
     speaker: 'male' | 'female';
     audioBase64: string;
