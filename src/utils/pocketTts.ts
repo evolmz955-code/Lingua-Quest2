@@ -40,8 +40,15 @@ export async function preparePocketTts(onProgress?:(p:PocketTtsProgress)=>void):
 }
 export async function speakPocketTts(text:string,rate=0.95):Promise<void> {
   if(!isPocketTtsAvailable()) throw new Error('PocketTTS فقط در اندروید پشتیبانی می‌شود.');
-  const status=await NativePocketTts.getStatus();
-  if(!status.downloaded||!status.ready) throw new Error('ابتدا مدل Lola را در تنظیمات صوتی آماده کن.');
+  let status=await NativePocketTts.getStatus();
+  if(!status.downloaded) throw new Error('ابتدا مدل Lola را در تنظیمات صوتی دانلود کن.');
+  // The native MediaPipe engine is in-memory and must be initialized once per app process.
+  // Initialize lazily so speech also works after an app restart without revisiting Audio Studio.
+  if(!status.ready) {
+    await NativePocketTts.initialize();
+    status=await NativePocketTts.getStatus();
+  }
+  if(!status.ready) throw new Error('موتور صدای آفلاین آماده نشد؛ از تنظیمات صوتی دوباره تلاش کن.');
   await NativePocketTts.speak({text,rate,voiceId:'lola'});
 }
 export async function stopPocketTts():Promise<void>{if(isPocketTtsAvailable())await NativePocketTts.stop();}
