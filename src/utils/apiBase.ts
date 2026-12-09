@@ -2,12 +2,12 @@ const API_BASE_KEY = 'lq_api_base_url';
 
 export function getApiBaseUrl(): string {
   if (typeof window === 'undefined') return '';
-  try { return window.localStorage.getItem(API_BASE_KEY)?.trim().replace(/\\/+$/, '') ?? ''; } catch { return ''; }
+  try { return window.localStorage.getItem(API_BASE_KEY)?.trim().replace(/\/+$/, '') ?? ''; } catch { return ''; }
 }
 
 export function saveApiBaseUrl(value: string): void {
   if (typeof window === 'undefined') return;
-  const trimmed = value.trim().replace(/\\/+$/, '');
+  const trimmed = value.trim().replace(/\/+$/, '');
   if (!trimmed) { window.localStorage.removeItem(API_BASE_KEY); return; }
   let parsed: URL;
   try { parsed = new URL(trimmed); } catch { throw new Error('آدرس سرور معتبر نیست.'); }
