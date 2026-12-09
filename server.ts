@@ -458,6 +458,41 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
   }
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024, perMessageDeflate: false });
+const liveConnectionBudgets = new Map<string, { startedAt: number; attempts: number; active: number }>();
+let activeLiveConnections = 0;
+
+function acquireLiveConnection(clientWs: WebSocket, req: import('node:http').IncomingMessage): (() => void) | null {
+  const forwarded = process.env.TRUST_PROXY === 'true'
+    ? req.headers['x-forwarded-for']
+    : undefined;
+  const forwardedIp = typeof forwarded === 'string' ? forwarded.split(',')[0]?.trim() : '';
+  const clientIp = forwardedIp || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  let budget = liveConnectionBudgets.get(clientIp);
+  if (!budget || now - budget.startedAt >= 10 * 60_000) {
+    budget = { startedAt: now, attempts: 0, active: 0 };
+    liveConnectionBudgets.set(clientIp, budget);
+  }
+  if (budget.attempts >= 12 || budget.active >= 4 || activeLiveConnections >= 40) {
+    clientWs.close(1013, 'Live tutor capacity reached; try again shortly.');
+    return null;
+  }
+  budget.attempts += 1;
+  budget.active += 1;
+  activeLiveConnections += 1;
+  if (liveConnectionBudgets.size > 2000) {
+    for (const [ip, item] of liveConnectionBudgets) {
+      if (item.active === 0 && now - item.startedAt >= 10 * 60_000) liveConnectionBudgets.delete(ip);
+    }
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    budget!.active = Math.max(0, budget!.active - 1);
+    activeLiveConnections = Math.max(0, activeLiveConnections - 1);
+  };
+}
 
   server.on('upgrade', (request, socket, head) => {
     try {
@@ -482,8 +517,19 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
   });
 
   wss.on('connection', async (clientWs: WebSocket, req) => {
+    const releaseLiveConnection = acquireLiveConnection(clientWs, req);
+    if (!releaseLiveConnection) return;
     let session: Awaited<ReturnType<ReturnType<typeof getLiveAiClient>['live']['connect']>> | null =
       null;
+    let clientClosed = false;
+    const closeLiveSession = () => {
+      clientClosed = true;
+      try { session?.close(); } catch { /* ignore */ }
+    };
+    clientWs.once('close', closeLiveConnection);
+    clientWs.once('error', closeLiveConnection);
+    clientWs.once('close', releaseLiveConnection);
+    clientWs.once('error', releaseLiveConnection);
     try {
       const url = new URL(req.url || '/ws/live-tutor', `http://${req.headers.host || 'localhost'}`);
       const requestedLevel = (url.searchParams.get('level') || 'A2').toUpperCase();
@@ -491,7 +537,7 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
         ? requestedLevel
         : 'A2';
       const scenario = (url.searchParams.get('scenario') || 'کافه در مادرید')
-        .replace(/[\\u0000-\\u001F\\u007F]/g, ' ')
+        .replace(/[\u0000-\u001F\u007F]/g, ' ')
         .slice(0, 160);
       const requestedVoice = url.searchParams.get('voice') || 'Kore';
       const voiceName = ['Kore', 'Zephyr', 'Puck', 'Charon'].includes(requestedVoice)
@@ -552,9 +598,11 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
         },
       });
 
-      if (clientWs.readyState === WebSocket.OPEN) {
-        clientWs.send(JSON.stringify({ type: 'ready' }));
+      if (clientClosed || clientWs.readyState !== WebSocket.OPEN) {
+        try { session.close(); } catch { /* ignore */ }
+        return;
       }
+      clientWs.send(JSON.stringify({ type: 'ready' }));
 
       let messageWindowStartedAt = Date.now();
       let messagesInWindow = 0;
@@ -599,12 +647,9 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
         }
       });
 
-      const closeLiveSession = () => {
-        try { session?.close(); } catch { /* ignore */ }
-      };
-      clientWs.on('close', closeLiveSession);
-      clientWs.on('error', closeLiveSession);
+
     } catch (err) {
+      closeLiveSession();
       if (clientWs.readyState === WebSocket.OPEN) {
         const info = formatServerError(err, 'امکان اتصال به مکالمه زنده وجود ندارد.');
         clientWs.send(
