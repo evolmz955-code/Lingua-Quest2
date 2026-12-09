@@ -161,6 +161,27 @@ try {
   assert(historyResponse.status === 200 && history.messages?.length === 2, 'The saved chat history did not round-trip.');
   assert(history.messages[0].textEs === 'Hola, ¿qué tal?' && history.messages[1].textFa === 'خیلی خوبم، ممنون!', 'The persisted chat messages were changed or returned in the wrong order.');
 
+  const oversizedChat = await request('/api/chat-tutor', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userMessage: 'x'.repeat(6001) }),
+  });
+  assert(oversizedChat.status === 400, 'The chat route did not reject oversized messages before calling Gemini.');
+
+  const oversizedTts = await request('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'x'.repeat(5001) }),
+  });
+  assert(oversizedTts.status === 400, 'The TTS route did not reject oversized text before calling Gemini.');
+
+  const oversizedDialogue = await request('/api/tts-dialogue', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lines: Array.from({ length: 81 }, () => ({ speaker: 'female', text: 'Hola.' })) }),
+  });
+  assert(oversizedDialogue.status === 400, 'The dialogue TTS route did not enforce its line-count limit.');
+
   for (let index = 0; index < 21; index++) {
     const rateLimited = await request('/api/tts', {
       method: 'POST',
