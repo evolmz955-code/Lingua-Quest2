@@ -60,7 +60,13 @@ function digestToken(token: string): string { return createHash('sha256').update
 function readCookie(request: Request): string | null {
   for (const part of (request.headers.cookie || '').split(';')) {
     const separator = part.indexOf('=');
-    if (separator >= 0 && part.slice(0, separator).trim() === SESSION_COOKIE) return decodeURIComponent(part.slice(separator + 1).trim());
+    if (separator < 0 || part.slice(0, separator).trim() !== SESSION_COOKIE) continue;
+    try {
+      const token = decodeURIComponent(part.slice(separator + 1).trim());
+      return /^[A-Za-z0-9_-]{32,128}$/.test(token) ? token : null;
+    } catch {
+      return null;
+    }
   }
   return null;
 }
