@@ -33,7 +33,7 @@ public class PocketTtsPlugin extends Plugin {
     private static final String MODEL_NAME = "pocket_tts_es_int8.litertlm";
     private static final String MODEL_URL =
         "https://huggingface.co/litert-community/pocket-tts/resolve/main/" + MODEL_NAME + "?download=true";
-    private static final long MIN_VALID_MODEL_BYTES = 90L * 1024L * 1024L;
+    private static final long MIN_VALID_MODEL_BYTES = 110L * 1024L * 1024L;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicBoolean downloadCancelled = new AtomicBoolean(false);
@@ -115,8 +115,11 @@ public class PocketTtsPlugin extends Plugin {
                 }
 
                 if (downloadCancelled.get()) throw new InterruptedException("بارگیری لغو شد.");
+                if (totalBytes > 0 && downloadedBytes != totalBytes) {
+                    throw new IllegalStateException("بارگیری کامل نشد؛ حجم دریافتی با اندازهٔ اعلام‌شدهٔ فایل مطابقت ندارد.");
+                }
                 if (temporary.length() < MIN_VALID_MODEL_BYTES) {
-                    throw new IllegalStateException("فایل مدل ناقص است؛ لطفاً دوباره تلاش کن.");
+                    throw new IllegalStateException("فایل مدل ناقص یا نامعتبر است؛ لطفاً دوباره تلاش کن.");
                 }
                 if (target.exists() && !target.delete()) {
                     throw new IllegalStateException("نسخهٔ ناقص قبلی مدل پاک نشد.");
