@@ -74,13 +74,25 @@ if (!registrationPresent) {
 
 const manifest = path.join(root, "app/src/main/AndroidManifest.xml");
 let xml = fs.readFileSync(manifest, "utf8");
-if (!xml.includes('android.permission.INTERNET')) {
-  xml = xml.replace("<manifest", '<manifest');
-  xml = xml.replace(/<application/, '<uses-permission android:name="android.permission.INTERNET" />\n    <application');
-  fs.writeFileSync(manifest, xml);
+const requiredPermissions = [
+  "android.permission.INTERNET",
+  "android.permission.RECORD_AUDIO",
+  "android.permission.MODIFY_AUDIO_SETTINGS",
+];
+for (const permission of requiredPermissions) {
+  if (xml.includes(`android:name="${permission}"`)) continue;
+  const applicationTag = xml.indexOf("<application");
+  if (applicationTag < 0) throw new Error("Could not locate <application> in AndroidManifest.xml.");
+  xml = xml.slice(0, applicationTag)
+    + `    <uses-permission android:name="${permission}" />\\n`
+    + xml.slice(applicationTag);
 }
+fs.writeFileSync(manifest, xml);
 const manifestText = fs.readFileSync(manifest, "utf8");
-if (!manifestText.includes('android.permission.INTERNET')) {
-  throw new Error("Android INTERNET permission was not added.");
+const missingPermissions = requiredPermissions.filter(
+  (permission) => !manifestText.includes(`android:name="${permission}"`)
+);
+if (missingPermissions.length > 0) {
+  throw new Error(`Required Android permissions were not added: ${missingPermissions.join(", ")}`);
 }
 console.log("Patched Android project with the native PocketTTS plugin and verified registration.");
