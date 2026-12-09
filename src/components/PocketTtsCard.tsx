@@ -29,5 +29,6 @@ export const PocketTtsCard:React.FC<Props>=({uiLang})=>{
    {error?<p className="text-xs text-red-600 dark:text-red-300">{error}</p>:null}
   </>}
   <p className="text-[11px] leading-5 text-slate-500 dark:text-purple-300/70">{t.note}</p>
+  <p className="text-[10px] leading-5 text-slate-400 dark:text-purple-300/60">{t.attribution} <a href="https://huggingface.co/litert-community/pocket-tts" target="_blank" rel="noreferrer" className="underline underline-offset-2">PocketTTS model card</a></p>
  </section>;
 };
