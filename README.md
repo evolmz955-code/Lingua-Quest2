@@ -1,0 +1,27 @@
+# Lingua Quest
+
+A multilingual Spanish-learning app with Persian-first lessons, practice games,
+Castilian Spanish conversations, and an audio studio.
+
+## Features
+- Persian, English and Spanish UI.
+- Vocabulary, grammar, verb conjugation, stories, games and a personal library.
+- AI tutor with CEFR level and role-play scenarios.
+- Online TTS and live voice require a deployed server with a server-side Gemini key.
+- Android offline speech uses PocketTTS Lola (female, es-ES), downloaded once to the device.
+
+## Android build
+The Capacitor Android shell is generated in CI. The integration branch builds a debug APK
+and uploads it as a GitHub Actions artifact. The APK does not contain API secrets or
+the 121 MB speech model. On first use, download the model from Audio Studio settings.
+
+## Server setup
+Set `GEMINI_API_KEY` and `CORS_ORIGINS` on the server. Android WebView origin is
+`https://localhost`. Set `DATABASE_URL` to enable registration, sign-in and cloud chat
+history. On server startup, Lingua Quest creates its account and chat tables in PostgreSQL.
+Passwords are bcrypt-hashed. Browser sessions use random HttpOnly cookies and hashed
+session identifiers in the database.
+
+## Environment
+Copy `.env.example` and configure server-side variables only. Never put Gemini API
+keys in client code or the APK.

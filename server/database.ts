@@ -58,11 +58,11 @@ function readCookie(request: Request): string | null {
 }
 export function setSessionCookie(response: Response, token: string): void {
   const secure = process.env.NODE_ENV === 'production';
-  response.setHeader('Set-Cookie', [`${SESSION_COOKIE}=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=None', `Max-Age=${SESSION_SECONDS}`, ...(secure ? ['Secure'] : [])].join('; '));
+  response.setHeader('Set-Cookie', [`${SESSION_COOKIE}=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', secure ? 'SameSite=None' : 'SameSite=Lax', `Max-Age=${SESSION_SECONDS}`, ...(secure ? ['Secure'] : [])].join('; '));
 }
 export function clearSessionCookie(response: Response): void {
   const secure = process.env.NODE_ENV === 'production';
-  response.setHeader('Set-Cookie', [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=None', 'Max-Age=0', ...(secure ? ['Secure'] : [])].join('; '));
+  response.setHeader('Set-Cookie', [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', secure ? 'SameSite=None' : 'SameSite=Lax', 'Max-Age=0', ...(secure ? ['Secure'] : [])].join('; '));
 }
 async function createSession(userId: string): Promise<string> {
   const sql = requireDb();

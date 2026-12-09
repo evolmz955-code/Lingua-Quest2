@@ -184,35 +184,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   onAudioError,
 }) => {
   const t = getUiStrings(uiLang);
-  useEffect(() => {
-    try { window.localStorage.setItem('lq_guest_chat_turns', JSON.stringify(turns)); } catch { /* storage may be disabled */ }
-  }, [turns]);
-  useEffect(() => {
-    let cancelled = false;
-    const restoreLatest = async () => {
-      try {
-        const session = await safeFetchJson<{ user?: { id: string } }>('/api/auth/session', { credentials: 'include', cache: 'no-store' }, 'No active account');
-        if (!session.user) return;
-        const list = await safeFetchJson<{ conversations?: Array<{ id: string }> }>('/api/chat/conversations', { credentials: 'include', cache: 'no-store' }, 'History unavailable');
-        const latest = list.conversations?.[0];
-        if (!latest || cancelled) return;
-        const history = await safeFetchJson<{ conversationId: string; messages: Array<{ sender: 'user' | 'assistant'; textEs: string; textFa?: string; quickTipFa?: string }> }>(`/api/chat/history?conversationId=${encodeURIComponent(latest.id)}`, { credentials: 'include', cache: 'no-store' }, 'History unavailable');
-        if (cancelled || !Array.isArray(history.messages)) return;
-        setConversationId(history.conversationId || latest.id);
-        setTurns(history.messages.map((message, index) => ({
-          id: `restored-${index}-${Date.now()}`,
-          role: message.sender === 'user' ? 'user' : 'model',
-          textEs: message.textEs,
-          textFa: message.textFa || '',
-          quickTipFa: message.quickTipFa || '',
-        })));
-      } catch {
-        // Guests and deployments without a database keep local chat history.
-      }
-    };
-    void restoreLatest();
-    return () => { cancelled = true; };
-  }, []);
   const [part, setPart] = useState<'ai' | 'custom'>('ai');
 
   // Part 1: AI Tutor state
@@ -287,6 +258,36 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [playingDialogue, setPlayingDialogue] = useState(false);
   const [translatingIdx, setTranslatingIdx] = useState<string | null>(null);
   const [dlgMessage, setDlgMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('lq_guest_chat_turns', JSON.stringify(turns)); } catch { /* storage may be disabled */ }
+  }, [turns]);
+  useEffect(() => {
+    let cancelled = false;
+    const restoreLatest = async () => {
+      try {
+        const session = await safeFetchJson<{ user?: { id: string } }>('/api/auth/session', { credentials: 'include', cache: 'no-store' }, 'No active account');
+        if (!session.user) return;
+        const list = await safeFetchJson<{ conversations?: Array<{ id: string }> }>('/api/chat/conversations', { credentials: 'include', cache: 'no-store' }, 'History unavailable');
+        const latest = list.conversations?.[0];
+        if (!latest || cancelled) return;
+        const history = await safeFetchJson<{ conversationId: string; messages: Array<{ sender: 'user' | 'assistant'; textEs: string; textFa?: string; quickTipFa?: string }> }>(`/api/chat/history?conversationId=${encodeURIComponent(latest.id)}`, { credentials: 'include', cache: 'no-store' }, 'History unavailable');
+        if (cancelled || !Array.isArray(history.messages)) return;
+        setConversationId(history.conversationId || latest.id);
+        setTurns(history.messages.map((message, index) => ({
+          id: `restored-${index}-${Date.now()}`,
+          role: message.sender === 'user' ? 'user' : 'model',
+          textEs: message.textEs,
+          textFa: message.textFa || '',
+          quickTipFa: message.quickTipFa || '',
+        })));
+      } catch {
+        // Guests and deployments without a database keep local chat history.
+      }
+    };
+    void restoreLatest();
+    return () => { cancelled = true; };
+  }, []);
 
   const effectiveScenario =
     scenario === 'free'
