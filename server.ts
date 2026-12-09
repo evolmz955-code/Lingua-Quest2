@@ -529,8 +529,8 @@ function acquireLiveConnection(clientWs: WebSocket, req: import('node:http').Inc
       clientClosed = true;
       try { session?.close(); } catch { /* ignore */ }
     };
-    clientWs.once('close', closeLiveConnection);
-    clientWs.once('error', closeLiveConnection);
+    clientWs.once('close', closeLiveSession);
+    clientWs.once('error', closeLiveSession);
     clientWs.once('close', releaseLiveConnection);
     clientWs.once('error', releaseLiveConnection);
     try {
