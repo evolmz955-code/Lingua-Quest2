@@ -23,7 +23,7 @@ let cachedLiveAi: GoogleGenAI | null = null;
 
 // Keep model IDs configurable on the server so model deprecations or API access
 // differences can be handled without shipping a new Android APK.
-const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL?.trim() || 'gemini-4-hydrogen';
+const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL?.trim() || 'gemini-3.8-flash';
 const TTS_PRIMARY_MODEL = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-lite-tts';
 const TTS_FALLBACK_MODEL = process.env.GEMINI_TTS_FALLBACK_MODEL?.trim() || 'gemini-3.8-flash-tts';
 
