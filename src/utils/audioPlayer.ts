@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { isPocketTtsEnabled, pausePocketTts, resumePocketTts, speakPocketTts, stopPocketTts } from './pocketTts';
 import { loadStorage, saveStorage, STORAGE_KEYS } from './storage';
 
 export type AudioStatus = 'idle' | 'playing' | 'paused';
@@ -18,6 +20,8 @@ let activeAudio: HTMLAudioElement | null = null;
 let activeObjectUrl: string | null = null;
 let activeStopCallback: (() => void) | null = null;
 let sequenceCancelled = false;
+let nativePocketSpeechActive = false;
+let nativePocketToken = 0;
 let currentState: AudioPlaybackState = { status: 'idle' };
 const stateListeners = new Set<(state: AudioPlaybackState) => void>();
 
@@ -166,6 +170,11 @@ function revokeActiveUrl(): void {
 
 export function stopActiveAudio(): void {
   sequenceCancelled = true;
+  if (nativePocketSpeechActive) {
+    nativePocketSpeechActive = false;
+    nativePocketToken += 1;
+    void stopPocketTts().catch(() => undefined);
+  }
   if (activeAudio) {
     try {
       activeAudio.pause();
@@ -193,6 +202,11 @@ export function stopActiveAudio(): void {
 }
 
 export function pauseActiveAudio(): void {
+  if (nativePocketSpeechActive) {
+    void pausePocketTts().catch(() => undefined);
+    notifyState({ status: 'paused', activeText: currentState.activeText, activeKey: currentState.activeKey });
+    return;
+  }
   if (activeAudio && !activeAudio.paused) {
     try {
       activeAudio.pause();
@@ -223,6 +237,11 @@ export function pauseActiveAudio(): void {
 }
 
 export function resumeActiveAudio(): void {
+  if (nativePocketSpeechActive) {
+    void resumePocketTts().catch(() => undefined);
+    notifyState({ status: 'playing', activeText: currentState.activeText, activeKey: currentState.activeKey });
+    return;
+  }
   if (activeAudio && activeAudio.paused) {
     activeAudio
       .play()
@@ -425,11 +444,35 @@ export async function playNaturalTts(params: {
   preferStudio?: boolean;
   activeKey?: string;
   onEnded?: () => void;
-}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string }> {
+  onError?: (message: string) => void;
+}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; offline?: boolean }> {
   const trimmed = params.text.trim();
   if (!trimmed) return { ok: false, error: 'متن خالی است.' };
 
   const activeKey = params.activeKey || trimmed;
+  const requestedVoice = params.voiceName || 'Kore';
+  const isMaleVoice = ['Puck', 'Charon', 'Fenrir'].includes(requestedVoice);
+  if (Capacitor.isNativePlatform() && isPocketTtsEnabled() && !isMaleVoice) {
+    stopActiveAudio();
+    const token = ++nativePocketToken;
+    nativePocketSpeechActive = true;
+    activeStopCallback = params.onEnded || null;
+    notifyState({ status: 'playing', activeText: trimmed, activeKey });
+    void speakPocketTts(trimmed, globalPlaybackRate).then(() => {
+      if (token !== nativePocketToken) return;
+      nativePocketSpeechActive = false;
+      activeStopCallback = null;
+      notifyState({ status: 'idle' });
+      params.onEnded?.();
+    }).catch((error) => {
+      if (token !== nativePocketToken) return;
+      nativePocketSpeechActive = false;
+      activeStopCallback = null;
+      notifyState({ status: 'idle' });
+      params.onError?.(normalizeClientErrorMessage(error, 'صدای آفلاین Lola پخش نشد.'));
+    });
+    return { ok: true, offline: true };
+  }
   const cacheKey = `es-ES-v3::${params.voiceName || 'Kore'}::${params.style || ''}::${
     params.preferStudio ? '1' : '0'
   }::${trimmed}`;

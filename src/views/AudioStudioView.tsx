@@ -31,6 +31,8 @@ import {
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
 import { SectionMascot } from '../components/SectionMascot';
+import { PocketTtsCard } from '../components/PocketTtsCard';
+import { ServerConnectionCard } from '../components/ServerConnectionCard';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 
 interface AudioStudioViewProps {
@@ -135,6 +137,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
   const [generatingTts, setGeneratingTts] = useState(false);
   const [translatingTts, setTranslatingTts] = useState(false);
   const [studioError, setStudioError] = useState<string | null>(null);
+  const [studioNotice, setStudioNotice] = useState<string | null>(null);
 
   // Part 2: STT (cross-platform 16kHz WAV capture + uploaded audio decode fallback)
   const [recording, setRecording] = useState(false);
@@ -149,14 +152,18 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
     playSfx('pop');
     setGeneratingTts(true);
     setStudioError(null);
+    setStudioNotice(null);
     const result = await playNaturalTts({
       text: ttsText,
       voiceName,
       style: ttsStyle,
       preferStudio: true,
+      onError: setStudioError,
     });
     setGeneratingTts(false);
-    if (!result.ok || !result.audioBase64) {
+    if (result.offline) {
+      setStudioNotice(uiLang === 'fa' ? 'صدا با مدل آفلاین Lola روی دستگاه پخش می‌شود.' : 'Playing with the on-device offline Lola voice.');
+    } else if (!result.ok || !result.audioBase64) {
       playSfx('wrong');
       setStudioError(result.error || 'خطا در تبدیل متن به صدا');
     } else {
@@ -325,7 +332,12 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
       </div>
 
       <SectionMascot section="audio" uiLang={uiLang} badgeText="es-ES Castilian" />
+      <PocketTtsCard uiLang={uiLang} />
+      <ServerConnectionCard uiLang={uiLang} />
 
+      {studioNotice && (
+        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-4 py-3 text-xs sm:text-sm text-emerald-800 dark:text-emerald-200">{studioNotice}</div>
+      )}
       {studioError && (
         <div className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 px-4 py-3 flex items-center gap-2 text-xs sm:text-sm text-red-800 dark:text-red-200">
           <AlertCircle className="h-4 w-4 shrink-0" />
