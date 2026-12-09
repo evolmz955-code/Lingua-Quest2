@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
+  FastForward,
   Gamepad2,
   GraduationCap,
   Home,
@@ -563,6 +564,24 @@ export default function App() {
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
+
+            {/* Playback Speed Quick Button */}
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('pop');
+                const speeds = [0.8, 0.95, 1.0, 1.15, 1.25];
+                const currentIndex = speeds.indexOf(playbackRate);
+                const nextSpeed = speeds[(currentIndex + 1) % speeds.length];
+                setPlaybackRateState(nextSpeed);
+              }}
+              title={uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
+              aria-label={uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
+              className="min-h-[40px] px-2.5 inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 transition-colors text-xs font-bold"
+            >
+              <FastForward className="h-3.5 w-3.5 shrink-0" />
+              <span>{playbackRate}×</span>
+            </button>
           </div>
 
           {/* Mobile / Tablet compact settings dropdown button */}
@@ -620,6 +639,32 @@ export default function App() {
                         }`}
                       >
                         {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-purple-100 dark:border-purple-800/60">
+                  <div className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80">
+                    {uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
+                  </div>
+                  <div className="grid grid-cols-5 gap-1 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50/70 dark:bg-[#221942] p-0.5">
+                    {[0.8, 0.95, 1.0, 1.15, 1.25].map((rate) => (
+                      <button
+                        key={rate}
+                        type="button"
+                        onClick={() => {
+                          playSfx('pop');
+                          setPlaybackRateState(rate);
+                        }}
+                        aria-pressed={playbackRate === rate}
+                        className={`min-h-[32px] rounded-lg text-[10px] font-bold transition-colors ${
+                          playbackRate === rate
+                            ? 'bg-purple-700 text-white'
+                            : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {rate}×
                       </button>
                     ))}
                   </div>
