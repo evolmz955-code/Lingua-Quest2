@@ -17,6 +17,26 @@ export function saveApiBaseUrl(value: string): void {
   window.localStorage.setItem(API_BASE_KEY, parsed.origin);
 }
 
+
+export function buildApiWebSocketUrl(path: string, baseUrl: string, fallbackOrigin: string): string {
+  if (!path.startsWith('/ws/')) throw new Error('مسیر اتصال مکالمه معتبر نیست.');
+  let target: URL;
+  try {
+    target = new URL(path, baseUrl.trim() || fallbackOrigin);
+  } catch {
+    throw new Error('آدرس اتصال مکالمه معتبر نیست.');
+  }
+  if (target.protocol === 'https:') target.protocol = 'wss:';
+  else if (target.protocol === 'http:') target.protocol = 'ws:';
+  else throw new Error('سرور مکالمه باید از HTTP یا HTTPS پشتیبانی کند.');
+  return target.toString();
+}
+
+export function getApiWebSocketUrl(path: string): string {
+  if (typeof window === 'undefined') throw new Error('اتصال مکالمه فقط در محیط برنامه در دسترس است.');
+  return buildApiWebSocketUrl(path, getApiBaseUrl(), window.location.origin);
+}
+
 export function installApiFetchRouting(): void {
   if (typeof window === 'undefined' || window.__lqFetchPatched) return;
   const originalFetch = window.fetch.bind(window);
