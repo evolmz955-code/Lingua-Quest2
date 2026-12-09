@@ -1,0 +1,11 @@
+node_modules
+android
+dist
+.git
+.github
+.tts-cache
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
