@@ -30,5 +30,7 @@ jobs:
         run: npm test
       - name: Build frontend
         run: npm run build
+      - name: Build production Docker image
+        run: docker build --tag lingua-quest2:ci .
       - name: Smoke-test API and CORS
         run: npm run smoke:api
