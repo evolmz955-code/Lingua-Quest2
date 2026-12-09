@@ -8,13 +8,18 @@ export function getApiBaseUrl(): string {
 export function saveApiBaseUrl(value: string): void {
   if (typeof window === 'undefined') return;
   const trimmed = value.trim().replace(/\/+$/, '');
-  if (!trimmed) { window.localStorage.removeItem(API_BASE_KEY); return; }
+  if (!trimmed) {
+    window.localStorage.removeItem(API_BASE_KEY);
+    window.dispatchEvent(new Event('lq-api-base-changed'));
+    return;
+  }
   let parsed: URL;
   try { parsed = new URL(trimmed); } catch { throw new Error('آدرس سرور معتبر نیست.'); }
   const localHost = ['localhost','127.0.0.1'].includes(parsed.hostname);
   if (parsed.protocol !== 'https:' && !localHost) throw new Error('برای سرور واقعی باید از آدرس HTTPS استفاده کنی.');
   if (parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/') throw new Error('فقط آدرس اصلی سرور را وارد کن؛ بدون مسیر، نام کاربری یا رمز.');
   window.localStorage.setItem(API_BASE_KEY, parsed.origin);
+  window.dispatchEvent(new Event('lq-api-base-changed'));
 }
 
 

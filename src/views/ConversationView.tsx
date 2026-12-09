@@ -268,7 +268,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   useEffect(() => {
     const onAccountChanged = () => setAccountRevision((value) => value + 1);
     window.addEventListener('lq-account-changed', onAccountChanged);
-    return () => window.removeEventListener('lq-account-changed', onAccountChanged);
+    window.addEventListener('lq-api-base-changed', onAccountChanged);
+    return () => {
+      window.removeEventListener('lq-account-changed', onAccountChanged);
+      window.removeEventListener('lq-api-base-changed', onAccountChanged);
+    };
   }, []);
 
   const loadSavedConversation = async (id: string) => {

@@ -219,8 +219,13 @@ export default function App() {
     };
     const handler = () => { void refreshAccount(); };
     window.addEventListener('lq-account-changed', handler);
+    window.addEventListener('lq-api-base-changed', handler);
     void refreshAccount();
-    return () => { cancelled = true; window.removeEventListener('lq-account-changed', handler); };
+    return () => {
+      cancelled = true;
+      window.removeEventListener('lq-account-changed', handler);
+      window.removeEventListener('lq-api-base-changed', handler);
+    };
   }, []);
 
   useEffect(() => {

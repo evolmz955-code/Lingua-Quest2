@@ -12,7 +12,24 @@ export const AccountPanel:React.FC<Props>=({uiLang})=>{
  const t=labels[uiLang];const [open,setOpen]=useState(false);const [mode,setMode]=useState<'login'|'register'>('login');
  const [user,setUser]=useState<AccountUser|null>(null);const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [displayName,setDisplayName]=useState('');
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [configured,setConfigured]=useState(true);
- useEffect(()=>{let cancelled=false;void fetch('/api/auth/session',{credentials:'include',cache:'no-store'}).then(async r=>{const d=await r.json().catch(()=>null);if(cancelled)return;setConfigured(Boolean(d)&&r.status!==503);if(r.ok&&d?.user)setUser(d.user);}).catch(()=>{});return()=>{cancelled=true;};},[]);
+ useEffect(()=>{
+  let cancelled=false;
+  const refreshSession=async()=>{
+   try{
+    const response=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'});
+    const data=await response.json().catch(()=>null);
+    if(cancelled)return;
+    setConfigured(Boolean(data)&&response.status!==503);
+    setUser(response.ok&&data?.user?data.user:null);
+   }catch{
+    if(!cancelled){setConfigured(false);setUser(null);}
+   }
+  };
+  const onApiBaseChanged=()=>{void refreshSession();};
+  window.addEventListener('lq-api-base-changed',onApiBaseChanged);
+  void refreshSession();
+  return()=>{cancelled=true;window.removeEventListener('lq-api-base-changed',onApiBaseChanged);};
+ },[]);
  const submit=async()=>{setBusy(true);setMessage('');try{const endpoint=mode==='login'?'/api/auth/login':'/api/auth/register';const r=await fetch(endpoint,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,displayName})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'درخواست ناموفق بود.');setUser(d.user);setPassword('');setOpen(false);window.dispatchEvent(new Event('lq-account-changed'));}catch(e){setMessage(e instanceof Error?e.message:'درخواست ناموفق بود.');}finally{setBusy(false);}};
  const logout=async()=>{setBusy(true);try{await fetch('/api/auth/logout',{method:'POST',credentials:'include'});setUser(null);setMessage('');window.dispatchEvent(new Event('lq-account-changed'));}catch(e){setMessage(e instanceof Error?e.message:'خروج ناموفق بود.');}finally{setBusy(false);}};
  return <div className="relative shrink-0">
