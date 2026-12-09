@@ -46,6 +46,11 @@ export async function initializeDatabase(): Promise<void> {
       text_fa TEXT NOT NULL DEFAULT '', quick_tip_fa TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS lq_chat_messages_conversation_idx ON lq_chat_messages(conversation_id, id);
+    CREATE TABLE IF NOT EXISTS lq_user_state (
+      user_id BIGINT PRIMARY KEY REFERENCES lq_users(id) ON DELETE CASCADE,
+      state_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 }
 function digestToken(token: string): string { return createHash('sha256').update(token).digest('hex'); }
@@ -136,6 +141,25 @@ export async function listUserConversations(userId:string):Promise<Array<{id:str
   const sql=requireDb();const rows=await sql`SELECT id,title,scenario,cefr_level,updated_at FROM lq_chat_conversations WHERE user_id=${userId} ORDER BY updated_at DESC LIMIT 50`;
   return rows.map((row)=>({id:String(row.id),title:String(row.title||''),scenario:String(row.scenario||''),level:String(row.cefr_level||'A2'),updatedAt:new Date(row.updated_at).toISOString()}));
 }
+
+export async function getUserState(userId:string):Promise<unknown|null> {
+  const sql=requireDb();
+  const rows=await sql`SELECT state_json FROM lq_user_state WHERE user_id=${userId} LIMIT 1`;
+  return rows[0] ? rows[0].state_json : null;
+}
+export async function saveUserState(userId:string,stateValue:unknown):Promise<void> {
+  const sql=requireDb();
+  if(!stateValue || typeof stateValue!=='object' || Array.isArray(stateValue)) throw new Error('ساختار اطلاعات یادگیری معتبر نیست.');
+  const serialized=JSON.stringify(stateValue);
+  if(serialized.length>1_500_000) throw new Error('حجم اطلاعات همگام‌سازی بیش از حد مجاز است.');
+  const parsed=JSON.parse(serialized);
+  await sql`
+    INSERT INTO lq_user_state(user_id,state_json,updated_at)
+    VALUES(${userId},${sql.json(parsed)},NOW())
+    ON CONFLICT(user_id) DO UPDATE SET state_json=EXCLUDED.state_json,updated_at=NOW()
+  `;
+}
+
 export async function getUserConversationHistory(userId:string,conversationId:string):Promise<{conversationId:string;messages:Array<{sender:'user'|'assistant';textEs:string;textFa:string;quickTipFa:string}>}|null> {
   const sql=requireDb();const owned=await sql`SELECT id FROM lq_chat_conversations WHERE id=${conversationId} AND user_id=${userId} LIMIT 1`;if(!owned[0])return null;
   const rows=await sql`SELECT sender,text_es,text_fa,quick_tip_fa FROM lq_chat_messages WHERE conversation_id=${conversationId} ORDER BY id ASC LIMIT 300`;

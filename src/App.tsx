@@ -130,6 +130,8 @@ export default function App() {
     loadStorage<UserStats>(STORAGE_KEYS.stats, DEFAULT_STATS)
   );
 
+  const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  const [cloudSyncReady, setCloudSyncReady] = useState(false);
   const [toastError, setToastError] = useState<string | null>(null);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const headerMenuRef = useRef<HTMLDivElement | null>(null);
@@ -198,6 +200,79 @@ export default function App() {
   useEffect(() => saveStorage(STORAGE_KEYS.savedDialogues, savedDialogues), [savedDialogues]);
   useEffect(() => saveStorage(STORAGE_KEYS.savedClips, savedClips), [savedClips]);
   useEffect(() => saveStorage(STORAGE_KEYS.stats, stats), [stats]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshAccount = async () => {
+      try {
+        const response = await fetch('/api/auth/session', { credentials: 'include', cache: 'no-store' });
+        if (!response.ok) {
+          if (!cancelled) { setCloudUserId(null); setCloudSyncReady(false); }
+          return;
+        }
+        const data = await response.json() as { user?: { id: string } };
+        if (!cancelled) setCloudUserId(data.user?.id || null);
+      } catch {
+        if (!cancelled) { setCloudUserId(null); setCloudSyncReady(false); }
+      }
+    };
+    const handler = () => { void refreshAccount(); };
+    window.addEventListener('lq-account-changed', handler);
+    void refreshAccount();
+    return () => { cancelled = true; window.removeEventListener('lq-account-changed', handler); };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setCloudSyncReady(false);
+    if (!cloudUserId) return () => { cancelled = true; };
+    const restore = async () => {
+      try {
+        const response = await fetch('/api/user-state', { credentials: 'include', cache: 'no-store' });
+        if (!response.ok) throw new Error('Cloud state unavailable');
+        const payload = await response.json() as { state?: Record<string, unknown> | null };
+        if (cancelled) return;
+        const state = payload.state;
+        if (state && typeof state === 'object') {
+          if (Array.isArray(state.vault)) setVault(state.vault as typeof vault);
+          if (Array.isArray(state.customVocab)) setCustomVocab(state.customVocab as typeof customVocab);
+          if (Array.isArray(state.customSlangs)) setCustomSlangs(state.customSlangs as typeof customSlangs);
+          if (Array.isArray(state.customVerbs)) setCustomVerbs(state.customVerbs as typeof customVerbs);
+          if (Array.isArray(state.customGrammar)) setCustomGrammar(state.customGrammar as typeof customGrammar);
+          if (Array.isArray(state.customStories)) setCustomStories(state.customStories as typeof customStories);
+          if (Array.isArray(state.hiddenVocabIds)) setHiddenVocabIds(state.hiddenVocabIds as string[]);
+          if (Array.isArray(state.hiddenSlangIds)) setHiddenSlangIds(state.hiddenSlangIds as string[]);
+          if (Array.isArray(state.hiddenGrammarIds)) setHiddenGrammarIds(state.hiddenGrammarIds as string[]);
+          if (Array.isArray(state.hiddenStoryIds)) setHiddenStoryIds(state.hiddenStoryIds as string[]);
+          if (Array.isArray(state.savedDialogues)) setSavedDialogues(state.savedDialogues as typeof savedDialogues);
+          if (Array.isArray(state.savedClips)) setSavedClips(state.savedClips as typeof savedClips);
+          if (state.stats && typeof state.stats === 'object') setStats(state.stats as typeof stats);
+        }
+        setCloudSyncReady(true);
+      } catch {
+        if (!cancelled) setCloudSyncReady(false);
+      }
+    };
+    void restore();
+    return () => { cancelled = true; };
+  }, [cloudUserId]);
+
+  useEffect(() => {
+    if (!cloudUserId || !cloudSyncReady) return;
+    const snapshot = {
+      version: 1, vault, customVocab, customSlangs, customVerbs, customGrammar, customStories,
+      hiddenVocabIds, hiddenSlangIds, hiddenGrammarIds, hiddenStoryIds, savedDialogues, savedClips, stats,
+    };
+    const timer = window.setTimeout(() => {
+      void fetch('/api/user-state', {
+        method: 'PUT', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: snapshot }),
+      }).catch(() => undefined);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [cloudUserId, cloudSyncReady, vault, customVocab, customSlangs, customVerbs, customGrammar, customStories, hiddenVocabIds, hiddenSlangIds, hiddenGrammarIds, hiddenStoryIds, savedDialogues, savedClips, stats]);
+
 
   const navItems: Array<{ id: AppTab; label: string; shortLabel: string; icon: React.ReactNode }> = [
     { id: 'home', label: t.nav.home, shortLabel: t.nav.homeShort, icon: <Home className="h-4.5 w-4.5" /> },

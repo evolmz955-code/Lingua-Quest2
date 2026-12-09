@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import type { Request as ExpressRequest, Response as ExpressResponse, NextFunction } from 'express';
-import { initializeDatabase, isDatabaseConfigured, registerAccount, loginAccount, getCurrentUser, setSessionCookie, clearSessionCookie, deleteCurrentSession, persistChatTurn, listUserConversations, getUserConversationHistory } from './server/database';
+import { initializeDatabase, isDatabaseConfigured, registerAccount, loginAccount, getCurrentUser, setSessionCookie, clearSessionCookie, deleteCurrentSession, persistChatTurn, listUserConversations, getUserConversationHistory, getUserState, saveUserState } from './server/database';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -150,6 +150,28 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
     try { await deleteCurrentSession(req); } catch { /* clear the browser cookie regardless */ }
     clearSessionCookie(res);
     res.json({ success: true });
+  });
+
+  app.get('/api/user-state', async (req, res) => {
+    try {
+      const user = await getCurrentUser(req);
+      if (!user) { res.status(401).json({ error: 'برای همگام‌سازی وارد حساب شو.' }); return; }
+      const state = await getUserState(user.id);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ state });
+    } catch { res.status(503).json({ error: 'همگام‌سازی اطلاعات در دسترس نیست.' }); }
+  });
+
+  app.put('/api/user-state', async (req, res) => {
+    try {
+      const user = await getCurrentUser(req);
+      if (!user) { res.status(401).json({ error: 'برای همگام‌سازی وارد حساب شو.' }); return; }
+      await saveUserState(user.id, req.body?.state);
+      res.json({ success: true });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ذخیرهٔ اطلاعات ناموفق بود.';
+      res.status(400).json({ error: message });
+    }
   });
 
   app.get('/api/chat/conversations', async (req, res) => {

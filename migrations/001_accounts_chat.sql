@@ -21,3 +21,9 @@ CREATE TABLE IF NOT EXISTS lq_chat_messages (
   text_fa TEXT NOT NULL DEFAULT '', quick_tip_fa TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS lq_chat_messages_conversation_idx ON lq_chat_messages(conversation_id, id);
+
+CREATE TABLE IF NOT EXISTS lq_user_state (
+  user_id BIGINT PRIMARY KEY REFERENCES lq_users(id) ON DELETE CASCADE,
+  state_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
