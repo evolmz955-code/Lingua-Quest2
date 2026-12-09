@@ -52,6 +52,7 @@ import {
 } from '../components/ClickableSpanishText';
 import { SectionMascot } from '../components/SectionMascot';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
+import { getApiWebSocketUrl } from '../utils/apiBase';
 import { isPocketTtsAvailable, isPocketTtsEnabled } from '../utils/pocketTts';
 import { playNaturalTts } from '../utils/audioPlayer';
 
@@ -599,11 +600,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws/live-tutor?level=${encodeURIComponent(
-        level
-      )}&scenario=${encodeURIComponent(effectiveScenario)}&voice=Kore`;
-      const ws = new WebSocket(wsUrl);
+      const wsQuery = new URLSearchParams({
+        level,
+        scenario: effectiveScenario,
+        voice: 'Kore',
+      });
+      const ws = new WebSocket(getApiWebSocketUrl(`/ws/live-tutor?${wsQuery.toString()}`));
       wsRef.current = ws;
 
       const AudioCtx =
