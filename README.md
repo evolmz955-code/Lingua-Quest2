@@ -27,3 +27,6 @@ The Android live voice feature needs microphone access and an internet connectio
 ## Environment
 Copy `.env.example` and configure server-side variables only. Never put Gemini API
 keys in client code or the APK.
+## Speech model attribution
+
+The optional on-device Spanish voice uses the LiteRT Community PocketTTS Spanish bundle (`pocket_tts_es_int8.litertlm`, voice `lola`, locale `es-ES`). Model and voice distribution is under CC-BY-4.0; see the [official model card](https://huggingface.co/litert-community/pocket-tts) and [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The model is downloaded by the user to app-private storage and is not included in the APK.
