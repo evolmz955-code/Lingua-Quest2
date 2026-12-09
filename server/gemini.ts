@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type, type Step } from '@google/genai';
 
 function requireApiKey(): string {
   const key = process.env.GEMINI_API_KEY?.trim();
@@ -369,25 +369,28 @@ export async function generateDialogueTts(params: {
   if (Date.now() >= geminiTtsCooldownUntil) {
     try {
       const ttsAi = getTtsAiClient();
-      const content = cleanLines.map((line) => {
-        const speakerName = line.speaker === 'male' ? 'Carlos' : 'Lucía';
-        const style = line.speaker === 'male'
-          ? `${SPAIN_CASTILIAN_VOICE_RULE} Conversational adult male speaker from Madrid.`
-          : `${SPAIN_CASTILIAN_VOICE_RULE} Clear, warm adult female speaker from Madrid.`;
-        return {
-          type: 'text',
-          text: line.text.trim(),
-          annotations: [{
-            type: 'speech_metadata',
-            speaker: speakerName,
-            style,
-          }],
-        };
-      });
+      const dialogueInput: Step[] = [{
+        type: 'user_input',
+        content: cleanLines.map((line) => {
+          const speakerName = line.speaker === 'male' ? 'Carlos' : 'Lucía';
+          const style = line.speaker === 'male'
+            ? `${SPAIN_CASTILIAN_VOICE_RULE} Conversational adult male speaker from Madrid.`
+            : `${SPAIN_CASTILIAN_VOICE_RULE} Clear, warm adult female speaker from Madrid.`;
+          return {
+            type: 'text',
+            text: line.text.trim(),
+            annotations: [{
+              type: 'speech_metadata',
+              speaker: speakerName,
+              style,
+            }],
+          };
+        }),
+      }];
 
       const response = await ttsAi.interactions.create({
         model: TTS_FALLBACK_MODEL,
-        input: [{ type: 'user_input', content }],
+        input: dialogueInput,
         response_format: { type: 'audio' },
         generation_config: {
           speech_config: {
