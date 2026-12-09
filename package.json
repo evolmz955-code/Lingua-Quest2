@@ -12,7 +12,7 @@
     "lint": "tsc --noEmit",
     "android:add": "npx cap add android",
     "android:sync": "npm run build && npx cap sync android",
-    "test": "tsx --test src/utils/linguaLogic.test.ts",
+    "test": "tsx --test src/utils/linguaLogic.test.ts src/utils/apiBase.test.ts",
     "smoke:api": "node scripts/smoke-api.mjs"
   },
   "dependencies": {
