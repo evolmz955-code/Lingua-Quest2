@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import type { Request as ExpressRequest, Response as ExpressResponse, NextFunction } from 'express';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -88,9 +89,9 @@ app.use((req, res, next) => {
   next();
 });
 
-function createRateLimiter(limit, windowMs) {
+function createRateLimiter(limit: number, windowMs: number) {
   const buckets = new Map();
-  return (req, res, next) => {
+  return (req: ExpressRequest, res: ExpressResponse, next: NextFunction) => {
     const now = Date.now(); const key = req.socket.remoteAddress || 'unknown';
     let entry = buckets.get(key);
     if (!entry || entry.resetAt <= now) { entry = { count: 0, resetAt: now + windowMs }; buckets.set(key, entry); }
