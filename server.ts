@@ -69,7 +69,8 @@ async function startServer() {
   const app = express();
   const trustProxy = (process.env.TRUST_PROXY || '').trim().toLowerCase();
   if (trustProxy && trustProxy !== 'false' && trustProxy !== '0') {
-    const trustProxySetting = trustProxy === 'true' ? 1 : /^\\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy;
+    const numericProxyHops = Number(trustProxy);
+    const trustProxySetting = trustProxy === 'true' ? 1 : Number.isFinite(numericProxyHops) && numericProxyHops >= 0 ? numericProxyHops : trustProxy;
     app.set('trust proxy', trustProxySetting);
   }
 const defaultAllowedOrigins = isProduction

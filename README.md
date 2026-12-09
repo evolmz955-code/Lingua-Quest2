@@ -25,12 +25,12 @@ the 121 MB speech model. On first use, download the model from Audio Studio sett
 In production, set environment variables in the hosting provider rather than storing secrets in Git. The same Node server serves the built web app and its `/api` and `/ws` endpoints. A Docker image can be built from the repository root with `docker build -t lingua-quest2 .`.
 
 ## Server setup
-Set `GEMINI_API_KEY` and `CORS_ORIGINS` on the server. Add the deployed web origin to `CORS_ORIGINS` when hosting the browser app on a separate origin. Set `TRUST_PROXY=true` only when the host is behind a trusted reverse proxy that supplies `X-Forwarded-For`. Android WebView origin is
+Set `GEMINI_API_KEY` and `CORS_ORIGINS` on the server. Add the deployed web origin to `CORS_ORIGINS` when hosting the browser app on a separate origin. Android WebView origin is
 `https://localhost`. Set `DATABASE_URL` to enable registration, sign-in and cloud chat
 history. On server startup, Lingua Quest creates its account and chat tables in PostgreSQL. Set `PORT` if your host does not provide it automatically.
 Passwords are bcrypt-hashed. Browser sessions use random HttpOnly cookies and hashed
 session identifiers in the database.
-When deploying behind a trusted reverse proxy, set `TRUST_PROXY=1` so API rate limits use the client IP forwarded by the host; keep it `false` for direct/local deployments.
+When deploying behind a trusted reverse proxy, set `TRUST_PROXY=true` (or `1`) so API rate limits use the forwarded client IP; keep it `false` for direct/local deployments.
 
 The Android live voice feature needs microphone access and an internet connection to the deployed Gemini Live server. Capacitor handles the runtime permission prompt; the Android build adds the required audio permissions.
 
