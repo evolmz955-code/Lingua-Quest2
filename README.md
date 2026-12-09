@@ -22,6 +22,8 @@ history. On server startup, Lingua Quest creates its account and chat tables in 
 Passwords are bcrypt-hashed. Browser sessions use random HttpOnly cookies and hashed
 session identifiers in the database.
 
+The Android live voice feature needs microphone access and an internet connection to the deployed Gemini Live server. Capacitor handles the runtime permission prompt; the Android build adds the required audio permissions.
+
 ## Environment
 Copy `.env.example` and configure server-side variables only. Never put Gemini API
 keys in client code or the APK.
