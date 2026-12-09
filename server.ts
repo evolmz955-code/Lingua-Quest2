@@ -457,13 +457,13 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
     });
   }
 
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024, perMessageDeflate: false });
 
   server.on('upgrade', (request, socket, head) => {
     try {
       const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
       const origin = request.headers.origin;
-      if (origin && !allowedOrigins.has(origin)) {
+      if ((isProduction && !origin) || (origin && !allowedOrigins.has(origin))) {
         socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         socket.destroy(); return;
       }
@@ -486,9 +486,17 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
       null;
     try {
       const url = new URL(req.url || '/ws/live-tutor', `http://${req.headers.host || 'localhost'}`);
-      const level = url.searchParams.get('level') || 'A2';
-      const scenario = url.searchParams.get('scenario') || 'کافه در مادرید';
-      const voiceName = url.searchParams.get('voice') || 'Kore';
+      const requestedLevel = (url.searchParams.get('level') || 'A2').toUpperCase();
+      const level = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(requestedLevel)
+        ? requestedLevel
+        : 'A2';
+      const scenario = (url.searchParams.get('scenario') || 'کافه در مادرید')
+        .replace(/[\\u0000-\\u001F\\u007F]/g, ' ')
+        .slice(0, 160);
+      const requestedVoice = url.searchParams.get('voice') || 'Kore';
+      const voiceName = ['Kore', 'Zephyr', 'Puck', 'Charon'].includes(requestedVoice)
+        ? requestedVoice
+        : 'Kore';
 
       const liveAi = getLiveAiClient();
       session = await liveAi.live.connect({
@@ -548,31 +556,54 @@ const authLimiter = createRateLimiter(10, 15 * 60_000);
         clientWs.send(JSON.stringify({ type: 'ready' }));
       }
 
+      let messageWindowStartedAt = Date.now();
+      let messagesInWindow = 0;
       clientWs.on('message', (raw) => {
-        if (!session) return;
+        if (!session || clientWs.readyState !== WebSocket.OPEN) return;
+        const now = Date.now();
+        if (now - messageWindowStartedAt >= 10_000) {
+          messageWindowStartedAt = now;
+          messagesInWindow = 0;
+        }
+        messagesInWindow += 1;
+        if (messagesInWindow > 240) {
+          clientWs.close(1008, 'Message rate limit exceeded');
+          return;
+        }
+        const rawText = raw.toString();
+        if (Buffer.byteLength(rawText, 'utf8') > 128 * 1024) {
+          clientWs.close(1009, 'Message too large');
+          return;
+        }
         try {
-          const msg = JSON.parse(raw.toString());
-          if (msg.type === 'audio' && msg.data) {
+          const msg = JSON.parse(rawText);
+          if (
+            msg.type === 'audio' &&
+            typeof msg.data === 'string' &&
+            msg.data.length <= 100_000 &&
+            /^[A-Za-z0-9+/_=-]+$/.test(msg.data)
+          ) {
             session.sendRealtimeInput({
               audio: { data: msg.data, mimeType: 'audio/pcm;rate=16000' },
             });
-          } else if (msg.type === 'text' && msg.text) {
-            session.sendRealtimeInput({
-              text: msg.text,
-            });
+          } else if (
+            msg.type === 'text' &&
+            typeof msg.text === 'string' &&
+            msg.text.trim().length > 0 &&
+            msg.text.length <= 2_000
+          ) {
+            session.sendRealtimeInput({ text: msg.text });
           }
         } catch {
           // Ignore malformed client message
         }
       });
 
-      clientWs.on('close', () => {
-        try {
-          session?.close();
-        } catch {
-          // ignore
-        }
-      });
+      const closeLiveSession = () => {
+        try { session?.close(); } catch { /* ignore */ }
+      };
+      clientWs.on('close', closeLiveSession);
+      clientWs.on('error', closeLiveSession);
     } catch (err) {
       if (clientWs.readyState === WebSocket.OPEN) {
         const info = formatServerError(err, 'امکان اتصال به مکالمه زنده وجود ندارد.');
