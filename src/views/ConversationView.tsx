@@ -52,6 +52,7 @@ import {
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
+import { OfflineVoicePackPanel } from '../components/OfflineVoicePackPanel';
 
 interface ConversationViewProps {
   uiLang: UiLanguage;
@@ -1489,6 +1490,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 <AudioPauseBar uiLang={uiLang} showWhenIdle />
               </div>
             </div>
+
+            <OfflineVoicePackPanel uiLang={uiLang} compact onAudioError={onAudioError} />
 
             {dlgMessage && (
               <div

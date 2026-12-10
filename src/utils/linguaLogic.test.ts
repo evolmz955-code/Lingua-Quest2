@@ -281,3 +281,36 @@ test('SFX mute toggle safely toggles state and never throws without browser Audi
   assert.equal(isSfxEnabled(), true);
   assert.equal(playSfx('fanfare'), false);
 });
+
+test('offline voice gender mapping and strict es-ES male/female voice selection work reliably', async () => {
+  const {
+    isExplicitOfflineVoice,
+    OFFLINE_FEMALE_VOICE_ID,
+    OFFLINE_MALE_VOICE_ID,
+    pickGenderedSpeechVoice,
+    resolveVoiceGender,
+  } = await import('./offlineVoices');
+
+  assert.equal(resolveVoiceGender('Puck'), 'male');
+  assert.equal(resolveVoiceGender('Charon'), 'male');
+  assert.equal(resolveVoiceGender(OFFLINE_MALE_VOICE_ID), 'male');
+  assert.equal(resolveVoiceGender('Kore'), 'female');
+  assert.equal(resolveVoiceGender('Zephyr'), 'female');
+  assert.equal(resolveVoiceGender(OFFLINE_FEMALE_VOICE_ID), 'female');
+
+  assert.equal(isExplicitOfflineVoice(OFFLINE_MALE_VOICE_ID), true);
+  assert.equal(isExplicitOfflineVoice(OFFLINE_FEMALE_VOICE_ID), true);
+  assert.equal(isExplicitOfflineVoice('Kore'), false);
+
+  const mockVoices = [
+    { name: 'Paulina', lang: 'es-MX' },
+    { name: 'Microsoft Helena - Spanish (Spain)', lang: 'es-ES' },
+    { name: 'Microsoft Pablo - Spanish (Spain)', lang: 'es-ES' },
+    { name: 'Google US English', lang: 'en-US' },
+  ];
+
+  assert.equal(pickGenderedSpeechVoice(mockVoices, 'female')?.name, 'Microsoft Helena - Spanish (Spain)');
+  assert.equal(pickGenderedSpeechVoice(mockVoices, 'male')?.name, 'Microsoft Pablo - Spanish (Spain)');
+  assert.equal(pickGenderedSpeechVoice([{ name: 'Paulina', lang: 'es-MX' }], 'male'), null);
+});
+

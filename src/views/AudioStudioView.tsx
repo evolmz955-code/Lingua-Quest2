@@ -31,6 +31,8 @@ import {
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
+import { OfflineVoicePackPanel } from '../components/OfflineVoicePackPanel';
+import { OFFLINE_FEMALE_VOICE_ID, OFFLINE_MALE_VOICE_ID } from '../utils/offlineVoices';
 
 interface AudioStudioViewProps {
   uiLang: UiLanguage;
@@ -72,6 +74,22 @@ const VOICES: Array<{ id: string; label: Record<UiLanguage, string> }> = [
       fa: 'Carlos (سِویا es-ES) — مرد آرام',
       en: 'Carlos (Sevilla es-ES) — Calm Male',
       es: 'Carlos (Sevilla es-ES) — Hombre sereno',
+    },
+  },
+  {
+    id: OFFLINE_FEMALE_VOICE_ID,
+    label: {
+      fa: 'Elena (آفلاین es-ES) — صدای طبیعی زن',
+      en: 'Elena (Offline es-ES) — Natural Female',
+      es: 'Elena (Sin conexión es-ES) — Voz femenina natural',
+    },
+  },
+  {
+    id: OFFLINE_MALE_VOICE_ID,
+    label: {
+      fa: 'Mateo (آفلاین es-ES) — صدای طبیعی مرد',
+      en: 'Mateo (Offline es-ES) — Natural Male',
+      es: 'Mateo (Sin conexión es-ES) — Voz masculina natural',
     },
   },
 ];
@@ -507,6 +525,8 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
                   </>
                 )}
               </div>
+
+              <OfflineVoicePackPanel uiLang={uiLang} onAudioError={onAudioError} />
             </>
           ) : (
             <div className="space-y-4">
