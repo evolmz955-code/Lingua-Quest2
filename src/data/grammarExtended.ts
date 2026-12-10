@@ -972,7 +972,7 @@ const TOPICS: Topic[] = [
     ],
     quiz: [
       { questionFa: 'کدام گزینه درست است؟', promptEs: 'No recuerdo ___ empezó la reunión.', options: ['cuando', 'cuándo', 'cuanto', 'cuánto'], correctIndex: 1, explanationFa: 'پرسش غیرمستقیم دربارهٔ زمان است؛ cuándo آکسان دارد.' },
-      { questionFa: 'ضمیر شخصی را انتخاب کن.', promptEs: '___ eres mi mejor amiga.', options: ['Tu', 'Tú', 'Tú'', 'Tús'], correctIndex: 1, explanationFa: 'tú با آکسان ضمیر فاعلی است؛ tu بدون آکسان ملکی است.' },
+      { questionFa: 'ضمیر شخصی را انتخاب کن.', promptEs: '___ eres mi mejor amiga.', options: ['Tu', 'Tú', 'El', 'Él'], correctIndex: 1, explanationFa: 'tú با آکسان ضمیر فاعلی است؛ tu بدون آکسان ملکی است.' },
     ],
     sections: [
       { title: '۱) کلمات پرسشی همیشه در سؤال مستقیم نیستند', body: 'در پرسش مستقیم و غیرمستقیم، qué، quién، cuál، cómo، cuándo، dónde، cuánto آکسان دارند: ¿No sabes dónde vive? وقتی پیونددهنده یا موصولی‌اند، معمولاً بدون آکسان‌اند: La casa donde vivo.' },

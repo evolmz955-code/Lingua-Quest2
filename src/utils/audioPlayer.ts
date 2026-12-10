@@ -865,6 +865,7 @@ export async function playNaturalTts(params: {
     playAudioBase64(entry.audioBase64, entry.mimeType, params.onEnded, {
       activeText: trimmed,
       activeKey,
+      onWordBoundary: params.onWordBoundary,
     });
     return { ok: true, audioBase64: entry.audioBase64, mimeType: entry.mimeType };
   } catch (err) {

@@ -528,7 +528,6 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
     </section>
   </div>
 )}
-      </div>
     </div>
   );
 };

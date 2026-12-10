@@ -47,7 +47,8 @@ interface LibraryViewProps {
 
 function StoryCoverArt({ story }: { story: StoryItem }) {
   const context = (story.titleEs + ' ' + story.titleFa + ' ' + story.summaryFa + ' ' + story.paragraphs.slice(0, 2).map((p) => p.es).join(' ')).toLowerCase();
-  const themes = [
+  type CoverTheme = { title: string; bg: string; accent: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; test?: RegExp };
+  const themes: CoverTheme[] = [
     { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-rose-200 via-orange-100 to-amber-200 dark:from-rose-950 dark:via-orange-950 dark:to-amber-900', accent: 'text-rose-800 dark:text-amber-200', icon: Palette },
     { test: /mar|faro|puerto|costa|olas|barcelona|barco/, title: 'Mar & misterio', bg: 'from-cyan-200 via-sky-100 to-blue-300 dark:from-cyan-950 dark:via-sky-950 dark:to-blue-900', accent: 'text-sky-900 dark:text-cyan-200', icon: Waves },
     { test: /estrella|noche|luna|cielo|mapa|decisi/, title: 'Viaje interior', bg: 'from-indigo-200 via-violet-100 to-fuchsia-200 dark:from-indigo-950 dark:via-violet-950 dark:to-fuchsia-950', accent: 'text-indigo-900 dark:text-violet-200', icon: Compass },
@@ -55,16 +56,14 @@ function StoryCoverArt({ story }: { story: StoryItem }) {
     { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare/, title: 'Misterio', bg: 'from-slate-300 via-indigo-200 to-purple-300 dark:from-slate-950 dark:via-indigo-950 dark:to-purple-950', accent: 'text-slate-900 dark:text-indigo-200', icon: MoonStar },
     { test: /cuento|princesa|reina|castillo|mágic|genio|dragón/, title: 'Fábula', bg: 'from-amber-200 via-yellow-100 to-pink-200 dark:from-amber-950 dark:via-yellow-950 dark:to-pink-950', accent: 'text-amber-900 dark:text-yellow-200', icon: Feather },
   ];
-  let theme = themes.find((item) => item.test.test(context));
-  if (!theme) {
-    const fallback = [
+  const matchedTheme = themes.find((item) => item.test?.test(context));
+  const fallback: CoverTheme[] = [
       { title: 'Pequeños encuentros', bg: 'from-fuchsia-200 via-pink-100 to-orange-200 dark:from-fuchsia-950 dark:via-pink-950 dark:to-orange-950', accent: 'text-fuchsia-900 dark:text-pink-200', icon: Sparkles },
       { title: 'Nuevos caminos', bg: 'from-violet-200 via-sky-100 to-teal-200 dark:from-violet-950 dark:via-sky-950 dark:to-teal-950', accent: 'text-violet-900 dark:text-sky-200', icon: Compass },
       { title: 'Recuerdos', bg: 'from-orange-200 via-amber-100 to-rose-200 dark:from-orange-950 dark:via-amber-950 dark:to-rose-950', accent: 'text-orange-900 dark:text-amber-200', icon: Feather },
-    ];
-    const seed = story.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
-    theme = fallback[seed % fallback.length];
-  }
+  ];
+  const seed = story.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  const theme = matchedTheme || fallback[seed % fallback.length];
   const Icon = theme.icon;
   return (
     <div className={`relative w-full h-full min-h-[150px] bg-gradient-to-br ${theme.bg} overflow-hidden flex items-center justify-center`}>
