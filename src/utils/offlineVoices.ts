@@ -13,7 +13,8 @@ const OFFLINE_DB_NAME = 'lq_offline_voices_v1';
 const OFFLINE_DB_VERSION = 1;
 const ASSETS_STORE = 'assets';
 const CLIPS_STORE = 'clips';
-const MAX_CACHED_CLIPS = 250;
+const MAX_CACHED_CLIPS = 50;
+const MAX_CACHED_CLIP_BASE64_CHARS = 24 * 1024 * 1024;
 
 const ASSET_KEYS = {
   maleOnnx: `${OFFLINE_PIPER_MALE_MODEL}.onnx`,
@@ -345,27 +346,31 @@ export async function persistAudioClip(params: {
     }
   });
 
-  // Evict oldest clips when exceeding cap
+  // Bound persistent audio cache by both entry count and encoded size.
+  // This prevents a few long clips from exhausting the WebView's storage quota.
   try {
-    const total = await idbCountClips();
-    if (total > MAX_CACHED_CLIPS) {
-      await new Promise<void>((resolve) => {
-        const tx = db.transaction(CLIPS_STORE, 'readwrite');
-        const store = tx.objectStore(CLIPS_STORE);
-        const req = store.getAll();
-        req.onsuccess = () => {
-          const all = ((req.result as StoredClipRecord[]) || []).sort(
-            (a, b) => a.updatedAt - b.updatedAt
-          );
-          const toDelete = all.slice(0, Math.max(0, all.length - MAX_CACHED_CLIPS));
-          for (const item of toDelete) {
-            store.delete(item.key);
-          }
-        };
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      });
-    }
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(CLIPS_STORE, 'readwrite');
+      const store = tx.objectStore(CLIPS_STORE);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const all = ((req.result as StoredClipRecord[]) || []).sort(
+          (a, b) => a.updatedAt - b.updatedAt
+        );
+        let totalChars = all.reduce((sum, item) => sum + item.audioBase64.length, 0);
+        while (
+          all.length > MAX_CACHED_CLIPS ||
+          totalChars > MAX_CACHED_CLIP_BASE64_CHARS
+        ) {
+          const oldest = all.shift();
+          if (!oldest) break;
+          totalChars -= oldest.audioBase64.length;
+          store.delete(oldest.key);
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
   } catch {
     // ignore cleanup error
   }

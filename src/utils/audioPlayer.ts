@@ -24,6 +24,27 @@ interface CachedClientAudio {
 }
 
 const ttsCache = new Map<string, CachedClientAudio>();
+const MAX_CACHED_TTS_ENTRIES = 12;
+const MAX_CACHED_TTS_BASE64_CHARS = 8 * 1024 * 1024;
+
+function setCachedTts(key: string, entry: CachedClientAudio): void {
+  if (ttsCache.has(key)) ttsCache.delete(key);
+  setCachedTts(key, entry);
+
+  let totalChars = 0;
+  for (const cached of ttsCache.values()) totalChars += cached.audioBase64.length;
+
+  while (
+    ttsCache.size > MAX_CACHED_TTS_ENTRIES ||
+    totalChars > MAX_CACHED_TTS_BASE64_CHARS
+  ) {
+    const oldestKey = ttsCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = ttsCache.get(oldestKey);
+    ttsCache.delete(oldestKey);
+    if (oldest) totalChars -= oldest.audioBase64.length;
+  }
+}
 let activeAudio: HTMLAudioElement | null = null;
 let activeObjectUrl: string | null = null;
 let activeStopCallback: (() => void) | null = null;
@@ -505,7 +526,7 @@ async function tryPlayOfflineSingle(params: {
         audioBase64: persisted.audioBase64,
         mimeType: persisted.mimeType || 'audio/wav',
       };
-      ttsCache.set(cacheKey, entry);
+      setCachedTts(cacheKey, entry);
       playAudioBase64(entry.audioBase64, entry.mimeType, onEnded, {
         activeText: text,
         activeKey,
@@ -539,7 +560,7 @@ async function tryPlayOfflineSingle(params: {
             audioBase64: firstEntry.audioBase64, mimeType: firstEntry.mimeType,
           });
         }
-        ttsCache.set(firstKey, firstEntry);
+        setCachedTts(firstKey, firstEntry);
       } catch (error) {
         if (strictNeural) {
           return {
@@ -589,7 +610,7 @@ async function tryPlayOfflineSingle(params: {
                   continue;
                 }
               }
-              ttsCache.set(partKey, entry);
+              setCachedTts(partKey, entry);
               if (sequenceCancelled) break;
               await playSingleAudioInternal({
                 base64: entry.audioBase64,
@@ -622,7 +643,7 @@ async function tryPlayOfflineSingle(params: {
         allowFetchIfOnline: Boolean(allowFetchNeuralIfOnline),
       });
       const entry: CachedClientAudio = { audioBase64: synth.audioBase64, mimeType: synth.mimeType };
-      ttsCache.set(cacheKey, entry);
+      setCachedTts(cacheKey, entry);
       void persistAudioClip({
         cacheKey, text, gender, audioBase64: entry.audioBase64, mimeType: entry.mimeType,
       });
@@ -693,7 +714,7 @@ export async function playNaturalTts(params: {
         audioBase64: persistedExact.audioBase64,
         mimeType: persistedExact.mimeType || 'audio/wav',
       };
-      ttsCache.set(cacheKey, entry);
+      setCachedTts(cacheKey, entry);
       playAudioBase64(entry.audioBase64, entry.mimeType, params.onEnded, {
         activeText: trimmed,
         activeKey,
@@ -743,7 +764,7 @@ export async function playNaturalTts(params: {
       audioBase64: data.audioBase64,
       mimeType: data.mimeType || 'audio/wav',
     };
-    ttsCache.set(cacheKey, entry);
+    setCachedTts(cacheKey, entry);
     void persistAudioClip({
       cacheKey,
       text: trimmed,
@@ -834,7 +855,7 @@ async function playDialogueOfflineSequentially(params: {
             audioBase64: persisted.audioBase64,
             mimeType: persisted.mimeType || 'audio/wav',
           };
-          ttsCache.set(lineCacheKey, audioEntry);
+          setCachedTts(lineCacheKey, audioEntry);
         }
       }
 
@@ -844,7 +865,7 @@ async function playDialogueOfflineSequentially(params: {
             allowFetchIfOnline: Boolean(params.allowFetchNeuralIfOnline),
           });
           audioEntry = synth;
-          ttsCache.set(lineCacheKey, audioEntry);
+          setCachedTts(lineCacheKey, audioEntry);
           void persistAudioClip({
             cacheKey: lineCacheKey,
             text: cleanLine,
