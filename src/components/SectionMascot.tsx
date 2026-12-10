@@ -5,10 +5,10 @@ import { playSfx } from '../utils/soundEffects';
 const owlHomeImg = '/mascots/owl.png';
 const foxGamesImg = '/mascots/fox.png';
 const dragonChatImg = '/mascots/dragon.png';
-const rabbitVocabImg = '/src/assets/images/mascot_rabbit_vocab_1796706762220.jpg';
-const hedgehogGrammarImg = '/src/assets/images/mascot_hedgehog_grammar_1796706765912.jpg';
-const songbirdAudioImg = '/src/assets/images/mascot_songbird_audio_1796706766381.jpg';
-const catLibraryImg = '/src/assets/images/mascot_cat_library_1796706763557.jpg';
+import rabbitVocabImg from '../assets/images/mascot_rabbit_vocab_1796706762220.jpg';
+import hedgehogGrammarImg from '../assets/images/mascot_hedgehog_grammar_1796706765912.jpg';
+import songbirdAudioImg from '../assets/images/mascot_songbird_audio_1796706766381.jpg';
+import catLibraryImg from '../assets/images/mascot_cat_library_1796706763557.jpg';
 
 interface SectionMascotMeta {
   image: string;

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, RotateCcw, Sparkles, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, RotateCcw, Sparkles, Trash2, X, XCircle, Volume2 } from 'lucide-react';
 import type { CefrLevel, GrammarLesson, UiLanguage } from '../types';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
@@ -9,6 +9,9 @@ import {
 } from '../components/ClickableSpanishText';
 import { SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
+import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
+import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
+import hedgehogImage from '../assets/images/mascot_hedgehog_grammar_1796706765912.jpg';
 
 interface GrammarViewProps {
   uiLang: UiLanguage;
@@ -38,7 +41,9 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   const t = getUiStrings(uiLang);
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
   const [selectedId, setSelectedId] = useState<string>(lessons[0]?.id || '');
+  const [lessonOpen, setLessonOpen] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
+  const [revealedPractice, setRevealedPractice] = useState<Record<string, boolean>>({});
   const [hedgehogHop, setHedgehogHop] = useState(false);
 
   const filteredLessons = useMemo(() => {
@@ -48,15 +53,41 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
 
   const activeLesson =
     filteredLessons.find((l) => l.id === selectedId) || filteredLessons[0] || lessons[0];
+  const activeDeepDive = activeLesson
+    ? GRAMMAR_DEEP_DIVE[activeLesson.id] || EXTENDED_GRAMMAR_DEEP_DIVE[activeLesson.id]
+    : undefined;
+  const lessonExamples = activeLesson
+    ? [...activeLesson.examples, ...(activeDeepDive?.examples || [])].filter(
+        (example, index, all) =>
+          all.findIndex((candidate) => candidate.es.trim() === example.es.trim()) === index
+      )
+    : [];
 
   useEffect(() => {
     setQuizAnswers({});
+    setRevealedPractice({});
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }, [activeLesson?.id]);
+
+  useEffect(() => {
+    if (!lessonOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeLesson();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lessonOpen]);
+
+  const closeLesson = () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setLessonOpen(false);
+  };
 
   const handleSelectLesson = (id: string) => {
     playSfx('pop');
     setSelectedId(id);
     setQuizAnswers({});
+    setLessonOpen(true);
   };
 
   return (
@@ -75,7 +106,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
               className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
               <img
-                src="/src/assets/images/mascot_hedgehog_grammar_1796706765912.jpg"
+                src={hedgehogImage}
                 alt={uiLang === 'fa' ? 'جوجه‌تیغی حکیم' : 'Scholar Hedgehog'}
                 className={`h-full w-full rounded-xl object-cover ${
                   hedgehogHop ? 'animate-mascot-hop' : 'animate-mascot-float'
@@ -114,6 +145,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     };
                     onAddGrammarLesson(newLesson);
                     setSelectedId(newLesson.id);
+                    setLessonOpen(true);
                     setQuizAnswers({});
                   }
                 }}
@@ -153,8 +185,34 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <aside className="lg:col-span-4 space-y-2.5">
+      {uiLang === 'fa' && (
+        <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-gradient-to-r from-purple-50/90 via-white to-amber-50/80 dark:from-[#21183B] dark:via-[#19132E] dark:to-[#2A2038] px-3.5 py-3.5 space-y-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-300" />
+            <h2 className="text-xs font-extrabold text-purple-950 dark:text-white">مسیر پیشنهادی تا B2</h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="rounded-xl bg-white/80 dark:bg-[#17112E]/70 border border-purple-100 dark:border-purple-900/60 p-2.5">
+              <p className="text-[11px] font-bold text-purple-800 dark:text-purple-200">۱. A1–A2 · پایه</p>
+              <p className="text-[10px] leading-5 text-slate-600 dark:text-purple-200/75">افعال اصلی، جمله‌سازی، ضمیرها و گذشتهٔ پایه را محکم کن.</p>
+            </div>
+            <div className="rounded-xl bg-white/80 dark:bg-[#17112E]/70 border border-purple-100 dark:border-purple-900/60 p-2.5">
+              <p className="text-[11px] font-bold text-purple-800 dark:text-purple-200">۲. B1 · پل ورود</p>
+              <p className="text-[10px] leading-5 text-slate-600 dark:text-purple-200/75">زمان‌های گذشته، آینده، ساختارهای فعلی و جمله‌های موصولی را مسلط شو.</p>
+            </div>
+            <div className="rounded-xl bg-white/80 dark:bg-[#17112E]/70 border border-purple-100 dark:border-purple-900/60 p-2.5">
+              <p className="text-[11px] font-bold text-purple-800 dark:text-purple-200">۳. B2 · تسلط پیشرفته</p>
+              <p className="text-[10px] leading-5 text-slate-600 dark:text-purple-200/75">زمان‌های Subjuntivo، شرطی‌ها، نقل‌قول غیرمستقیم، مجهول و پیونددهنده‌های استدلالی.</p>
+            </div>
+          </div>
+          <p className="text-[10px] leading-5 text-slate-600 dark:text-purple-200/75">
+            روش هر درس: توضیح را کامل بخوان یا گوش بده، مثال‌ها و خطاهای رایج را مقایسه کن، تمرین را بدون دیدن پاسخ حل کن و در پایان آزمون کوتاه را بزن. لازم نیست تا وقتی یک درس را نفهمیده‌ای سراغ درس بعدی بروی.
+          </p>
+        </section>
+      )}
+
+      <div className="space-y-2.5">
+<aside className="lg:col-span-4 space-y-2.5">
           {filteredLessons.map((lesson) => {
             const active = activeLesson?.id === lesson.id;
             const done = completedLessons.includes(lesson.id);
@@ -191,6 +249,9 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                   <p dir="ltr" className="font-es text-xs text-slate-500 dark:text-purple-300/80 text-start">
                     {lesson.titleEs}
                   </p>
+                  <p className="text-[11px] leading-5 text-slate-600 dark:text-purple-200/75 line-clamp-2">
+                    {lesson.summaryFa}
+                  </p>
                 </button>
                 <button
                   type="button"
@@ -204,9 +265,61 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
             );
           })}
         </aside>
+</div>
 
-        {activeLesson && (
-          <section className="lg:col-span-8 rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
+      {lessonOpen && activeLesson && (
+  <div className="fixed inset-0 z-[70] bg-slate-950/65 sm:p-4 flex items-stretch justify-center">
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-label={activeLesson.titleFa}
+      className="w-full h-full max-w-5xl sm:rounded-3xl overflow-hidden bg-white dark:bg-[#17112E] border border-purple-200/80 dark:border-purple-800/70 shadow-2xl flex flex-col"
+    >
+      <header className="shrink-0 p-3.5 sm:p-5 border-b border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-l from-purple-50/95 via-white to-amber-50/70 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-purple-300/80">
+              <span>{activeLesson.level}</span>
+              <span>·</span>
+              <span>{completedLessons.includes(activeLesson.id) ? (uiLang === 'fa' ? 'تکمیل‌شده' : 'Completed') : (uiLang === 'fa' ? 'درس در حال یادگیری' : 'Lesson in progress')}</span>
+            </div>
+            <h2 className="text-base sm:text-xl font-extrabold text-purple-950 dark:text-white leading-snug">{activeLesson.titleFa}</h2>
+            <p dir="ltr" className="font-es text-xs sm:text-sm text-purple-700 dark:text-amber-300">{activeLesson.titleEs}</p>
+          </div>
+          <button type="button" onClick={closeLesson} aria-label={uiLang === 'fa' ? 'بستن درس' : 'Close lesson'}
+            className="min-h-[40px] min-w-[40px] shrink-0 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] inline-flex items-center justify-center text-purple-800 dark:text-purple-200">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => {
+            const explanation = [
+              activeLesson.explanationFa,
+              ...(activeDeepDive?.sections || []).map((section) => section.title + '. ' + section.body),
+            ].join('. ');
+            if (!('speechSynthesis' in window)) {
+              onAudioError(uiLang === 'fa' ? 'پخش گفتار فارسی روی این دستگاه در دسترس نیست.' : 'Speech synthesis is not available on this device.');
+              return;
+            }
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(explanation);
+            utterance.lang = 'fa-IR';
+            utterance.rate = 0.88;
+            const persianVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('fa'));
+            if (persianVoice) utterance.voice = persianVoice;
+            utterance.onerror = () => onAudioError(uiLang === 'fa' ? 'صدای فارسی روی این دستگاه در دسترس نیست؛ می‌توانی متن درس را بخوانی.' : 'Persian voice is unavailable on this device.');
+            window.speechSynthesis.speak(utterance);
+          }} className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-3.5 py-2 text-xs font-semibold">
+            <Volume2 className="h-4 w-4" />{uiLang === 'fa' ? 'شنیدن توضیح فارسی درس' : 'Listen to Persian explanation'}
+          </button>
+          <span className="text-[11px] text-slate-500 dark:text-purple-300/75">
+            {uiLang === 'fa' ? 'اول مفهوم را یاد بگیر، بعد مثال‌ها و تمرین‌ها را انجام بده.' : 'Understand the concept first, then study examples and practise.'}
+          </span>
+        </div>
+      </header>
+      <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-6">
+        <div className="max-w-4xl mx-auto space-y-5">
+
             <div className="space-y-2 pb-4 border-b border-purple-200/70 dark:border-purple-800/60">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <span className="text-xs font-semibold text-purple-700 dark:text-amber-300">
@@ -226,7 +339,10 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                   />
                   <button
                     type="button"
-                    onClick={() => onDeleteLesson(activeLesson.id)}
+                    onClick={() => {
+                      closeLesson();
+                      onDeleteLesson(activeLesson.id);
+                    }}
                     aria-label={`حذف درس ${activeLesson.titleFa}`}
                     className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
                   >
@@ -241,6 +357,74 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                 {activeLesson.explanationFa}
               </p>
             </div>
+
+
+            {activeDeepDive && (
+              <div className="rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 p-4 sm:p-5 space-y-4">
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+                    {uiLang === 'fa' ? 'آموزش کامل و مرحله‌به‌مرحله' : uiLang === 'es' ? 'Explicación completa' : 'Full step-by-step lesson'}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-purple-200/80">
+                    {uiLang === 'fa' ? 'مفهوم، ساختار، تفاوت‌ها و نکته‌های مهم را به‌ترتیب بخوان؛ بعد تمرین‌ها را بدون دیدن جواب حل کن.' : 'Study the concept, structure and common contrasts, then solve the exercises before revealing the answers.'}
+                  </p>
+                </div>
+                {activeDeepDive.sections.map((section, index) => (
+                  <div key={index} className="rounded-xl bg-white/80 dark:bg-[#17112E] border border-purple-100 dark:border-purple-900/70 p-3.5 space-y-2">
+                    <h4 className="text-xs sm:text-sm font-bold text-purple-800 dark:text-amber-300">{index + 1}. {section.title}</h4>
+                    <p className="text-xs sm:text-sm leading-7 text-slate-700 dark:text-purple-100/90 whitespace-pre-line">{section.body}</p>
+                    {section.pattern && (
+                      <p dir="ltr" className="font-es text-sm font-bold text-purple-900 dark:text-amber-200 bg-purple-50 dark:bg-purple-950/50 rounded-lg p-2">{section.pattern}</p>
+                    )}
+                  </div>
+                ))}
+                {activeDeepDive.commonMistakes.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                      {uiLang === 'fa' ? 'اشتباه‌های رایج و اصلاح آن‌ها' : 'Common mistakes and corrections'}
+                    </h4>
+                    {activeDeepDive.commonMistakes.map((mistake, index) => (
+                      <div key={index} className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-white/70 dark:bg-[#17112E] p-3 space-y-1.5">
+                        <p dir="ltr" className="font-es text-xs text-rose-700 dark:text-rose-300 line-through">{mistake.wrong}</p>
+                        <p dir="ltr" className="font-es text-sm font-bold text-emerald-700 dark:text-emerald-300">{mistake.correct}</p>
+                        <p className="text-xs leading-6 text-slate-600 dark:text-purple-200/80">{mistake.why}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {activeDeepDive.practice.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h4 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                      {uiLang === 'fa' ? 'تمرین تشریحی؛ اول خودت جواب بده' : 'Open practice — answer before revealing'}
+                    </h4>
+                    {activeDeepDive.practice.map((item, index) => {
+                      const practiceKey = activeLesson.id + ':' + index;
+                      const revealed = Boolean(revealedPractice[practiceKey]);
+                      return (
+                        <div key={practiceKey} className="rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#17112E] p-3.5 space-y-2">
+                          <p className="text-xs font-semibold text-slate-700 dark:text-purple-100">{index + 1}. {item.question}</p>
+                          {item.prompt && <p dir="ltr" className="font-es text-sm font-bold text-purple-800 dark:text-amber-200">{item.prompt}</p>}
+                          <button
+                            type="button"
+                            onClick={() => setRevealedPractice((current) => ({ ...current, [practiceKey]: !current[practiceKey] }))}
+                            className="min-h-[34px] rounded-lg border border-purple-300 dark:border-purple-700 px-3 py-1.5 text-[11px] font-semibold text-purple-800 dark:text-amber-200"
+                          >
+                            {revealed ? (uiLang === 'fa' ? 'پنهان کردن پاسخ' : 'Hide answer') : (uiLang === 'fa' ? 'نمایش پاسخ و دلیل' : 'Reveal answer and explanation')}
+                          </button>
+                          {revealed && (
+                            <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 space-y-1.5">
+                              <p dir="ltr" className="font-es text-sm font-bold text-emerald-800 dark:text-emerald-200">{item.answer}</p>
+                              <p className="text-xs text-emerald-900 dark:text-emerald-100">{item.translation}</p>
+                              <p className="text-xs leading-6 text-slate-600 dark:text-purple-200/80">{item.explanation}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2.5">
               <h3 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
@@ -282,7 +466,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     : 'Examples with Spain Audio'}
               </h3>
               <div className="space-y-2.5">
-                {activeLesson.examples.map((ex, i) => (
+                {lessonExamples.map((ex, i) => (
                   <div
                     key={i}
                     className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-1.5"
@@ -379,9 +563,12 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                 })}
               </div>
             )}
-          </section>
-        )}
+          
+        </div>
       </div>
+    </section>
+  </div>
+)}
     </div>
   );
 };

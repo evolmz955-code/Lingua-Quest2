@@ -17,6 +17,10 @@ interface SpeakButtonProps {
   label?: string;
   compact?: boolean;
   onError?: (msg: string) => void;
+  onPlayStart?: () => void;
+  onEnded?: () => void;
+  onWordBoundary?: (wordIndex: number) => void;
+  bypassPocketTts?: boolean;
 }
 
 export const SpeakButton: React.FC<SpeakButtonProps> = ({
@@ -26,6 +30,10 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
   label,
   compact = false,
   onError,
+  onPlayStart,
+  onEnded,
+  onWordBoundary,
+  bypassPocketTts = false,
 }) => {
   const [loading, setLoading] = useState(false);
   const [audioState, setAudioState] = useState<AudioPlaybackState>({ status: 'idle' });
@@ -56,12 +64,17 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
     }
 
     playSfx('pop');
+    onPlayStart?.();
     setLoading(true);
     const result = await playNaturalTts({
       text,
       voiceName,
       style,
       activeKey: itemKey,
+      onError,
+      onEnded,
+      onWordBoundary,
+      bypassPocketTts,
     });
     setLoading(false);
     if (!result.ok && onError && result.error) {
@@ -122,12 +135,14 @@ interface AudioPauseBarProps {
   uiLang: 'fa' | 'en' | 'es';
   showWhenIdle?: boolean;
   compact?: boolean;
+  hideStop?: boolean;
 }
 
 export const AudioPauseBar: React.FC<AudioPauseBarProps> = ({
   uiLang,
   showWhenIdle = false,
   compact = false,
+  hideStop = false,
 }) => {
   const [audioState, setAudioState] = useState<AudioPlaybackState>({ status: 'idle' });
 
@@ -185,7 +200,7 @@ export const AudioPauseBar: React.FC<AudioPauseBarProps> = ({
         </span>
       </button>
 
-      {isActive && (
+      {isActive && !hideStop && (
         <button
           type="button"
           onClick={() => {

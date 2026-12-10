@@ -1,9 +1,11 @@
 import React, { useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { CheckCircle2, FileUp, Loader2, AlertCircle } from 'lucide-react';
 import type { UiLanguage } from '../types';
 import { fileToBase64, safeFetchJson } from '../utils/audioPlayer';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
+import { getApiBaseUrl } from '../utils/apiBase';
 
 interface PdfImportCardProps {
   targetModule: 'vocab' | 'slang' | 'grammar' | 'library';
@@ -49,6 +51,18 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
       return;
     }
 
+    if (Capacitor.isNativePlatform() && !getApiBaseUrl()) {
+      setMessage({
+        type: 'error',
+        text: uiLang === 'fa'
+          ? 'ابتدا آدرس سرور را در استودیو صدا ← اتصال به سرور هوش مصنوعی وارد و ذخیره کن.'
+          : uiLang === 'es'
+            ? 'Configura primero la URL del servidor en Estudio de audio.'
+            : 'Set the API server URL in Audio Studio before importing a PDF.',
+      });
+      e.target.value = '';
+      return;
+    }
     setLoading(true);
     setMessage(null);
     try {

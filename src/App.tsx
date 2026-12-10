@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { EXTENDED_STORIES } from './data/extendedStories';
+import { EXTENDED_GRAMMAR_LESSONS } from './data/grammarExtended';
 import {
   AlertCircle,
   BookOpen,
@@ -244,10 +246,12 @@ export default function App() {
   const allGrammar = [
     ...customGrammar,
     ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
+    ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
   ];
   const allStories = [
     ...customStories,
     ...INITIAL_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
+    ...EXTENDED_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
   ];
 
   const handleSelectTab = (tab: AppTab) => {
@@ -916,6 +920,7 @@ export default function App() {
             stories={allStories}
             hiddenCount={hiddenStoryIds.length}
             onAddStory={(story) => setCustomStories((prev) => [story, ...prev])}
+            onUpdateStory={(story) => setCustomStories((prev) => prev.map((item) => item.id === story.id ? story : item))}
             onDeleteStory={handleDeleteStory}
             onRestoreDefaults={() => {
               playSfx('pop');
