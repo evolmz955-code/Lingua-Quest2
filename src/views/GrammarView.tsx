@@ -310,7 +310,10 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                   />
                   <button
                     type="button"
-                    onClick={() => onDeleteLesson(activeLesson.id)}
+                    onClick={() => {
+                      closeLesson();
+                      onDeleteLesson(activeLesson.id);
+                    }}
                     aria-label={`حذف درس ${activeLesson.titleFa}`}
                     className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
                   >
