@@ -670,6 +670,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   type="button"
                   onClick={() => {
                     playSfx('pop');
+                    stopStoryPlayback();
                     setSelectedStoryId(story.id);
                     setReaderOpen(true);
                   }}
@@ -828,8 +829,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         compact
                         onError={onAudioError}
                         onPlayStart={() => {
-                          storyPlaybackToken.current += 1;
-                          setPlayingStory(false);
+                          stopStoryPlayback();
                           setActiveParagraphIndex(pIdx);
                           setActiveWordIndex(0);
                         }}

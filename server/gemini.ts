@@ -1181,7 +1181,7 @@ export async function generateStoryCover(params: {
     'Persian title: ' + params.titleFa.trim().slice(0, 160),
     'Story summary: ' + cleanSummary,
     'Story excerpt: ' + cleanExcerpt,
-  ].join('\\n\\n');
+  ].join('\n\n');
 
   // Gemini 3.1 Flash Lite Image supports GenerateContent, not Interactions.
   // Request IMAGE only and read the first actual image part.
