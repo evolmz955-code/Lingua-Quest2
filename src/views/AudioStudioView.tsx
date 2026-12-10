@@ -33,6 +33,7 @@ import {
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { OfflineVoicePackPanel } from '../components/OfflineVoicePackPanel';
 import { ServerConnectionCard } from '../components/ServerConnectionCard';
+import { PocketTtsCard } from '../components/PocketTtsCard';
 import songbirdImage from '../assets/images/mascot_songbird_audio_1796706766381.jpg';
 import { OFFLINE_FEMALE_VOICE_ID, OFFLINE_MALE_VOICE_ID } from '../utils/offlineVoices';
 
@@ -170,6 +171,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
       voiceName,
       style: ttsStyle,
       preferStudio: true,
+      onError: onAudioError,
     });
     setGeneratingTts(false);
     if (!result.ok) {
@@ -530,6 +532,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
               </div>
 
               <OfflineVoicePackPanel uiLang={uiLang} onAudioError={onAudioError} />
+              <PocketTtsCard uiLang={uiLang} />
               <ServerConnectionCard uiLang={uiLang} />
             </>
           ) : (

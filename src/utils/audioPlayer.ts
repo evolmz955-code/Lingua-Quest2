@@ -1,3 +1,4 @@
+import { isPocketTtsAvailable, isPocketTtsEnabled, pausePocketTts, resumePocketTts, speakPocketTts, stopPocketTts } from './pocketTts';
 import { loadStorage, saveStorage, STORAGE_KEYS } from './storage';
 import {
   getPersistedAudioClip,
@@ -48,6 +49,8 @@ function setCachedTts(key: string, entry: CachedClientAudio): void {
 let activeAudio: HTMLAudioElement | null = null;
 let activeObjectUrl: string | null = null;
 let activeStopCallback: (() => void) | null = null;
+let nativePocketSpeechActive = false;
+let nativePocketToken = 0;
 let sequenceCancelled = false;
 let currentState: AudioPlaybackState = { status: 'idle' };
 const stateListeners = new Set<(state: AudioPlaybackState) => void>();
@@ -197,6 +200,11 @@ function revokeActiveUrl(): void {
 
 export function stopActiveAudio(): void {
   sequenceCancelled = true;
+  if (nativePocketSpeechActive) {
+    nativePocketSpeechActive = false;
+    nativePocketToken += 1;
+    void stopPocketTts().catch(() => undefined);
+  }
   if (activeAudio) {
     try {
       activeAudio.pause();
@@ -224,6 +232,11 @@ export function stopActiveAudio(): void {
 }
 
 export function pauseActiveAudio(): void {
+  if (nativePocketSpeechActive) {
+    void pausePocketTts().catch(() => undefined);
+    notifyState({ status: 'paused', activeText: currentState.activeText, activeKey: currentState.activeKey });
+    return;
+  }
   if (activeAudio && !activeAudio.paused) {
     try {
       activeAudio.pause();
@@ -254,6 +267,11 @@ export function pauseActiveAudio(): void {
 }
 
 export function resumeActiveAudio(): void {
+  if (nativePocketSpeechActive) {
+    void resumePocketTts().catch(() => undefined);
+    notifyState({ status: 'playing', activeText: currentState.activeText, activeKey: currentState.activeKey });
+    return;
+  }
   if (activeAudio && activeAudio.paused) {
     activeAudio
       .play()
@@ -515,7 +533,8 @@ async function tryPlayOfflineSingle(params: {
   allowFetchNeuralIfOnline?: boolean;
   strictNeural?: boolean;
   onEnded?: () => void;
-}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; streamed?: boolean }> {
+  onError?: (message: string) => void;
+}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; streamed?: boolean; offline?: boolean }> {
   const { text, gender, cacheKey, activeKey, allowFetchNeuralIfOnline, strictNeural, onEnded } = params;
 
   // Reuse full recordings only for short phrases. Long texts are synthesized as bounded chunks.
@@ -689,6 +708,30 @@ export async function playNaturalTts(params: {
   const requestedVoice = params.voiceName || 'Kore';
   const gender = resolveVoiceGender(requestedVoice);
   const explicitOffline = isExplicitOfflineVoice(requestedVoice);
+
+  // On Android, the native streaming engine is much lighter than running ONNX
+  // inside WebView. PocketTTS currently provides one Castilian female voice (Lola).
+  if (isPocketTtsAvailable() && isPocketTtsEnabled() && gender === 'female') {
+    stopActiveAudio();
+    const token = ++nativePocketToken;
+    nativePocketSpeechActive = true;
+    activeStopCallback = params.onEnded || null;
+    notifyState({ status: 'playing', activeText: trimmed, activeKey });
+    void speakPocketTts(trimmed, globalPlaybackRate).then(() => {
+      if (token !== nativePocketToken) return;
+      nativePocketSpeechActive = false;
+      activeStopCallback = null;
+      notifyState({ status: 'idle' });
+      params.onEnded?.();
+    }).catch((error) => {
+      if (token !== nativePocketToken) return;
+      nativePocketSpeechActive = false;
+      activeStopCallback = null;
+      notifyState({ status: 'idle' });
+      params.onError?.(normalizeClientErrorMessage(error, 'صدای آفلاین Lola پخش نشد.'));
+    });
+    return { ok: true, offline: true };
+  }
 
   const cacheKey = explicitOffline
     ? `es-ES-offline::${gender}::${trimmed}`
