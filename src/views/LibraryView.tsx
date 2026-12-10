@@ -350,7 +350,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       titleEs: newTitleEs.trim(),
       titleFa: newTitleFa.trim() || newTitleEs.trim(),
       summaryFa: newBodyFa.trim().slice(0, 700) || 'داستان افزوده‌شده توسط شما با معنی لمسی کلمات',
-      readingMinutes: Math.max(1, Math.ceil(esLines.join(' ').trim().split(/\\s+/).filter(Boolean).length / 90)),
+      readingMinutes: Math.max(1, Math.ceil(esLines.join(' ').trim().split(/\s+/).filter(Boolean).length / 90)),
       coverImage,
       paragraphs: esLines.map((es, idx) => ({
         speaker: 'narrator',
@@ -516,7 +516,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     level: (['A1', 'A2', 'B1', 'B2'].includes(data.level)
                       ? data.level
                       : 'A2') as CefrLevel,
-                    readingMinutes: Math.max(1, Math.ceil(data.paragraphs.map((paragraph) => paragraph.es).join(' ').trim().split(/\\s+/).filter(Boolean).length / 90)),
+                    readingMinutes: Math.max(1, Math.ceil(data.paragraphs.map((paragraph) => paragraph.es).join(' ').trim().split(/\s+/).filter(Boolean).length / 90)),
                     id: `custom-st-${Date.now()}`,
                     isCustom: true,
                   };
