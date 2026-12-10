@@ -1060,7 +1060,7 @@ const TOPICS: Topic[] = [
       { question: 'دو شکل متفاوت برای «پنج سال است اسپانیایی می‌خوانم» بساز.', answer: 'Estudio español desde hace cinco años. / Llevo cinco años estudiando español.', translation: 'پنج سال است اسپانیایی می‌خوانم.', explanation: 'هر دو مدت استمرار را نشان می‌دهند.' },
       { question: 'با dentro de و آینده جمله‌ای دربارهٔ آزمون بساز.', answer: 'Haré el examen dentro de seis meses.', translation: 'شش ماه دیگر آزمون می‌دهم.', explanation: 'dentro de فاصله تا آینده را نشان می‌دهد.' },
     ],
-  },,
+  },
 
   {
     id: 'gr-b2-condicional-compuesto',
