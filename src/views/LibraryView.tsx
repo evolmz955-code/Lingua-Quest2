@@ -595,14 +595,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               dir="ltr"
               required
               value={newTitleEs}
-              onChange={(e) => setNewTitleEs(e.target.value)}
+              onChange={(e) => { setNewTitleEs(e.target.value); setManualCoverBlob(null); setManualCoverPreview(null); }}
               placeholder="Un paseo por Madrid"
               className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3.5 text-sm font-es text-purple-950 dark:text-white"
             />
             <input
               type="text"
               value={newTitleFa}
-              onChange={(e) => setNewTitleFa(e.target.value)}
+              onChange={(e) => { setNewTitleFa(e.target.value); setManualCoverBlob(null); setManualCoverPreview(null); }}
               placeholder="عنوان فارسی"
               className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3.5 text-sm text-slate-900 dark:text-white"
             />
@@ -624,14 +624,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               dir="ltr"
               required
               value={newBodyEs}
-              onChange={(e) => setNewBodyEs(e.target.value)}
+              onChange={(e) => { setNewBodyEs(e.target.value); setManualCoverBlob(null); setManualCoverPreview(null); }}
               placeholder="Spanish text..."
               className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] p-3.5 text-sm font-es text-purple-950 dark:text-white"
             />
             <textarea
               rows={3}
               value={newBodyFa}
-              onChange={(e) => setNewBodyFa(e.target.value)}
+              onChange={(e) => { setNewBodyFa(e.target.value); setManualCoverBlob(null); setManualCoverPreview(null); }}
               placeholder="ترجمه فارسی متناظر (اختیاری)"
               className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] p-3.5 text-sm text-slate-900 dark:text-white"
             />
