@@ -675,27 +675,31 @@ export async function playNaturalTts(params: {
         params.preferStudio ? '1' : '0'
       }::${trimmed}`;
 
-  const cached = ttsCache.get(cacheKey);
-  if (cached) {
-    playAudioBase64(cached.audioBase64, cached.mimeType, params.onEnded, {
-      activeText: trimmed,
-      activeKey,
-    });
-    return { ok: true, audioBase64: cached.audioBase64, mimeType: cached.mimeType };
-  }
+  // Keep the in-memory and IndexedDB whole-clip cache for short phrases only.
+  // Long offline texts are cached per short chunk by tryPlayOfflineSingle().
+  if (trimmed.length <= 180) {
+    const cached = ttsCache.get(cacheKey);
+    if (cached) {
+      playAudioBase64(cached.audioBase64, cached.mimeType, params.onEnded, {
+        activeText: trimmed,
+        activeKey,
+      });
+      return { ok: true, audioBase64: cached.audioBase64, mimeType: cached.mimeType };
+    }
 
-  const persistedExact = await getPersistedAudioClip(cacheKey);
-  if (persistedExact?.audioBase64) {
-    const entry: CachedClientAudio = {
-      audioBase64: persistedExact.audioBase64,
-      mimeType: persistedExact.mimeType || 'audio/wav',
-    };
-    ttsCache.set(cacheKey, entry);
-    playAudioBase64(entry.audioBase64, entry.mimeType, params.onEnded, {
-      activeText: trimmed,
-      activeKey,
-    });
-    return { ok: true, audioBase64: entry.audioBase64, mimeType: entry.mimeType };
+    const persistedExact = await getPersistedAudioClip(cacheKey);
+    if (persistedExact?.audioBase64) {
+      const entry: CachedClientAudio = {
+        audioBase64: persistedExact.audioBase64,
+        mimeType: persistedExact.mimeType || 'audio/wav',
+      };
+      ttsCache.set(cacheKey, entry);
+      playAudioBase64(entry.audioBase64, entry.mimeType, params.onEnded, {
+        activeText: trimmed,
+        activeKey,
+      });
+      return { ok: true, audioBase64: entry.audioBase64, mimeType: entry.mimeType };
+    }
   }
 
   const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
