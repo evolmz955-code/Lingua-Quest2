@@ -1,9 +1,11 @@
 import React, { useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { CheckCircle2, FileUp, Loader2, AlertCircle } from 'lucide-react';
 import type { UiLanguage } from '../types';
 import { fileToBase64, safeFetchJson } from '../utils/audioPlayer';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
+import { getApiBaseUrl } from '../utils/apiBase';
 
 interface PdfImportCardProps {
   targetModule: 'vocab' | 'grammar' | 'library';
@@ -32,6 +34,18 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (Capacitor.isNativePlatform() && !getApiBaseUrl()) {
+      setMessage({
+        type: 'error',
+        text: uiLang === 'fa'
+          ? 'برای پردازش فایل باید ابتدا آدرس سرور آنلاین را در بخش «استودیو صوتی ← اتصال به سرور» ذخیره کنی. پردازش PDF به اتصال Gemini نیاز دارد.'
+          : uiLang === 'es'
+            ? 'Configura primero la URL del servidor en Estudio de audio. El procesamiento de PDF requiere conexión con Gemini.'
+            : 'First save the online API server URL in Audio Studio → Server connection. PDF processing requires Gemini.',
+      });
+      e.target.value = '';
+      return;
+    }
     if (file.size > 15 * 1024 * 1024) {
       playSfx('wrong');
       setMessage({

@@ -10,6 +10,7 @@ import {
 import { SectionMascot } from '../components/SectionMascot';
 import { SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
+import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 
 interface GrammarViewProps {
   uiLang: UiLanguage;
@@ -40,6 +41,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
   const [selectedId, setSelectedId] = useState<string>(lessons[0]?.id || '');
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
+  const [revealedPractice, setRevealedPractice] = useState<Record<string, boolean>>({});
 
   const filteredLessons = useMemo(() => {
     if (levelFilter === 'ALL') return lessons;
@@ -49,8 +51,14 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   const activeLesson =
     filteredLessons.find((l) => l.id === selectedId) || filteredLessons[0] || lessons[0];
 
+  const activeDeepDive = activeLesson ? GRAMMAR_DEEP_DIVE[activeLesson.id] : undefined;
+  const lessonExamples = activeLesson
+    ? [...activeLesson.examples, ...(activeDeepDive?.examples || [])]
+    : [];
+
   useEffect(() => {
     setQuizAnswers({});
+    setRevealedPractice({});
   }, [activeLesson?.id]);
 
   const handleSelectLesson = (id: string) => {
@@ -235,6 +243,73 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
               </p>
             </div>
 
+            {activeDeepDive && (
+              <div className="rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 p-4 sm:p-5 space-y-4">
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+                    {uiLang === 'fa' ? 'آموزش کامل و مرحله‌به‌مرحله' : uiLang === 'es' ? 'Explicación completa' : 'Full step-by-step lesson'}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-purple-200/80">
+                    {uiLang === 'fa' ? 'مفهوم، ساختار، تفاوت‌ها و نکته‌های مهم را به‌ترتیب بخوان؛ بعد تمرین‌ها را بدون دیدن جواب حل کن.' : 'Study the concept, structure and common contrasts, then solve the exercises before revealing the answers.'}
+                  </p>
+                </div>
+                {activeDeepDive.sections.map((section, index) => (
+                  <div key={index} className="rounded-xl bg-white/80 dark:bg-[#17112E] border border-purple-100 dark:border-purple-900/70 p-3.5 space-y-2">
+                    <h4 className="text-xs sm:text-sm font-bold text-purple-800 dark:text-amber-300">{index + 1}. {section.title}</h4>
+                    <p className="text-xs sm:text-sm leading-7 text-slate-700 dark:text-purple-100/90 whitespace-pre-line">{section.body}</p>
+                    {section.pattern && (
+                      <p dir="ltr" className="font-es text-sm font-bold text-purple-900 dark:text-amber-200 bg-purple-50 dark:bg-purple-950/50 rounded-lg p-2">{section.pattern}</p>
+                    )}
+                  </div>
+                ))}
+                {activeDeepDive.commonMistakes.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                      {uiLang === 'fa' ? 'اشتباه‌های رایج و اصلاح آن‌ها' : 'Common mistakes and corrections'}
+                    </h4>
+                    {activeDeepDive.commonMistakes.map((mistake, index) => (
+                      <div key={index} className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-white/70 dark:bg-[#17112E] p-3 space-y-1.5">
+                        <p dir="ltr" className="font-es text-xs text-rose-700 dark:text-rose-300 line-through">{mistake.wrong}</p>
+                        <p dir="ltr" className="font-es text-sm font-bold text-emerald-700 dark:text-emerald-300">{mistake.correct}</p>
+                        <p className="text-xs leading-6 text-slate-600 dark:text-purple-200/80">{mistake.why}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {activeDeepDive.practice.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h4 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                      {uiLang === 'fa' ? 'تمرین تشریحی؛ اول خودت جواب بده' : 'Open practice — answer before revealing'}
+                    </h4>
+                    {activeDeepDive.practice.map((item, index) => {
+                      const practiceKey = activeLesson.id + ':' + index;
+                      const revealed = Boolean(revealedPractice[practiceKey]);
+                      return (
+                        <div key={practiceKey} className="rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#17112E] p-3.5 space-y-2">
+                          <p className="text-xs font-semibold text-slate-700 dark:text-purple-100">{index + 1}. {item.question}</p>
+                          {item.prompt && <p dir="ltr" className="font-es text-sm font-bold text-purple-800 dark:text-amber-200">{item.prompt}</p>}
+                          <button
+                            type="button"
+                            onClick={() => setRevealedPractice((current) => ({ ...current, [practiceKey]: !current[practiceKey] }))}
+                            className="min-h-[34px] rounded-lg border border-purple-300 dark:border-purple-700 px-3 py-1.5 text-[11px] font-semibold text-purple-800 dark:text-amber-200"
+                          >
+                            {revealed ? (uiLang === 'fa' ? 'پنهان کردن پاسخ' : 'Hide answer') : (uiLang === 'fa' ? 'نمایش پاسخ و دلیل' : 'Reveal answer and explanation')}
+                          </button>
+                          {revealed && (
+                            <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 space-y-1.5">
+                              <p dir="ltr" className="font-es text-sm font-bold text-emerald-800 dark:text-emerald-200">{item.answer}</p>
+                              <p className="text-xs text-emerald-900 dark:text-emerald-100">{item.translation}</p>
+                              <p className="text-xs leading-6 text-slate-600 dark:text-purple-200/80">{item.explanation}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="space-y-2.5">
               <h3 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
                 {uiLang === 'fa' ? 'الگوهای کلیدی' : uiLang === 'es' ? 'Reglas clave' : 'Key Patterns'}
@@ -275,7 +350,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     : 'Examples with Spain Audio'}
               </h3>
               <div className="space-y-2.5">
-                {activeLesson.examples.map((ex, i) => (
+                {lessonExamples.map((ex, i) => (
                   <div
                     key={i}
                     className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-1.5"

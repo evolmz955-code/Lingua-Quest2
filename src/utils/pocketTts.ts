@@ -13,6 +13,32 @@ interface NativePocketTts {
 }
 const NativePocketTts=registerPlugin<NativePocketTts>('PocketTTS');
 const ENABLED_KEY='lq_pocket_tts_enabled';
+let speechGeneration = 0;
+
+function splitSpeechIntoChunks(input: string, maxChars = 180): string[] {
+  const normalized = input.trim().split(' ').filter(Boolean).join(' ');
+  if (!normalized) return [];
+  const sentences = normalized.match(/[^.!?؟؛;]+[.!?؟؛;]*/gu) || [normalized];
+  const chunks: string[] = [];
+  let current = '';
+  for (const sentence of sentences) {
+    const words = sentence.trim().split(' ').filter(Boolean);
+    for (const word of words) {
+      if (current && current.length + 1 + word.length > maxChars) {
+        chunks.push(current);
+        current = word;
+      } else {
+        current = current ? current + ' ' + word : word;
+      }
+    }
+    if (current && /[.!?؟؛;]$/.test(sentence.trim())) {
+      chunks.push(current);
+      current = '';
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
 export function isPocketTtsEnabled():boolean {
   if(typeof window==='undefined') return false;
   try{return window.localStorage.getItem(ENABLED_KEY)==='true';}catch{return false;}
@@ -40,18 +66,23 @@ export async function preparePocketTts(onProgress?:(p:PocketTtsProgress)=>void):
 }
 export async function speakPocketTts(text:string,rate=0.95):Promise<void> {
   if(!isPocketTtsAvailable()) throw new Error('PocketTTS فقط در اندروید پشتیبانی می‌شود.');
+  const generation = speechGeneration;
   let status=await NativePocketTts.getStatus();
   if(!status.downloaded) throw new Error('ابتدا مدل Lola را در تنظیمات صوتی دانلود کن.');
-  // The native MediaPipe engine is in-memory and must be initialized once per app process.
-  // Initialize lazily so speech also works after an app restart without revisiting Audio Studio.
+  // The native MediaPipe engine is initialized lazily once per app process.
   if(!status.ready) {
     await NativePocketTts.initialize();
     status=await NativePocketTts.getStatus();
   }
   if(!status.ready) throw new Error('موتور صدای آفلاین آماده نشد؛ از تنظیمات صوتی دوباره تلاش کن.');
-  await NativePocketTts.speak({text,rate,voiceId:'lola'});
+  const chunks = splitSpeechIntoChunks(text);
+  if (!chunks.length) throw new Error('متنی برای خواندن وارد نشده است.');
+  for (const chunk of chunks) {
+    if (generation !== speechGeneration) return;
+    await NativePocketTts.speak({text:chunk,rate,voiceId:'lola'});
+  }
 }
-export async function stopPocketTts():Promise<void>{if(isPocketTtsAvailable())await NativePocketTts.stop();}
+export async function stopPocketTts():Promise<void>{speechGeneration++;if(isPocketTtsAvailable())await NativePocketTts.stop();}
 export async function pausePocketTts():Promise<void>{if(isPocketTtsAvailable())await NativePocketTts.pause();}
 export async function resumePocketTts():Promise<void>{if(isPocketTtsAvailable())await NativePocketTts.resume();}
 export async function cancelPocketTtsDownload():Promise<void>{if(isPocketTtsAvailable())await NativePocketTts.cancelDownload();}

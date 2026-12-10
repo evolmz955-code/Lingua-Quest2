@@ -141,7 +141,7 @@ function safeCefrLevel(value: unknown): string {
   return ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(level) ? level : 'A2';
 }
 
-  app.use(express.json({ limit: '20mb' }));
+  app.use(express.json({ limit: '24mb' }));
   app.use('/api', apiLimiter);
 
   app.post('/api/auth/register', authLimiter, async (req, res) => {
@@ -483,8 +483,19 @@ function safeCefrLevel(value: unknown): string {
   app.post('/api/import-pdf', aiLimiter, async (req, res) => {
     try {
       const { targetModule, fileBase64, mimeType, fileName } = req.body ?? {};
-      if (typeof fileBase64 !== 'string' || fileBase64.length < 32 || fileBase64.length > 15 * 1024 * 1024) {
-        res.status(400).json({ error: 'فایل PDF نامعتبر است یا از اندازهٔ مجاز ۱۵ مگابایت بیشتر است.' });
+      const maxUploadBytes = 15 * 1024 * 1024;
+      const isBase64 = typeof fileBase64 === 'string'
+        && fileBase64.length >= 32
+        && fileBase64.length % 4 === 0
+        && /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(fileBase64);
+      const paddingBytes = typeof fileBase64 === 'string'
+        ? (fileBase64.endsWith('==') ? 2 : fileBase64.endsWith('=') ? 1 : 0)
+        : 0;
+      const decodedFileBytes = isBase64
+        ? Math.floor(fileBase64.length * 3 / 4) - paddingBytes
+        : Number.MAX_SAFE_INTEGER;
+      if (!isBase64 || decodedFileBytes > maxUploadBytes) {
+        res.status(400).json({ error: 'فایل باید PDF یا TXT معتبر و حداکثر ۱۵ مگابایت باشد.' });
         return;
       }
       const moduleKey =
