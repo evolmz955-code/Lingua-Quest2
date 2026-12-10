@@ -1,4 +1,5 @@
 import { isPocketTtsAvailable, isPocketTtsEnabled, pausePocketTts, resumePocketTts, speakPocketTts, stopPocketTts } from './pocketTts';
+import { apiFetch } from './apiBase';
 import { loadStorage, saveStorage, STORAGE_KEYS } from './storage';
 import {
   getPersistedAudioClip,
@@ -128,7 +129,7 @@ export async function safeFetchJson<T = Record<string, unknown>>(
 ): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    res = await apiFetch(url, init);
   } catch {
     throw new Error('ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.');
   }

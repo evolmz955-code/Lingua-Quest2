@@ -76,17 +76,60 @@ async function startServer() {
     'https://localhost',
   ]);
 
-  app.use((req, res, next) => {
-    const origin = req.headers.origin;
-    let sameOrigin = false;
-    if (origin) {
+  const isAllowedRequestOrigin = (
+    origin: string | undefined,
+    hostHeader: string | string[] | undefined,
+    forwardedHostHeader: string | string[] | undefined
+  ): boolean => {
+    if (!origin) return true;
+    if (nativeOrigins.has(origin) || configuredOrigins.has(origin)) return true;
+    let parsedOrigin: URL;
+    try {
+      parsedOrigin = new URL(origin);
+    } catch {
+      return false;
+    }
+    const originHost = parsedOrigin.host;
+    const originHostname = parsedOrigin.hostname.toLowerCase();
+    if (originHostname === 'localhost' || originHostname === '127.0.0.1') {
+      return true;
+    }
+    if (
+      configuredOrigins.size === 0 &&
+      (originHostname.endsWith('.run.app') || originHostname.endsWith('.a.run.app'))
+    ) {
+      return true;
+    }
+    const candidateHosts = new Set<string>();
+    const addHostHeader = (val: string | string[] | undefined) => {
+      if (!val) return;
+      const list = Array.isArray(val) ? val : [val];
+      for (const item of list) {
+        for (const part of item.split(',')) {
+          const trimmed = part.trim();
+          if (trimmed) candidateHosts.add(trimmed);
+        }
+      }
+    };
+    addHostHeader(hostHeader);
+    addHostHeader(forwardedHostHeader);
+    if (process.env.APP_URL) {
       try {
-        sameOrigin = new URL(origin).host === req.get('host');
+        candidateHosts.add(new URL(process.env.APP_URL).host);
       } catch {
-        sameOrigin = false;
+        // ignore invalid APP_URL
       }
     }
-    const allowed = !origin || sameOrigin || nativeOrigins.has(origin) || configuredOrigins.has(origin);
+    return candidateHosts.has(originHost);
+  };
+
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    const allowed = isAllowedRequestOrigin(
+      origin,
+      req.headers.host,
+      req.headers['x-forwarded-host']
+    );
     if (!allowed) {
       res.status(403).json({ error: 'Origin is not allowed by CORS policy.' });
       return;
@@ -412,18 +455,16 @@ async function startServer() {
   server.on('upgrade', (request, socket, head) => {
     try {
       const origin = request.headers.origin;
-      if (origin) {
-        let sameOrigin = false;
-        try {
-          sameOrigin = new URL(origin).host === (request.headers.host || '');
-        } catch {
-          sameOrigin = false;
-        }
-        if (!sameOrigin && !nativeOrigins.has(origin) && !configuredOrigins.has(origin)) {
-          socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-          socket.destroy();
-          return;
-        }
+      if (
+        !isAllowedRequestOrigin(
+          origin,
+          request.headers.host,
+          request.headers['x-forwarded-host']
+        )
+      ) {
+        socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
       }
       const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
       if (url.pathname === '/ws/live-tutor') {
