@@ -178,10 +178,10 @@ export const AudioPauseBar: React.FC<AudioPauseBarProps> = ({
                   ? 'Reanudar'
                   : 'Resume'
               : uiLang === 'fa'
-                ? 'پاز صدا'
+                ? 'پاز و پخش'
                 : uiLang === 'es'
-                  ? 'Pausa'
-                  : 'Pause'}
+                  ? 'Pausa / Reproducir'
+                  : 'Pause / Play'}
         </span>
       </button>
 

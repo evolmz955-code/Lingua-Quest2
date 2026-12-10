@@ -34,7 +34,6 @@ import {
   ClickableSpanishText,
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
-import { SectionMascot } from '../components/SectionMascot';
 import { SpeakButton } from '../components/SpeakButton';
 
 interface GamesViewProps {
@@ -81,6 +80,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [foxHop, setFoxHop] = useState(false);
 
   // Typing Challenge State
   const [typedInput, setTypedInput] = useState('');
@@ -351,56 +351,82 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const roundScore = scoreGameRound(correctCount, totalRoundLen, bestStreak);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
-            {t.sections.gamesTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80">
-            {t.sections.gamesSub}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {(
-            [
-              { id: 'mixed', label: t.tabs.games.mixed },
-              { id: 'exam', label: `🎓 ${t.tabs.games.exam}` },
-              { id: 'scramble', label: t.tabs.games.scramble },
-              { id: 'listening', label: t.tabs.games.listening },
-              { id: 'vocab', label: t.tabs.games.vocab },
-              { id: 'cloze', label: t.tabs.games.cloze },
-              { id: 'typing', label: t.tabs.games.typing },
-              { id: 'grammar', label: t.tabs.games.grammar },
-              { id: 'verb', label: t.tabs.games.verb },
-              { id: 'match', label: t.tabs.games.match },
-            ] as const
-          ).map((item) => (
+    <div className="space-y-4">
+      <section className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <button
-              key={item.id}
               type="button"
-              onClick={() => resetQuiz(item.id)}
-              className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold transition-all text-center flex items-center justify-center ${
-                mode === item.id
-                  ? item.id === 'exam'
-                    ? 'bg-gradient-to-r from-amber-500 to-purple-700 text-white border-amber-500 shadow-xs'
-                    : 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white border-purple-700 shadow-xs'
-                  : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100 hover:border-purple-500 hover:bg-purple-50/70 dark:hover:bg-[#1E1638]'
-              }`}
+              onClick={() => {
+                playSfx('pop');
+                setFoxHop(true);
+                setTimeout(() => setFoxHop(false), 500);
+              }}
+              aria-label={uiLang === 'fa' ? 'روباه چابک' : 'Swift Fox'}
+              className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
-              {item.label}
+              <img
+                src="/mascots/fox.png"
+                alt={uiLang === 'fa' ? 'روباه چابک' : 'Swift Fox'}
+                className={`h-full w-full rounded-xl object-cover ${
+                  foxHop ? 'animate-mascot-hop' : 'animate-mascot-float'
+                }`}
+              />
+              <Sparkles className="h-4 w-4 text-amber-500 absolute -top-1.5 -right-1.5 animate-sparkle pointer-events-none" />
             </button>
-          ))}
-        </div>
-      </div>
 
-      <SectionMascot
-        section="games"
-        uiLang={uiLang}
-        customMessage={mascotFeedbackText}
-        badgeText={`Streak: ${streak}`}
-      />
+            <div className="space-y-1 min-w-0 flex-1">
+              <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+                {t.sections.gamesTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
+                {mascotFeedbackText || t.sections.gamesSub}
+              </p>
+            </div>
+          </div>
+
+          <div className="shrink-0 flex items-center justify-end gap-2">
+            <div
+              dir="ltr"
+              className="text-xs font-bold text-amber-800 dark:text-amber-300 tabular-nums bg-white/90 dark:bg-purple-950/80 border border-amber-300/80 dark:border-amber-600/50 rounded-xl px-3.5 py-1.5 shadow-2xs whitespace-nowrap"
+            >
+              Streak: {streak}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {(
+          [
+            { id: 'mixed', label: t.tabs.games.mixed },
+            { id: 'exam', label: `🎓 ${t.tabs.games.exam}` },
+            { id: 'scramble', label: t.tabs.games.scramble },
+            { id: 'listening', label: t.tabs.games.listening },
+            { id: 'vocab', label: t.tabs.games.vocab },
+            { id: 'cloze', label: t.tabs.games.cloze },
+            { id: 'typing', label: t.tabs.games.typing },
+            { id: 'grammar', label: t.tabs.games.grammar },
+            { id: 'verb', label: t.tabs.games.verb },
+            { id: 'match', label: t.tabs.games.match },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => resetQuiz(item.id)}
+            className={`min-h-[42px] px-2 sm:px-3 py-2 rounded-xl border text-xs font-semibold transition-all text-center flex items-center justify-center whitespace-nowrap ${
+              mode === item.id
+                ? item.id === 'exam'
+                  ? 'bg-gradient-to-r from-amber-500 to-purple-700 text-white border-amber-500 shadow-xs'
+                  : 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white border-purple-700 shadow-xs'
+                : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100 hover:border-purple-500 hover:bg-purple-50/70 dark:hover:bg-[#1E1638]'
+            }`}
+          >
+            <span className="truncate">{item.label}</span>
+          </button>
+        ))}
+      </div>
 
       {mode === 'exam' && !examStarted ? (
         <div className="rounded-3xl border border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-[#17112E] p-5 sm:p-6 space-y-5 shadow-xs">
@@ -604,6 +630,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                     <div key={pair.id} className="flex items-center gap-2">
                       <button
                         type="button"
+                        dir="ltr"
                         disabled={isMatched}
                         onClick={() => {
                           playSfx('pop');
@@ -791,12 +818,14 @@ export const GamesView: React.FC<GamesViewProps> = ({
                 {currentScramble.faTranslation}
               </p>
             </div>
-            <SpeakButton
-              text={currentScramble.esSentence}
-              label={t.common.pronounce}
-              compact
-              onError={onAudioError}
-            />
+            <div className="flex justify-end shrink-0">
+              <SpeakButton
+                text={currentScramble.esSentence}
+                label={t.common.pronounce}
+                compact
+                onError={onAudioError}
+              />
+            </div>
           </div>
 
           {/* Assembled Sentence Drop Zone */}
@@ -953,11 +982,13 @@ export const GamesView: React.FC<GamesViewProps> = ({
                 {currentTypingWord.category} · {currentTypingWord.level}
               </p>
             </div>
-            <SpeakButton
-              text={currentTypingWord.es}
-              label={t.common.pronounce}
-              onError={onAudioError}
-            />
+            <div className="flex justify-end shrink-0">
+              <SpeakButton
+                text={currentTypingWord.es}
+                label={t.common.pronounce}
+                onError={onAudioError}
+              />
+            </div>
           </div>
 
           <form onSubmit={handleCheckTyping} className="space-y-3">
@@ -1050,13 +1081,15 @@ export const GamesView: React.FC<GamesViewProps> = ({
                     </>
                   )}
                 </div>
-                <p className="font-es text-xs text-slate-700 dark:text-slate-300">
+                <p dir="ltr" className="font-es text-xs text-slate-700 dark:text-slate-300">
                   <ClickableSpanishText
                     text={currentTypingWord.exampleEs}
                     onTapWord={onTapWord}
                     sourceLabel={t.tabs.games.typing}
-                  />{' '}
-                  — {currentTypingWord.exampleFa}
+                  />
+                </p>
+                <p className="text-xs text-slate-500 dark:text-purple-300/80">
+                  {currentTypingWord.exampleFa}
                 </p>
               </div>
               <button
@@ -1127,7 +1160,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                   </p>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="w-full sm:w-auto flex flex-wrap items-center justify-end gap-2 shrink-0">
                 <SpeakButton
                   text={currentQ.speakText}
                   label={t.common.pronounce}

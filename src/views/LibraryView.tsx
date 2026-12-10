@@ -7,6 +7,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
   Volume2,
   X,
@@ -19,7 +20,6 @@ import {
   ClickableSpanishText,
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
-import { SectionMascot } from '../components/SectionMascot';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 
@@ -52,6 +52,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [showTranslations, setShowTranslations] = useState(true);
   const [narrationMode, setNarrationMode] = useState<'single' | 'dual'>('dual');
   const [playingStory, setPlayingStory] = useState(false);
+  const [catHop, setCatHop] = useState(false);
 
   useEffect(() => {
     if (!readerOpen) return;
@@ -169,158 +170,102 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
-            {t.sections.libraryTitle} ({stories.length})
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80">
-            {t.sections.librarySub}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942] self-start">
-          {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
+    <div className="space-y-2.5">
+      <section className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <button
-              key={lvl}
               type="button"
               onClick={() => {
                 playSfx('pop');
-                setLevelFilter(lvl);
+                setCatHop(true);
+                setTimeout(() => setCatHop(false), 500);
               }}
-              className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                levelFilter === lvl
-                  ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
-                  : 'text-slate-600 dark:text-purple-200/80'
-              }`}
+              aria-label={uiLang === 'fa' ? 'گربه داستان‌خوان' : 'Storybook Cat'}
+              className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
-              {lvl === 'ALL' ? t.common.all : lvl}
+              <img
+                src="/src/assets/images/mascot_cat_library_1796706763557.jpg"
+                alt={uiLang === 'fa' ? 'گربه داستان‌خوان' : 'Storybook Cat'}
+                className={`h-full w-full rounded-xl object-cover ${
+                  catHop ? 'animate-mascot-hop' : 'animate-mascot-float'
+                }`}
+              />
+              <Sparkles className="h-4 w-4 text-amber-500 absolute -top-1.5 -right-1.5 animate-sparkle pointer-events-none" />
             </button>
-          ))}
-        </div>
-      </div>
 
-      <SectionMascot section="library" uiLang={uiLang} badgeText={`${stories.length}`} />
+            <div className="space-y-1 min-w-0 flex-1">
+              <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+                {t.sections.libraryTitle} ({stories.length})
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
+                {t.sections.librarySub}
+              </p>
+            </div>
+          </div>
 
-      <PdfImportCard
-        targetModule="library"
-        uiLang={uiLang}
-        title={
-          uiLang === 'fa'
-            ? 'افزودن داستان یا کتاب اسپانیایی از PDF'
-            : uiLang === 'es'
-              ? 'Importar historia desde PDF'
-              : 'Import Story from PDF'
-        }
-        description={
-          uiLang === 'fa'
-            ? 'فایل PDF داستان یا متن اسپانیایی خود را بارگذاری کنید تا با ترجمه فارسی و قابلیت کلیک روی تک‌تک کلمات به کتابخانه اضافه شود.'
-            : 'Upload a Spanish story PDF to read interactively with word lookup and Spain Spanish narration.'
-        }
-        extraAction={
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('pop');
-              setShowAddStory((s) => !s);
-            }}
-            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-3 sm:px-3.5 py-2 text-[11px] sm:text-xs font-semibold shadow-2xs whitespace-nowrap shrink-0"
-          >
-            {showAddStory ? <X className="h-3.5 w-3.5 shrink-0" /> : <Plus className="h-3.5 w-3.5 shrink-0" />}
-            <span>
-              {showAddStory
-                ? uiLang === 'fa'
-                  ? 'بستن فرم'
-                  : 'Close'
-                : uiLang === 'fa'
-                  ? 'افزودن دستی داستان'
-                  : 'Write Story'}
-            </span>
-          </button>
-        }
-        onImported={(payload) => {
-          const data = payload as Omit<StoryItem, 'id' | 'readingMinutes'>;
-          if (data && data.titleEs && Array.isArray(data.paragraphs)) {
-            const newStory: StoryItem = {
-              ...data,
-              level: (['A1', 'A2', 'B1', 'B2'].includes(data.level)
-                ? data.level
-                : 'A2') as CefrLevel,
-              readingMinutes: Math.max(2, data.paragraphs.length),
-              id: `custom-st-${Date.now()}`,
-              isCustom: true,
-            };
-            onAddStory(newStory);
-            setSelectedStoryId(newStory.id);
-            setReaderOpen(true);
-          }
-        }}
-      >
-        {showAddStory && (
-          <form
-            onSubmit={handleCreateManualStory}
-            className="pt-3 mt-1 border-t border-purple-200/70 dark:border-purple-800/60 space-y-3"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input
-                type="text"
-                dir="ltr"
-                required
-                value={newTitleEs}
-                onChange={(e) => setNewTitleEs(e.target.value)}
-                placeholder="Un paseo por Madrid"
-                className="min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3.5 text-sm font-es text-purple-950 dark:text-white"
-              />
-              <input
-                type="text"
-                value={newTitleFa}
-                onChange={(e) => setNewTitleFa(e.target.value)}
-                placeholder="عنوان فارسی"
-                className="min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3.5 text-sm text-slate-900 dark:text-white"
-              />
-              <select
-                value={newLevel}
-                onChange={(e) => setNewLevel(e.target.value as CefrLevel)}
-                aria-label="Story level"
-                className="min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-sm font-semibold text-purple-950 dark:text-white"
-              >
-                <option value="A1">A1</option>
-                <option value="A2">A2</option>
-                <option value="B1">B1</option>
-                <option value="B2">B2</option>
-              </select>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <textarea
-                rows={3}
-                dir="ltr"
-                required
-                value={newBodyEs}
-                onChange={(e) => setNewBodyEs(e.target.value)}
-                placeholder="Spanish text..."
-                className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] p-3.5 text-sm font-es text-purple-950 dark:text-white"
-              />
-              <textarea
-                rows={3}
-                value={newBodyFa}
-                onChange={(e) => setNewBodyFa(e.target.value)}
-                placeholder="ترجمه فارسی متناظر (اختیاری)"
-                className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] p-3.5 text-sm text-slate-900 dark:text-white"
-              />
-            </div>
+          <div className="grid grid-cols-2 gap-2.5 w-full lg:w-auto lg:flex lg:flex-row lg:items-center shrink-0">
             <button
-              type="submit"
-              className="min-h-[40px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold"
+              type="button"
+              onClick={() => {
+                playSfx('pop');
+                setShowAddStory((s) => !s);
+              }}
+              className="min-h-[40px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-3 sm:px-4 py-2 text-xs font-semibold shadow-2xs whitespace-nowrap"
             >
-              {t.common.save}
+              {showAddStory ? <X className="h-3.5 w-3.5 shrink-0" /> : <Plus className="h-3.5 w-3.5 shrink-0" />}
+              <span className="truncate">
+                {showAddStory
+                  ? uiLang === 'fa'
+                    ? 'بستن فرم'
+                    : 'Close'
+                  : uiLang === 'fa'
+                    ? 'افزودن داستان'
+                    : uiLang === 'es'
+                      ? 'Añadir cuento'
+                      : 'Add Story'}
+              </span>
             </button>
-          </form>
-        )}
-      </PdfImportCard>
 
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-        <div className="relative flex-1">
+            <PdfImportCard
+              targetModule="library"
+              uiLang={uiLang}
+              flat={true}
+              onImported={(payload) => {
+                const data = payload as Omit<StoryItem, 'id' | 'readingMinutes'>;
+                if (data && data.titleEs && Array.isArray(data.paragraphs)) {
+                  const newStory: StoryItem = {
+                    ...data,
+                    level: (['A1', 'A2', 'B1', 'B2'].includes(data.level)
+                      ? data.level
+                      : 'A2') as CefrLevel,
+                    readingMinutes: Math.max(2, data.paragraphs.length),
+                    id: `custom-st-${Date.now()}`,
+                    isCustom: true,
+                  };
+                  onAddStory(newStory);
+                  setSelectedStoryId(newStory.id);
+                  setReaderOpen(true);
+                }
+              }}
+            />
+
+            {hiddenCount > 0 && (
+              <button
+                type="button"
+                onClick={onRestoreDefaults}
+                className="col-span-2 lg:col-span-1 min-h-[40px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/95 dark:bg-[#1E1638] px-3 py-2 text-xs font-semibold text-purple-800 dark:text-amber-300 whitespace-nowrap"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{uiLang === 'fa' ? `بازیابی (${hiddenCount})` : `Restore (${hiddenCount})`}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="space-y-2">
+        <div className="relative w-full">
           <Search
             className={`h-4 w-4 text-purple-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
               t.dir === 'rtl' ? 'right-3.5' : 'left-3.5'
@@ -334,26 +279,93 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               uiLang === 'fa' ? 'جستجو در داستان‌های کتابخانه...' : 'Search stories...'
             }
             aria-label={t.sections.libraryTitle}
-            className={`w-full min-h-[44px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-sm text-slate-900 dark:text-slate-100 ${
+            className={`appearance-none w-full min-h-[42px] py-2 leading-normal rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-sm text-slate-900 dark:text-slate-100 ${
               t.dir === 'rtl' ? 'pr-10 pl-4' : 'pl-10 pr-4'
             }`}
           />
         </div>
-        {hiddenCount > 0 && (
-          <button
-            type="button"
-            onClick={onRestoreDefaults}
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/95 dark:bg-[#1E1638] px-4 text-xs font-semibold text-purple-800 dark:text-amber-300 hover:bg-purple-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>
-              {uiLang === 'fa'
-                ? `بازیابی داستان‌ها (${hiddenCount})`
-                : `Restore (${hiddenCount})`}
-            </span>
-          </button>
-        )}
+
+        <div className="grid grid-cols-[1.45fr_1fr_1fr_1fr_1fr] sm:inline-grid sm:grid-cols-[auto_repeat(4,minmax(44px,1fr))] gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] w-full sm:w-auto">
+          {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
+            <button
+              key={lvl}
+              type="button"
+              onClick={() => {
+                playSfx('pop');
+                setLevelFilter(lvl);
+              }}
+              className={`min-h-[30px] w-full px-2 sm:px-3 py-0.5 rounded-lg text-[11px] font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
+                levelFilter === lvl
+                  ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
+                  : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
+              }`}
+            >
+              {lvl === 'ALL' ? t.common.allLevels : lvl}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {showAddStory && (
+        <form
+          onSubmit={handleCreateManualStory}
+          className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/50 dark:bg-[#1E1638] p-3.5 sm:p-4 space-y-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input
+              type="text"
+              dir="ltr"
+              required
+              value={newTitleEs}
+              onChange={(e) => setNewTitleEs(e.target.value)}
+              placeholder="Un paseo por Madrid"
+              className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3.5 text-sm font-es text-purple-950 dark:text-white"
+            />
+            <input
+              type="text"
+              value={newTitleFa}
+              onChange={(e) => setNewTitleFa(e.target.value)}
+              placeholder="عنوان فارسی"
+              className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3.5 text-sm text-slate-900 dark:text-white"
+            />
+            <select
+              value={newLevel}
+              onChange={(e) => setNewLevel(e.target.value as CefrLevel)}
+              aria-label="Story level"
+              className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-sm font-semibold text-purple-950 dark:text-white"
+            >
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B1">B1</option>
+              <option value="B2">B2</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <textarea
+              rows={3}
+              dir="ltr"
+              required
+              value={newBodyEs}
+              onChange={(e) => setNewBodyEs(e.target.value)}
+              placeholder="Spanish text..."
+              className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] p-3.5 text-sm font-es text-purple-950 dark:text-white"
+            />
+            <textarea
+              rows={3}
+              value={newBodyFa}
+              onChange={(e) => setNewBodyFa(e.target.value)}
+              placeholder="ترجمه فارسی متناظر (اختیاری)"
+              className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] p-3.5 text-sm text-slate-900 dark:text-white"
+            />
+          </div>
+          <button
+            type="submit"
+            className="min-h-[38px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-1.5 text-xs sm:text-sm font-semibold"
+          >
+            {t.common.save}
+          </button>
+        </form>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {filteredStories.map((story) => {
@@ -402,7 +414,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <h2 className="text-sm font-bold text-purple-950 dark:text-white line-clamp-1">
                     {story.titleFa}
                   </h2>
-                  <p className="font-es text-xs text-purple-700 dark:text-amber-300 line-clamp-1">
+                  <p dir="ltr" className="font-es text-xs text-purple-700 dark:text-amber-300 line-clamp-1 text-start">
                     {story.titleEs}
                   </p>
                 </div>
@@ -452,7 +464,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <p className="text-xs text-slate-500 dark:text-purple-300/80">
                     {activeStory.level} · {activeStory.readingMinutes} min
                   </p>
-                  <h2 className="font-display-es text-lg sm:text-2xl font-bold text-purple-950 dark:text-white leading-snug">
+                  <h2 dir="ltr" className="font-display-es text-lg sm:text-2xl font-bold text-purple-950 dark:text-white leading-snug text-start">
                     {activeStory.titleEs}
                   </h2>
                   <p className="text-sm font-semibold text-purple-700 dark:text-amber-300">

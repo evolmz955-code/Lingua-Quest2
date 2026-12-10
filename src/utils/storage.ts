@@ -46,6 +46,7 @@ export const STORAGE_KEYS = {
   hiddenGrammarIds: 'lq_hidden_grammar_v1',
   hiddenStoryIds: 'lq_hidden_stories_v1',
   savedDialogues: 'lq_saved_dialogues_v1',
+  savedAiChats: 'lq_saved_ai_chats_v1',
   savedClips: 'lq_saved_clips_v1',
   stats: 'lq_stats_v1',
 } as const;

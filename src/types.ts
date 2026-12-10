@@ -165,6 +165,16 @@ export interface ChatTurn {
   quickTipFa?: string;
 }
 
+export interface SavedAiConversation {
+  id: string;
+  title: string;
+  scenario: string;
+  level: CefrLevel;
+  createdAt: string;
+  turns: ChatTurn[];
+  reviewReport?: ConversationReviewReport | null;
+}
+
 export interface ConversationMistake {
   original: string;
   corrected: string;

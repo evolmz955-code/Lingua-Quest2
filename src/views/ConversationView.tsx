@@ -29,6 +29,7 @@ import type {
   ChatTurn,
   ConversationReviewReport,
   DialogueLine,
+  SavedAiConversation,
   SavedDialogue,
   UiLanguage,
   VaultWord,
@@ -50,14 +51,16 @@ import {
   ClickableSpanishText,
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
-import { SectionMascot } from '../components/SectionMascot';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 
 interface ConversationViewProps {
   uiLang: UiLanguage;
   savedDialogues: SavedDialogue[];
+  savedAiChats: SavedAiConversation[];
   onSaveDialogue: (dialogue: SavedDialogue) => void;
   onDeleteDialogue: (id: string) => void;
+  onSaveAiChat: (chat: SavedAiConversation) => void;
+  onDeleteAiChat: (id: string) => void;
   onSaveToVault: (entry: Omit<VaultWord, 'id' | 'mastered' | 'savedAt'>) => void;
   onTapWord: TapWordHandler;
   onAudioError: (msg: string) => void;
@@ -174,14 +177,18 @@ function mergeTranscriptText(existing: string, incoming: string): string {
 export const ConversationView: React.FC<ConversationViewProps> = ({
   uiLang,
   savedDialogues,
+  savedAiChats,
   onSaveDialogue,
   onDeleteDialogue,
+  onSaveAiChat,
+  onDeleteAiChat,
   onSaveToVault,
   onTapWord,
   onAudioError,
 }) => {
   const t = getUiStrings(uiLang);
   const [part, setPart] = useState<'ai' | 'custom'>('ai');
+  const [dragonHop, setDragonHop] = useState(false);
 
   // Part 1: AI Tutor state
   const [scenario, setScenario] = useState(SCENARIOS[0].id);
@@ -205,6 +212,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [reviewing, setReviewing] = useState(false);
   const [reviewReport, setReviewReport] = useState<ConversationReviewReport | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [aiSaveMessage, setAiSaveMessage] = useState<string | null>(null);
 
   // Live WebSocket voice state
   const [liveActive, setLiveActive] = useState(false);
@@ -346,6 +354,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     playSfx('pop');
     setReviewReport(null);
     setChatError(null);
+    setAiSaveMessage(null);
     liveTurnIdsRef.current = { user: null, model: null };
     if (activeScen === 'free') {
       setTurns([
@@ -487,6 +496,35 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     } finally {
       setReviewing(false);
     }
+  };
+
+  const handleSaveAiConversation = () => {
+    const validTurns = turns.filter((turn) => turn.textEs.trim().length > 0);
+    if (validTurns.length === 0) return;
+
+    const scenarioObj = SCENARIOS.find((s) => s.id === scenario);
+    const rawLabel = scenario === 'free' && freeTopic.trim()
+      ? freeTopic.trim()
+      : (scenarioObj?.label[uiLang] || effectiveScenario).replace(/^✨\s*/, '');
+
+    const title = rawLabel.length > 48 ? `${rawLabel.slice(0, 48)}...` : rawLabel;
+    const saved: SavedAiConversation = {
+      id: `ai-chat-${Date.now()}`,
+      title,
+      scenario,
+      level,
+      createdAt: new Date().toISOString().slice(0, 10),
+      turns: validTurns,
+      reviewReport,
+    };
+    onSaveAiChat(saved);
+    setAiSaveMessage(
+      uiLang === 'fa'
+        ? `مکالمه «${title}» ذخیره شد.`
+        : uiLang === 'es'
+          ? `Conversación «${title}» guardada.`
+          : `Saved "${title}".`
+    );
   };
 
   const startLiveVoiceSession = async () => {
@@ -824,50 +862,72 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
-            {t.sections.conversationTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80">
-            {t.sections.conversationSub}
-          </p>
-        </div>
+    <div className="space-y-3.5">
+      <section className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('pop');
+                setDragonHop(true);
+                setTimeout(() => setDragonHop(false), 500);
+              }}
+              aria-label={uiLang === 'fa' ? 'اژدهای خوش‌صحبت' : 'Storyteller Dragon'}
+              className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
+            >
+              <img
+                src="/mascots/dragon.png"
+                alt={uiLang === 'fa' ? 'اژدهای خوش‌صحبت' : 'Storyteller Dragon'}
+                className={`h-full w-full rounded-xl object-cover ${
+                  dragonHop ? 'animate-mascot-hop' : 'animate-mascot-float'
+                }`}
+              />
+              <Sparkles className="h-4 w-4 text-amber-500 absolute -top-1.5 -right-1.5 animate-sparkle pointer-events-none" />
+            </button>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942] self-start">
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('pop');
-              setPart('ai');
-            }}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-              part === 'ai'
-                ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
-                : 'text-slate-700 dark:text-purple-200/80'
-            }`}
-          >
-            {t.tabs.conversation.ai}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('pop');
-              setPart('custom');
-            }}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-              part === 'custom'
-                ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
-                : 'text-slate-700 dark:text-purple-200/80'
-            }`}
-          >
-            {t.tabs.conversation.custom}
-          </button>
+            <div className="space-y-1 min-w-0 flex-1">
+              <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+                {t.sections.conversationTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
+                {t.sections.conversationSub}
+              </p>
+            </div>
+          </div>
         </div>
+      </section>
+
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942] w-full">
+        <button
+          type="button"
+          onClick={() => {
+            playSfx('pop');
+            setPart('ai');
+          }}
+          className={`min-h-[38px] w-full px-2 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
+            part === 'ai'
+              ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
+              : 'text-slate-700 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
+          }`}
+        >
+          <span className="truncate">{t.tabs.conversation.ai}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            playSfx('pop');
+            setPart('custom');
+          }}
+          className={`min-h-[38px] w-full px-2 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
+            part === 'custom'
+              ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
+              : 'text-slate-700 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
+          }`}
+        >
+          <span className="truncate">{t.tabs.conversation.custom}</span>
+        </button>
       </div>
-
-      <SectionMascot section="conversation" uiLang={uiLang} badgeText="Madrid es-ES" />
 
       {part === 'ai' ? (
         <div className="space-y-4">
@@ -939,24 +999,35 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => handleResetChat()}
-                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-purple-800 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 whitespace-nowrap"
+                  onClick={handleEndAndReview}
+                  disabled={reviewing}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>{uiLang === 'fa' ? 'مکالمه جدید' : 'New Chat'}</span>
+                  {reviewing ? (
+                    <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                  ) : (
+                    <ClipboardCheck className="h-4 w-4 shrink-0" />
+                  )}
+                  <span className="truncate">
+                    {uiLang === 'fa'
+                      ? 'پایان و گزارش ایرادها'
+                      : uiLang === 'es'
+                        ? 'Analizar errores'
+                        : 'Review Mistakes'}
+                  </span>
                 </button>
 
                 {!liveActive ? (
                   <button
                     type="button"
                     onClick={startLiveVoiceSession}
-                    className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 hover:opacity-95 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-xs"
+                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 hover:opacity-95 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-xs"
                   >
-                    <Radio className="h-4 w-4" />
-                    <span>
+                    <Radio className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
                       {uiLang === 'fa'
                         ? 'تماس صوتی زنده (مادرید)'
                         : uiLang === 'es'
@@ -968,31 +1039,29 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   <button
                     type="button"
                     onClick={stopLiveVoiceSession}
-                    className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
                   >
-                    <Square className="h-4 w-4" />
-                    <span>{uiLang === 'fa' ? 'قطع تماس' : 'End Call'}</span>
+                    <Square className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{uiLang === 'fa' ? 'قطع تماس' : 'End Call'}</span>
                   </button>
                 )}
 
                 <button
                   type="button"
-                  onClick={handleEndAndReview}
-                  disabled={reviewing}
-                  className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                  onClick={() => handleResetChat()}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-purple-800 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 whitespace-nowrap"
                 >
-                  {reviewing ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <ClipboardCheck className="h-4 w-4" />
-                  )}
-                  <span>
-                    {uiLang === 'fa'
-                      ? 'پایان و گزارش ایرادها'
-                      : uiLang === 'es'
-                        ? 'Analizar errores'
-                        : 'Review Mistakes'}
-                  </span>
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{uiLang === 'fa' ? 'مکالمه جدید' : 'New Chat'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSaveAiConversation}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-amber-600 hover:opacity-95 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-xs"
+                >
+                  <Save className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{uiLang === 'fa' ? 'ذخیره مکالمه' : 'Save Chat'}</span>
                 </button>
               </div>
             </div>
@@ -1001,6 +1070,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           {liveStatus && (
             <div className="rounded-xl bg-gradient-to-r from-purple-50 to-amber-50 dark:from-purple-950/60 dark:to-amber-950/40 border border-purple-300 dark:border-amber-600/50 px-4 py-2.5 text-xs sm:text-sm font-medium text-purple-900 dark:text-amber-200">
               {liveStatus}
+            </div>
+          )}
+
+          {aiSaveMessage && (
+            <div className="rounded-xl bg-purple-50 dark:bg-purple-950/60 border border-purple-300 dark:border-amber-600/50 px-4 py-2.5 flex items-center gap-2 text-xs sm:text-sm font-medium text-purple-900 dark:text-amber-200">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-purple-700 dark:text-amber-300" />
+              <span>{aiSaveMessage}</span>
             </div>
           )}
 
@@ -1241,6 +1317,66 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               )}
             </section>
           )}
+
+          <section className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 space-y-3.5">
+            <h2 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+              {uiLang === 'fa'
+                ? `مکالمه‌های ذخیره‌شده با AI (${savedAiChats.length})`
+                : `Saved AI Chats (${savedAiChats.length})`}
+            </h2>
+            {savedAiChats.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-purple-300/80">
+                {uiLang === 'fa'
+                  ? 'با زدن دکمه «ذخیره مکالمه»، گفت‌وگوهای خود با سوفیا را اینجا نگه دارید و هر زمان ادامه دهید.'
+                  : 'Use "Save Chat" above to store and reload conversations with Sofía.'}
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {savedAiChats.map((chat) => (
+                  <div
+                    key={chat.id}
+                    className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-0.5 min-w-0">
+                        <h3 className="text-sm font-bold text-purple-950 dark:text-white truncate">
+                          {chat.title}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-purple-300/80 tabular-nums">
+                          {chat.level} · {chat.turns.length} {uiLang === 'fa' ? 'پیام' : 'turns'} · {chat.createdAt}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${chat.title}`}
+                        onClick={() => onDeleteAiChat(chat.id)}
+                        className="min-h-[34px] min-w-[34px] shrink-0 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSfx('pop');
+                        if (SCENARIOS.some((s) => s.id === chat.scenario)) {
+                          setScenario(chat.scenario);
+                        }
+                        setLevel(chat.level);
+                        setTurns(chat.turns);
+                        setReviewReport(chat.reviewReport || null);
+                        setAiSaveMessage(null);
+                      }}
+                      className="min-h-[36px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200 dark:border-purple-800 text-xs font-semibold text-purple-700 dark:text-amber-300 hover:border-purple-500"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      <span>{uiLang === 'fa' ? 'بارگذاری مکالمه' : 'Load Chat'}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -1329,7 +1465,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   type="button"
                   onClick={handlePlayTwoVoices}
                   disabled={playingDialogue}
-                  className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-60 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-60 text-white px-3.5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
                 >
                   {playingDialogue ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1341,16 +1477,16 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   </span>
                 </button>
 
-                <AudioPauseBar uiLang={uiLang} showWhenIdle />
-
                 <button
                   type="button"
                   onClick={handleSaveCurrentDialogue}
-                  className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 to-amber-600 hover:opacity-95 text-white px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-amber-600 hover:opacity-95 text-white px-3.5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
                 >
                   <Save className="h-4 w-4" />
                   <span>{t.common.save}</span>
                 </button>
+
+                <AudioPauseBar uiLang={uiLang} showWhenIdle />
               </div>
             </div>
 

@@ -6,22 +6,24 @@ import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
 
 interface PdfImportCardProps {
-  targetModule: 'vocab' | 'grammar' | 'library';
-  title: string;
-  description: string;
+  targetModule: 'vocab' | 'slang' | 'grammar' | 'library';
+  title?: string;
+  description?: string;
   uiLang?: UiLanguage;
   extraAction?: React.ReactNode;
   children?: React.ReactNode;
+  flat?: boolean;
   onImported: (payload: unknown) => void;
 }
 
 export const PdfImportCard: React.FC<PdfImportCardProps> = ({
   targetModule,
-  title,
-  description,
+  title = '',
+  description = '',
   uiLang = 'fa',
   extraAction,
   children,
+  flat = false,
   onImported,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -95,17 +97,33 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 shadow-xs space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-            {title}
-          </h3>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            {description}
-          </p>
-        </div>
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto shrink-0">
+    <div
+      className={
+        flat
+          ? 'w-full space-y-2'
+          : 'rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 shadow-xs space-y-3'
+      }
+    >
+      <div
+        className={
+          flat ? 'w-full' : 'flex flex-col sm:flex-row sm:items-center justify-between gap-4'
+        }
+      >
+        {(title || description) && (
+          <div className="space-y-1">
+            {title && (
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                {title}
+              </h3>
+            )}
+            {description && (
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {description}
+              </p>
+            )}
+          </div>
+        )}
+        <div className={flat ? 'flex flex-row items-center gap-2 w-full' : 'flex flex-row items-center gap-2 shrink-0'}>
           <input
             ref={inputRef}
             type="file"
@@ -123,7 +141,9 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
               playSfx('pop');
               inputRef.current?.click();
             }}
-            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+            className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white px-3 sm:px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-60 ${
+              flat ? 'w-full' : 'shrink-0'
+            }`}
           >
             {loading ? (
               <>
@@ -133,7 +153,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
             ) : (
               <>
                 <FileUp className="h-4 w-4 shrink-0" />
-                <span>{t.common.uploadPdfBtn}</span>
+                <span className="truncate">{t.common.uploadPdfBtn}</span>
               </>
             )}
           </button>

@@ -180,7 +180,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
             {wordInfo.lemma && wordInfo.lemma !== wordInfo.word ? ` · ${wordInfo.lemma}` : ''}
           </span>
           <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
-            <h3 className="font-es text-lg font-bold text-purple-950 dark:text-white">
+            <h3 dir="ltr" className="font-es text-lg font-bold text-purple-950 dark:text-white">
               {wordInfo.word}
             </h3>
             <SpeakButton
@@ -243,14 +243,14 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
               source: sourceLabel || 'Lingua Quest',
             })
           }
-          className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+          className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
             inVault
               ? 'bg-purple-100 text-purple-800 border border-purple-300 dark:bg-purple-900/60 dark:text-amber-300 dark:border-amber-500/50'
               : 'bg-gradient-to-r from-purple-700 to-amber-600 hover:opacity-95 text-white shadow-2xs disabled:opacity-45'
           }`}
         >
-          {inVault ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-          <span>{inVault ? t.common.savedInVault : t.common.saveInVault}</span>
+          {inVault ? <BookmarkCheck className="h-4 w-4 shrink-0" /> : <Bookmark className="h-4 w-4 shrink-0" />}
+          <span className="truncate">{inVault ? t.common.savedInVault : t.common.saveInVault}</span>
         </button>
 
         <button
@@ -270,14 +270,14 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
               isCustom: true,
             });
           }}
-          className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition-colors ${
+          className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold whitespace-nowrap border transition-colors ${
             inVocab
               ? 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-900/60 dark:text-amber-300 dark:border-amber-500/50'
               : 'bg-purple-50 hover:bg-purple-100 dark:bg-[#221942] dark:hover:bg-purple-900/60 border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-100 disabled:opacity-45'
           }`}
         >
-          {inVocab ? <Check className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
-          <span>
+          {inVocab ? <Check className="h-4 w-4 shrink-0" /> : <BookOpen className="h-4 w-4 shrink-0" />}
+          <span className="truncate">
             {inVocab
               ? uiLang === 'fa'
                 ? 'در واژگان هست'
@@ -304,14 +304,14 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
               isCustom: true,
             });
           }}
-          className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition-colors ${
+          className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold whitespace-nowrap border transition-colors ${
             inSlang
               ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-600/50'
               : 'bg-amber-50/80 hover:bg-amber-100 dark:bg-[#271B3B] dark:hover:bg-amber-950/50 border-amber-300 dark:border-amber-700/70 text-amber-900 dark:text-amber-200 disabled:opacity-45'
           }`}
         >
-          {inSlang ? <Check className="h-4 w-4" /> : <Flame className="h-4 w-4" />}
-          <span>
+          {inSlang ? <Check className="h-4 w-4 shrink-0" /> : <Flame className="h-4 w-4 shrink-0" />}
+          <span className="truncate">
             {inSlang
               ? uiLang === 'fa'
                 ? 'در اسلنگ‌ها هست'
@@ -326,7 +326,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
           type="button"
           disabled={inVerbs || !ready || addingVerb}
           onClick={() => void handleAddVerbAction()}
-          className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition-colors ${
+          className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold whitespace-nowrap border transition-colors ${
             inVerbs
               ? 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-900/60 dark:text-amber-300 dark:border-amber-500/50'
               : isInfinitiveCandidate
@@ -335,13 +335,13 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
           }`}
         >
           {addingVerb ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin shrink-0" />
           ) : inVerbs ? (
-            <Check className="h-4 w-4" />
+            <Check className="h-4 w-4 shrink-0" />
           ) : (
-            <GraduationCap className="h-4 w-4" />
+            <GraduationCap className="h-4 w-4 shrink-0" />
           )}
-          <span>
+          <span className="truncate">
             {inVerbs
               ? uiLang === 'fa'
                 ? 'در افعال هست'

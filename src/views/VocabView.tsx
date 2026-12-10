@@ -1,10 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   Bookmark,
   BookmarkCheck,
-  CheckCircle2,
-  FileUp,
   Loader2,
   Plus,
   RotateCcw,
@@ -22,7 +19,7 @@ import type {
   VerbTenseKey,
   VocabItem,
 } from '../types';
-import { fileToBase64, safeFetchJson } from '../utils/audioPlayer';
+import { safeFetchJson } from '../utils/audioPlayer';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
 import {
@@ -34,7 +31,6 @@ import {
   ClickableSpanishText,
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
-import { SectionMascot } from '../components/SectionMascot';
 import { SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 
@@ -134,13 +130,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const [conjugateError, setConjugateError] = useState<string | null>(null);
   const [verbQuery, setVerbQuery] = useState('');
   const [slangQuery, setSlangQuery] = useState('');
+  const [rabbitHop, setRabbitHop] = useState(false);
   const verbBoxRef = useRef<HTMLDivElement | null>(null);
-  const slangPdfInputRef = useRef<HTMLInputElement | null>(null);
-  const [slangPdfLoading, setSlangPdfLoading] = useState(false);
-  const [slangPdfStatus, setSlangPdfStatus] = useState<{
-    type: 'success' | 'error';
-    text: string;
-  } | null>(null);
 
   const isSavedInVault = (esWord: string) =>
     vault.some((v) => v.es.toLowerCase() === esWord.toLowerCase());
@@ -291,101 +282,168 @@ export const VocabView: React.FC<VocabViewProps> = ({
     }
   };
 
-  const handleSlangPdfChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
-      playSfx('wrong');
-      setSlangPdfStatus({
-        type: 'error',
-        text:
-          uiLang === 'fa'
-            ? 'حجم فایل باید کمتر از ۱۵ مگابایت باشد.'
-            : uiLang === 'es'
-              ? 'El archivo debe pesar menos de 15 MB.'
-              : 'File size must be under 15 MB.',
-      });
-      e.target.value = '';
-      return;
-    }
-
-    setSlangPdfLoading(true);
-    setSlangPdfStatus(null);
-    try {
-      const fileBase64 = await fileToBase64(file);
-      const lowerName = file.name.toLowerCase();
-      const resolvedMime = lowerName.endsWith('.txt')
-        ? 'text/plain'
-        : lowerName.endsWith('.pdf')
-          ? 'application/pdf'
-          : file.type || 'application/pdf';
-      const data = await safeFetchJson<{ items?: Array<Omit<SlangItem, 'id'>> }>(
-        '/api/import-pdf',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            targetModule: 'slang',
-            fileBase64,
-            mimeType: resolvedMime,
-            fileName: file.name,
-          }),
-        },
-        'پردازش فایل ناموفق بود.'
-      );
-      if (Array.isArray(data.items) && data.items.length > 0) {
-        data.items
-          .slice()
-          .reverse()
-          .forEach((item, idx) => {
-            onAddSlangItem({
-              ...item,
-              id: `custom-sl-${Date.now()}-${idx}`,
-              region: item.region || 'اسپانیا (PDF)',
-              isCustom: true,
-            });
-          });
-      }
-      playSfx('fanfare');
-      setSlangPdfStatus({
-        type: 'success',
-        text:
-          uiLang === 'fa'
-            ? `فایل «${file.name}» با موفقیت پردازش و اصطلاحات به بخش اسلنگ اضافه شد.`
-            : uiLang === 'es'
-              ? `"${file.name}" procesado y añadido a expresiones.`
-              : `"${file.name}" processed and added to slang.`,
-      });
-    } catch (err) {
-      playSfx('wrong');
-      setSlangPdfStatus({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'خطا در بارگذاری فایل PDF',
-      });
-    } finally {
-      setSlangPdfLoading(false);
-      e.target.value = '';
-    }
-  };
-
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
-            {t.sections.vocabTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80">
-            {t.sections.vocabSub}
-          </p>
+    <div className="space-y-2">
+      <section className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('pop');
+                setRabbitHop(true);
+                setTimeout(() => setRabbitHop(false), 500);
+              }}
+              aria-label={uiLang === 'fa' ? 'خرگوش واژه‌چین' : 'Word-Collector Rabbit'}
+              className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
+            >
+              <img
+                src="/src/assets/images/mascot_rabbit_vocab_1796706762220.jpg"
+                alt={uiLang === 'fa' ? 'خرگوش واژه‌چین' : 'Word-Collector Rabbit'}
+                className={`h-full w-full rounded-xl object-cover ${
+                  rabbitHop ? 'animate-mascot-hop' : 'animate-mascot-float'
+                }`}
+              />
+              <Sparkles className="h-4 w-4 text-amber-500 absolute -top-1.5 -right-1.5 animate-sparkle pointer-events-none" />
+            </button>
+
+            <div className="space-y-1 min-w-0 flex-1">
+              <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+                {t.sections.vocabTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
+                {t.sections.vocabSub}
+              </p>
+            </div>
+          </div>
+
+          {subTab !== 'verbs' && (
+            <div className="grid grid-cols-2 gap-2.5 w-full lg:w-auto lg:flex lg:flex-row lg:items-center shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setAddKind(subTab === 'slang' ? 'slang' : 'word');
+                  setShowAddForm((s) => !s);
+                }}
+                className="min-h-[40px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-3 sm:px-4 py-2 text-xs font-semibold shadow-2xs whitespace-nowrap"
+              >
+                {showAddForm ? <X className="h-3.5 w-3.5 shrink-0" /> : <Plus className="h-3.5 w-3.5 shrink-0" />}
+                <span className="truncate">
+                  {showAddForm
+                    ? uiLang === 'fa'
+                      ? 'بستن فرم'
+                      : 'Close'
+                    : subTab === 'slang'
+                      ? uiLang === 'fa'
+                        ? 'افزودن اسلنگ'
+                        : uiLang === 'es'
+                          ? 'Añadir argot'
+                          : 'Add Slang'
+                      : uiLang === 'fa'
+                        ? 'افزودن واژه'
+                        : uiLang === 'es'
+                          ? 'Añadir palabra'
+                          : 'Add Word'}
+                </span>
+              </button>
+
+              <PdfImportCard
+                targetModule={subTab === 'slang' ? 'slang' : 'vocab'}
+                uiLang={uiLang}
+                flat={true}
+                onImported={(payload) => {
+                  if (subTab === 'slang') {
+                    const data = payload as { items?: Array<Omit<SlangItem, 'id'>> };
+                    if (Array.isArray(data.items) && data.items.length > 0) {
+                      data.items
+                        .slice()
+                        .reverse()
+                        .forEach((item, idx) => {
+                          onAddSlangItem({
+                            ...item,
+                            id: `custom-sl-${Date.now()}-${idx}`,
+                            region: item.region || 'اسپانیا (PDF)',
+                            isCustom: true,
+                          });
+                        });
+                    }
+                  } else {
+                    const data = payload as { items?: Array<Omit<VocabItem, 'id'>> };
+                    if (Array.isArray(data.items) && data.items.length > 0) {
+                      const mapped: VocabItem[] = data.items.map((item, idx) => ({
+                        ...item,
+                        level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
+                        id: `custom-v-${Date.now()}-${idx}`,
+                        isCustom: true,
+                      }));
+                      onImportVocabItems(mapped);
+                    }
+                  }
+                }}
+              />
+
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onRestoreDefaults}
+                  className="col-span-2 lg:col-span-1 min-h-[40px] w-full lg:w-auto inline-flex items-center justify-center gap-1 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/95 dark:bg-[#1E1638] px-3 py-2 text-xs font-semibold text-purple-800 dark:text-amber-300"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>{uiLang === 'fa' ? `بازیابی (${hiddenCount})` : `Restore (${hiddenCount})`}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="space-y-2">
+        <div className="relative w-full">
+          <Search
+            className={`h-4 w-4 text-purple-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
+              t.dir === 'rtl' ? 'right-3.5' : 'left-3.5'
+            }`}
+          />
+          <input
+            type="search"
+            value={subTab === 'words' ? query : subTab === 'slang' ? slangQuery : verbQuery}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (subTab === 'words') setQuery(val);
+              else if (subTab === 'slang') setSlangQuery(val);
+              else setVerbQuery(val);
+            }}
+            placeholder={
+              subTab === 'words'
+                ? uiLang === 'fa'
+                  ? 'جستجوی واژه اسپانیایی یا معنی فارسی...'
+                  : 'Search Spanish or Persian...'
+                : subTab === 'slang'
+                  ? uiLang === 'fa'
+                    ? 'جستجو در اسلنگ‌ها...'
+                    : uiLang === 'es'
+                      ? 'Buscar argot...'
+                      : 'Search slang...'
+                  : uiLang === 'fa'
+                    ? 'جستجو در افعال...'
+                    : uiLang === 'es'
+                      ? 'Buscar verbo...'
+                      : 'Search verbs...'
+            }
+            aria-label={t.tabs.vocab[subTab]}
+            className={`appearance-none w-full min-h-[42px] py-2 leading-normal rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-sm text-slate-900 dark:text-slate-100 ${
+              t.dir === 'rtl' ? 'pr-10 pl-4' : 'pl-10 pr-4'
+            }`}
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942]">
+        <div className="w-full">
+          <div className="grid grid-cols-[1fr_1.15fr_0.85fr] sm:grid-cols-3 gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942] w-full">
             {(
               [
                 { id: 'words', label: t.tabs.vocab.words },
-                { id: 'slang', label: `${t.tabs.vocab.slang} (${slangs.length})` },
+                { id: 'slang', label: t.tabs.vocab.slang },
                 { id: 'verbs', label: t.tabs.vocab.verbs },
               ] as const
             ).map((item) => (
@@ -395,386 +453,156 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 onClick={() => {
                   playSfx('pop');
                   setSubTab(item.id);
+                  if (item.id === 'verbs') {
+                    setShowAddForm(false);
+                  } else {
+                    setAddKind(item.id === 'slang' ? 'slang' : 'word');
+                  }
                 }}
-                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[36px] w-full px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
                   subTab === item.id
                     ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
                     : 'text-slate-700 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
                 }`}
               >
-                {item.label}
+                <span>{item.label}</span>
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      <SectionMascot section="vocab" uiLang={uiLang} badgeText="es-ES" />
-
-      {subTab === 'slang' && (
-        <div className="flex flex-col gap-3">
+      {showAddForm && (
+        <form
+          onSubmit={handleManualAdd}
+          className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/50 dark:bg-[#1E1638] p-3.5 sm:p-4 space-y-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+              {addKind === 'slang'
+                ? uiLang === 'fa'
+                  ? 'افزودن اصطلاح اسپانیایی'
+                  : 'Add Custom Slang'
+                : uiLang === 'fa'
+                  ? 'افزودن واژه یا اصطلاح دلخواه'
+                  : 'Add Custom Entry'}
+            </h2>
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200/70 dark:border-purple-800">
               <button
                 type="button"
-                onClick={() => {
-                  playSfx('pop');
-                  setAddKind('slang');
-                  setShowAddForm((s) => !s);
-                }}
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-3 py-1.5 text-xs font-semibold shadow-2xs whitespace-nowrap"
+                onClick={() => setAddKind('word')}
+                className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold ${
+                  addKind === 'word'
+                    ? 'bg-purple-700 text-white'
+                    : 'text-slate-600 dark:text-purple-200/70'
+                }`}
               >
-                {showAddForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-                <span>
-                  {showAddForm
-                    ? uiLang === 'fa'
-                      ? 'بستن فرم افزودن'
-                      : 'Close form'
-                    : uiLang === 'fa'
-                      ? 'افزودن دستی اسلنگ جدید'
-                      : 'Add Custom Slang'}
-                </span>
+                {t.tabs.vocab.words}
               </button>
-
-              <input
-                ref={slangPdfInputRef}
-                type="file"
-                accept=".pdf,application/pdf,.txt,text/plain"
-                onChange={handleSlangPdfChange}
-                aria-hidden="true"
-                tabIndex={-1}
-                className="sr-only"
-                id="pdf-upload-slang"
-              />
               <button
                 type="button"
-                disabled={slangPdfLoading}
-                onClick={() => {
-                  playSfx('pop');
-                  slangPdfInputRef.current?.click();
-                }}
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shadow-2xs disabled:opacity-60"
+                onClick={() => setAddKind('slang')}
+                className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold ${
+                  addKind === 'slang'
+                    ? 'bg-amber-600 text-white'
+                    : 'text-slate-600 dark:text-purple-200/70'
+                }`}
               >
-                {slangPdfLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                    <span>{t.common.buildingFromPdf}</span>
-                  </>
-                ) : (
-                  <>
-                    <FileUp className="h-4 w-4 shrink-0" />
-                    <span>{t.common.uploadPdfBtn}</span>
-                  </>
-                )}
+                {t.tabs.vocab.slang}
               </button>
             </div>
-
-            {hiddenCount > 0 && (
-              <button
-                type="button"
-                onClick={onRestoreDefaults}
-                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/90 dark:bg-[#1E1638] px-3 py-1.5 text-xs font-semibold text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-900/50"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>
-                  {uiLang === 'fa'
-                    ? `بازیابی موارد حذف‌شده (${hiddenCount})`
-                    : `Restore deleted (${hiddenCount})`}
-                </span>
-              </button>
-            )}
           </div>
 
-          {slangPdfStatus && (
-            <div
-              role="status"
-              className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium ${
-                slangPdfStatus.type === 'success'
-                  ? 'bg-purple-50 text-purple-900 border border-purple-300 dark:bg-purple-950/60 dark:text-amber-200 dark:border-purple-700'
-                  : 'bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800'
-              }`}
-            >
-              {slangPdfStatus.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-purple-700 dark:text-amber-300" />
-              ) : (
-                <AlertCircle className="h-4 w-4 shrink-0" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <input
+              type="text"
+              dir="ltr"
+              required
+              value={newEs}
+              onChange={(e) => setNewEs(e.target.value)}
+              placeholder={
+                addKind === 'slang'
+                  ? 'اصطلاح اسپانیایی (مثلاً: ¡Qué guay!)'
+                  : 'واژه یا اصطلاح اسپانیایی (مثلاً: quedar)'
+              }
+              className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm font-es text-slate-900 dark:text-white"
+            />
+            <input
+              type="text"
+              required
+              value={newFa}
+              onChange={(e) => setNewFa(e.target.value)}
+              placeholder="معنی فارسی"
+              className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
+            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newPron}
+                onChange={(e) => setNewPron(e.target.value)}
+                placeholder="تلفظ اسپانیا (اختیاری)"
+                className="flex-1 min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
+              />
+              {addKind === 'word' && (
+                <select
+                  value={newLevel}
+                  onChange={(e) => setNewLevel(e.target.value as CefrLevel)}
+                  aria-label="سطح واژه"
+                  className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-2 text-xs font-semibold text-slate-900 dark:text-white"
+                >
+                  <option value="A1">A1</option>
+                  <option value="A2">A2</option>
+                  <option value="B1">B1</option>
+                  <option value="B2">B2</option>
+                </select>
               )}
-              <span>{slangPdfStatus.text}</span>
             </div>
-          )}
+            <input
+              type="text"
+              dir="ltr"
+              value={newExampleEs}
+              onChange={(e) => setNewExampleEs(e.target.value)}
+              placeholder="جمله مثال اسپانیایی (اختیاری)"
+              className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm font-es text-slate-900 dark:text-white sm:col-span-2"
+            />
+            <input
+              type="text"
+              value={newExampleFa}
+              onChange={(e) => setNewExampleFa(e.target.value)}
+              placeholder="ترجمه فارسی مثال (اختیاری)"
+              className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
+            />
+          </div>
 
-          {showAddForm && (
-            <form
-              onSubmit={handleManualAdd}
-              className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 space-y-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
-                  {uiLang === 'fa' ? 'افزودن اصطلاح اسپانیایی' : 'Add Custom Slang'}
-                </h2>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                <input
-                  type="text"
-                  dir="ltr"
-                  required
-                  value={newEs}
-                  onChange={(e) => setNewEs(e.target.value)}
-                  placeholder="اصطلاح اسپانیایی (مثلاً: ¡Qué guay!)"
-                  className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm font-es text-slate-900 dark:text-white"
-                />
-                <input
-                  type="text"
-                  required
-                  value={newFa}
-                  onChange={(e) => setNewFa(e.target.value)}
-                  placeholder="معنی فارسی"
-                  className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
-                />
-                <input
-                  type="text"
-                  value={newPron}
-                  onChange={(e) => setNewPron(e.target.value)}
-                  placeholder="تلفظ اسپانیا (اختیاری)"
-                  className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
-                />
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={newExampleEs}
-                  onChange={(e) => setNewExampleEs(e.target.value)}
-                  placeholder="جمله مثال اسپانیایی (اختیاری)"
-                  className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm font-es text-slate-900 dark:text-white sm:col-span-2"
-                />
-                <input
-                  type="text"
-                  value={newExampleFa}
-                  onChange={(e) => setNewExampleFa(e.target.value)}
-                  placeholder="ترجمه فارسی مثال (اختیاری)"
-                  className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
-                />
-              </div>
-              <button
-                type="submit"
-                className="min-h-[38px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-4 py-1.5 text-xs font-semibold"
-              >
-                {t.common.save}
-              </button>
-            </form>
-          )}
-        </div>
+          <button
+            type="submit"
+            className="min-h-[38px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-4 py-1.5 text-xs font-semibold"
+          >
+            {t.common.save}
+          </button>
+        </form>
       )}
 
       {subTab === 'words' && (
-        <div className="space-y-4">
-          <PdfImportCard
-            targetModule="vocab"
-            uiLang={uiLang}
-            title={
-              uiLang === 'fa'
-                ? 'افزودن واژگان از فایل PDF یا متن'
-                : uiLang === 'es'
-                  ? 'Importar vocabulario desde PDF o texto'
-                  : 'Import Vocabulary from PDF or Text'
-            }
-            description={
-              uiLang === 'fa'
-                ? 'جزوه یا لیست لغت اسپانیایی خود را بارگذاری کنید تا با تلفظ اسپانیا، ترجمه فارسی و جمله مثال به واژگان اضافه شود.'
-                : 'Upload your Spanish notes or PDF word list to auto-extract Spain pronunciations and translations.'
-            }
-            extraAction={
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSfx('pop');
-                    setAddKind('word');
-                    setShowAddForm((s) => !s);
-                  }}
-                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-xs font-semibold shadow-2xs whitespace-nowrap shrink-0"
-                >
-                  {showAddForm ? <X className="h-3.5 w-3.5 shrink-0" /> : <Plus className="h-3.5 w-3.5 shrink-0" />}
-                  <span>
-                    {showAddForm
-                      ? uiLang === 'fa'
-                        ? 'بستن فرم افزودن'
-                        : 'Close form'
-                      : uiLang === 'fa'
-                        ? 'افزودن واژه / اسلنگ'
-                        : uiLang === 'es'
-                          ? 'Añadir palabra'
-                          : 'Add Word / Slang'}
-                  </span>
-                </button>
-                {hiddenCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={onRestoreDefaults}
-                    className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1E1638] px-2.5 py-1.5 text-xs font-semibold text-purple-800 dark:text-amber-300"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>{uiLang === 'fa' ? `بازیابی (${hiddenCount})` : `Restore (${hiddenCount})`}</span>
-                  </button>
-                )}
-              </>
-            }
-            onImported={(payload) => {
-              const data = payload as { items?: Array<Omit<VocabItem, 'id'>> };
-              if (Array.isArray(data.items) && data.items.length > 0) {
-                const mapped: VocabItem[] = data.items.map((item, idx) => ({
-                  ...item,
-                  level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
-                  id: `custom-v-${Date.now()}-${idx}`,
-                  isCustom: true,
-                }));
-                onImportVocabItems(mapped);
-              }
-            }}
-          >
-            {showAddForm && (
-              <form
-                onSubmit={handleManualAdd}
-                className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/50 dark:bg-[#1E1638] p-3.5 sm:p-4 space-y-3"
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-[1.45fr_1fr_1fr_1fr_1fr] sm:inline-grid sm:grid-cols-[auto_repeat(4,minmax(44px,1fr))] gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] w-full sm:w-auto">
+            {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setLevelFilter(lvl);
+                }}
+                className={`min-h-[28px] w-full px-2 sm:px-3 py-0.5 rounded-lg text-[11px] font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
+                  levelFilter === lvl
+                    ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
+                    : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
+                }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
-                    {uiLang === 'fa' ? 'افزودن واژه یا اصطلاح دلخواه' : 'Add Custom Entry'}
-                  </h2>
-                  <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200/70 dark:border-purple-800">
-                    <button
-                      type="button"
-                      onClick={() => setAddKind('word')}
-                      className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold ${
-                        addKind === 'word'
-                          ? 'bg-purple-700 text-white'
-                          : 'text-slate-600 dark:text-purple-200/70'
-                      }`}
-                    >
-                      {t.tabs.vocab.words}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAddKind('slang')}
-                      className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold ${
-                        addKind === 'slang'
-                          ? 'bg-amber-600 text-white'
-                          : 'text-slate-600 dark:text-purple-200/70'
-                      }`}
-                    >
-                      {t.tabs.vocab.slang}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  <input
-                    type="text"
-                    dir="ltr"
-                    required
-                    value={newEs}
-                    onChange={(e) => setNewEs(e.target.value)}
-                    placeholder="واژه یا اصطلاح اسپانیایی (مثلاً: quedar)"
-                    className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm font-es text-slate-900 dark:text-white"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={newFa}
-                    onChange={(e) => setNewFa(e.target.value)}
-                    placeholder="معنی فارسی"
-                    className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
-                  />
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newPron}
-                      onChange={(e) => setNewPron(e.target.value)}
-                      placeholder="تلفظ اسپانیا (اختیاری)"
-                      className="flex-1 min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
-                    />
-                    {addKind === 'word' && (
-                      <select
-                        value={newLevel}
-                        onChange={(e) => setNewLevel(e.target.value as CefrLevel)}
-                        aria-label="سطح واژه"
-                        className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-2 text-xs font-semibold text-slate-900 dark:text-white"
-                      >
-                        <option value="A1">A1</option>
-                        <option value="A2">A2</option>
-                        <option value="B1">B1</option>
-                        <option value="B2">B2</option>
-                      </select>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={newExampleEs}
-                    onChange={(e) => setNewExampleEs(e.target.value)}
-                    placeholder="جمله مثال اسپانیایی (اختیاری)"
-                    className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm font-es text-slate-900 dark:text-white sm:col-span-2"
-                  />
-                  <input
-                    type="text"
-                    value={newExampleFa}
-                    onChange={(e) => setNewExampleFa(e.target.value)}
-                    placeholder="ترجمه فارسی مثال (اختیاری)"
-                    className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="min-h-[38px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-4 py-1.5 text-xs font-semibold"
-                >
-                  {t.common.save}
-                </button>
-              </form>
-            )}
-          </PdfImportCard>
-
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search
-                className={`h-4 w-4 text-purple-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
-                  t.dir === 'rtl' ? 'right-3.5' : 'left-3.5'
-                }`}
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={
-                  uiLang === 'fa'
-                    ? 'جستجوی واژه اسپانیایی یا معنی فارسی...'
-                    : 'Search Spanish or Persian...'
-                }
-                aria-label={t.tabs.vocab.words}
-                className={`w-full min-h-[44px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-sm text-slate-900 dark:text-slate-100 ${
-                  t.dir === 'rtl' ? 'pr-10 pl-4' : 'pl-10 pr-4'
-                }`}
-              />
-            </div>
-
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942] self-start">
-              {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
-                <button
-                  key={lvl}
-                  type="button"
-                  onClick={() => {
-                    playSfx('pop');
-                    setLevelFilter(lvl);
-                  }}
-                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                    levelFilter === lvl
-                      ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
-                      : 'text-slate-600 dark:text-purple-200/80'
-                  }`}
-                >
-                  {lvl === 'ALL' ? t.common.allLevels : lvl}
-                </button>
-              ))}
-            </div>
+                {lvl === 'ALL' ? t.common.allLevels : lvl}
+              </button>
+            ))}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -785,34 +613,31 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   key={item.id}
                   className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 space-y-2.5"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <p className="text-[11px] text-slate-500 dark:text-purple-300/80">
-                        {item.level} · {item.category}
-                        {item.isCustom ? ' · +' : ''}
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-slate-500 dark:text-purple-300/80">
+                      {item.level} · {item.category}
+                      {item.isCustom ? ' · +' : ''}
+                    </p>
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm sm:text-base font-semibold text-purple-700 dark:text-amber-300 flex-1 min-w-0">
+                        {item.fa}
                       </p>
-                      <div className="flex items-baseline gap-2 flex-wrap">
-                        <h3 className="font-es text-base sm:text-lg font-bold text-purple-950 dark:text-white">
+                      <div dir="ltr" className="flex items-center gap-2 shrink-0 max-w-[58%]">
+                        <SpeakButton text={item.es} compact onError={onAudioError} />
+                        <h3 className="font-es text-base sm:text-lg font-bold text-purple-950 dark:text-white text-left break-words">
                           <ClickableSpanishText
                             text={item.es}
                             onTapWord={onTapWord}
                             sourceLabel={t.tabs.vocab.words}
                           />
                         </h3>
-                        <span className="text-xs text-slate-500 dark:text-purple-300/80">
-                          /{item.pronunciation}/
-                        </span>
                       </div>
-                      <p className="text-sm font-semibold text-purple-700 dark:text-amber-300">
-                        {item.fa}
-                      </p>
                     </div>
-                    <SpeakButton text={item.es} compact onError={onAudioError} />
                   </div>
 
                   <div className="rounded-xl bg-purple-50/60 dark:bg-[#1E1638] p-3 space-y-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-es text-xs sm:text-sm text-slate-800 dark:text-purple-100 leading-relaxed">
+                      <p dir="ltr" className="font-es text-xs sm:text-sm text-slate-800 dark:text-purple-100 leading-relaxed">
                         <ClickableSpanishText
                           text={item.exampleEs}
                           onTapWord={onTapWord}
@@ -876,35 +701,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
       )}
 
       {subTab === 'slang' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-purple-950 dark:text-white">
-                {uiLang === 'fa' ? 'اصطلاحات عامیانه و اسلنگ' : 'Spanish Slang'}
-              </h3>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-amber-300">
-                {filteredSlangs.length}
-              </span>
-            </div>
-
-            <div className="relative w-full sm:w-72">
-              <Search className="h-4 w-4 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3.5 pointer-events-none" />
-              <input
-                type="text"
-                value={slangQuery}
-                onChange={(e) => setSlangQuery(e.target.value)}
-                placeholder={
-                  uiLang === 'fa'
-                    ? 'جستجو در اسلنگ‌ها...'
-                    : uiLang === 'es'
-                      ? 'Buscar argot...'
-                      : 'Search slang...'
-                }
-                className="w-full min-h-[42px] rounded-xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] pr-10 pl-3.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
-              />
-            </div>
-          </div>
-
+        <div className="space-y-2.5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {filteredSlangs.map((item) => {
               const saved = isSavedInVault(item.es);
@@ -913,31 +710,25 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   key={item.id}
                   className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 space-y-2.5"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <p className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">
-                        {item.region}
-                      </p>
-                      <h3 className="font-es text-base sm:text-lg font-bold text-purple-950 dark:text-white">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm sm:text-base font-semibold text-purple-700 dark:text-amber-300 flex-1 min-w-0">
+                      {item.fa}
+                    </p>
+                    <div dir="ltr" className="flex items-center gap-2 shrink-0 max-w-[58%]">
+                      <SpeakButton text={item.es} compact onError={onAudioError} />
+                      <h3 className="font-es text-base sm:text-lg font-bold text-purple-950 dark:text-white text-left break-words">
                         <ClickableSpanishText
                           text={item.es}
                           onTapWord={onTapWord}
                           sourceLabel={t.tabs.vocab.slang}
                         />
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-purple-300/80">
-                        /{item.pronunciation}/
-                      </p>
-                      <p className="text-sm font-semibold text-purple-700 dark:text-amber-300">
-                        {item.fa}
-                      </p>
                     </div>
-                    <SpeakButton text={item.es} compact onError={onAudioError} />
                   </div>
 
                   <div className="rounded-xl bg-purple-50/60 dark:bg-[#1E1638] p-3 space-y-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-es text-xs sm:text-sm text-slate-800 dark:text-purple-100">
+                      <p dir="ltr" className="font-es text-xs sm:text-sm text-slate-800 dark:text-purple-100">
                         <ClickableSpanishText
                           text={item.exampleEs}
                           onTapWord={onTapWord}
@@ -990,7 +781,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
       )}
 
       {subTab === 'verbs' && (
-        <div className="space-y-5">
+        <div className="space-y-3.5">
           {/* Conjugation Box */}
           <div
             ref={verbBoxRef}
@@ -1215,123 +1006,86 @@ export const VocabView: React.FC<VocabViewProps> = ({
             </div>
           </div>
 
-          {/* Searchable Lower Verbs Grid (matching Vocabulary cards style) */}
-          <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-purple-950 dark:text-white">
-                  {uiLang === 'fa'
-                    ? 'افعال ذخیره‌شده و پرکاربرد'
-                    : uiLang === 'es'
-                      ? 'Verbos guardados y esenciales'
-                      : 'Saved & Essential Verbs'}
-                </h3>
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-amber-300">
-                  {filteredVerbs.length}
+          {/* Saved & Essential Verbs Grid */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+                {uiLang === 'fa'
+                  ? 'افعال ذخیره‌شده و پرکاربرد'
+                  : uiLang === 'es'
+                    ? 'Verbos guardados y esenciales'
+                    : 'Saved & Essential Verbs'}
+                <span className="text-xs font-medium text-slate-500 dark:text-purple-300/80 ms-2 tabular-nums">
+                  · {filteredVerbs.length}
                 </span>
-              </div>
-
-              <div className="relative w-full sm:w-72">
-                <Search className="h-4 w-4 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3.5 pointer-events-none" />
-                <input
-                  type="text"
-                  value={verbQuery}
-                  onChange={(e) => setVerbQuery(e.target.value)}
-                  placeholder={
-                    uiLang === 'fa'
-                      ? 'جستجو در افعال...'
-                      : uiLang === 'es'
-                        ? 'Buscar verbo...'
-                        : 'Search verbs...'
-                  }
-                  className="w-full min-h-[42px] rounded-xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] pr-10 pl-3.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
-                />
-              </div>
+              </h3>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {filteredVerbs.map((v) => {
                 const isSelected =
                   !customVerbEntry &&
                   activeVerb.infinitive.toLowerCase() === v.infinitive.toLowerCase();
-                const previewForm = (v.tenses[selectedTense] || v.tenses.Presente || [])[0];
                 const savedVault = isSavedInVault(v.infinitive);
+
+                const selectVerb = () => {
+                  playSfx('pop');
+                  const idx = verbs.findIndex(
+                    (item) =>
+                      item.infinitive.toLowerCase() === v.infinitive.toLowerCase()
+                  );
+                  setCustomVerbEntry(null);
+                  if (idx >= 0) setSelectedVerbIdx(idx);
+                  setCustomVerbInput(v.infinitive);
+                  verbBoxRef.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'nearest',
+                  });
+                };
 
                 return (
                   <article
                     key={v.infinitive}
-                    className={`rounded-2xl border p-3 flex flex-col justify-between gap-2.5 transition-all ${
+                    className={`rounded-2xl border p-2.5 flex flex-col justify-between gap-1.5 transition-all ${
                       isSelected
                         ? 'border-purple-600 dark:border-amber-400 bg-purple-50/70 dark:bg-[#221942] ring-2 ring-purple-500/20 shadow-sm'
                         : 'border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] hover:border-purple-400 dark:hover:border-purple-600'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSfx('pop');
-                          const idx = verbs.findIndex(
-                            (item) =>
-                              item.infinitive.toLowerCase() === v.infinitive.toLowerCase()
-                          );
-                          setCustomVerbEntry(null);
-                          if (idx >= 0) setSelectedVerbIdx(idx);
-                          setCustomVerbInput(v.infinitive);
-                          verbBoxRef.current?.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'nearest',
-                          });
-                        }}
-                        className="flex-1 text-start space-y-0.5 cursor-pointer"
-                      >
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-purple-200">
-                            {v.type}
-                          </span>
-                          {v.isCustom && (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
-                              {uiLang === 'fa' ? 'ذخیره‌شده' : 'Saved'}
-                            </span>
-                          )}
-                        </div>
-                        <h4 className="font-es text-base font-extrabold text-purple-950 dark:text-white">
-                          {v.infinitive}
-                        </h4>
-                        <p className="text-xs font-semibold text-purple-800 dark:text-amber-300">
+                    <div className="space-y-1">
+                      <p className="text-[10px] leading-tight font-medium text-slate-500 dark:text-purple-300/80">
+                        {v.type}
+                        {v.isCustom ? ` · ${uiLang === 'fa' ? 'ذخیره‌شده' : 'Saved'}` : ''}
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={selectVerb}
+                          className="text-start text-xs sm:text-sm font-semibold text-purple-800 dark:text-amber-300 cursor-pointer flex-1 min-w-0 truncate"
+                        >
                           {v.translationFa}
-                        </p>
-                        {previewForm && previewForm.form !== '—' && (
-                          <p dir="ltr" className="text-[11px] font-es text-slate-500 dark:text-purple-300/80">
-                            {previewForm.pronoun} {previewForm.form}
-                          </p>
-                        )}
-                      </button>
-
-                      <SpeakButton
-                        text={v.infinitive}
-                        compact
-                        onError={onAudioError}
-                      />
+                        </button>
+                        <div dir="ltr" className="flex items-center gap-1.5 shrink-0">
+                          <SpeakButton
+                            text={v.infinitive}
+                            compact
+                            onError={onAudioError}
+                          />
+                          <button
+                            type="button"
+                            onClick={selectVerb}
+                            className="font-es text-lg sm:text-xl font-extrabold text-purple-950 dark:text-white cursor-pointer hover:text-purple-700 dark:hover:text-amber-300 leading-none"
+                          >
+                            {v.infinitive}
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-purple-100 dark:border-purple-800/50">
+                    <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-purple-100 dark:border-purple-800/50">
                       <button
                         type="button"
-                        onClick={() => {
-                          playSfx('pop');
-                          const idx = verbs.findIndex(
-                            (item) =>
-                              item.infinitive.toLowerCase() === v.infinitive.toLowerCase()
-                          );
-                          setCustomVerbEntry(null);
-                          if (idx >= 0) setSelectedVerbIdx(idx);
-                          setCustomVerbInput(v.infinitive);
-                          verbBoxRef.current?.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'nearest',
-                          });
-                        }}
+                        onClick={selectVerb}
                         className="text-[11px] font-semibold text-purple-700 dark:text-amber-300 hover:underline"
                       >
                         {isSelected
@@ -1357,7 +1111,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                             })
                           }
                           aria-label={savedVault ? t.common.savedInVault : `${t.common.saveInVault} ${v.infinitive}`}
-                          className={`min-h-[30px] inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                          className={`min-h-[28px] inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors ${
                             savedVault
                               ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
                               : 'bg-purple-50 dark:bg-[#221942] text-purple-700 dark:text-purple-200 hover:bg-purple-100'
@@ -1376,7 +1130,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                             type="button"
                             onClick={() => onDeleteVerbEntry(v.infinitive)}
                             aria-label={`حذف ${v.infinitive}`}
-                            className="min-h-[30px] min-w-[30px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                            className="min-h-[28px] min-w-[28px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

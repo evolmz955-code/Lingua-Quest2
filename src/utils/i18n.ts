@@ -175,12 +175,12 @@ const FA_STRINGS: UiStrings = {
     speaking: 'در حال پخش...',
   },
   home: {
-    eyebrow: 'مسیر یادگیری اسپانیایی اسپانیا (es-ES) · سطح A1 تا B2',
+    eyebrow: 'مسیر یادگیری اسپانیایی اسپانیا (es-ES) سطح A1 تا B2',
     heroTitle: 'اسپانیایی اصیل اسپانیا را با داستان، بازی و صدای طبیعی یاد بگیرید',
     heroDesc:
-      'مکالمه زنده با تحلیل ایرادها، کتابخانه ۱۶ داستانی با معنی لمسی کلمات، استودیو صدا و تبدیل PDF به درس.',
-    ctaChat: 'شروع مکالمه با مربی هوشمند',
-    ctaLibrary: 'خواندن داستان‌های کتابخانه',
+      'مکالمه زنده با تحلیل ایرادها، کتابخانه ۱۶ داستانی با معنی لمسی کلمات، استودیو صدا و تبدیل PDF به درس',
+    ctaChat: 'شروع مکالمه',
+    ctaLibrary: 'خواندن داستان',
     statXp: 'امتیاز کل',
     statStreak: 'زنجیره روزانه',
     daysUnit: 'روز',
@@ -209,7 +209,7 @@ const FA_STRINGS: UiStrings = {
     cards: {
       gamesTitle: 'بازی‌ها و آزمون‌ها',
       gamesSub: 'تست واژگان، جای‌خالی، نوشتاری، جفت‌سازی کارت و صرف فعل با تلفظ اسپانیا',
-      gamesMeta: '۱۰ حالت + امتحان',
+      gamesMeta: '۹ حالت + امتحان',
       vocabTitle: 'واژگان، اسلنگ و افعال',
       vocabSub: 'لغات روزمره، ۲۲ اصطلاح اسلنگ اسپانیا، صرف ۸ زمان فعل و بارگذاری PDF',
       vocabMetaSuffix: 'واژه افزوده',
@@ -320,10 +320,10 @@ const EN_STRINGS: UiStrings = {
     speaking: 'Playing...',
   },
   home: {
-    eyebrow: 'Castilian Spanish (Spain es-ES) · Levels A1 to B2',
+    eyebrow: 'Castilian Spanish (Spain es-ES) Levels A1 to B2',
     heroTitle: 'Master Spain Spanish with stories, games & natural Madrid voices',
     heroDesc:
-      'Live AI conversation with error feedback, a 16-story interactive reader with tap-to-lookup, natural TTS/STT studio, and PDF lesson builder.',
+      'Live AI conversation with error feedback, a 16-story interactive reader with tap-to-lookup, natural TTS/STT studio, and PDF lesson builder',
     ctaChat: 'Start Live AI Conversation',
     ctaLibrary: 'Read Leveled Stories',
     statXp: 'Total XP',
@@ -465,10 +465,10 @@ const ES_STRINGS: UiStrings = {
     speaking: 'Reproduciendo...',
   },
   home: {
-    eyebrow: 'Español peninsular de España (es-ES) · Niveles A1 a B2',
+    eyebrow: 'Español peninsular de España (es-ES) Niveles A1 a B2',
     heroTitle: 'Aprende español de España con historias, juegos y voces naturales',
     heroDesc:
-      'Conversación en vivo con corrección de errores, 16 cuentos interactivos tocando cada palabra, estudio de voz y lecciones desde PDF.',
+      'Conversación en vivo con corrección de errores, 16 cuentos interactivos tocando cada palabra, estudio de voz y lecciones desde PDF',
     ctaChat: 'Empezar charla en vivo',
     ctaLibrary: 'Leer cuentos por nivel',
     statXp: 'Puntos XP',

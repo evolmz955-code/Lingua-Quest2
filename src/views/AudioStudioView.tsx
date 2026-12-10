@@ -4,10 +4,10 @@ import {
   BookmarkPlus,
   Download,
   FileAudio,
-  Gauge,
   Languages,
   Loader2,
   Mic,
+  Sparkles,
   Square,
   Trash2,
   Volume2,
@@ -30,14 +30,11 @@ import {
   ClickableSpanishText,
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
-import { SectionMascot } from '../components/SectionMascot';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 
 interface AudioStudioViewProps {
   uiLang: UiLanguage;
   savedClips: SavedAudioClip[];
-  playbackRate: number;
-  onChangePlaybackRate: (rate: number) => void;
   onSaveClip: (clip: SavedAudioClip) => void;
   onDeleteClip: (id: string) => void;
   onTapWord: TapWordHandler;
@@ -109,8 +106,6 @@ const DELIVERY_STYLES: Array<{ value: string; label: Record<UiLanguage, string> 
 export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
   uiLang,
   savedClips,
-  playbackRate,
-  onChangePlaybackRate,
   onSaveClip,
   onDeleteClip,
   onTapWord,
@@ -118,6 +113,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
 }) => {
   const t = getUiStrings(uiLang);
   const [part, setPart] = useState<'tts' | 'stt'>('tts');
+  const [birdHop, setBirdHop] = useState(false);
 
   // Part 1: TTS
   const [ttsText, setTtsText] = useState(
@@ -281,50 +277,72 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
-            {t.sections.audioTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80">
-            {t.sections.audioSub}
-          </p>
-        </div>
+    <div className="space-y-3.5">
+      <section className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('pop');
+                setBirdHop(true);
+                setTimeout(() => setBirdHop(false), 500);
+              }}
+              aria-label={uiLang === 'fa' ? 'سهره خوش‌آواز' : 'Melody Songbird'}
+              className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
+            >
+              <img
+                src="/src/assets/images/mascot_songbird_audio_1796706766381.jpg"
+                alt={uiLang === 'fa' ? 'سهره خوش‌آواز' : 'Melody Songbird'}
+                className={`h-full w-full rounded-xl object-cover ${
+                  birdHop ? 'animate-mascot-hop' : 'animate-mascot-float'
+                }`}
+              />
+              <Sparkles className="h-4 w-4 text-amber-500 absolute -top-1.5 -right-1.5 animate-sparkle pointer-events-none" />
+            </button>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942] self-start">
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('pop');
-              setPart('tts');
-            }}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-              part === 'tts'
-                ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
-                : 'text-slate-700 dark:text-purple-200/80'
-            }`}
-          >
-            {t.tabs.audio.tts}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('pop');
-              setPart('stt');
-            }}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-              part === 'stt'
-                ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
-                : 'text-slate-700 dark:text-purple-200/80'
-            }`}
-          >
-            {t.tabs.audio.stt}
-          </button>
+            <div className="space-y-1 min-w-0 flex-1">
+              <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+                {t.sections.audioTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
+                {t.sections.audioSub}
+              </p>
+            </div>
+          </div>
         </div>
+      </section>
+
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942] w-full">
+        <button
+          type="button"
+          onClick={() => {
+            playSfx('pop');
+            setPart('tts');
+          }}
+          className={`min-h-[38px] w-full px-2 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
+            part === 'tts'
+              ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
+              : 'text-slate-700 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
+          }`}
+        >
+          <span className="truncate">{t.tabs.audio.tts}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            playSfx('pop');
+            setPart('stt');
+          }}
+          className={`min-h-[38px] w-full px-2 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
+            part === 'stt'
+              ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
+              : 'text-slate-700 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
+          }`}
+        >
+          <span className="truncate">{t.tabs.audio.stt}</span>
+        </button>
       </div>
-
-      <SectionMascot section="audio" uiLang={uiLang} badgeText="es-ES Castilian" />
 
       {studioError && (
         <div className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 px-4 py-3 flex items-center gap-2 text-xs sm:text-sm text-red-800 dark:text-red-200">
@@ -337,7 +355,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
         <div className="lg:col-span-8 rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
           {part === 'tts' ? (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-purple-300/80 mb-1.5">
                     {uiLang === 'fa'
@@ -373,37 +391,6 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
                       </option>
                     ))}
                   </select>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label
-                      htmlFor="studio-rate-slider"
-                      className="text-xs font-semibold text-slate-600 dark:text-purple-300/80 inline-flex items-center gap-1"
-                    >
-                      <Gauge className="h-3.5 w-3.5" />
-                      <span>
-                        {uiLang === 'fa' ? 'سرعت پخش' : uiLang === 'es' ? 'Velocidad' : 'Speed'}
-                      </span>
-                    </label>
-                    <span
-                      dir="ltr"
-                      className="text-xs font-bold text-purple-700 dark:text-amber-300 tabular-nums"
-                    >
-                      {playbackRate.toFixed(2)}×
-                    </span>
-                  </div>
-                  <div className="min-h-[42px] flex items-center px-3 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638]">
-                    <input
-                      id="studio-rate-slider"
-                      type="range"
-                      min={0.75}
-                      max={1.15}
-                      step={0.05}
-                      value={playbackRate}
-                      onChange={(e) => onChangePlaybackRate(Number(e.target.value))}
-                      className="w-full accent-purple-700 cursor-pointer"
-                    />
-                  </div>
                 </div>
               </div>
 
@@ -454,12 +441,12 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={generatingTts || !ttsText.trim()}
                   onClick={handleGenerateTts}
-                  className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white px-4 py-2 text-xs sm:text-sm font-semibold"
+                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white px-3.5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
                 >
                   {generatingTts ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -470,6 +457,28 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
                     {uiLang === 'fa' ? 'تولید و پخش صدای اسپانیا' : 'Generate Spain Voice'}
                   </span>
                 </button>
+
+                <button
+                  type="button"
+                  disabled={!ttsText.trim()}
+                  onClick={() =>
+                    onSaveClip({
+                      id: `clip-${Date.now()}`,
+                      mode: 'tts',
+                      title: ttsText.slice(0, 32),
+                      textEs: ttsText.trim(),
+                      textFa: ttsTranslation.trim(),
+                      voiceName,
+                      createdAt: new Date().toISOString().slice(0, 10),
+                    })
+                  }
+                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-amber-600 hover:opacity-95 text-white px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
+                >
+                  <BookmarkPlus className="h-4 w-4" />
+                  <span>{t.common.save}</span>
+                </button>
+
+                <AudioPauseBar uiLang={uiLang} showWhenIdle />
 
                 {ttsAudioBase64 && (
                   <>
@@ -497,28 +506,6 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
                     </button>
                   </>
                 )}
-
-                <AudioPauseBar uiLang={uiLang} showWhenIdle />
-
-                <button
-                  type="button"
-                  disabled={!ttsText.trim()}
-                  onClick={() =>
-                    onSaveClip({
-                      id: `clip-${Date.now()}`,
-                      mode: 'tts',
-                      title: ttsText.slice(0, 32),
-                      textEs: ttsText.trim(),
-                      textFa: ttsTranslation.trim(),
-                      voiceName,
-                      createdAt: new Date().toISOString().slice(0, 10),
-                    })
-                  }
-                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-amber-600 hover:opacity-95 text-white px-4 py-2 text-xs font-semibold"
-                >
-                  <BookmarkPlus className="h-4 w-4" />
-                  <span>{t.common.save}</span>
-                </button>
               </div>
             </>
           ) : (
@@ -595,7 +582,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
               {(sttTranscript || sttTranslation) && (
                 <div className="space-y-3 rounded-2xl border border-purple-200 dark:border-purple-800 p-4">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="font-es text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+                    <p dir="ltr" className="font-es text-sm sm:text-base font-bold text-purple-950 dark:text-white text-start">
                       <ClickableSpanishText
                         text={sttTranscript}
                         onTapWord={onTapWord}
@@ -654,7 +641,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
                       <span className="text-[11px] text-slate-500 dark:text-purple-300/80">
                         {clip.mode.toUpperCase()} · {clip.createdAt}
                       </span>
-                      <p className="font-es text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                      <p dir="ltr" className="font-es text-xs sm:text-sm font-bold text-purple-950 dark:text-white text-start">
                         <ClickableSpanishText
                           text={clip.textEs}
                           onTapWord={onTapWord}

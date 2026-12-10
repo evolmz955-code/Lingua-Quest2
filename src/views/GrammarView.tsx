@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, RotateCcw, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, RotateCcw, Sparkles, Trash2, XCircle } from 'lucide-react';
 import type { CefrLevel, GrammarLesson, UiLanguage } from '../types';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
@@ -7,7 +7,6 @@ import {
   ClickableSpanishText,
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
-import { SectionMascot } from '../components/SectionMascot';
 import { SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 
@@ -40,6 +39,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
   const [selectedId, setSelectedId] = useState<string>(lessons[0]?.id || '');
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
+  const [hedgehogHop, setHedgehogHop] = useState(false);
 
   const filteredLessons = useMemo(() => {
     if (levelFilter === 'ALL') return lessons;
@@ -60,90 +60,98 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
-            {t.sections.grammarTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80">
-            {t.sections.grammarSub}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start">
-          {hiddenCount > 0 && (
+    <div className="space-y-3.5">
+      <section className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <button
               type="button"
-              onClick={onRestoreDefaults}
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/90 dark:bg-[#1E1638] px-3 py-1.5 text-xs font-semibold text-purple-800 dark:text-amber-300"
+              onClick={() => {
+                playSfx('pop');
+                setHedgehogHop(true);
+                setTimeout(() => setHedgehogHop(false), 500);
+              }}
+              aria-label={uiLang === 'fa' ? 'جوجه‌تیغی حکیم' : 'Scholar Hedgehog'}
+              className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>
-                {uiLang === 'fa'
-                  ? `بازیابی درس‌ها (${hiddenCount})`
-                  : `Restore (${hiddenCount})`}
-              </span>
-            </button>
-          )}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942]">
-            {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => {
-                  playSfx('pop');
-                  setLevelFilter(lvl);
-                }}
-                className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                  levelFilter === lvl
-                    ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
-                    : 'text-slate-600 dark:text-purple-200/80'
+              <img
+                src="/src/assets/images/mascot_hedgehog_grammar_1796706765912.jpg"
+                alt={uiLang === 'fa' ? 'جوجه‌تیغی حکیم' : 'Scholar Hedgehog'}
+                className={`h-full w-full rounded-xl object-cover ${
+                  hedgehogHop ? 'animate-mascot-hop' : 'animate-mascot-float'
                 }`}
+              />
+              <Sparkles className="h-4 w-4 text-amber-500 absolute -top-1.5 -right-1.5 animate-sparkle pointer-events-none" />
+            </button>
+
+            <div className="space-y-1 min-w-0 flex-1">
+              <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+                {t.sections.grammarTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
+                {t.sections.grammarSub}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
+            <div dir="ltr" className="text-xs font-bold text-amber-800 dark:text-amber-300 tabular-nums bg-white/90 dark:bg-purple-950/80 border border-amber-300/80 dark:border-amber-600/50 rounded-xl px-3.5 py-2 text-center shadow-2xs whitespace-nowrap">
+              {completedLessons.length}/{lessons.length}
+            </div>
+            <div className="flex-1 lg:flex-initial min-w-[170px]">
+              <PdfImportCard
+                targetModule="grammar"
+                uiLang={uiLang}
+                flat={true}
+                onImported={(payload) => {
+                  const data = payload as Omit<GrammarLesson, 'id'>;
+                  if (data && data.titleFa && Array.isArray(data.examples)) {
+                    const newLesson: GrammarLesson = {
+                      ...data,
+                      level: (['A1', 'A2', 'B1', 'B2'].includes(data.level) ? data.level : 'A2') as CefrLevel,
+                      id: `custom-gr-${Date.now()}`,
+                      isCustom: true,
+                    };
+                    onAddGrammarLesson(newLesson);
+                    setSelectedId(newLesson.id);
+                    setQuizAnswers({});
+                  }
+                }}
+              />
+            </div>
+            {hiddenCount > 0 && (
+              <button
+                type="button"
+                onClick={onRestoreDefaults}
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/95 dark:bg-[#1E1638] px-3 py-2 text-xs font-semibold text-purple-800 dark:text-amber-300 whitespace-nowrap"
               >
-                {lvl === 'ALL' ? t.common.allLevels : lvl}
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{uiLang === 'fa' ? `بازیابی (${hiddenCount})` : `Restore (${hiddenCount})`}</span>
               </button>
-            ))}
+            )}
           </div>
         </div>
+      </section>
+
+      <div className="grid grid-cols-[1.45fr_1fr_1fr_1fr_1fr] sm:inline-grid sm:grid-cols-[auto_repeat(4,minmax(44px,1fr))] gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] w-full sm:w-auto">
+        {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
+          <button
+            key={lvl}
+            type="button"
+            onClick={() => {
+              playSfx('pop');
+              setLevelFilter(lvl);
+            }}
+            className={`min-h-[30px] w-full px-2 sm:px-3 py-0.5 rounded-lg text-[11px] font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
+              levelFilter === lvl
+                ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
+                : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
+            }`}
+          >
+            {lvl === 'ALL' ? t.common.allLevels : lvl}
+          </button>
+        ))}
       </div>
-
-      <SectionMascot
-        section="grammar"
-        uiLang={uiLang}
-        badgeText={`${completedLessons.length}/${lessons.length}`}
-      />
-
-      <PdfImportCard
-        targetModule="grammar"
-        uiLang={uiLang}
-        title={
-          uiLang === 'fa'
-            ? 'ساخت درس گرامر از فایل PDF شما'
-            : uiLang === 'es'
-              ? 'Crear lección de gramática desde PDF'
-              : 'Build Grammar Lesson from PDF'
-        }
-        description={
-          uiLang === 'fa'
-            ? 'یک فایل PDF آموزشی گرامر اسپانیایی بارگذاری کنید تا به‌صورت خودکار درس تعاملی با مثال صوتی و آزمون ساخته شود.'
-            : 'Upload a Spanish grammar PDF to auto-generate an interactive lesson with Spain Spanish audio and quiz.'
-        }
-        onImported={(payload) => {
-          const data = payload as Omit<GrammarLesson, 'id'>;
-          if (data && data.titleFa && Array.isArray(data.examples)) {
-            const newLesson: GrammarLesson = {
-              ...data,
-              level: (['A1', 'A2', 'B1', 'B2'].includes(data.level) ? data.level : 'A2') as CefrLevel,
-              id: `custom-gr-${Date.now()}`,
-              isCustom: true,
-            };
-            onAddGrammarLesson(newLesson);
-            setSelectedId(newLesson.id);
-            setQuizAnswers({});
-          }
-        }}
-      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <aside className="lg:col-span-4 space-y-2.5">
@@ -174,14 +182,13 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     {done && (
                       <span className="inline-flex items-center gap-1 text-purple-700 dark:text-amber-300 font-semibold">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        ✓
                       </span>
                     )}
                   </div>
                   <h2 className="text-sm font-bold text-purple-950 dark:text-white">
                     {lesson.titleFa}
                   </h2>
-                  <p className="font-es text-xs text-slate-500 dark:text-purple-300/80">
+                  <p dir="ltr" className="font-es text-xs text-slate-500 dark:text-purple-300/80 text-start">
                     {lesson.titleEs}
                   </p>
                 </button>
@@ -249,7 +256,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                       <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                         {r.label}
                       </span>
-                      <p className="font-es text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+                      <p dir="ltr" className="font-es text-sm sm:text-base font-bold text-purple-950 dark:text-white text-start">
                         <ClickableSpanishText
                           text={r.formulaEs}
                           onTapWord={onTapWord}
@@ -281,7 +288,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-1.5"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <p className="font-es text-sm sm:text-base font-semibold text-purple-950 dark:text-white">
+                      <p dir="ltr" className="font-es text-sm sm:text-base font-semibold text-purple-950 dark:text-white text-start">
                         <ClickableSpanishText
                           text={ex.es}
                           onTapWord={onTapWord}
@@ -319,7 +326,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                       <p className="text-xs sm:text-sm font-semibold text-purple-950 dark:text-white">
                         {q.questionFa}
                       </p>
-                      <p className="font-es text-sm sm:text-base font-bold text-purple-700 dark:text-amber-300">
+                      <p dir="ltr" className="font-es text-sm sm:text-base font-bold text-purple-700 dark:text-amber-300 text-start">
                         <ClickableSpanishText
                           text={q.promptEs}
                           onTapWord={onTapWord}

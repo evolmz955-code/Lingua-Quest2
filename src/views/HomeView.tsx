@@ -4,7 +4,6 @@ import {
   BookmarkCheck,
   Check,
   Gamepad2,
-  Gauge,
   GraduationCap,
   Library,
   MessageSquare,
@@ -153,39 +152,36 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </button>
 
               <div className="space-y-1 min-w-0">
-                <p className="text-xs font-semibold text-purple-800 dark:text-amber-300">
-                  <span className="block text-right text-[12px]">{t.home.eyebrow}</span>
+                <p className="text-xs font-semibold text-purple-800 dark:text-amber-300 text-start">
+                  {t.home.eyebrow}
                 </p>
-                <h1 className="text-[17px] text-right font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+                <h1 className="text-base sm:text-xl text-start font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
                   {t.home.heroTitle}
                 </h1>
               </div>
             </div>
 
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/85 leading-relaxed">
-              {t.home.heroDesc}
-            </p>
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <div className="grid grid-cols-2 gap-2.5 pt-1 w-full sm:max-w-md">
               <button
                 type="button"
                 onClick={() => onNavigate('conversation')}
-                className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-violet-600 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 text-white px-4.5 py-2 text-xs sm:text-sm font-semibold transition-all shadow-sm whitespace-nowrap shrink-0"
+                className="h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-gradient-to-r from-purple-700 via-violet-600 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 text-white px-3 py-2 text-xs sm:text-sm font-semibold transition-all shadow-sm text-center"
               >
-                <MessageSquare className="h-4 w-4" />
-                <span>{t.home.ctaChat}</span>
+                <MessageSquare className="h-4 w-4 shrink-0" />
+                <span className="truncate">{t.home.ctaChat}</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('library')}
-                className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/95 dark:bg-[#221845] hover:bg-purple-50 dark:hover:bg-purple-900/60 text-purple-900 dark:text-purple-100 px-4.5 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                className="h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/95 dark:bg-[#221845] hover:bg-purple-50 dark:hover:bg-purple-900/60 text-purple-900 dark:text-purple-100 px-3 py-2 text-xs sm:text-sm font-semibold transition-colors text-center"
               >
-                <Library className="h-4 w-4 text-amber-600 dark:text-amber-300" />
-                <span>{t.home.ctaLibrary}</span>
+                <Library className="h-4 w-4 text-amber-600 dark:text-amber-300 shrink-0" />
+                <span className="truncate">{t.home.ctaLibrary}</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5 shrink-0 lg:min-w-[260px]">
             <div className="rounded-2xl border border-purple-300/70 dark:border-purple-700/60 bg-white/90 dark:bg-[#1E153D]/90 p-3.5 shadow-2xs">
               <div className="text-[11px] text-slate-500 dark:text-purple-300/80">{t.home.statXp}</div>
               <div
@@ -237,13 +233,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <h2 className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
                 {t.home.vaultHeading}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-purple-300/80">
-                {t.home.vaultSubtitle} · {vault.length} {t.home.wordsCountUnit}
-              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-purple-100/70 dark:bg-[#221942]">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-purple-100/70 dark:bg-[#221942] w-full sm:w-auto sm:min-w-[320px]">
             {(
               [
                 { id: 'all', label: t.home.filterAll },
@@ -258,7 +251,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   playSfx('pop');
                   setVaultFilter(tab.id);
                 }}
-                className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[36px] w-full px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
                   vaultFilter === tab.id
                     ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
                     : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
@@ -282,7 +275,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onChange={(e) => setVaultQuery(e.target.value)}
             placeholder={t.home.vaultSearchPlaceholder}
             aria-label={t.home.vaultHeading}
-            className={`w-full min-h-[44px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-2 focus:outline-purple-600 ${
+            className={`appearance-none w-full min-h-[44px] py-2 leading-normal rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-2 focus:outline-purple-600 ${
               t.dir === 'rtl' ? 'pr-10 pl-4' : 'pl-10 pr-4'
             }`}
           />
@@ -303,15 +296,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638]/70 p-4 flex flex-col justify-between gap-2.5"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <div className="text-base font-bold text-purple-950 dark:text-white">
-                      <ClickableSpanishText
-                        text={word.es}
-                        onTapWord={onTapWord}
-                        sourceLabel={t.home.vaultHeading}
-                      />
-                    </div>
-                    <p className="text-sm font-semibold text-purple-700 dark:text-amber-300">
+                  <div className="space-y-0.5 min-w-0 flex-1">
+                    <p className="text-sm sm:text-base font-semibold text-purple-700 dark:text-amber-300">
                       {word.fa}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-purple-300/75">
@@ -319,12 +305,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       {word.partOfSpeech ? ` · ${word.partOfSpeech}` : ''}
                     </p>
                   </div>
-                  <SpeakButton text={word.es} compact onError={onAudioError} />
+                  <div dir="ltr" className="flex items-center gap-2 shrink-0 max-w-[55%]">
+                    <SpeakButton text={word.es} compact onError={onAudioError} />
+                    <div className="font-es text-base sm:text-lg font-bold text-purple-950 dark:text-white text-left break-words">
+                      <ClickableSpanishText
+                        text={word.es}
+                        onTapWord={onTapWord}
+                        sourceLabel={t.home.vaultHeading}
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {word.exampleEs && (
                   <div className="pt-2 border-t border-purple-200/60 dark:border-purple-800/60 space-y-0.5">
-                    <p className="text-xs text-slate-700 dark:text-purple-100 leading-relaxed">
+                    <p dir="ltr" className="font-es text-xs text-slate-700 dark:text-purple-100 leading-relaxed">
                       <ClickableSpanishText
                         text={word.exampleEs}
                         onTapWord={onTapWord}
@@ -367,45 +362,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
         )}
       </section>
 
-      {/* Voice Speed Control */}
-      <section className="rounded-2xl border border-purple-300/75 dark:border-purple-700/60 bg-[#FDFBFF] dark:bg-[#150F2D] p-4 flex flex-col justify-center gap-2.5 shadow-2xs">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Gauge className="h-4 w-4 text-purple-700 dark:text-amber-300" />
-            <label
-              htmlFor="home-speech-rate"
-              className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white"
-            >
-              {t.home.speedTitle}
-            </label>
-          </div>
-          <span
-            dir="ltr"
-            className="text-xs sm:text-sm font-bold text-purple-700 dark:text-amber-300 tabular-nums"
-          >
-            {playbackRate.toFixed(2)}×
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] text-slate-500 dark:text-purple-300/80">
-            {t.home.speedSlow}
-          </span>
-          <input
-            id="home-speech-rate"
-            type="range"
-            min={0.75}
-            max={1.15}
-            step={0.05}
-            value={playbackRate}
-            onChange={(e) => onChangePlaybackRate(Number(e.target.value))}
-            className="flex-1 accent-purple-700 cursor-pointer"
-          />
-          <span className="text-[11px] text-slate-500 dark:text-purple-300/80">
-            {t.home.speedFast}
-          </span>
-        </div>
-      </section>
-
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
@@ -421,24 +377,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
               key={card.tab}
               type="button"
               onClick={() => onNavigate(card.tab)}
-              className={`group rounded-2xl border border-purple-300/75 dark:border-purple-700/60 bg-[#FDFBFF] dark:bg-[#150F2D] p-4 hover:border-purple-600 dark:hover:border-amber-400/80 hover:shadow-sm transition-all focus-visible:outline-2 focus-visible:outline-purple-600 ${
+              className={`group h-full flex flex-col rounded-2xl border border-purple-300/75 dark:border-purple-700/60 bg-[#FDFBFF] dark:bg-[#150F2D] p-4 hover:border-purple-600 dark:hover:border-amber-400/80 hover:shadow-sm transition-all focus-visible:outline-2 focus-visible:outline-purple-600 ${
                 t.dir === 'rtl' ? 'text-right' : 'text-left'
               }`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div
-                  className={`h-11 w-11 rounded-xl ${card.iconBg} flex items-center justify-center shrink-0`}
-                >
-                  {card.icon}
+              <div className="flex items-center justify-between gap-2.5 w-full">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div
+                    className={`h-10 w-10 rounded-xl ${card.iconBg} flex items-center justify-center shrink-0`}
+                  >
+                    {card.icon}
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white group-hover:text-purple-700 dark:group-hover:text-amber-300 transition-colors leading-snug">
+                    {card.title}
+                  </h3>
                 </div>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-purple-300/85 tabular-nums">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-purple-300/85 tabular-nums shrink-0">
                   {card.meta}
                 </span>
               </div>
-              <h3 className="mt-3 text-sm sm:text-base font-bold text-purple-950 dark:text-white group-hover:text-purple-700 dark:group-hover:text-amber-300 transition-colors">
-                {card.title}
-              </h3>
-              <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
+              <p className="mt-2.5 text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
                 {card.subtitle}
               </p>
             </button>

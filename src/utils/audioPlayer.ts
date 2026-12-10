@@ -139,7 +139,7 @@ export function getPlaybackRate(): number {
 }
 
 export function setPlaybackRate(rate: number): number {
-  const clamped = Math.min(1.2, Math.max(0.7, Math.round(rate * 100) / 100));
+  const clamped = Math.min(1.5, Math.max(0.5, Math.round(rate * 100) / 100));
   globalPlaybackRate = clamped;
   if (typeof window !== 'undefined') {
     saveStorage(STORAGE_KEYS.playbackRate, clamped);
@@ -322,8 +322,8 @@ function playSingleAudioInternal(params: {
 
       const audio = new Audio(url);
       const rate = Math.min(
-        1.25,
-        Math.max(0.7, globalPlaybackRate * (params.rateMultiplier ?? 1))
+        1.5,
+        Math.max(0.5, globalPlaybackRate * (params.rateMultiplier ?? 1))
       );
       audio.playbackRate = rate;
       if (params.preservePitch === false) {

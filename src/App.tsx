@@ -21,6 +21,7 @@ import type {
   AppTab,
   GrammarLesson,
   MascotId,
+  SavedAiConversation,
   SavedAudioClip,
   SavedDialogue,
   SlangItem,
@@ -122,6 +123,9 @@ export default function App() {
   const [savedDialogues, setSavedDialogues] = useState<SavedDialogue[]>(() =>
     loadStorage<SavedDialogue[]>(STORAGE_KEYS.savedDialogues, INITIAL_DIALOGUES)
   );
+  const [savedAiChats, setSavedAiChats] = useState<SavedAiConversation[]>(() =>
+    loadStorage<SavedAiConversation[]>(STORAGE_KEYS.savedAiChats, [])
+  );
   const [savedClips, setSavedClips] = useState<SavedAudioClip[]>(() =>
     loadStorage<SavedAudioClip[]>(STORAGE_KEYS.savedClips, [])
   );
@@ -132,6 +136,8 @@ export default function App() {
   const [toastError, setToastError] = useState<string | null>(null);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const headerMenuRef = useRef<HTMLDivElement | null>(null);
+  const [desktopSpeedOpen, setDesktopSpeedOpen] = useState(false);
+  const desktopSpeedRef = useRef<HTMLDivElement | null>(null);
 
   // Global Word Lookup Modal State
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -142,14 +148,20 @@ export default function App() {
   const t = getUiStrings(uiLang);
 
   useEffect(() => {
-    if (!headerMenuOpen) return;
+    if (!headerMenuOpen && !desktopSpeedOpen) return;
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
       if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
         setHeaderMenuOpen(false);
       }
+      if (desktopSpeedRef.current && !desktopSpeedRef.current.contains(e.target as Node)) {
+        setDesktopSpeedOpen(false);
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setHeaderMenuOpen(false);
+      if (e.key === 'Escape') {
+        setHeaderMenuOpen(false);
+        setDesktopSpeedOpen(false);
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('touchstart', onPointerDown);
@@ -159,7 +171,7 @@ export default function App() {
       document.removeEventListener('touchstart', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [headerMenuOpen]);
+  }, [headerMenuOpen, desktopSpeedOpen]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -195,6 +207,7 @@ export default function App() {
   useEffect(() => saveStorage(STORAGE_KEYS.hiddenGrammarIds, hiddenGrammarIds), [hiddenGrammarIds]);
   useEffect(() => saveStorage(STORAGE_KEYS.hiddenStoryIds, hiddenStoryIds), [hiddenStoryIds]);
   useEffect(() => saveStorage(STORAGE_KEYS.savedDialogues, savedDialogues), [savedDialogues]);
+  useEffect(() => saveStorage(STORAGE_KEYS.savedAiChats, savedAiChats), [savedAiChats]);
   useEffect(() => saveStorage(STORAGE_KEYS.savedClips, savedClips), [savedClips]);
   useEffect(() => saveStorage(STORAGE_KEYS.stats, stats), [stats]);
 
@@ -565,23 +578,62 @@ export default function App() {
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            {/* Playback Speed Quick Button */}
-            <button
-              type="button"
-              onClick={() => {
-                playSfx('pop');
-                const speeds = [0.8, 0.95, 1.0, 1.15, 1.25];
-                const currentIndex = speeds.indexOf(playbackRate);
-                const nextSpeed = speeds[(currentIndex + 1) % speeds.length];
-                setPlaybackRateState(nextSpeed);
-              }}
-              title={uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
-              aria-label={uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
-              className="min-h-[40px] px-2.5 inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 transition-colors text-xs font-bold"
-            >
-              <FastForward className="h-3.5 w-3.5 shrink-0" />
-              <span>{playbackRate}×</span>
-            </button>
+            {/* Playback Speed Slider Popover for Desktop */}
+            <div ref={desktopSpeedRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setDesktopSpeedOpen((o) => !o);
+                }}
+                title={uiLang === 'fa' ? 'تنظیم سرعت پخش تلفظ' : 'Playback speed'}
+                aria-label={uiLang === 'fa' ? 'تنظیم سرعت پخش تلفظ' : 'Playback speed'}
+                aria-expanded={desktopSpeedOpen}
+                className="min-h-[40px] px-2.5 inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 transition-colors text-xs font-bold"
+              >
+                <FastForward className="h-3.5 w-3.5 shrink-0" />
+                <span dir="ltr">{playbackRate.toFixed(2)}×</span>
+              </button>
+
+              {desktopSpeedOpen && (
+                <div
+                  className={`absolute top-12 ${
+                    t.dir === 'rtl' ? 'left-0' : 'right-0'
+                  } z-50 w-64 rounded-2xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-xl p-3 space-y-2`}
+                >
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-purple-300/80">
+                    <span>{uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}</span>
+                    <span
+                      dir="ltr"
+                      className="text-xs font-bold text-purple-700 dark:text-amber-300 tabular-nums px-2 py-0.5 rounded-md bg-purple-100/70 dark:bg-purple-950/60"
+                    >
+                      {playbackRate.toFixed(2)}×
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={1.5}
+                    step={0.05}
+                    value={playbackRate}
+                    onChange={(e) => setPlaybackRateState(Number(e.target.value))}
+                    className="w-full accent-purple-700 dark:accent-amber-400 cursor-pointer h-2 bg-purple-100 dark:bg-[#221942] rounded-lg"
+                    aria-label={uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
+                  />
+                  <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-purple-400/80 font-medium">
+                    <span>{uiLang === 'fa' ? 'آهسته (0.5×)' : '0.5×'}</span>
+                    <button
+                      type="button"
+                      onClick={() => setPlaybackRateState(1.0)}
+                      className="text-[10px] text-purple-600 dark:text-amber-300/80 hover:underline"
+                    >
+                      {uiLang === 'fa' ? 'عادی (1.0×)' : '1.0×'}
+                    </button>
+                    <span>{uiLang === 'fa' ? 'سریع (1.5×)' : '1.5×'}</span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Mobile / Tablet compact settings dropdown button */}
@@ -644,29 +696,36 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="space-y-1.5 pt-2 border-t border-purple-100 dark:border-purple-800/60">
-                  <div className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80">
-                    {uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
+                <div className="space-y-2 pt-2 border-t border-purple-100 dark:border-purple-800/60">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-purple-300/80">
+                    <span>{uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}</span>
+                    <span
+                      dir="ltr"
+                      className="text-xs font-bold text-purple-700 dark:text-amber-300 tabular-nums px-2 py-0.5 rounded-md bg-purple-100/70 dark:bg-purple-950/60"
+                    >
+                      {playbackRate.toFixed(2)}×
+                    </span>
                   </div>
-                  <div className="grid grid-cols-5 gap-1 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50/70 dark:bg-[#221942] p-0.5">
-                    {[0.8, 0.95, 1.0, 1.15, 1.25].map((rate) => (
-                      <button
-                        key={rate}
-                        type="button"
-                        onClick={() => {
-                          playSfx('pop');
-                          setPlaybackRateState(rate);
-                        }}
-                        aria-pressed={playbackRate === rate}
-                        className={`min-h-[32px] rounded-lg text-[10px] font-bold transition-colors ${
-                          playbackRate === rate
-                            ? 'bg-purple-700 text-white'
-                            : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
-                        }`}
-                      >
-                        {rate}×
-                      </button>
-                    ))}
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={1.5}
+                    step={0.05}
+                    value={playbackRate}
+                    onChange={(e) => setPlaybackRateState(Number(e.target.value))}
+                    className="w-full accent-purple-700 dark:accent-amber-400 cursor-pointer h-2 bg-purple-100 dark:bg-[#221942] rounded-lg"
+                    aria-label={uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
+                  />
+                  <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-purple-400/80 font-medium">
+                    <span>{uiLang === 'fa' ? 'آهسته (0.5×)' : '0.5×'}</span>
+                    <button
+                      type="button"
+                      onClick={() => setPlaybackRateState(1.0)}
+                      className="text-[10px] text-purple-600 dark:text-amber-300/80 hover:underline"
+                    >
+                      {uiLang === 'fa' ? 'عادی (1.0×)' : '1.0×'}
+                    </button>
+                    <span>{uiLang === 'fa' ? 'سریع (1.5×)' : '1.5×'}</span>
                   </div>
                 </div>
 
@@ -730,7 +789,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-5 pb-24 lg:pb-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-3 sm:pt-5 pb-24 lg:pb-10">
         {activeTab === 'home' && (
           <HomeView
             uiLang={uiLang}
@@ -811,6 +870,7 @@ export default function App() {
           <ConversationView
             uiLang={uiLang}
             savedDialogues={savedDialogues}
+            savedAiChats={savedAiChats}
             onSaveDialogue={(d) => {
               playSfx('save');
               setSavedDialogues((prev) => [d, ...prev]);
@@ -818,6 +878,14 @@ export default function App() {
             onDeleteDialogue={(id) => {
               playSfx('pop');
               setSavedDialogues((prev) => prev.filter((item) => item.id !== id));
+            }}
+            onSaveAiChat={(chat) => {
+              playSfx('save');
+              setSavedAiChats((prev) => [chat, ...prev]);
+            }}
+            onDeleteAiChat={(id) => {
+              playSfx('pop');
+              setSavedAiChats((prev) => prev.filter((item) => item.id !== id));
             }}
             onSaveToVault={handleSaveToVault}
             onTapWord={handleTapWord}
@@ -829,8 +897,6 @@ export default function App() {
           <AudioStudioView
             uiLang={uiLang}
             savedClips={savedClips}
-            playbackRate={playbackRate}
-            onChangePlaybackRate={setPlaybackRateState}
             onSaveClip={(clip) => {
               playSfx('save');
               setSavedClips((prev) => [clip, ...prev]);
@@ -922,7 +988,7 @@ export default function App() {
                 >
                   {item.icon}
                 </span>
-                <span className="text-[10px] leading-tight whitespace-nowrap">
+                <span className="text-[10px] leading-tight whitespace-nowrap truncate max-w-full px-0.5">
                   {item.shortLabel}
                 </span>
               </button>
