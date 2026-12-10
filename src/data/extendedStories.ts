@@ -9,7 +9,7 @@ export const EXTENDED_STORIES: StoryItem[] = [
     titleEs: 'El color que faltaba',
     titleFa: 'رنگی که گم شده بود',
     summaryFa: 'یک مرمت‌گر جوان هنگام بازسازی تابلویی قدیمی، لایه‌ای پنهان را کشف می‌کند و باید میان زیبایی، حقیقت و مسئولیت انتخاب کند.',
-    readingMinutes: 7,
+    readingMinutes: 3,
     paragraphs: [
       { speaker: 'narrator', es: 'Cuando Clara recibió el encargo de restaurar el retrato, pensó que sería un trabajo rutinario: limpiar el barniz, reparar dos pequeñas grietas y devolverle algo de luz a un rostro casi borrado por el tiempo.', fa: 'وقتی کلارا سفارش مرمت پرتره را دریافت کرد، فکر می‌کرد کاری معمولی خواهد بود: پاک‌کردن لایهٔ لاک، ترمیم دو ترک کوچک و بازگرداندن کمی نور به چهره‌ای که زمان تقریباً محوش کرده بود.' },
       { speaker: 'narrator', es: 'Sin embargo, al retirar una capa oscura que alguien había aplicado décadas atrás, apareció una franja de azul intenso. No era una sombra ni una mancha: pertenecía a un vestido que, según el catálogo, siempre había sido de color gris.', fa: 'اما وقتی لایهٔ تیره‌ای را که چند دهه پیش روی تابلو کشیده بودند برداشت، نواری آبی و درخشان پدیدار شد. نه سایه بود و نه لکه؛ بخشی از لباسی بود که طبق فهرست موزه همیشه خاکستری بوده است.' },
@@ -35,7 +35,7 @@ export const EXTENDED_STORIES: StoryItem[] = [
     titleEs: 'La última carta del faro',
     titleFa: 'آخرین نامهٔ فانوس دریایی',
     summaryFa: 'دختری برای مرتب‌کردن آرشیو یک فانوس دریایی قدیمی به ساحل بازمی‌گردد و نامه‌هایی را پیدا می‌کند که هرگز به مقصد نرسیده‌اند.',
-    readingMinutes: 7,
+    readingMinutes: 3,
     paragraphs: [
       { speaker: 'narrator', es: 'El faro llevaba años apagado cuando Inés regresó al pueblo. La torre se alzaba sobre los acantilados como si aún estuviera esperando un barco que nunca llegaría. Su tarea consistía en ordenar los documentos antes de que el edificio se convirtiera en un pequeño museo.', fa: 'وقتی اینس به روستا برگشت، فانوس دریایی سال‌ها بود خاموش شده بود. برج بر فراز صخره‌ها ایستاده بود، انگار هنوز منتظر کشتی‌ای است که هرگز نمی‌رسد. وظیفهٔ او مرتب‌کردن اسناد پیش از تبدیل‌شدن ساختمان به موزه‌ای کوچک بود.' },
       { speaker: 'narrator', es: 'En un cajón atascado encontró diecisiete sobres, todos dirigidos a la misma persona: Mateo, un marinero que se había marchado a Argentina mucho antes de que Inés naciera. Ninguno llevaba sello; ninguno había salido del faro.', fa: 'در کشویی گیرکرده هفده پاکت پیدا کرد که همه خطاب به یک نفر بودند: ماتئو، ملوانی که مدت‌ها پیش از تولد اینس به آرژانتین رفته بود. هیچ‌کدام تمبر نداشتند و هیچ‌کدام از فانوس خارج نشده بودند.' },
@@ -61,7 +61,7 @@ export const EXTENDED_STORIES: StoryItem[] = [
     titleEs: 'La ciudad que olvidó llover',
     titleFa: 'شهری که باران را فراموش کرد',
     summaryFa: 'در شهری که سال‌ها باران نباریده، یک دختر جوان صدای باران را در ضبط‌های قدیمی پیدا می‌کند و راز خشک‌شدن آسمان را دنبال می‌کند.',
-    readingMinutes: 7,
+    readingMinutes: 3,
     paragraphs: [
       { speaker: 'narrator', es: 'En Valdeluz no llovía desde hacía diecinueve años. Los niños conocían el agua por los libros y los adultos habían aprendido a mirar el cielo sin esperar nada. Cada casa tenía un depósito, cada plaza una fuente apagada y cada conversación terminaba hablando del calor.', fa: 'در والدلوس نوزده سال بود باران نباریده بود. کودکان آب را از کتاب‌ها می‌شناختند و بزرگسالان یاد گرفته بودند بدون انتظار به آسمان نگاه کنند. هر خانه مخزنی داشت، هر میدان فواره‌ای خاموش و هر گفت‌وگویی سرانجام به گرما می‌رسید.' },
       { speaker: 'narrator', es: 'Nora trabajaba en la radio municipal, donde digitalizaba grabaciones antiguas. Una tarde encontró una cinta sin fecha. Al reproducirla, escuchó primero un golpe suave y después un sonido que no supo identificar hasta que su abuela, al otro lado del teléfono, empezó a llorar.', fa: 'نورا در رادیوی شهرداری کار می‌کرد و نوارهای قدیمی را دیجیتالی می‌کرد. یک بعدازظهر نواری بدون تاریخ پیدا کرد. وقتی آن را پخش کرد، ابتدا صدای ضربه‌ای آرام و بعد صدایی شنید که نتوانست تشخیص دهد؛ تا وقتی مادربزرگش آن سوی تلفن شروع به گریه کرد.' },
@@ -87,7 +87,7 @@ export const EXTENDED_STORIES: StoryItem[] = [
     titleEs: 'El mapa de las decisiones',
     titleFa: 'نقشهٔ تصمیم‌ها',
     summaryFa: 'یک مرمت‌گر نقشه‌ای قدیمی پیدا می‌کند که به‌جای خیابان‌ها، انتخاب‌هایی را نشان می‌دهد که مردم از آن‌ها صرف‌نظر کرده‌اند.',
-    readingMinutes: 7,
+    readingMinutes: 3,
     paragraphs: [
       { speaker: 'narrator', es: 'La tienda de antigüedades llevaba cerrada varios meses cuando Irene recibió las llaves. Su tía le había dejado el local con una condición: debía revisar todos los objetos antes de venderlos, por si alguno guardaba una historia que mereciera ser contada.', fa: 'وقتی ایرنه کلیدها را دریافت کرد، مغازهٔ عتیقه‌فروشی چند ماه بود بسته مانده بود. خاله‌اش مغازه را با یک شرط برایش گذاشته بود: پیش از فروش باید همهٔ اشیا را بررسی می‌کرد، شاید یکی از آن‌ها داستانی داشت که ارزش گفتن داشت.' },
       { speaker: 'narrator', es: 'Entre unos atlas y varias cajas de fotografías encontró un mapa dibujado a mano. No aparecían calles ni fronteras; en su lugar había palabras: «mudarse», «perdonar», «decir la verdad», «quedarse». Junto a cada palabra, alguien había trazado caminos que se bifurcaban.', fa: 'میان چند اطلس و جعبه‌ای از عکس‌ها نقشه‌ای دست‌کشیده پیدا کرد. در آن نه خیابانی بود و نه مرزی؛ به‌جایش کلمه‌هایی دیده می‌شد: «نقل‌مکان‌کردن»، «بخشیدن»، «حقیقت را گفتن»، «ماندن». کنار هر کلمه، کسی مسیرهایی کشیده بود که به چند شاخه تقسیم می‌شدند.' },
