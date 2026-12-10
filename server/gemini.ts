@@ -1181,42 +1181,41 @@ export async function generateStoryCover(params: {
     'Persian title: ' + params.titleFa.trim().slice(0, 160),
     'Story summary: ' + cleanSummary,
     'Story excerpt: ' + cleanExcerpt,
-  ].join('\n\n');
+  ].join('\\n\\n');
 
+  // Gemini 3.1 Flash Lite Image supports GenerateContent, not Interactions.
+  // Request IMAGE only and read the first actual image part.
   const ai = getAiClient();
-  const interactions = (ai as unknown as {
-    interactions: { create: (input: Record<string, unknown>) => Promise<unknown> };
-  }).interactions;
-  const raw = await interactions.create({
+  const response = await ai.models.generateContent({
     model: 'gemini-3.1-flash-lite-image',
-    input: prompt,
-    response_format: {
-      type: 'image',
-      mime_type: 'image/png',
-      aspect_ratio: '3:4',
-      image_size: '1K',
+    contents: prompt,
+    config: {
+      responseModalities: ['IMAGE'],
+      responseMimeType: 'image/png',
+      imageConfig: {
+        aspectRatio: '3:4',
+        imageSize: '1K',
+      },
+      thinkingConfig: {
+        thinkingLevel: 'minimal',
+      },
     },
   });
-  const result = raw as {
-    output_image?: { data?: string; mime_type?: string; mimeType?: string };
-    steps?: Array<{ type?: string; content?: Array<{ type?: string; data?: string; mime_type?: string }> }>;
-  };
-  let image = result.output_image;
-  if (!image?.data) {
-    for (const step of result.steps || []) {
-      if (step.type !== 'model_output') continue;
-      const found = step.content?.find((part) => part.type === 'image' && part.data);
-      if (found?.data) {
-        image = { data: found.data, mime_type: found.mime_type };
-        break;
-      }
-    }
+  const imagePart = response.candidates
+    ?.flatMap((candidate) => candidate.content?.parts || [])
+    .find((part) => Boolean(part.inlineData?.data && part.inlineData.mimeType?.startsWith('image/')));
+
+  if (!imagePart?.inlineData?.data) {
+    const reason = response.promptFeedback?.blockReason;
+    throw new Error(
+      reason
+        ? `ساخت جلد به‌دلیل محدودیت ایمنی متوقف شد: ${reason}`
+        : 'مدل تصویر تولید کرد اما فایل جلد در پاسخ دریافت نشد.'
+    );
   }
-  if (!image?.data) {
-    throw new Error('مدل تصویر تولید کرد اما فایل جلد در پاسخ دریافت نشد.');
-  }
+
   return {
-    imageBase64: image.data,
-    mimeType: image.mime_type || image.mimeType || 'image/png',
+    imageBase64: imagePart.inlineData.data,
+    mimeType: imagePart.inlineData.mimeType || 'image/png',
   };
 }
