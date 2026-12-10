@@ -48,38 +48,70 @@ interface LibraryViewProps {
 
 
 function StoryCoverArt({ story }: { story: StoryItem }) {
-  const context = (story.titleEs + ' ' + story.titleFa + ' ' + story.summaryFa + ' ' + story.paragraphs.slice(0, 2).map((p) => p.es).join(' ')).toLowerCase();
-  type CoverTheme = { title: string; bg: string; accent: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; test?: RegExp };
+  const context = (
+    story.titleEs + ' ' + story.titleFa + ' ' + story.summaryFa + ' ' +
+    story.paragraphs.slice(0, 3).map((paragraph) => paragraph.es).join(' ')
+  ).toLocaleLowerCase();
+  type CoverTheme = {
+    title: string;
+    bg: string;
+    accent: string;
+    glow: string;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    test?: RegExp;
+  };
   const themes: CoverTheme[] = [
-    { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-rose-200 via-orange-100 to-amber-200 dark:from-rose-950 dark:via-orange-950 dark:to-amber-900', accent: 'text-rose-800 dark:text-amber-200', icon: Palette },
-    { test: /mar|faro|puerto|costa|olas|barcelona|barco/, title: 'Mar & misterio', bg: 'from-cyan-200 via-sky-100 to-blue-300 dark:from-cyan-950 dark:via-sky-950 dark:to-blue-900', accent: 'text-sky-900 dark:text-cyan-200', icon: Waves },
-    { test: /estrella|noche|luna|cielo|mapa|decisi/, title: 'Viaje interior', bg: 'from-indigo-200 via-violet-100 to-fuchsia-200 dark:from-indigo-950 dark:via-violet-950 dark:to-fuchsia-950', accent: 'text-indigo-900 dark:text-violet-200', icon: Compass },
-    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua/, title: 'Naturaleza', bg: 'from-emerald-200 via-teal-100 to-cyan-200 dark:from-emerald-950 dark:via-teal-950 dark:to-cyan-950', accent: 'text-emerald-900 dark:text-emerald-200', icon: CloudRain },
-    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare/, title: 'Misterio', bg: 'from-slate-300 via-indigo-200 to-purple-300 dark:from-slate-950 dark:via-indigo-950 dark:to-purple-950', accent: 'text-slate-900 dark:text-indigo-200', icon: MoonStar },
-    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón/, title: 'Fábula', bg: 'from-amber-200 via-yellow-100 to-pink-200 dark:from-amber-950 dark:via-yellow-950 dark:to-pink-950', accent: 'text-amber-900 dark:text-yellow-200', icon: Feather },
+    { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-[#722E53] via-[#C45A52] to-[#F0B66A]', accent: 'text-[#FFF1D6]', glow: 'bg-[#FFE0A4]', icon: Palette },
+    { test: /mar|faro|puerto|costa|olas|barcelona|barco|acantilado/, title: 'Mar & misterio', bg: 'from-[#062E48] via-[#176A8A] to-[#79C5CF]', accent: 'text-[#E9FCFF]', glow: 'bg-[#A4F0EC]', icon: Waves },
+    { test: /estrella|noche|luna|cielo|mapa|decisi|astr/, title: 'Viaje interior', bg: 'from-[#191B4B] via-[#4D4385] to-[#C17CB6]', accent: 'text-[#F7EFFF]', glow: 'bg-[#E8BCFF]', icon: Compass },
+    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua|verde/, title: 'Naturaleza', bg: 'from-[#123D36] via-[#397A60] to-[#C1A66D]', accent: 'text-[#F1FFE9]', glow: 'bg-[#D1F2AC]', icon: CloudRain },
+    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare/, title: 'Misterio', bg: 'from-[#11172B] via-[#3D456D] to-[#9A79A9]', accent: 'text-[#F1F1FF]', glow: 'bg-[#D6C8FF]', icon: MoonStar },
+    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón/, title: 'Fábula', bg: 'from-[#6F3C22] via-[#B77A42] to-[#E8C486]', accent: 'text-[#FFF6DF]', glow: 'bg-[#FFE6A5]', icon: Feather },
   ];
   const matchedTheme = themes.find((item) => item.test?.test(context));
   const fallback: CoverTheme[] = [
-      { title: 'Pequeños encuentros', bg: 'from-fuchsia-200 via-pink-100 to-orange-200 dark:from-fuchsia-950 dark:via-pink-950 dark:to-orange-950', accent: 'text-fuchsia-900 dark:text-pink-200', icon: Sparkles },
-      { title: 'Nuevos caminos', bg: 'from-violet-200 via-sky-100 to-teal-200 dark:from-violet-950 dark:via-sky-950 dark:to-teal-950', accent: 'text-violet-900 dark:text-sky-200', icon: Compass },
-      { title: 'Recuerdos', bg: 'from-orange-200 via-amber-100 to-rose-200 dark:from-orange-950 dark:via-amber-950 dark:to-rose-950', accent: 'text-orange-900 dark:text-amber-200', icon: Feather },
+    { title: 'Pequeños encuentros', bg: 'from-[#50304F] via-[#9A557A] to-[#E6A77D]', accent: 'text-[#FFF0F7]', glow: 'bg-[#FFD6E8]', icon: Sparkles },
+    { title: 'Nuevos caminos', bg: 'from-[#243B61] via-[#3F7792] to-[#A4BFA4]', accent: 'text-[#F1FBFF]', glow: 'bg-[#D0F4E8]', icon: Compass },
+    { title: 'Recuerdos', bg: 'from-[#653E32] via-[#B16F55] to-[#E9C18F]', accent: 'text-[#FFF6E9]', glow: 'bg-[#FFE1B8]', icon: Feather },
   ];
   const seed = story.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
   const theme = matchedTheme || fallback[seed % fallback.length];
   const Icon = theme.icon;
+  const composition = seed % 3;
+  const titleAlign = composition === 1 ? 'items-start text-left' : composition === 2 ? 'items-end text-right' : 'items-center text-center';
+  const titleWidth = composition === 0 ? 'max-w-[92%]' : 'max-w-[82%]';
   return (
-    <div className={`relative w-full h-full min-h-[150px] bg-gradient-to-br ${theme.bg} overflow-hidden flex items-center justify-center`}>
-      <div className="absolute -left-8 -top-10 h-40 w-40 rounded-full border border-white/40 opacity-70" />
-      <div className="absolute -right-10 -bottom-14 h-48 w-48 rounded-full border-[18px] border-white/20" />
-      <div className="absolute inset-3 rounded-xl border border-white/45" />
-      <div className="relative z-10 flex flex-col items-center text-center px-5 py-4 gap-2">
-        <span className={`text-[9px] uppercase tracking-[0.3em] font-bold ${theme.accent}`}>LINGUA QUEST · {story.level}</span>
-        <div className={`h-14 w-14 rounded-2xl bg-white/40 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center shadow-lg ${theme.accent}`}>
-          <Icon className="h-8 w-8" strokeWidth={1.4} />
-        </div>
-        <span className={`font-display-es text-sm sm:text-base font-extrabold leading-snug ${theme.accent} line-clamp-2`} dir="ltr">{story.titleEs}</span>
-        <span className={`text-[10px] font-semibold opacity-80 ${theme.accent}`}>{theme.title}</span>
+    <div className={`relative w-full h-full min-h-[245px] overflow-hidden bg-gradient-to-br ${theme.bg} text-white isolate`}>
+      <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 18% 16%, rgba(255,255,255,.9), transparent 25%), radial-gradient(circle at 88% 78%, rgba(255,255,255,.65), transparent 28%)' }} />
+      <div className={`absolute -top-14 ${composition === 2 ? '-left-12' : '-right-12'} h-52 w-52 rounded-full border border-white/30`} />
+      <div className={`absolute top-8 ${composition === 1 ? 'right-5' : 'left-5'} h-28 w-28 rounded-full border border-white/20`} />
+      <div className="absolute inset-x-0 top-[39%] h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+      <div className={`absolute top-[15%] ${composition === 1 ? 'right-[8%]' : composition === 2 ? 'left-[7%]' : 'left-1/2 -translate-x-1/2'} ${theme.glow} h-40 w-40 rounded-full blur-3xl opacity-30`} />
+      <div className="absolute inset-[10px] rounded-[18px] border border-white/45 pointer-events-none" />
+      <div className={`absolute top-[17%] ${composition === 1 ? 'left-[9%]' : composition === 2 ? 'right-[9%]' : 'left-1/2 -translate-x-1/2'} opacity-[0.13] ${theme.accent}`}>
+        <Icon className="h-44 w-44" strokeWidth={0.75} />
       </div>
+      <div className="absolute top-4 inset-x-5 flex items-center justify-between gap-2">
+        <span className="text-[8px] uppercase tracking-[0.28em] font-extrabold text-white/85">LINGUA QUEST</span>
+        <span className="rounded-full border border-white/35 bg-black/10 backdrop-blur-sm px-2.5 py-1 text-[9px] font-bold tracking-widest">{story.level}</span>
+      </div>
+      <div className={`absolute inset-x-0 top-[25%] flex justify-center ${composition === 1 ? 'translate-x-[14%]' : composition === 2 ? '-translate-x-[14%]' : ''}`}>
+        <div className="relative h-28 w-28 sm:h-32 sm:w-32 rounded-full border border-white/65 bg-white/10 backdrop-blur-md shadow-[0_20px_55px_rgba(12,18,40,.28)] flex items-center justify-center">
+          <div className="absolute inset-2 rounded-full border border-white/35" />
+          <div className={`absolute -top-2 right-1 h-5 w-5 rounded-full ${theme.glow} shadow-lg opacity-90`} />
+          <Icon className={`relative h-14 w-14 sm:h-16 sm:w-16 ${theme.accent}`} strokeWidth={1.15} />
+        </div>
+      </div>
+      <div className={`absolute bottom-0 inset-x-0 p-4 sm:p-5 bg-gradient-to-t from-black/60 via-black/15 to-transparent flex flex-col gap-1.5 ${titleAlign}`}>
+        <div className="flex items-center gap-2 text-[8px] uppercase tracking-[0.24em] font-bold text-white/75">
+          <span>{theme.title}</span><span className="h-px w-7 bg-white/55" />
+          <span>{story.readingMinutes} MIN</span>
+        </div>
+        <h3 dir="ltr" className={`font-display-es text-base sm:text-lg font-extrabold leading-tight drop-shadow-lg text-white line-clamp-3 ${titleWidth}`}>{story.titleEs}</h3>
+        <p className={`text-[11px] font-bold leading-relaxed text-white/90 line-clamp-2 ${titleWidth}`}>{story.titleFa}</p>
+        <p className={`text-[9px] leading-relaxed text-white/75 line-clamp-2 ${titleWidth}`}>{story.summaryFa}</p>
+      </div>
+      <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-white/65 to-transparent opacity-70" />
     </div>
   );
 }
