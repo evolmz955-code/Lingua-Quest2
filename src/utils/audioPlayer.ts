@@ -389,9 +389,8 @@ async function speakGenderedSpainBrowserAsync(params: {
         const prefix = params.text.slice(0, event.charIndex);
         // Keep indices identical to ClickableSpanishText: punctuation-only tokens
         // are not words and must never shift the highlighted word.
-        const wordIndex = [...prefix.matchAll(/\S+/g)]
-          .filter((match) => /[a-záéíóúüñ]/i.test(match[0] || '')).length;
-        params.onWordBoundary?.(wordIndex);
+        const wordIndex = countSpanishWords(prefix);
+        params.onWordBoundary?.(wordIndex + (params.wordOffset || 0));
       };
       utter.onend = () => finish(true);
       utter.onerror = () => finish(false);
