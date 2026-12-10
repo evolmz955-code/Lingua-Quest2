@@ -52,6 +52,9 @@ import {
 } from '../components/ClickableSpanishText';
 import { SectionMascot } from '../components/SectionMascot';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
+import { getApiWebSocketUrl } from '../utils/apiBase';
+import { isPocketTtsAvailable, isPocketTtsEnabled } from '../utils/pocketTts';
+import { playNaturalTts } from '../utils/audioPlayer';
 
 interface ConversationViewProps {
   uiLang: UiLanguage;
@@ -187,18 +190,29 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [scenario, setScenario] = useState(SCENARIOS[0].id);
   const [freeTopic, setFreeTopic] = useState('');
   const [level, setLevel] = useState<CefrLevel>('A2');
-  const [turns, setTurns] = useState<ChatTurn[]>([
+  const [turns, setTurns] = useState<ChatTurn[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('lq_guest_chat_turns');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed as ChatTurn[];
+      }
+    } catch { /* use the welcome message */ }
+    return [
     {
       id: 'init-1',
       role: 'model',
-      textEs:
-        '¡Hola! Soy Sofía de Madrid. ¿De qué te gustaría hablar hoy? Puedes preguntarme o contarme lo que quieras.',
-      textFa:
-        'سلام! من سوفیا از مادرید هستم. امروز دوست داری درباره چه موضوعی صحبت کنیم؟ هر چی بخواهی می‌تونی بگی یا بپرسی.',
+      textEs: '¡Hola! Soy Sofía de Madrid. ¿De qué te gustaría hablar hoy? Puedes preguntarme o contarme lo que quieras.',
+      textFa: 'سلام! من سوفیا از مادرید هستم. امروز دوست داری درباره چه موضوعی صحبت کنیم؟ هر چی بخواهی می‌تونی بگی یا بپرسی.',
       quickTipFa: 'در مکالمه آزاد می‌توانی درباره روزت، فیلم، سفر، کار یا هر موضوع دلخواه صحبت کنی.',
     },
-  ]);
+  ];
+  });
   const [userInput, setUserInput] = useState('');
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [savedConversations, setSavedConversations] = useState<Array<{ id: string; title: string; scenario: string; level: string }>>([]);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [accountRevision, setAccountRevision] = useState(0);
   const [sendingTurn, setSendingTurn] = useState(false);
   const [translatingTurnId, setTranslatingTurnId] = useState<string | null>(null);
   const [autoSpeakReply, setAutoSpeakReply] = useState(true);
@@ -247,6 +261,79 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [playingDialogue, setPlayingDialogue] = useState(false);
   const [translatingIdx, setTranslatingIdx] = useState<string | null>(null);
   const [dlgMessage, setDlgMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('lq_guest_chat_turns', JSON.stringify(turns)); } catch { /* storage may be disabled */ }
+  }, [turns]);
+  useEffect(() => {
+    const onAccountChanged = () => setAccountRevision((value) => value + 1);
+    window.addEventListener('lq-account-changed', onAccountChanged);
+    window.addEventListener('lq-api-base-changed', onAccountChanged);
+    return () => {
+      window.removeEventListener('lq-account-changed', onAccountChanged);
+      window.removeEventListener('lq-api-base-changed', onAccountChanged);
+    };
+  }, []);
+
+  const loadSavedConversation = async (id: string) => {
+    setHistoryBusy(true);
+    setChatError(null);
+    try {
+      const history = await safeFetchJson<{ conversationId: string; messages: Array<{ sender: 'user' | 'assistant'; textEs: string; textFa?: string; quickTipFa?: string }> }>(
+        `/api/chat/history?conversationId=${encodeURIComponent(id)}`,
+        { credentials: 'include', cache: 'no-store' },
+        'بارگیری تاریخچهٔ مکالمه ناموفق بود.'
+      );
+      setConversationId(history.conversationId || id);
+      setTurns(history.messages.map((message, index) => ({
+        id: `restored-${index}-${Date.now()}`,
+        role: message.sender === 'user' ? 'user' : 'model',
+        textEs: message.textEs,
+        textFa: message.textFa || '',
+        quickTipFa: message.quickTipFa || '',
+      })));
+      setReviewReport(null);
+    } catch (error) {
+      setChatError(normalizeClientErrorMessage(error, 'تاریخچهٔ مکالمه در دسترس نیست.'));
+    } finally {
+      setHistoryBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const restoreLatest = async () => {
+      try {
+        const session = await safeFetchJson<{ user?: { id: string } }>(
+          '/api/auth/session',
+          { credentials: 'include', cache: 'no-store' },
+          'No active account'
+        );
+        if (!session.user) {
+          if (!cancelled) {
+            setSavedConversations([]);
+            setConversationId(null);
+          }
+          return;
+        }
+        const list = await safeFetchJson<{ conversations?: Array<{ id: string; title: string; scenario: string; level: string }> }>(
+          '/api/chat/conversations',
+          { credentials: 'include', cache: 'no-store' },
+          'History unavailable'
+        );
+        const items = list.conversations || [];
+        if (cancelled) return;
+        setSavedConversations(items);
+        const latest = items[0];
+        if (latest) await loadSavedConversation(latest.id);
+      } catch {
+        if (!cancelled) setSavedConversations([]);
+        // Guests and deployments without a database keep local chat history.
+      }
+    };
+    void restoreLatest();
+    return () => { cancelled = true; };
+  }, [accountRevision]);
 
   const effectiveScenario =
     scenario === 'free'
@@ -343,6 +430,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
   const handleResetChat = (nextScenario?: string) => {
     const activeScen = nextScenario ?? scenario;
+    setConversationId(null);
     playSfx('pop');
     setReviewReport(null);
     setChatError(null);
@@ -398,6 +486,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         quickTipFa?: string;
         audioBase64?: string;
         audioMimeType?: string;
+        conversationId?: string | number | null;
       }>(
         '/api/chat-tutor',
         {
@@ -408,7 +497,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             userMessage: trimmed,
             scenario: effectiveScenario,
             level,
-            includeVoice: autoSpeakReply,
+            conversationId,
+            includeVoice: autoSpeakReply && !(isPocketTtsAvailable() && isPocketTtsEnabled()),
           }),
         },
         'خطا در پاسخ مربی هوشمند'
@@ -422,15 +512,34 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         quickTipFa: data.quickTipFa || '',
       };
       setTurns((prev) => [...prev, modelTurn]);
+      if (data.conversationId) {
+        setConversationId(String(data.conversationId));
+        void safeFetchJson<{ conversations?: Array<{ id: string; title: string; scenario: string; level: string }> }>(
+          '/api/chat/conversations',
+          { credentials: 'include', cache: 'no-store' },
+          'History refresh failed'
+        ).then((list) => setSavedConversations(list.conversations || [])).catch(() => undefined);
+      }
 
-      if (data.audioBase64) {
-        try {
-          playAudioBase64(data.audioBase64, data.audioMimeType || 'audio/wav', undefined, {
-            activeText: modelTurn.textEs,
+      if (autoSpeakReply && modelTurn.textEs.trim()) {
+        if (isPocketTtsAvailable() && isPocketTtsEnabled()) {
+          // The online tutor still supplies the text reply, while audio is synthesized
+          // locally when the user has enabled the downloaded Spain-Spanish Lola model.
+          await playNaturalTts({
+            text: modelTurn.textEs,
+            voiceName: 'Kore',
             activeKey: `Kore::${modelTurn.textEs}`,
+            onError: setChatError,
           });
-        } catch {
-          // Non-fatal if browser blocks autoplay
+        } else if (data.audioBase64) {
+          try {
+            playAudioBase64(data.audioBase64, data.audioMimeType || 'audio/wav', undefined, {
+              activeText: modelTurn.textEs,
+              activeKey: `Kore::${modelTurn.textEs}`,
+            });
+          } catch {
+            // Non-fatal if browser blocks autoplay
+          }
         }
       }
     } catch (err) {
@@ -495,11 +604,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws/live-tutor?level=${encodeURIComponent(
-        level
-      )}&scenario=${encodeURIComponent(effectiveScenario)}&voice=Kore`;
-      const ws = new WebSocket(wsUrl);
+      const wsQuery = new URLSearchParams({
+        level,
+        scenario: effectiveScenario,
+        voice: 'Kore',
+      });
+      const ws = new WebSocket(getApiWebSocketUrl(`/ws/live-tutor?${wsQuery.toString()}`));
       wsRef.current = ws;
 
       const AudioCtx =
@@ -868,6 +978,29 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       </div>
 
       <SectionMascot section="conversation" uiLang={uiLang} badgeText="Madrid es-ES" />
+
+      {part === 'ai' && savedConversations.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-purple-200/70 dark:border-purple-800/60 bg-white/80 dark:bg-[#17112E] px-3 py-2">
+          <label htmlFor="saved-chat-history" className="text-[11px] font-semibold text-slate-600 dark:text-purple-200">
+            {uiLang === 'fa' ? 'تاریخچهٔ مکالمه‌ها' : uiLang === 'es' ? 'Historial de conversaciones' : 'Conversation history'}
+          </label>
+          <select
+            id="saved-chat-history"
+            value={conversationId || ''}
+            disabled={historyBusy}
+            onChange={(event) => { if (event.target.value) void loadSavedConversation(event.target.value); }}
+            className="min-h-[36px] min-w-[180px] flex-1 rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-[#1E1638] px-2 text-xs text-purple-950 dark:text-white"
+          >
+            <option value="">{uiLang === 'fa' ? 'انتخاب مکالمهٔ ذخیره‌شده' : uiLang === 'es' ? 'Elegir conversación' : 'Choose a saved chat'}</option>
+            {savedConversations.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title || item.scenario || `Chat ${item.id}`} · {item.level}
+              </option>
+            ))}
+          </select>
+          {historyBusy ? <Loader2 className="h-4 w-4 animate-spin text-purple-600" /> : null}
+        </div>
+      )}
 
       {part === 'ai' ? (
         <div className="space-y-4">

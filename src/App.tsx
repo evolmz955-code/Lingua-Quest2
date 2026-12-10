@@ -46,6 +46,8 @@ import { getUiStrings } from './utils/i18n';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
 import { WordLookupModal } from './components/WordLookupModal';
+import { AccountPanel } from './components/AccountPanel';
+import { ServerConnectionCard } from './components/ServerConnectionCard';
 import { HomeView } from './views/HomeView';
 import { GamesView } from './views/GamesView';
 import { VocabView } from './views/VocabView';
@@ -129,6 +131,8 @@ export default function App() {
     loadStorage<UserStats>(STORAGE_KEYS.stats, DEFAULT_STATS)
   );
 
+  const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  const [cloudSyncReady, setCloudSyncReady] = useState(false);
   const [toastError, setToastError] = useState<string | null>(null);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const headerMenuRef = useRef<HTMLDivElement | null>(null);
@@ -197,6 +201,84 @@ export default function App() {
   useEffect(() => saveStorage(STORAGE_KEYS.savedDialogues, savedDialogues), [savedDialogues]);
   useEffect(() => saveStorage(STORAGE_KEYS.savedClips, savedClips), [savedClips]);
   useEffect(() => saveStorage(STORAGE_KEYS.stats, stats), [stats]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshAccount = async () => {
+      try {
+        const response = await fetch('/api/auth/session', { credentials: 'include', cache: 'no-store' });
+        if (!response.ok) {
+          if (!cancelled) { setCloudUserId(null); setCloudSyncReady(false); }
+          return;
+        }
+        const data = await response.json() as { user?: { id: string } };
+        if (!cancelled) setCloudUserId(data.user?.id || null);
+      } catch {
+        if (!cancelled) { setCloudUserId(null); setCloudSyncReady(false); }
+      }
+    };
+    const handler = () => { void refreshAccount(); };
+    window.addEventListener('lq-account-changed', handler);
+    window.addEventListener('lq-api-base-changed', handler);
+    void refreshAccount();
+    return () => {
+      cancelled = true;
+      window.removeEventListener('lq-account-changed', handler);
+      window.removeEventListener('lq-api-base-changed', handler);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setCloudSyncReady(false);
+    if (!cloudUserId) return () => { cancelled = true; };
+    const restore = async () => {
+      try {
+        const response = await fetch('/api/user-state', { credentials: 'include', cache: 'no-store' });
+        if (!response.ok) throw new Error('Cloud state unavailable');
+        const payload = await response.json() as { state?: Record<string, unknown> | null };
+        if (cancelled) return;
+        const state = payload.state;
+        if (state && typeof state === 'object') {
+          if (Array.isArray(state.vault)) setVault(state.vault as typeof vault);
+          if (Array.isArray(state.customVocab)) setCustomVocab(state.customVocab as typeof customVocab);
+          if (Array.isArray(state.customSlangs)) setCustomSlangs(state.customSlangs as typeof customSlangs);
+          if (Array.isArray(state.customVerbs)) setCustomVerbs(state.customVerbs as typeof customVerbs);
+          if (Array.isArray(state.customGrammar)) setCustomGrammar(state.customGrammar as typeof customGrammar);
+          if (Array.isArray(state.customStories)) setCustomStories(state.customStories as typeof customStories);
+          if (Array.isArray(state.hiddenVocabIds)) setHiddenVocabIds(state.hiddenVocabIds as string[]);
+          if (Array.isArray(state.hiddenSlangIds)) setHiddenSlangIds(state.hiddenSlangIds as string[]);
+          if (Array.isArray(state.hiddenGrammarIds)) setHiddenGrammarIds(state.hiddenGrammarIds as string[]);
+          if (Array.isArray(state.hiddenStoryIds)) setHiddenStoryIds(state.hiddenStoryIds as string[]);
+          if (Array.isArray(state.savedDialogues)) setSavedDialogues(state.savedDialogues as typeof savedDialogues);
+          if (Array.isArray(state.savedClips)) setSavedClips(state.savedClips as typeof savedClips);
+          if (state.stats && typeof state.stats === 'object') setStats(state.stats as typeof stats);
+        }
+        setCloudSyncReady(true);
+      } catch {
+        if (!cancelled) setCloudSyncReady(false);
+      }
+    };
+    void restore();
+    return () => { cancelled = true; };
+  }, [cloudUserId]);
+
+  useEffect(() => {
+    if (!cloudUserId || !cloudSyncReady) return;
+    const snapshot = {
+      version: 1, vault, customVocab, customSlangs, customVerbs, customGrammar, customStories,
+      hiddenVocabIds, hiddenSlangIds, hiddenGrammarIds, hiddenStoryIds, savedDialogues, savedClips, stats,
+    };
+    const timer = window.setTimeout(() => {
+      void fetch('/api/user-state', {
+        method: 'PUT', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: snapshot }),
+      }).catch(() => undefined);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [cloudUserId, cloudSyncReady, vault, customVocab, customSlangs, customVerbs, customGrammar, customStories, hiddenVocabIds, hiddenSlangIds, hiddenGrammarIds, hiddenStoryIds, savedDialogues, savedClips, stats]);
+
 
   const navItems: Array<{ id: AppTab; label: string; shortLabel: string; icon: React.ReactNode }> = [
     { id: 'home', label: t.nav.home, shortLabel: t.nav.homeShort, icon: <Home className="h-4.5 w-4.5" /> },
@@ -504,6 +586,8 @@ export default function App() {
             ))}
           </nav>
 
+          <AccountPanel uiLang={uiLang} />
+
           {/* Desktop full utility controls */}
           <div className="hidden lg:flex items-center gap-1.5 shrink-0">
             {/* Trilingual Switcher (fa / en / es) */}
@@ -612,7 +696,7 @@ export default function App() {
               <div
                 className={`absolute top-12 ${
                   t.dir === 'rtl' ? 'left-0' : 'right-0'
-                } z-50 w-64 rounded-2xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-xl p-3 space-y-3`}
+                } z-50 w-[min(88vw,22rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-xl p-3 space-y-3`}
               >
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80">
@@ -701,6 +785,9 @@ export default function App() {
                     {theme === 'dark' ? <Sun className="h-3.5 w-3.5 shrink-0" /> : <Moon className="h-3.5 w-3.5 shrink-0" />}
                     <span>{theme === 'dark' ? t.controls.themeLight : t.controls.themeDark}</span>
                   </button>
+                </div>
+                <div className="pt-2 border-t border-purple-100 dark:border-purple-800/60">
+                  <ServerConnectionCard uiLang={uiLang} />
                 </div>
               </div>
             )}

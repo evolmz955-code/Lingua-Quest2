@@ -21,6 +21,12 @@ let cachedAi: GoogleGenAI | null = null;
 let cachedTtsAi: GoogleGenAI | null = null;
 let cachedLiveAi: GoogleGenAI | null = null;
 
+// Keep model IDs configurable on the server so model deprecations or API access
+// differences can be handled without shipping a new Android APK.
+const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL?.trim() || 'gemini-4-hydrogen';
+const TTS_PRIMARY_MODEL = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-lite-tts';
+const TTS_FALLBACK_MODEL = process.env.GEMINI_TTS_FALLBACK_MODEL?.trim() || 'gemini-3.8-flash-tts';
+
 export function getAiClient(): GoogleGenAI {
   const apiKey = requireApiKey();
   if (!cachedAi) {
@@ -253,80 +259,76 @@ export async function generateSingleVoiceTts(params: {
     ? params.voiceName!
     : 'Kore';
   const extraTone = params.style?.trim() || '';
-  const style = `${SPAIN_CASTILIAN_VOICE_RULE} Delivery: ${
-    extraTone || 'warm, expressive native Spaniard speaker'
-  }`;
+  const style = extraTone
+    ? `${SPAIN_CASTILIAN_VOICE_RULE} Delivery: ${extraTone}`
+    : SPAIN_CASTILIAN_VOICE_RULE;
   const trimmedText = params.text.trim();
-  const cacheKey = `es-ES-v3::${voiceName}::${extraTone}::${trimmedText}`;
+  const cacheKey = `es-ES-v4::${voiceName}::${extraTone}::${trimmedText}`;
 
   const cached = getCachedTts(cacheKey);
   if (cached) return cached;
 
-  // Save Gemini daily TTS quota for longer multi-sentence studio/story playback:
-  // short everyday taps & words use unlimited free Castilian es-ES neural MP3 directly (and any cooldown falls back seamlessly too).
-  const isShortPhrase = !params.preferStudio && !extraTone && trimmedText.length <= 85;
-  const inCooldown = Date.now() < geminiTtsCooldownUntil;
-
-  if (isShortPhrase || inCooldown) {
-    const mp3 = await synthesizeFreeSpainMp3(trimmedText);
-    setCachedTts(cacheKey, mp3);
-    return mp3;
-  }
-
-  try {
-    const ttsAi = getTtsAiClient();
-    const callModel = async (model: string) =>
-      ttsAi.models.generateContent({
-        model,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: trimmedText,
-                speechMetadata: {
-                  style,
-                },
-              },
-            ],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName },
-            },
-          },
-        },
-      });
-
-    let response;
+  // Prefer Gemini 3.8 TTS for natural, controllable speech, including short
+  // vocabulary items. The Lite model is the everyday default; Studio requests
+  // use the higher-fidelity Flash model first.
+  if (Date.now() >= geminiTtsCooldownUntil) {
     try {
-      response = await withRetry(() => callModel('gemini-3.8-flash-lite-tts'), 1);
-    } catch (err) {
-      const status = getErrorStatus(err);
+      const ttsAi = getTtsAiClient();
+      const modelOrder = params.preferStudio
+        ? [TTS_FALLBACK_MODEL, TTS_PRIMARY_MODEL]
+        : [TTS_PRIMARY_MODEL, TTS_FALLBACK_MODEL];
+
+      let response: Awaited<ReturnType<typeof ttsAi.interactions.create>> | null = null;
+      let lastError: unknown = null;
+
+      for (const model of modelOrder) {
+        try {
+          response = await withRetry(() => ttsAi.interactions.create({
+            model,
+            input: [{
+              type: 'user_input',
+              content: [{
+                type: 'text',
+                text: trimmedText,
+                annotations: [{
+                  type: 'speech_metadata',
+                  style,
+                }],
+              }],
+            }],
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [{ voice: voiceName }],
+            },
+          }), 1);
+          break;
+        } catch (error) {
+          lastError = error;
+          const status = getErrorStatus(error);
+          if (status === 429 || status === 503) continue;
+          // A model-specific availability error should not prevent trying the
+          // configured alternate TTS model.
+          continue;
+        }
+      }
+
+      if (!response) throw lastError || new Error('Gemini TTS did not return an audio response.');
+      const base64Audio = response.output_audio?.data;
+      if (base64Audio) {
+        const wavEntry: CachedAudioEntry = { audioBase64: base64Audio, mimeType: 'audio/wav' };
+        setCachedTts(cacheKey, wavEntry);
+        return wavEntry;
+      }
+    } catch (error) {
+      const status = getErrorStatus(error);
       if (status === 429 || status === 503) {
-        response = await callModel('gemini-3.8-flash-tts');
-      } else {
-        throw err;
+        geminiTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
       }
     }
-
-    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-    if (base64Audio) {
-      const wavEntry: CachedAudioEntry = { audioBase64: base64Audio, mimeType: 'audio/wav' };
-      setCachedTts(cacheKey, wavEntry);
-      return wavEntry;
-    }
-  } catch (err) {
-    const status = getErrorStatus(err);
-    if (status === 429 || status === 503) {
-      geminiTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
-    }
   }
 
-  // Unlimited free Peninsular Castilian Spanish (es-ES) fallback — never robotic, never runs out
+  // Free best-effort fallback; this endpoint is undocumented and may be
+  // throttled or removed. It is not treated as the primary natural-voice engine.
   const mp3 = await synthesizeFreeSpainMp3(trimmedText);
   setCachedTts(cacheKey, mp3);
   return mp3;
@@ -345,9 +347,12 @@ export async function generateDialogueTts(params: {
     mimeType: 'audio/wav' | 'audio/mpeg';
   }>;
 }> {
-  const cleanLines = params.lines.filter((l) => l.text.trim().length > 0);
+  const cleanLines = params.lines.filter((line) => line.text.trim().length > 0);
   if (cleanLines.length === 0) {
     throw new Error('متنی برای تولید گفت‌وگوی صوتی ارسال نشده است.');
+  }
+  if (cleanLines.length > 40 || cleanLines.some((line) => line.text.length > 2000)) {
+    throw new Error('گفت‌وگو بیش از حد طولانی است؛ تعداد خطوط یا طول هر خط را کاهش بده.');
   }
 
   const maleVoice = ['Puck', 'Charon', 'Fenrir'].includes(params.maleVoice || '')
@@ -357,64 +362,61 @@ export async function generateDialogueTts(params: {
     ? params.femaleVoice!
     : 'Kore';
 
-  const dialogueKey = `es-ES-dlg-v1::${maleVoice}::${femaleVoice}::${JSON.stringify(cleanLines)}`;
+  const dialogueKey = `es-ES-dlg-v2::${maleVoice}::${femaleVoice}::${JSON.stringify(cleanLines)}`;
   const cached = getCachedTts(dialogueKey);
   if (cached) return cached;
 
   if (Date.now() >= geminiTtsCooldownUntil) {
     try {
       const ttsAi = getTtsAiClient();
-      const parts = cleanLines.map((line) => {
-        const speakerName = line.speaker === 'male' ? 'Carlos' : 'Lucía';
-        return {
-          text: `${speakerName}: ${line.text.trim()}`,
-          speechMetadata: {
-            speaker: speakerName,
-            style:
-              line.speaker === 'male'
-                ? `${SPAIN_CASTILIAN_VOICE_RULE} Conversational adult male speaker from Madrid.`
-                : `${SPAIN_CASTILIAN_VOICE_RULE} Clear, warm adult female speaker from Madrid.`,
-          },
-        };
-      });
+      const dialogueInput = [{
+        type: 'user_input' as const,
+        content: cleanLines.map((line) => {
+          const speakerName = line.speaker === 'male' ? 'Carlos' : 'Lucía';
+          const style = line.speaker === 'male'
+            ? `${SPAIN_CASTILIAN_VOICE_RULE} Conversational adult male speaker from Madrid.`
+            : `${SPAIN_CASTILIAN_VOICE_RULE} Clear, warm adult female speaker from Madrid.`;
+          return {
+            type: 'text' as const,
+            text: line.text.trim(),
+            annotations: [{
+              type: 'speech_metadata' as const,
+              speaker: speakerName,
+              style,
+            }],
+          };
+        }),
+      }];
 
-      const response = await ttsAi.models.generateContent({
-        model: 'gemini-3.8-flash-tts',
-        contents: [{ role: 'user', parts }],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            multiSpeakerVoiceConfig: {
-              speakerVoiceConfigs: [
-                {
-                  speaker: 'Carlos',
-                  voiceConfig: { prebuiltVoiceConfig: { voiceName: maleVoice } },
-                },
-                {
-                  speaker: 'Lucía',
-                  voiceConfig: { prebuiltVoiceConfig: { voiceName: femaleVoice } },
-                },
-              ],
-            },
+      const response = await ttsAi.interactions.create({
+        model: TTS_FALLBACK_MODEL,
+        input: dialogueInput,
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: {
+            speakers: [
+              { speaker: 'Carlos', voice: maleVoice },
+              { speaker: 'Lucía', voice: femaleVoice },
+            ],
           },
         },
       });
 
-      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      const base64Audio = response.output_audio?.data;
       if (base64Audio) {
         const entry: CachedAudioEntry = { audioBase64: base64Audio, mimeType: 'audio/wav' };
         setCachedTts(dialogueKey, entry);
         return entry;
       }
-    } catch (err) {
-      const status = getErrorStatus(err);
+    } catch (error) {
+      const status = getErrorStatus(error);
       if (status === 429 || status === 503) {
         geminiTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
       }
     }
   }
 
-  // Quota-free dual-speaker segmented Castilian Spanish (es-ES) synthesis fallback
+  // The generic fallback cannot preserve two different character voices.
   const segments: Array<{
     speaker: 'male' | 'female';
     audioBase64: string;
@@ -435,6 +437,7 @@ export async function generateDialogueTts(params: {
 
   return { segments };
 }
+
 
 function normalizeAudioMime(rawMime: string | undefined, fileName?: string): string {
   const clean = (rawMime || '').split(';')[0].trim().toLowerCase();
@@ -474,7 +477,7 @@ export async function transcribeAudioAndMaybeTranslate(params: {
   const safeMime = normalizeAudioMime(params.mimeType, params.fileName);
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: [
         {
           role: 'user',
@@ -534,7 +537,7 @@ export async function translateText(params: {
 
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `${directionNote}\n\nText:\n${params.text}`,
       config: {
         responseMimeType: 'application/json',
@@ -583,7 +586,7 @@ export async function lookupSpanishWord(params: {
   const ai = getAiClient();
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `Analyze the Castilian Spanish word "${params.word}" (Spain es-ES standard)${
         params.contextSentence ? ` in context: "${params.contextSentence}"` : ''
       }. Provide its base dictionary form (lemma), part of speech in Persian, clear Persian meaning, Persian phonetic pronunciation following Castilian Spanish from Spain (use ث for z and ce/ci), and a short natural Spain Spanish example sentence with its Persian translation.`,
@@ -630,7 +633,7 @@ export async function conjugateSpanishVerb(params: {
 }> {
   const ai = getAiClient();
   const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+    model: TEXT_MODEL,
     contents: `Conjugate the Castilian Spanish verb "${params.verb}" (Peninsular Spain standard, es-ES) in the tense "${params.tense}". Provide all 6 standard Spain Spanish pronouns (yo, tú, él/ella/usted, nosotros/as, vosotros/as, ellos/ellas/ustedes) with natural Persian translations for each conjugated form, PLUS exactly ONE short natural Peninsular Castilian Spanish example sentence using this verb in the "${params.tense}" tense (exampleEs) and its Persian translation (exampleFa).`,
     config: {
       responseMimeType: 'application/json',
@@ -673,7 +676,7 @@ export async function translateDialogueBatch(params: {
 
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `Translate each numbered Castilian Spanish (Spain es-ES) dialogue line below into natural, fluent Persian (فارسی). Return an array with the EXACT same count (${cleanLines.length}) in the exact same order.\n\nLines:\n${numbered}`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -735,7 +738,7 @@ export async function runTutorChatTurn(params: {
 
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `${scenarioDirective}\nTarget CEFR Level: ${params.level}\n\nConversation so far:\n${transcriptText}\nLearner: ${params.userMessage}\n\nRespond naturally as Sofía, a friendly native Spaniard from Madrid (Castilian Spanish es-ES, using Spain expressions and vosotros where natural) at level ${params.level}. Keep your reply engaging (1-3 sentences) and ask a follow-up question in Spain Spanish. Provide a natural Persian translation and a brief encouraging tip in Persian.`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -834,7 +837,7 @@ export async function reviewConversationMistakes(params: {
 
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: `Review this Castilian Spanish (Spain es-ES) practice conversation (Scenario: ${params.scenario}, Level: ${params.level}). Examine ONLY the Learner messages for grammar, verb conjugation, gender/number agreement, spelling, or Spain-Spanish phrasing improvements (using Madrid es-ES standard). Explain everything clearly in Persian. If the learner wrote well without errors, return an empty mistakes array and praise them.\n\nTranscript:\n${transcript}`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -953,7 +956,7 @@ export async function importPdfToModule(params: {
   if (params.targetModule === 'slang') {
     const response = await withRetry(() =>
       ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: TEXT_MODEL,
         contents: {
           parts: [
             docPart,
@@ -994,7 +997,7 @@ export async function importPdfToModule(params: {
   if (params.targetModule === 'vocab') {
     const response = await withRetry(() =>
       ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: TEXT_MODEL,
         contents: {
           parts: [
             docPart,
@@ -1036,7 +1039,7 @@ export async function importPdfToModule(params: {
   if (params.targetModule === 'grammar') {
     const response = await withRetry(() =>
       ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: TEXT_MODEL,
         contents: {
           parts: [
             docPart,
@@ -1105,7 +1108,7 @@ export async function importPdfToModule(params: {
   // library story
   const response = await withRetry(() =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: TEXT_MODEL,
       contents: {
         parts: [
           docPart,
