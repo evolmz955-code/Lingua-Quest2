@@ -471,6 +471,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   };
                   onAddStory(newStory);
                   if (!newStory.coverImage) void handleGenerateCoverForStory(newStory);
+                  stopStoryPlayback();
                   setSelectedStoryId(newStory.id);
                   setReaderOpen(true);
                 }
@@ -624,6 +625,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 type="button"
                 onClick={() => {
                   playSfx('pop');
+                  stopStoryPlayback();
                   setSelectedStoryId(story.id);
                   setReaderOpen(true);
                 }}
@@ -633,11 +635,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               >
                 <div className="aspect-[3/4] w-full relative overflow-hidden">
                   {coverUrls[story.id] || (story.coverImage && !story.coverImage.startsWith('idb://') ? story.coverImage : null) ? (
-                    <img
-                      src={coverUrls[story.id] || story.coverImage}
-                      alt={story.titleFa}
-                      className="w-full h-full object-cover"
-                    />
+                    <>
+                      <img
+                        src={coverUrls[story.id] || story.coverImage}
+                        alt={story.titleFa}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#160D2D]/95 via-[#160D2D]/15 to-transparent pointer-events-none" />
+                      <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 pointer-events-none">
+                        <div className="text-[9px] font-bold tracking-[0.24em] text-amber-200/90 mb-1">LINGUA QUEST · {story.level}</div>
+                        <p dir="ltr" className="font-display-es text-sm sm:text-base font-extrabold leading-snug text-white line-clamp-3 text-left drop-shadow-sm">{story.titleEs}</p>
+                        <p className="text-[10px] sm:text-xs font-semibold text-white/85 mt-1 line-clamp-2">{story.titleFa}</p>
+                      </div>
+                    </>
                   ) : (
                     <StoryCoverArt story={story} />
                   )}
@@ -678,7 +688,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    if (selectedStoryId === story.id) setReaderOpen(false);
+                    if (selectedStoryId === story.id) {
+                      stopStoryPlayback();
+                      setReaderOpen(false);
+                    }
                     onDeleteStory(story.id);
                   }}
                   aria-label={`حذف ${story.titleFa}`}

@@ -1191,7 +1191,6 @@ export async function generateStoryCover(params: {
     contents: prompt,
     config: {
       responseModalities: ['IMAGE'],
-      responseMimeType: 'image/png',
       imageConfig: {
         aspectRatio: '3:4',
         imageSize: '1K',
