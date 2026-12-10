@@ -643,6 +643,9 @@ async function tryPlayOfflineSingle(params: {
             if (!sequenceCancelled) {
               notifyState({ status: 'idle' });
               activeStopCallback = null;
+              if (strictNeural) {
+                onError?.(normalizeClientErrorMessage(error, 'پخش یکی از بخش‌های صدای آفلاین ناموفق بود.'));
+              }
               onEnded?.();
             }
             return;
@@ -778,6 +781,7 @@ export async function playNaturalTts(params: {
       allowFetchNeuralIfOnline: explicitOffline && !isOffline,
       strictNeural: explicitOffline,
       onEnded: params.onEnded,
+      onError: params.onError,
     });
     if (offlineResult.ok) return offlineResult;
     return {
@@ -829,6 +833,7 @@ export async function playNaturalTts(params: {
       activeKey,
       allowFetchNeuralIfOnline: false,
       onEnded: params.onEnded,
+      onError: params.onError,
     });
     if (offlineResult.ok) return offlineResult;
 
