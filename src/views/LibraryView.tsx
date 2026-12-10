@@ -24,7 +24,7 @@ import {
 import type { CefrLevel, StoryItem, UiLanguage } from '../types';
 import { getUiStrings } from '../utils/i18n';
 import { playNaturalTts, safeFetchJson, stopActiveAudio } from '../utils/audioPlayer';
-import { getStoryCoverBlob, saveStoryCoverBlob } from '../utils/storyCoverStorage';
+import { deleteStoryCoverBlob, getStoryCoverBlob, saveStoryCoverBlob } from '../utils/storyCoverStorage';
 import { playSfx } from '../utils/soundEffects';
 import {
   ClickableSpanishText,
@@ -176,7 +176,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const loadCovers = async () => {
       const next: Record<string, string> = {};
       for (const story of stories) {
-        if (!story.coverImage?.startsWith('idb://')) continue;
+        if (story.coverImage && !story.coverImage.startsWith('idb://')) continue;
         try {
           const blob = await getStoryCoverBlob(story.id);
           if (!blob) continue;
@@ -728,7 +728,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 >
                   {uiLang === 'fa' ? 'باز کردن داستان ←' : uiLang === 'es' ? 'Leer cuento →' : 'Read story →'}
                 </button>
-                {story.isCustom && !coverUrls[story.id] && (!story.coverImage || story.coverImage.startsWith('idb://')) && (
+                {!coverUrls[story.id] && (!story.coverImage || story.coverImage.startsWith('idb://')) && (
                   <button type="button" disabled={generatingCoverId === story.id}
                     onClick={() => void handleGenerateCoverForStory(story)}
                     className="min-h-[32px] inline-flex items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-purple-700 dark:text-amber-300 bg-purple-50 dark:bg-purple-950/40 disabled:opacity-50">
@@ -743,6 +743,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       stopStoryPlayback();
                       setReaderOpen(false);
                     }
+                    void deleteStoryCoverBlob(story.id).catch(() => undefined);
                     onDeleteStory(story.id);
                   }}
                   aria-label={`حذف ${story.titleFa}`}

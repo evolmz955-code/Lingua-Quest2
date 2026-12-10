@@ -48,3 +48,19 @@ export async function getStoryCoverBlob(storyId: string): Promise<Blob | null> {
     db.close();
   }
 }
+
+
+export async function deleteStoryCoverBlob(storyId: string): Promise<void> {
+  const db = await openCoverDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(storyId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('حذف کاور ناموفق بود.'));
+      tx.onabort = () => reject(tx.error || new Error('حذف کاور لغو شد.'));
+    });
+  } finally {
+    db.close();
+  }
+}
