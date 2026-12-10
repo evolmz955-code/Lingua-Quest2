@@ -20,6 +20,7 @@ interface SpeakButtonProps {
   onPlayStart?: () => void;
   onEnded?: () => void;
   onWordBoundary?: (wordIndex: number) => void;
+  bypassPocketTts?: boolean;
 }
 
 export const SpeakButton: React.FC<SpeakButtonProps> = ({
@@ -32,6 +33,7 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
   onPlayStart,
   onEnded,
   onWordBoundary,
+  bypassPocketTts = false,
 }) => {
   const [loading, setLoading] = useState(false);
   const [audioState, setAudioState] = useState<AudioPlaybackState>({ status: 'idle' });
@@ -72,6 +74,7 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
       onError,
       onEnded,
       onWordBoundary,
+      bypassPocketTts,
     });
     setLoading(false);
     if (!result.ok && onError && result.error) {

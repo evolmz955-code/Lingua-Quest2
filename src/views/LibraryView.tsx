@@ -879,6 +879,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         voiceName={para.speaker === 'male' ? 'Puck' : 'Kore'}
                         compact
                         onError={onAudioError}
+                        bypassPocketTts
                         onPlayStart={() => {
                           stopStoryPlayback();
                           setActiveParagraphIndex(pIdx);
