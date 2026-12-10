@@ -1,0 +1,1088 @@
+import type { GrammarLesson } from '../types';
+import type { GrammarDeepDive } from './grammarDeepDive';
+
+type Topic = {
+  id: string;
+  level: 'A2' | 'B1' | 'B2';
+  titleFa: string;
+  titleEs: string;
+  summaryFa: string;
+  explanationFa: string;
+  rules: Array<{ label: string; formulaEs: string; meaningFa: string }>;
+  examples: Array<{ es: string; fa: string; noteFa: string }>;
+  quiz: Array<{ questionFa: string; promptEs: string; options: string[]; correctIndex: number; explanationFa: string }>;
+  sections: Array<{ title: string; body: string; pattern?: string }>;
+  commonMistakes: Array<{ wrong: string; correct: string; why: string }>;
+  practice: Array<{ question: string; prompt?: string; answer: string; translation: string; explanation: string }>;
+};
+
+const TOPICS: Topic[] = [
+  {
+    id: 'gr-b1-pluscuamperfecto',
+    level: 'B1',
+    titleFa: 'گذشتهٔ بعید: کاری که پیش از گذشته‌ای دیگر انجام شده بود',
+    titleEs: 'Pretérito Pluscuamperfecto',
+    summaryFa: 'برای مرتب‌کردن دو اتفاق در گذشته و گفتن اینکه کدام‌یک زودتر رخ داده است.',
+    explanationFa: 'وقتی دربارهٔ گذشته حرف می‌زنیم و لازم است نشان بدهیم یک اتفاق پیش از اتفاق گذشتهٔ دیگری انجام شده بود، از گذشتهٔ بعید استفاده می‌کنیم.',
+    rules: [
+      { label: 'ساختار', formulaEs: 'haber en imperfecto + participio', meaningFa: 'había / habías / había / habíamos / habíais / habían + اسم مفعول' },
+      { label: 'کاربرد', formulaEs: 'Cuando llegué, ya habían cerrado.', meaningFa: 'وقتی رسیدم، آن‌ها قبلاً بسته بودند.' },
+      { label: 'اسم مفعول بی‌قاعده', formulaEs: 'hecho · dicho · visto · escrito · puesto · vuelto', meaningFa: 'این شکل‌ها را جداگانه حفظ کن.' },
+    ],
+    examples: [
+      { es: 'Nunca había probado un plato tan picante.', fa: 'هرگز غذایی به این تندی امتحان نکرده بودم.', noteFa: 'تجربه پیش از زمان مرجع در گذشته رخ نداده بود.' },
+      { es: 'Cuando llamé a Laura, ya se había acostado.', fa: 'وقتی به لورا زنگ زدم، او قبلاً خوابیده بود.', noteFa: 'خوابیدن پیش از تماس اتفاق افتاده است.' },
+      { es: 'No encontramos las llaves porque las habíamos dejado en casa.', fa: 'کلیدها را پیدا نکردیم چون آن‌ها را در خانه جا گذاشته بودیم.', noteFa: 'علتِ گذشته با گذشتهٔ بعید بیان شده است.' },
+    ],
+    quiz: [
+      { questionFa: 'کدام گزینه نشان می‌دهد کار پیش از رسیدن انجام شده بود؟', promptEs: 'Cuando llegué, ellos ya ___ la cena.', options: ['prepararon', 'habían preparado', 'preparaban', 'han preparado'], correctIndex: 1, explanationFa: 'آماده‌کردن شام پیش از رسیدن اتفاق افتاده؛ پس había(n) + participio.' },
+      { questionFa: 'شکل درست فعل escribir را انتخاب کن.', promptEs: 'Nunca ___ una carta tan larga.', options: ['había escribido', 'había escrito', 'he escrito', 'escribía'], correctIndex: 1, explanationFa: 'اسم مفعول escribir بی‌قاعده است: escrito.' },
+    ],
+    sections: [
+      { title: '۱) اول خط زمانی را تصور کن', body: 'دو اتفاق در گذشته داریم. اتفاق زودتر با pluscuamperfecto و اتفاق بعدی معمولاً با indefinido یا imperfecto بیان می‌شود. این زمان به ما کمک می‌کند ترتیب را بدون توضیح طولانی روشن کنیم.' },
+      { title: '۲) فرمول را تکه‌تکه بساز', body: 'haber در imperfecto صرف می‌شود: había, habías, había, habíamos, habíais, habían. بعد participio می‌آید و با فاعل از نظر جنس و شمار هماهنگ نمی‌شود: Las cartas que había escrito؛ نه escritas.' , pattern: 'había(n) + participio' },
+      { title: '۳) تفاوتش با Pretérito Perfecto', body: 'He terminado یعنی تا زمان حال کار تمام شده است. Había terminado یعنی تا یک نقطهٔ مشخص در گذشته، کار قبلاً تمام شده بود. مرجع زمانی را پیدا کن: حال یا گذشته؟' },
+      { title: '۴) نشانه‌های رایج', body: 'ya، todavía no، nunca، antes، hasta entonces و cuando اغلب در جمله‌هایی می‌آیند که ترتیب دو اتفاق گذشته مهم است؛ اما وجود آن‌ها به‌تنهایی زمان را تعیین نمی‌کند.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Cuando llegué, ya han salido.', correct: 'Cuando llegué, ya habían salido.', why: 'مرجع جمله «وقتی رسیدم» در گذشته است؛ برای اتفاق زودتر باید pluscuamperfecto بیاید.' },
+      { wrong: 'Las había escritas.', correct: 'Las había escrito.', why: 'در زمان‌های مرکب participio با مفعول مستقیم هماهنگ نمی‌شود.' },
+    ],
+    practice: [
+      { question: 'دو اتفاق را با گذشتهٔ بعید به هم وصل کن: من به ایستگاه رسیدم؛ قطار حرکت کرد.', prompt: 'Cuando llegué a la estación, ...', answer: 'Cuando llegué a la estación, el tren ya había salido.', translation: 'وقتی به ایستگاه رسیدم، قطار قبلاً حرکت کرده بود.', explanation: 'حرکت قطار زودتر از رسیدن من اتفاق افتاده است.' },
+      { question: 'با nunca یک جمله دربارهٔ تجربه‌ای که تا آن زمان نداشتی بساز.', answer: 'Hasta aquel viaje, nunca había viajado sola.', translation: 'تا پیش از آن سفر، هرگز تنها سفر نکرده بودم.', explanation: 'نقطهٔ مرجع در گذشته است و تجربه قبل از آن رخ نداده بود.' },
+    ],
+  },
+  {
+    id: 'gr-b1-futuro-simple-perfecto',
+    level: 'B1',
+    titleFa: 'آیندهٔ ساده و آیندهٔ کامل',
+    titleEs: 'Futuro Simple y Futuro Perfecto',
+    summaryFa: 'پیش‌بینی، احتمال دربارهٔ حال و کاری که تا زمان مشخصی در آینده تمام می‌شود.',
+    explanationFa: 'Futuro simple برای آینده و حدس دربارهٔ زمان حال کاربرد دارد. Futuro perfecto برای کاری است که تا یک مهلت آینده کامل شده خواهد بود؛ همچنین برای حدس دربارهٔ گذشته به کار می‌رود.',
+    rules: [
+      { label: 'Futuro simple', formulaEs: 'infinitivo + é, ás, á, emos, éis, án', meaningFa: 'پسوندها به مصدر کامل اضافه می‌شوند.' },
+      { label: 'Futuro perfecto', formulaEs: 'haber en futuro + participio', meaningFa: 'habré, habrás, habrá, habremos, habréis, habrán + participio' },
+      { label: 'حدس دربارهٔ حال', formulaEs: 'Estará en casa.', meaningFa: 'احتمالاً خانه است.' },
+    ],
+    examples: [
+      { es: 'Dentro de dos años habré terminado mis estudios.', fa: 'تا دو سال دیگر تحصیلاتم را تمام کرده خواهم بود.', noteFa: 'اتمام کار پیش از یک مهلت آینده.' },
+      { es: 'No contesta; estará trabajando.', fa: 'جواب نمی‌دهد؛ احتمالاً مشغول کار است.', noteFa: 'آیندهٔ ساده برای حدس دربارهٔ اکنون.' },
+      { es: 'A estas horas mañana ya habremos llegado a Valencia.', fa: 'فردا همین ساعت به والنسیا رسیده خواهیم بود.', noteFa: 'فعل به یک نقطهٔ زمانی آینده نگاه می‌کند.' },
+    ],
+    quiz: [
+      { questionFa: 'برای کاری که تا جمعه تمام شده خواهد بود، کدام زمان مناسب است؟', promptEs: 'Para el viernes ya ___ el informe.', options: ['terminaré', 'habré terminado', 'terminaba', 'he terminado'], correctIndex: 1, explanationFa: '«تا جمعه» مهلت آینده است؛ Futuro perfecto.' },
+      { questionFa: 'کدام جمله حدس دربارهٔ موقعیت فعلی را می‌رساند؟', promptEs: '¿Dónde está Ana? ___ en el despacho.', options: ['Estará', 'Estuvo', 'Habría estado', 'Estaba'], correctIndex: 0, explanationFa: 'Futuro simple می‌تواند احتمال دربارهٔ حال را بیان کند.' },
+    ],
+    sections: [
+      { title: '۱) آیندهٔ ساده همیشه فقط آینده نیست', body: 'Mañana lloverá یعنی فردا باران خواهد بارید. اما ¿Qué hora será? یعنی «ساعت چند است، به نظرت؟» و احتمال دربارهٔ اکنون است. از بافت جمله کمک بگیر.' },
+      { title: '۲) آیندهٔ کامل یک مهلت دارد', body: 'وقتی می‌گوییم Para junio habré aprobado el examen، از نقطه‌ای در آینده به عقب نگاه می‌کنیم: در ماه ژوئن، امتحان از قبل قبول شده است.' },
+      { title: '۳) صرف آیندهٔ کامل', body: 'فقط haber را در آینده صرف کن و participio را ثابت نگه دار. Hecho، dicho، visto، escrito و puesto از مهم‌ترین شکل‌های بی‌قاعده‌اند.', pattern: 'habré / habrás / habrá / habremos / habréis / habrán + participio' },
+      { title: '۴) حدس دربارهٔ گذشته', body: 'Futuro perfecto می‌تواند حدس دربارهٔ اتفاقی در گذشته باشد: No ha venido; habrá perdido el autobús. یعنی احتمالاً اتوبوس را از دست داده است.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Para mañana terminaré el trabajo ya.', correct: 'Para mañana habré terminado el trabajo.', why: 'وقتی کامل‌شدن تا یک مهلت آینده مهم است، futuro perfecto طبیعی‌تر است.' },
+      { wrong: 'Habré hacido la tarea.', correct: 'Habré hecho la tarea.', why: 'اسم مفعول hacer بی‌قاعده و به شکل hecho است.' },
+    ],
+    practice: [
+      { question: 'با futuro perfecto بگو تا پایان سال سطح B2 را تمام کرده‌ای.', answer: 'Para finales de año habré terminado el nivel B2.', translation: 'تا پایان سال سطح B2 را تمام کرده خواهم بود.', explanation: 'یک کار کامل‌شده تا مهلت مشخص آینده.' },
+      { question: 'برای دوستت که جواب نداده حدس بزن شاید خواب باشد.', answer: 'No responde; estará durmiendo.', translation: 'جواب نمی‌دهد؛ احتمالاً خواب است.', explanation: 'آیندهٔ ساده برای حدس دربارهٔ حال.' },
+    ],
+  },
+  {
+    id: 'gr-b1-perifrasis-verbales',
+    level: 'B1',
+    titleFa: 'ساختارهای فعلی پرکاربرد',
+    titleEs: 'Perífrasis Verbales',
+    summaryFa: 'بیان شروع، ادامه، پایان، تکرار، عادت و تازگی یک عمل با دو فعل.',
+    explanationFa: 'Perífrasis ترکیبی از فعل صرف‌شده و یک مصدر، gerundio یا participio است. فعل اول اطلاعاتی مثل زمان، قصد یا تداوم می‌دهد و فعل دوم معنای اصلی را حمل می‌کند.',
+    rules: [
+      { label: 'شروع', formulaEs: 'empezar / ponerse a + infinitivo', meaningFa: 'شروع‌کردن به انجام کاری' },
+      { label: 'تداوم', formulaEs: 'seguir / llevar + gerundio', meaningFa: 'ادامه‌دادن یا مدت‌زمان انجام کار' },
+      { label: 'پایان یا تازگی', formulaEs: 'acabar de + infinitivo', meaningFa: 'همین الان کاری را تمام کرده‌بودن' },
+    ],
+    examples: [
+      { es: 'Llevo tres meses estudiando español.', fa: 'سه ماه است که اسپانیایی می‌خوانم.', noteFa: 'مدت زمان تا اکنون؛ llevar + مدت + gerundio.' },
+      { es: 'Acabo de recibir tu mensaje.', fa: 'همین الان پیامت را دریافت کردم.', noteFa: 'acabar de + مصدر برای گذشتهٔ بسیار نزدیک.' },
+      { es: 'Aunque estaba cansada, siguió trabajando.', fa: 'با اینکه خسته بود، به کارکردن ادامه داد.', noteFa: 'seguir + gerundio تداوم را نشان می‌دهد.' },
+    ],
+    quiz: [
+      { questionFa: 'برای «سه سال است اینجا زندگی می‌کنم» کدام ساختار درست است؟', promptEs: '___ tres años viviendo aquí.', options: ['Llevo', 'Acabo', 'Dejo', 'Vuelvo'], correctIndex: 0, explanationFa: 'llevar + مدت زمان + gerundio مدت استمرار تا حال را می‌رساند.' },
+      { questionFa: 'کدام ساختار یعنی همین الان از خانه بیرون آمده‌ام؟', promptEs: 'Acabo ___ salir de casa.', options: ['por', 'de', 'a', 'en'], correctIndex: 1, explanationFa: 'ساختار ثابت acabar de + infinitivo است.' },
+    ],
+    sections: [
+      { title: '۱) چرا perífrasis مهم است؟', body: 'این ساختارها در گفتار طبیعی اسپانیا بسیار رایج‌اند. به‌جای حفظ ترجمهٔ تک‌تک، آن‌ها را بر اساس کارکرد دسته‌بندی کن: شروع، پایان، تداوم، تکرار، عادت، الزام و احتمال.' },
+      { title: '۲) فعل دوم چه شکلی می‌گیرد؟', body: 'بعضی ساختارها مصدر می‌خواهند: volver a llamar، tener que estudiar. بعضی gerundio می‌خواهند: seguir estudiando، llevar viviendo. بعضی participio می‌خواهند: dejar hecho، tener preparado.' },
+      { title: '۳) تفاوت‌های ظریف', body: 'Dejar de fumar یعنی ترک‌کردن سیگار؛ dejarlo para mañana یعنی موکول‌کردن آن به فردا. Volver a llamar یعنی دوباره تماس‌گرفتن؛ acabar de llamar یعنی همین الان تماس‌گرفتن.' },
+      { title: '۴) زمان و فاعل را بررسی کن', body: 'فعل اول صرف می‌شود و زمان جمله را می‌سازد؛ فعل دوم معمولاً در شکل ثابت خود باقی می‌ماند. Me puse a estudiar، Seguiremos hablando، Había dejado de llover.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Llevo estudiar español tres meses.', correct: 'Llevo tres meses estudiando español.', why: 'پس از llevar در این معنی، gerundio می‌آید و مدت قبل از آن قرار می‌گیرد.' },
+      { wrong: 'Acabo a llegar.', correct: 'Acabo de llegar.', why: 'ساختار ثابت acabar de + مصدر است.' },
+    ],
+    practice: [
+      { question: 'بگو دو هفته است منتظر جواب هستی.', answer: 'Llevo dos semanas esperando una respuesta.', translation: 'دو هفته است منتظر یک پاسخ هستم.', explanation: 'llevar + مدت + gerundio.' },
+      { question: 'بگو او دوباره شروع کرد به تمرین‌کردن.', answer: 'Volvió a practicar.', translation: 'او دوباره تمرین‌کردن را شروع کرد.', explanation: 'volver a + infinitivo تکرار عمل است.' },
+    ],
+  },
+  {
+    id: 'gr-b1-relativos',
+    level: 'B1',
+    titleFa: 'ضمیرها و جمله‌های موصولی',
+    titleEs: 'Pronombres y Oraciones de Relativo',
+    summaryFa: 'وصل‌کردن دو جمله و توصیف دقیق‌تر شخص، مکان یا چیزی بدون تکرار اسم.',
+    explanationFa: 'جملهٔ موصولی اطلاعاتی دربارهٔ یک اسم می‌دهد. انتخاب que، quien، el que، lo que، cuyo یا donde به نقش دستوری و مشخص یا نامشخص‌بودن مرجع بستگی دارد.',
+    rules: [
+      { label: 'اطلاعات ضروری', formulaEs: 'El libro que compré...', meaningFa: 'کتابی که خریدم؛ بدون ویرگول' },
+      { label: 'شخص بعد از حرف اضافه', formulaEs: 'La persona con quien hablé...', meaningFa: 'شخصی که با او صحبت کردم' },
+      { label: 'مالکیت', formulaEs: 'La autora cuyo libro leí...', meaningFa: 'نویسنده‌ای که کتابش را خواندم' },
+    ],
+    examples: [
+      { es: 'La película que vimos anoche ganó un premio.', fa: 'فیلمی که دیشب دیدیم یک جایزه برد.', noteFa: 'que برای پیوند جملهٔ موصولی ضروری.' },
+      { es: 'Mi hermana, que vive en Valencia, viene mañana.', fa: 'خواهرم که در والنسیا زندگی می‌کند، فردا می‌آید.', noteFa: 'اطلاعات توضیحی بین دو ویرگول می‌آید.' },
+      { es: 'No conozco a nadie que pueda resolverlo.', fa: 'کسی را نمی‌شناسم که بتواند آن را حل کند.', noteFa: 'مرجع نامشخص و نفی؛ subjuntivo در جملهٔ موصولی.' },
+    ],
+    quiz: [
+      { questionFa: 'برای مالکیت «مردی که دخترش پزشک است» کدام درست است؟', promptEs: 'El hombre ___ hija es médica...', options: ['que', 'cuyo', 'quien', 'donde'], correctIndex: 1, explanationFa: 'cuyo مالکیت را بیان می‌کند و با اسم بعد از خود هماهنگ می‌شود: cuya hija.' },
+      { questionFa: 'مرجع نامشخص و نفی‌شده است؛ کدام وجه مناسب است؟', promptEs: 'No hay nadie que lo ___.', options: ['sabe', 'sepa', 'supo', 'sabrá'], correctIndex: 1, explanationFa: 'پس از مرجع نامشخص در جملهٔ منفی، معمولاً subjuntivo می‌آید.' },
+    ],
+    sections: [
+      { title: '۱) اول مرجع را پیدا کن', body: 'اسم پیش از جملهٔ موصولی را antecedente می‌نامیم. اگر مرجع مشخص و شناخته‌شده باشد، معمولاً indicativo می‌آید. اگر مرجع نامشخص، فرضی یا انکارشده باشد، subjuntivo محتمل است.' },
+      { title: '۲) ضمیر درست را انتخاب کن', body: 'que برای اشخاص و اشیا در بسیاری از جمله‌ها به‌کار می‌رود. quien بیشتر برای اشخاص، به‌ویژه پس از حرف اضافه یا در جملهٔ توضیحی استفاده می‌شود. donde برای مکان است و cuyo مالکیت را می‌رساند.' },
+      { title: '۳) ویرگول معنی را عوض می‌کند', body: 'Los alumnos que estudiaron aprobaron یعنی فقط دانش‌آموزانی که درس خواندند قبول شدند. Los alumnos, que estudiaron, aprobaron یعنی گوینده می‌گوید همهٔ آن دانش‌آموزان درس خواندند و قبول شدند.' },
+      { title: '۴) ساختارهای مهم B2', body: 'lo que یعنی «آنچه/چیزی که» و به یک عبارت یا ایده اشاره می‌کند. el que / la que / los que / las que بعد از حرف اضافه و برای رفع ابهام به‌کار می‌روند.' },
+    ],
+    commonMistakes: [
+      { wrong: 'La mujer que su hijo vive aquí...', correct: 'La mujer cuyo hijo vive aquí...', why: 'برای مالکیت از cuyo استفاده کن؛ نه que + su.' },
+      { wrong: 'Busco un piso que tiene terraza. (اگر هنوز هیچ مورد مشخصی پیدا نشده)', correct: 'Busco un piso que tenga terraza.', why: 'وقتی مرجع نامشخص است و دنبال گزینه‌ای می‌گردیم، subjuntivo مناسب است.' },
+    ],
+    practice: [
+      { question: 'دو جمله را با cuyo ترکیب کن: Conozco a una escritora. Sus novelas son famosas.', answer: 'Conozco a una escritora cuyas novelas son famosas.', translation: 'نویسنده‌ای را می‌شناسم که رمان‌هایش مشهورند.', explanation: 'cuyas با اسم مؤنث جمع novelas هماهنگ شده است.' },
+      { question: 'یک جمله با nadie que و subjuntivo بساز.', answer: 'No conozco a nadie que hable japonés.', translation: 'کسی را نمی‌شناسم که ژاپنی صحبت کند.', explanation: 'مرجع شخصی نامشخص و در جمله منفی است.' },
+    ],
+  },
+  {
+    id: 'gr-b2-imperfecto-subjuntivo',
+    level: 'B2',
+    titleFa: 'وجه التزامی گذشته: آرزو، فرض و فاصله‌گرفتن از واقعیت',
+    titleEs: 'Imperfecto de Subjuntivo',
+    summaryFa: 'برای فرض‌های غیرواقعی، خواسته‌های گذشته، تردید و هماهنگی زمان‌ها.',
+    explanationFa: 'Imperfecto de subjuntivo معمولاً در جملهٔ وابسته پس از فعل یا عبارت نیازمند subjuntivo می‌آید، وقتی فعل اصلی در گذشته یا شرطی است؛ همچنین در siهای فرضی و درخواست‌های مؤدبانه کاربرد دارد.',
+    rules: [
+      { label: 'ساخت از سوم‌شخص جمع indefinido', formulaEs: 'hablaron → hablara / hablase', meaningFa: 'پایان -ron را حذف کن و -ra یا -se اضافه کن.' },
+      { label: 'فعل‌های بی‌قاعده', formulaEs: 'tuvieron → tuviera · fueron → fuera · dijeron → dijera', meaningFa: 'ریشه از سوم‌شخص جمع گذشتهٔ ساده گرفته می‌شود.' },
+      { label: 'فرض غیرواقعی', formulaEs: 'Si tuviera tiempo, viajaría.', meaningFa: 'اگر وقت داشتم، سفر می‌کردم.' },
+    ],
+    examples: [
+      { es: 'Me gustaría que vinieras a la exposición.', fa: 'دوست داشتم به نمایشگاه می‌آمدی.', noteFa: 'خواستن مؤدبانه در شرطی + subjuntivo گذشته.' },
+      { es: 'Si supiera la respuesta, te la diría.', fa: 'اگر جواب را می‌دانستم، آن را به تو می‌گفتم.', noteFa: 'فرض غیرواقعی حال: si + imperfecto de subjuntivo، condicional.' },
+      { es: 'El profesor pidió que entregáramos el trabajo el lunes.', fa: 'استاد خواست که تکلیف را دوشنبه تحویل بدهیم.', noteFa: 'فعل اصلی در گذشته است؛ زمان وابسته هماهنگ می‌شود.' },
+    ],
+    quiz: [
+      { questionFa: 'شکل درست برای فرض «اگر پول داشتم» را انتخاب کن.', promptEs: 'Si ___ más dinero, compraría una casa.', options: ['tengo', 'tuviera', 'tendré', 'tendría'], correctIndex: 1, explanationFa: 'در فرض غیرواقعی، بعد از si، imperfecto de subjuntivo می‌آید.' },
+      { questionFa: 'کدام شکل از venir درست است؟', promptEs: 'Quería que vosotros ___ temprano.', options: ['veníais', 'vinierais', 'vendríais', 'vengáis'], correctIndex: 1, explanationFa: 'venir → vinieron → viniera/viniese؛ برای vosotros: vinierais.' },
+    ],
+    sections: [
+      { title: '۱) ساخت را با یک قاعده یاد بگیر', body: 'صرف سوم‌شخص جمع Pretérito Indefinido را بردار، -ron را حذف کن و این پایان‌ها را اضافه کن: -ra, -ras, -ra, -ramos, -rais, -ran. شکل‌های -se هم وجود دارند و از نظر معنا معمولاً هم‌ارزند. در nosotros روی واکهٔ قبل از -ramos تکیه و علامت لازم است: habláramos.' , pattern: 'hablaron → habla- → hablara, hablaras, hablara...' },
+      { title: '۲) در کنار فعل اصلی گذشته', body: 'Quiero que vengas در زمان حال است. Quería que vinieras در گذشته است. فعل خواستن/امیدواربودن/ترجیح‌دادن در گذشته، اغلب subjuntivo imperfecto را در جملهٔ وابسته می‌طلبد؛ به هماهنگی زمان‌ها توجه کن.' },
+      { title: '۳) در شرطی نوع دوم', body: 'برای تصور یک وضعیت فرضی در حال یا آینده: Si + imperfecto de subjuntivo، condicional simple. مثال: Si viviera en España, hablaría español todos los días. بعد از si در این الگو condicional نگذار.' },
+      { title: '۴) درخواست مؤدبانه و آرزو', body: 'Quisiera، pudiera و te agradecería que... برای درخواست نرم و مؤدبانه رایج‌اند. این ساختارها در ایمیل رسمی، مکالمه و بخش نوشتاری آزمون بسیار به‌درد می‌خورند.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Si tendría tiempo, viajaría.', correct: 'Si tuviera tiempo, viajaría.', why: 'در شرطی فرضی نوع دوم، بعد از si، imperfecto de subjuntivo می‌آید.' },
+      { wrong: 'Quería que vienes.', correct: 'Quería que vinieras.', why: 'فعل اصلی در گذشته است و خواسته به انجام فاعل دیگری مربوط می‌شود.' },
+    ],
+    practice: [
+      { question: 'این درخواست را مؤدبانه‌تر کن: ¿Puedes enviarme el documento?', answer: '¿Podrías enviarme el documento? / Te agradecería que me enviaras el documento.', translation: 'ممکن است سند را برایم بفرستی؟ / ممنون می‌شوم سند را برایم بفرستی.', explanation: 'condicional و imperfecto de subjuntivo لحن را مؤدبانه‌تر می‌کنند.' },
+      { question: 'با si یک موقعیت خیالی دربارهٔ زندگی در اسپانیا بساز.', answer: 'Si viviera en España, iría a clases de español todos los días.', translation: 'اگر در اسپانیا زندگی می‌کردم، هر روز به کلاس اسپانیایی می‌رفتم.', explanation: 'si + imperfecto de subjuntivo؛ سپس condicional.' },
+    ],
+  },
+  {
+    id: 'gr-b2-perfecto-subjuntivo',
+    level: 'B2',
+    titleFa: 'وجه التزامی کامل: کاری که انجام شده اما ارزیابی‌اش هنوز مهم است',
+    titleEs: 'Pretérito Perfecto de Subjuntivo',
+    summaryFa: 'برای احساس، تردید یا قضاوت دربارهٔ کاری که تا اکنون انجام شده است.',
+    explanationFa: 'وقتی به خودِ انجام‌شدن یک کار تا زمان حال اشاره داریم، اما جمله به subjuntivo نیاز دارد، از haya + participio استفاده می‌کنیم.',
+    rules: [
+      { label: 'ساختار', formulaEs: 'haya, hayas, haya, hayamos, hayáis, hayan + participio', meaningFa: 'صرف subjuntivo فعل haber + اسم مفعول' },
+      { label: 'احساس دربارهٔ گذشتهٔ نزدیک', formulaEs: 'Me alegra que hayas venido.', meaningFa: 'خوشحالم که آمده‌ای.' },
+      { label: 'تردید', formulaEs: 'No creo que hayan terminado.', meaningFa: 'فکر نمی‌کنم تمام کرده باشند.' },
+    ],
+    examples: [
+      { es: 'Es posible que hayan cambiado de opinión.', fa: 'ممکن است نظرشان را عوض کرده باشند.', noteFa: 'احتمال دربارهٔ عملی کامل‌شده تا اکنون.' },
+      { es: 'Me sorprende que no hayas recibido el correo.', fa: 'تعجب می‌کنم که ایمیل را دریافت نکرده‌ای.', noteFa: 'واکنش احساسی + subjuntivo perfecto.' },
+      { es: 'Dudo que hayan encontrado una solución.', fa: 'شک دارم راه‌حلی پیدا کرده باشند.', noteFa: 'فعل تردید در جملهٔ وابسته subjuntivo می‌طلبد.' },
+    ],
+    quiz: [
+      { questionFa: 'شکل درست haber را انتخاب کن.', promptEs: 'Espero que ___ llegado bien.', options: ['has', 'hayas', 'habías', 'habrás'], correctIndex: 1, explanationFa: 'پس از espero que به subjuntivo نیاز داریم: hayas llegado.' },
+      { questionFa: 'کدام جمله ساختار کامل التزامی دارد؟', promptEs: 'Me alegra que ___ el examen.', options: ['apruebas', 'hayas aprobado', 'aprobaste', 'habrías aprobado'], correctIndex: 1, explanationFa: 'احساس در زمان حال دربارهٔ نتیجهٔ کامل‌شده: hayas aprobado.' },
+    ],
+    sections: [
+      { title: '۱) دو سؤال از خودت بپرس', body: 'آیا جمله به subjuntivo نیاز دارد؟ آیا عمل تا زمان مرجع کامل شده است؟ اگر پاسخ هر دو بله باشد، perfecto de subjuntivo مناسب است.' },
+      { title: '۲) haber را درست صرف کن', body: 'haya، hayas، haya، hayamos، hayáis، hayan را یاد بگیر و participio را ثابت نگه دار: haya hecho، hayan visto، hayamos escrito.' , pattern: 'haya(n) + participio' },
+      { title: '۳) مقایسه با presente de subjuntivo', body: 'Me alegra que estés aquí یعنی از اینکه اینجا هستی خوشحالم. Me alegra que hayas venido یعنی از اینکه آمده‌ای خوشحالم؛ آمدن پیش از احساس کنونی کامل شده است.' },
+      { title: '۴) با زمان جمله هماهنگ شو', body: 'با فعل اصلی در زمان حال یا آینده معمولاً perfecto de subjuntivo می‌آید. اگر مرجع اصلی در گذشته باشد، ممکن است pluscuamperfecto de subjuntivo لازم شود؛ آن را در درس بعد می‌بینیم.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Me alegra que has venido.', correct: 'Me alegra que hayas venido.', why: 'عبارت احساسی me alegra que به subjuntivo نیاز دارد.' },
+      { wrong: 'Espero que hayas venida.', correct: 'Espero que hayas venido.', why: 'در زمان مرکب با haber، participio تغییر جنس و شمار نمی‌دهد.' },
+    ],
+    practice: [
+      { question: 'بگو خوشحالی که دوستت به موقع رسیده است.', answer: 'Me alegra que mi amiga haya llegado a tiempo.', translation: 'خوشحالم که دوستم به‌موقع رسیده است.', explanation: 'احساس در حال + عمل کامل‌شده.' },
+      { question: 'با dudo que بگو شک داری آن‌ها خبر را شنیده باشند.', answer: 'Dudo que hayan oído la noticia.', translation: 'شک دارم خبر را شنیده باشند.', explanation: 'dudar que در جملهٔ مثبت subjuntivo می‌طلبد.' },
+    ],
+  },
+  {
+    id: 'gr-b2-pluscuamperfecto-subjuntivo',
+    level: 'B2',
+    titleFa: 'وجه التزامی بعید: فرض‌های خلاف گذشته',
+    titleEs: 'Pluscuamperfecto de Subjuntivo',
+    summaryFa: 'برای حسرت، پشیمانی و شرطی‌های غیرواقعی دربارهٔ گذشته.',
+    explanationFa: 'این زمان معمولاً برای اتفاقی به‌کار می‌رود که پیش از نقطه‌ای در گذشته رخ نداده یا خلاف واقع بوده است؛ در نتیجه اغلب با شرطی مرکب همراه می‌شود.',
+    rules: [
+      { label: 'ساختار', formulaEs: 'hubiera / hubiese + participio', meaningFa: 'شکل‌های -ra و -se هر دو درست‌اند.' },
+      { label: 'شرطی غیرواقعی گذشته', formulaEs: 'Si lo hubiera sabido, habría ido.', meaningFa: 'اگر می‌دانستم، می‌رفتم.' },
+      { label: 'حسرت', formulaEs: 'Ojalá hubiera estudiado más.', meaningFa: 'کاش بیشتر درس خوانده بودم.' },
+    ],
+    examples: [
+      { es: 'Si hubiéramos salido antes, no habríamos perdido el tren.', fa: 'اگر زودتر راه افتاده بودیم، قطار را از دست نمی‌دادیم.', noteFa: 'شرط و نتیجه هر دو در گذشته و خلاف واقع‌اند.' },
+      { es: 'Ojalá me hubieras avisado.', fa: 'کاش به من خبر داده بودی.', noteFa: 'آرزو دربارهٔ گذشته‌ای که تغییر نمی‌کند.' },
+      { es: 'No imaginaba que hubieran vendido la casa.', fa: 'تصور نمی‌کردم خانه را فروخته باشند.', noteFa: 'عملی پیش از مرجع گذشته.' },
+    ],
+    quiz: [
+      { questionFa: 'برای شرط خلاف واقع در گذشته، شکل درست را انتخاب کن.', promptEs: 'Si me lo ___, habría venido.', options: ['dices', 'dijeras', 'hubieras dicho', 'habrías dicho'], correctIndex: 2, explanationFa: 'در بخش si از pluscuamperfecto de subjuntivo استفاده می‌شود.' },
+      { questionFa: 'کدام جمله حسرت دربارهٔ گذشته است؟', promptEs: 'Ojalá ___ antes.', options: ['llegue', 'llegara', 'hubiera llegado', 'llegaré'], correctIndex: 2, explanationFa: 'Ojalá + pluscuamperfecto de subjuntivo برای آرزوی خلاف واقع دربارهٔ گذشته.' },
+    ],
+    sections: [
+      { title: '۱) گذشته‌ای که دیگر قابل تغییر نیست', body: 'این زمان به ما اجازه می‌دهد دربارهٔ چیزی که اتفاق نیفتاده یا متفاوت رخ داده، تصور و حسرت بسازیم. آن را با «اگر آن موقع...» در فارسی به‌خاطر بسپار.' },
+      { title: '۲) فرمول', body: 'haber در imperfecto de subjuntivo + participio: hubiera/hubiese, hubieras/hubieses, ... و بعد escrito، visto، hecho و غیره.' , pattern: 'hubiera(n) + participio' },
+      { title: '۳) شرطی نوع سوم', body: 'Si + pluscuamperfecto de subjuntivo، condicional compuesto. مثال: Si hubieras llamado, te habría esperado. در بخش si، habría نگذار.' },
+      { title: '۴) ترکیب شرطی مختلط', body: 'گاهی شرط در گذشته است ولی نتیجه به حال مربوط می‌شود: Si hubiera aceptado aquel trabajo, ahora viviría en Sevilla. شرط گذشته، نتیجهٔ کنونی.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Si habría estudiado, habría aprobado.', correct: 'Si hubiera estudiado, habría aprobado.', why: 'در شرطی نوع سوم، پس از si، pluscuamperfecto de subjuntivo می‌آید.' },
+      { wrong: 'Ojalá lo habría sabido.', correct: 'Ojalá lo hubiera sabido.', why: 'پس از ojalá برای حسرت گذشته، subjuntivo بعید می‌آید.' },
+    ],
+    practice: [
+      { question: 'جملهٔ شرطی بساز: اگر زودتر رزرو کرده بودیم، میز پیدا می‌کردیم.', answer: 'Si hubiéramos reservado antes, habríamos encontrado mesa.', translation: 'اگر زودتر رزرو کرده بودیم، میز پیدا می‌کردیم.', explanation: 'شرط غیرواقعی گذشته + نتیجهٔ غیرواقعی گذشته.' },
+      { question: 'با ojalá بگو کاش حقیقت را گفته بودم.', answer: 'Ojalá hubiera dicho la verdad.', translation: 'کاش حقیقت را گفته بودم.', explanation: 'آرزو دربارهٔ گذشتهٔ تغییرناپذیر.' },
+    ],
+  },
+  {
+    id: 'gr-b2-subjuntivo-indicativo',
+    level: 'B2',
+    titleFa: 'انتخاب Indicativo یا Subjuntivo بر اساس معنا',
+    titleEs: 'Indicativo vs. Subjuntivo',
+    summaryFa: 'تفاوت واقعیت، قطعیت، ارزیابی، احساس، تردید و اطلاعات نامشخص.',
+    explanationFa: 'انتخاب وجه صرفاً با حفظ‌کردن فهرست فعل‌ها حل نمی‌شود؛ باید ببینی گوینده اطلاعات را واقعیت می‌داند یا آن را خواسته، ارزیابی، تردید یا احتمال معرفی می‌کند.',
+    rules: [
+      { label: 'اطلاع و قطعیت', formulaEs: 'Sé que viene.', meaningFa: 'می‌دانم که می‌آید؛ indicativo' },
+      { label: 'تردید و نفی باور', formulaEs: 'No creo que venga.', meaningFa: 'فکر نمی‌کنم بیاید؛ subjuntivo' },
+      { label: 'واقعیت در برابر هدف', formulaEs: 'Busco el libro que tiene / que tenga...', meaningFa: 'کتاب مشخص در برابر کتابی که هنوز معلوم نیست.' },
+    ],
+    examples: [
+      { es: 'Está claro que necesitamos más tiempo.', fa: 'روشن است که به زمان بیشتری نیاز داریم.', noteFa: 'ارزیابیِ قطعیت به شکل واقعیت بیان شده است.' },
+      { es: 'No está claro que necesitemos más tiempo.', fa: 'روشن نیست که به زمان بیشتری نیاز داشته باشیم.', noteFa: 'عدم قطعیت و subjuntivo.' },
+      { es: 'Aunque tiene experiencia, pide ayuda.', fa: 'با اینکه تجربه دارد، کمک می‌خواهد.', noteFa: 'اطلاعات قطعی با indicativo.' },
+    ],
+    quiz: [
+      { questionFa: 'گوینده مطمئن نیست؛ وجه درست را انتخاب کن.', promptEs: 'No es seguro que Marta ___ mañana.', options: ['viene', 'venga', 'vendrá', 'vino'], correctIndex: 1, explanationFa: 'no es seguro que عدم قطعیت را می‌رساند و subjuntivo می‌خواهد.' },
+      { questionFa: 'اطلاعات قطعی است؛ کدام جمله درست است؟', promptEs: 'Sé que Pablo ___ en Madrid.', options: ['vive', 'viva', 'viviera', 'vivirá que'], correctIndex: 0, explanationFa: 'saber que در جملهٔ مثبت اطلاعات را به‌عنوان واقعیت معرفی می‌کند.' },
+    ],
+    sections: [
+      { title: '۱) سؤال اصلی: گوینده چه موضعی دارد؟', body: 'Indicativo معمولاً اطلاعات را به‌عنوان واقعیت یا دادهٔ پذیرفته‌شده ارائه می‌کند. Subjuntivo اغلب در بند وابسته‌ای می‌آید که به خواسته، احساس، تردید، ارزیابی، هدف یا اطلاعات نامشخص وابسته است.' },
+      { title: '۲) مثبت و منفی می‌تواند وجه را عوض کند', body: 'Creo que tiene razón در برابر No creo que tenga razón. در جملهٔ مثبت، باور مطرح است؛ در جملهٔ منفی، گوینده آن را تأیید نمی‌کند. اما با فعل‌هایی مثل pensar، پرسش و بافت هم مهم‌اند.' },
+      { title: '۳) aunque را با معنا انتخاب کن', body: 'Aunque llueve, salgo یعنی باران را واقعیت می‌دانم. Aunque llueva, saldré یعنی باران را احتمال یا مانع فرضی می‌گیرم. زمان فعل و معنای جمله به هم وابسته‌اند.' },
+      { title: '۴) فعل اصلی را تنها معیار ندان', body: 'عبارت‌هایی مانند es posible que، es una pena que، me alegra que و no es seguro que معمولاً subjuntivo می‌طلبند. Es evidente que و es cierto que در کاربرد مثبت معمولاً indicativo می‌خواهند.' },
+    ],
+    commonMistakes: [
+      { wrong: 'No creo que tiene razón.', correct: 'No creo que tenga razón.', why: 'با no creer que، گوینده باور را تأیید نمی‌کند؛ subjuntivo مناسب است.' },
+      { wrong: 'Aunque llueva ayer, salí.', correct: 'Aunque llovía ayer, salí. / Aunque lloviera, saldría.', why: 'زمان و وجه باید با مرجع زمانی و میزان واقعی‌بودن هماهنگ باشند.' },
+    ],
+    practice: [
+      { question: 'دو جمله بساز که تفاوت قطعیت و تردید را نشان دهند.', answer: 'Sé que Ana viene. No creo que Ana venga.', translation: 'می‌دانم آنا می‌آید. فکر نمی‌کنم آنا بیاید.', explanation: 'یک موضوع با دو موضع متفاوت گوینده.' },
+      { question: 'با aunque دو جمله بساز: یک بار باران قطعی، یک بار باران احتمالی.', answer: 'Aunque llueve, voy a salir. / Aunque llueva, voy a salir.', translation: 'با اینکه باران می‌بارد بیرون می‌روم. / حتی اگر باران ببارد بیرون می‌روم.', explanation: 'Indicativo برای واقعیت؛ subjuntivo برای احتمال یا فرض.' },
+    ],
+  },
+  {
+    id: 'gr-b2-concordancia-temporal',
+    level: 'B2',
+    titleFa: 'هماهنگی زمان‌ها در جمله‌های وابسته',
+    titleEs: 'Concordancia de Tiempos',
+    summaryFa: 'انتخاب زمان درست در بند وابسته پس از فعل‌های گذشته، حال و آینده.',
+    explanationFa: 'وقتی جمله‌ای مانند «می‌خواهم که بیاید» را به گذشته یا آینده می‌بری، زمان بند وابسته هم باید با زمان مرجع و رابطهٔ هم‌زمانی یا تقدم هماهنگ شود.',
+    rules: [
+      { label: 'حال → هم‌زمانی یا آینده', formulaEs: 'Quiero que vengas.', meaningFa: 'می‌خواهم بیایی.' },
+      { label: 'گذشته → هم‌زمانی یا آینده از دید گذشته', formulaEs: 'Quería que vinieras.', meaningFa: 'می‌خواستم بیایی.' },
+      { label: 'عمل پیش از مرجع گذشته', formulaEs: 'Me sorprendió que hubieras venido.', meaningFa: 'تعجب کردم که آمده بودی.' },
+    ],
+    examples: [
+      { es: 'Espero que todo salga bien.', fa: 'امیدوارم همه‌چیز خوب پیش برود.', noteFa: 'فعل اصلی حال است و عمل وابسته هنوز رخ نداده.' },
+      { es: 'Esperaba que todo saliera bien.', fa: 'امیدوار بودم همه‌چیز خوب پیش برود.', noteFa: 'مرجع گذشته است؛ imperfecto de subjuntivo.' },
+      { es: 'Me alegró que hubieras aprobado.', fa: 'خوشحالم کرد که قبول شده بودی.', noteFa: 'قبول‌شدن پیش از واکنش گذشته اتفاق افتاده است.' },
+    ],
+    quiz: [
+      { questionFa: 'فعل اصلی در گذشته است؛ شکل درست را انتخاب کن.', promptEs: 'Quería que tú ___ conmigo.', options: ['vienes', 'vinieras', 'vendrás', 'has venido'], correctIndex: 1, explanationFa: 'پس از quería que معمولاً imperfecto de subjuntivo می‌آید.' },
+      { questionFa: 'عمل وابسته پیش از واکنش گذشته کامل شده؛ کدام درست است؟', promptEs: 'Me sorprendió que ya ___ la noticia.', options: ['sabes', 'supieras', 'hubieras sabido', 'sabrás'], correctIndex: 2, explanationFa: 'تقدم زمانی نسبت به مرجع گذشته با pluscuamperfecto de subjuntivo.' },
+    ],
+    sections: [
+      { title: '۱) رابطهٔ زمانی را مشخص کن', body: 'عمل وابسته هم‌زمان با فعل اصلی است؟ بعد از آن انجام می‌شود؟ یا پیش از آن کامل شده است؟ این سه رابطه مهم‌تر از ترجمهٔ فارسی‌اند.' },
+      { title: '۲) جدول راهنما', body: 'Quiero que vengas: خواستهٔ اکنون دربارهٔ آینده. Quería que vinieras: خواسته در گذشته. Me alegra que hayas venido: عمل پیش از احساس کنونی کامل شده. Me alegró que hubieras venido: عمل پیش از واکنش گذشته کامل شده.' },
+      { title: '۳) گزارش گفتار و فکر', body: 'در گفتار غیرمستقیم، تغییر زمان فعل اصلی می‌تواند زمان بند وابسته را هم تغییر دهد: «Quiero que vengas» → Dijo que quería que vinieras. فقط زمان را مکانیکی عقب نبر؛ رابطهٔ واقعی زمانی را حفظ کن.' },
+      { title: '۴) مراقب آیندهٔ واقعی باش', body: 'اگر بند وابسته پس از عبارت‌هایی مثل cuando، en cuanto یا hasta que به رویداد آینده اشاره کند، معمولاً subjuntivo presente می‌آید: Te llamaré cuando llegue.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Me pidió que vengo.', correct: 'Me pidió que viniera.', why: 'فعل درخواست در گذشته است؛ بند وابسته معمولاً imperfecto de subjuntivo می‌گیرد.' },
+      { wrong: 'Te llamaré cuando llego.', correct: 'Te llamaré cuando llegue.', why: 'پس از cuando برای رویداد آینده، subjuntivo می‌آید.' },
+    ],
+    practice: [
+      { question: '«او از من خواست که زودتر بیایم» را بساز.', answer: 'Me pidió que viniera más temprano.', translation: 'او از من خواست زودتر بیایم.', explanation: 'درخواست در گذشته است؛ viniera.' },
+      { question: '«وقتی کار را تمام کنم با تو تماس می‌گیرم» را بساز.', answer: 'Te llamaré cuando termine el trabajo.', translation: 'وقتی کار را تمام کنم با تو تماس می‌گیرم.', explanation: 'رویداد آینده پس از cuando با subjuntivo presente.' },
+    ],
+  },
+  {
+    id: 'gr-b2-subordinadas-sustantivas',
+    level: 'B2',
+    titleFa: 'جمله‌واره‌های اسمی: que، مصدر و فاعل‌های متفاوت',
+    titleEs: 'Subordinadas Sustantivas',
+    summaryFa: 'بیان نظر، احساس، درخواست، ضرورت و شک در جمله‌های چندبخشی.',
+    explanationFa: 'بند اسمی می‌تواند نقش فاعل یا مفعول را داشته باشد. انتخاب مصدر یا que + فعل صرف‌شده به یکسان‌بودن یا متفاوت‌بودن فاعل‌ها و نوع فعل اصلی بستگی دارد.',
+    rules: [
+      { label: 'یک فاعل', formulaEs: 'Quiero estudiar.', meaningFa: 'می‌خواهم درس بخوانم؛ یک فاعل، مصدر' },
+      { label: 'دو فاعل و خواسته', formulaEs: 'Quiero que estudies.', meaningFa: 'می‌خواهم تو درس بخوانی؛ subjuntivo' },
+      { label: 'ارزیابی عمومی', formulaEs: 'Es importante que descanses.', meaningFa: 'مهم است که استراحت کنی.' },
+    ],
+    examples: [
+      { es: 'Es fundamental que todos participen.', fa: 'ضروری است که همه مشارکت کنند.', noteFa: 'ارزیابی و فاعل جمع متفاوت.' },
+      { es: 'Prefiero salir temprano.', fa: 'ترجیح می‌دهم زود بیرون بروم.', noteFa: 'فاعل هر دو عمل یکی است؛ مصدر.' },
+      { es: 'El profesor recomendó que leyéramos el artículo.', fa: 'استاد توصیه کرد مقاله را بخوانیم.', noteFa: 'توصیه در گذشته؛ subjuntivo گذشته.' },
+    ],
+    quiz: [
+      { questionFa: 'فاعل جملهٔ اصلی و وابسته متفاوت است؛ کدام درست است؟', promptEs: 'Quiero que tú ___ más.', options: ['estudiar', 'estudies', 'estudias', 'estudiarás'], correctIndex: 1, explanationFa: 'دو فاعل متفاوت و خواسته؛ que + subjuntivo.' },
+      { questionFa: 'هر دو عمل را خود گوینده انجام می‌دهد؛ کدام درست است؟', promptEs: 'Espero ___ pronto.', options: ['que llegar', 'llegar', 'llegue yo', 'que llego'], correctIndex: 1, explanationFa: 'وقتی فاعل دو عمل یکی است، مصدر طبیعی است: espero llegar.' },
+    ],
+    sections: [
+      { title: '۱) بند اسمی چیست؟', body: 'بخشی از جمله است که مثل یک اسم عمل می‌کند: Espero que vengas؛ امیدوارم چه چیزی؟ اینکه بیایی. می‌تواند پس از فعل، صفت یا عبارت ارزیابی بیاید.' },
+      { title: '۲) فاعل‌ها را مقایسه کن', body: 'Quiero descansar: خودم می‌خواهم استراحت کنم؛ infinitivo. Quiero que descanses: می‌خواهم تو استراحت کنی؛ دو فاعل و subjuntivo. این ساده‌ترین راه تصمیم‌گیری است.' },
+      { title: '۳) گروه‌های معنایی مهم', body: 'خواستن و اثرگذاری: querer, pedir, recomendar, impedir. احساس و واکنش: alegrarse, lamentar, sorprender. ضرورت و ارزیابی: es necesario, conviene, es importante. شک و انکار: dudar, no creer.' },
+      { title: '۴) وقتی بند در جایگاه فاعل است', body: 'Es una pena que no puedas venir. Que no puedas venir es una pena. در کاربرد روزمره معمولاً بند پس از عبارت ارزیابی می‌آید تا جمله روان‌تر باشد.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Quiero que estudiar español.', correct: 'Quiero estudiar español.', why: 'فاعل هر دو عمل یکی است؛ مصدر کافی است.' },
+      { wrong: 'Es importante que practicar.', correct: 'Es importante practicar. / Es importante que practiques.', why: 'یا مصدر در ساختار عمومی، یا que + فعل صرف‌شده و فاعل روشن.' },
+    ],
+    practice: [
+      { question: 'این جمله را با دو فاعل بساز: من ترجیح می‌دهم تو فردا تماس بگیری.', answer: 'Prefiero que me llames mañana.', translation: 'ترجیح می‌دهم فردا به من زنگ بزنی.', explanation: 'فاعل ترجیح‌دهنده و تماس‌گیرنده متفاوت‌اند.' },
+      { question: 'با یک فاعل بگو امیدوارم امتحان را قبول شوم.', answer: 'Espero aprobar el examen.', translation: 'امیدوارم امتحان را قبول شوم.', explanation: 'فاعل espero و aprobar یکی است.' },
+    ],
+  },
+  {
+    id: 'gr-b2-relativas-subjuntivo',
+    level: 'B2',
+    titleFa: 'جمله‌های موصولی با Subjuntivo',
+    titleEs: 'Relativas con Indicativo y Subjuntivo',
+    summaryFa: 'تفاوت توصیف یک مرجع شناخته‌شده با جست‌وجوی مرجعی نامشخص یا غیرواقعی.',
+    explanationFa: 'در جملهٔ موصولی، انتخاب وجه به این بستگی دارد که مرجع را مشخص و موجود می‌دانیم یا آن را جست‌وجو می‌کنیم، انکار می‌کنیم یا صرفاً فرض می‌گیریم.',
+    rules: [
+      { label: 'مرجع مشخص', formulaEs: 'Tengo un amigo que habla japonés.', meaningFa: 'دوستی دارم که ژاپنی صحبت می‌کند؛ indicativo' },
+      { label: 'مرجع نامشخص', formulaEs: 'Busco a alguien que hable japonés.', meaningFa: 'دنبال کسی می‌گردم که ژاپنی صحبت کند؛ subjuntivo' },
+      { label: 'مرجع نفی‌شده', formulaEs: 'No hay nadie que lo sepa.', meaningFa: 'هیچ‌کس نیست که آن را بداند؛ subjuntivo' },
+    ],
+    examples: [
+      { es: 'Necesito un ordenador que tenga buena batería.', fa: 'به رایانه‌ای نیاز دارم که باتری خوبی داشته باشد.', noteFa: 'هنوز دستگاه مشخصی ندارم؛ ویژگی مطلوب را بیان می‌کنم.' },
+      { es: 'El ordenador que compré tiene buena batería.', fa: 'رایانه‌ای که خریدم باتری خوبی دارد.', noteFa: 'دستگاه مشخص است؛ indicativo.' },
+      { es: 'No conozco ningún restaurante que abra tan tarde.', fa: 'رستورانی نمی‌شناسم که این‌قدر دیر باز باشد.', noteFa: 'مرجع در جمله منفی و نامشخص است.' },
+    ],
+    quiz: [
+      { questionFa: 'دنبال شخصی نامشخص می‌گردی؛ کدام درست است؟', promptEs: 'Busco a una persona que ___ alemán.', options: ['habla', 'hable', 'habló', 'hablará'], correctIndex: 1, explanationFa: 'مرجع مورد جست‌وجو هنوز مشخص نیست؛ subjuntivo.' },
+      { questionFa: 'دربارهٔ همکار شناخته‌شده‌ات حرف می‌زنی؛ کدام درست است؟', promptEs: 'Mi compañera, que ___ en Bilbao, viene hoy.', options: ['vive', 'viva', 'viviera', 'vivirá'], correctIndex: 0, explanationFa: 'اطلاعات دربارهٔ مرجع مشخص و واقعی است؛ indicativo.' },
+    ],
+    sections: [
+      { title: '۱) آیا آن شخص یا چیز را می‌شناسی؟', body: 'اگر مرجع مشخص و موجود است، معمولاً indicativo می‌آید. اگر دنبال گزینه‌ای می‌گردی که شاید وجود داشته باشد، آن را انکار می‌کنی یا فرضی می‌سازی، subjuntivo را بررسی کن.' },
+      { title: '۲) تفاوت معنی را ببین', body: 'Tengo una casa que tiene jardín یعنی خانه‌ای دارم که باغ دارد. Quiero una casa que tenga jardín یعنی خانه‌ای می‌خواهم که باغ داشته باشد؛ هنوز معلوم نیست کدام خانه.' },
+      { title: '۳) در جمله‌های منفی', body: 'No hay nadie que pueda ayudarme، No encuentro ningún libro que explique esto. منفی‌بودن antecedente اغلب به subjuntivo منجر می‌شود.' },
+      { title: '۴) با قیدهای نامعین', body: 'cualquiera que، quienquiera que، dondequiera que و sea lo que sea معمولاً با subjuntivo می‌آیند؛ این‌ها به شخص یا موقعیت نامعین اشاره دارند.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Busco un piso que tiene dos habitaciones. (وقتی هنوز هیچ خانه‌ای مشخص نیست)', correct: 'Busco un piso que tenga dos habitaciones.', why: 'ویژگیِ گزینهٔ مورد جست‌وجو است، نه توصیف یک مرجع قطعی.' },
+      { wrong: 'No hay nadie que sabe la respuesta.', correct: 'No hay nadie que sepa la respuesta.', why: 'antecedente نفی‌شده، subjuntivo می‌گیرد.' },
+    ],
+    practice: [
+      { question: 'دو جمله بساز: یک تلفن مشخص و یک تلفن مطلوب که هنوز نخریده‌ای.', answer: 'El móvil que compré es ligero. Busco un móvil que sea ligero.', translation: 'موبایلی که خریدم سبک است. دنبال موبایلی هستم که سبک باشد.', explanation: 'مرجع مشخص در جملهٔ اول؛ جست‌وجوی نامشخص در جملهٔ دوم.' },
+      { question: 'با no conozco a nadie que بگو کسی را نمی‌شناسی که روسی بلد باشد.', answer: 'No conozco a nadie que sepa ruso.', translation: 'کسی را نمی‌شناسم که روسی بداند.', explanation: 'مرجع منفی و نامشخص است.' },
+    ],
+  },
+  {
+    id: 'gr-b2-condicionales',
+    level: 'B2',
+    titleFa: 'همهٔ شرطی‌ها: واقعی، فرضی، غیرواقعی و مختلط',
+    titleEs: 'Oraciones Condicionales',
+    summaryFa: 'ساختن شرط‌ها با si، به‌ویژه تفاوت نوع دوم و سوم و شرطی مختلط.',
+    explanationFa: 'جملهٔ شرطی فقط یک الگو ندارد. زمان و وجه در بند si به واقعی یا فرضی بودن شرط و زمان نتیجه بستگی دارد.',
+    rules: [
+      { label: 'شرط واقعی یا محتمل', formulaEs: 'Si + presente, presente / futuro / imperativo', meaningFa: 'اگر وقت داشته باشم، می‌آیم.' },
+      { label: 'فرض دربارهٔ حال', formulaEs: 'Si + imperfecto de subjuntivo, condicional', meaningFa: 'اگر وقت داشتم، می‌آمدم.' },
+      { label: 'خلاف واقع در گذشته', formulaEs: 'Si + pluscuamperfecto de subjuntivo, condicional compuesto', meaningFa: 'اگر می‌دانستم، آمده بودم.' },
+    ],
+    examples: [
+      { es: 'Si estudias con regularidad, mejorarás mucho.', fa: 'اگر منظم درس بخوانی، خیلی پیشرفت خواهی کرد.', noteFa: 'شرط محتمل؛ presente + futuro.' },
+      { es: 'Si tuviera más tiempo, leería todos los días.', fa: 'اگر وقت بیشتری داشتم، هر روز مطالعه می‌کردم.', noteFa: 'فرض غیرواقعی اکنون.' },
+      { es: 'Si me hubieras avisado, habría reservado una mesa.', fa: 'اگر خبرم کرده بودی، میز رزرو کرده بودم.', noteFa: 'خلاف واقع در گذشته.' },
+    ],
+    quiz: [
+      { questionFa: 'برای شرط محتمل در آینده، کدام درست است؟', promptEs: 'Si mañana ___, iremos a la playa.', options: ['hace sol', 'hiciera sol', 'haría sol', 'haya hecho sol'], correctIndex: 0, explanationFa: 'پس از si در شرط محتمل از presente de indicativo استفاده می‌کنیم.' },
+      { questionFa: 'برای شرط غیرواقعی گذشته، کدام درست است؟', promptEs: 'Si lo ___, te habría llamado.', options: ['sé', 'supiera', 'hubiera sabido', 'sabría'], correctIndex: 2, explanationFa: 'بند si در نوع سوم: pluscuamperfecto de subjuntivo.' },
+    ],
+    sections: [
+      { title: '۱) نوع صفر و یک: واقعیت و احتمال', body: 'Si + presente می‌تواند قانون عمومی یا شرط محتمل باشد: Si calientas el agua, hierve؛ Si tengo tiempo, te llamaré. پس از si در این الگو futuro نگذار.' },
+      { title: '۲) نوع دوم: فرض دور از واقعیت', body: 'Si + imperfecto de subjuntivo، condicional simple. این الگو برای اکنون یا آیندهٔ فرضی است: Si viviera cerca, iría andando.' },
+      { title: '۳) نوع سوم: گذشتهٔ تغییرناپذیر', body: 'Si + pluscuamperfecto de subjuntivo، condicional compuesto. هر دو بخش به گذشتهٔ خلاف واقع اشاره می‌کنند: Si hubieras salido antes, habrías llegado a tiempo.' },
+      { title: '۴) شرطی مختلط', body: 'گاهی شرط در گذشته بوده ولی نتیجه اکنون را توضیح می‌دهد: Si hubiera aceptado el trabajo, ahora viviría en Madrid. این ترکیب در سطح B2 مهم است.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Si tendría dinero, viajaría.', correct: 'Si tuviera dinero, viajaría.', why: 'بعد از si در شرط فرضی، imperfecto de subjuntivo می‌آید.' },
+      { wrong: 'Si habría estudiado, habría aprobado.', correct: 'Si hubiera estudiado, habría aprobado.', why: 'در نوع سوم، habría فقط در نتیجه می‌آید.' },
+    ],
+    practice: [
+      { question: 'سه جمله بساز: اگر باران ببارد، اگر وقت داشتم، اگر زودتر خبر داده بودی.', answer: 'Si llueve, me quedaré en casa. Si tuviera tiempo, viajaría. Si me hubieras avisado, habría ido.', translation: 'اگر باران ببارد خانه می‌مانم. اگر وقت داشتم سفر می‌کردم. اگر خبرم کرده بودی می‌آمدم.', explanation: 'هر جمله یکی از سه نوع اصلی شرطی را نشان می‌دهد.' },
+      { question: 'یک شرطی مختلط دربارهٔ تصمیمی در گذشته و وضعیت امروز بساز.', answer: 'Si hubiera estudiado medicina, ahora sería médica.', translation: 'اگر پزشکی خوانده بودم، حالا پزشک بودم.', explanation: 'شرط گذشته، نتیجهٔ کنونی.' },
+    ],
+  },
+  {
+    id: 'gr-b2-subordinadas-adverbiales',
+    level: 'B2',
+    titleFa: 'جمله‌های قیدی: زمان، علت، هدف، شرط و تضاد',
+    titleEs: 'Subordinadas Adverbiales',
+    summaryFa: 'انتخاب وجه و ساختار مناسب برای پیوند منطقی جمله‌ها.',
+    explanationFa: 'جمله‌های قیدی رابطهٔ زمانی، علّی، هدفی، شرطی، امتیازی یا نتیجه‌ای را نشان می‌دهند. تفاوت infinitivo، indicativo و subjuntivo در این بخش بسیار مهم است.',
+    rules: [
+      { label: 'زمان آینده', formulaEs: 'cuando / en cuanto + presente de subjuntivo', meaningFa: 'وقتی که در آینده اتفاق بیفتد' },
+      { label: 'هدف', formulaEs: 'para que + subjuntivo', meaningFa: 'برای اینکه؛ معمولاً با فاعل متفاوت' },
+      { label: 'امتیاز و تضاد', formulaEs: 'aunque + indicativo / subjuntivo', meaningFa: 'واقعیت در برابر فرض یا احتمال' },
+    ],
+    examples: [
+      { es: 'Te escribiré en cuanto llegue a casa.', fa: 'به‌محض اینکه به خانه برسم برایت می‌نویسم.', noteFa: 'زمان آینده پس از en cuanto؛ subjuntivo.' },
+      { es: 'He cerrado la ventana para que no entre el frío.', fa: 'پنجره را بستم تا سرما وارد نشود.', noteFa: 'هدف با para que + subjuntivo.' },
+      { es: 'Aunque no esté de acuerdo, respetaré tu decisión.', fa: 'حتی اگر موافق نباشم، به تصمیمت احترام می‌گذارم.', noteFa: 'تضاد فرضی؛ subjuntivo.' },
+    ],
+    quiz: [
+      { questionFa: 'برای هدف و فاعل متفاوت، ساختار درست چیست؟', promptEs: 'Te lo explico para que lo ___.', options: ['entiendes', 'entiendas', 'entendiste', 'entenderás'], correctIndex: 1, explanationFa: 'para que + subjuntivo.' },
+      { questionFa: 'رویداد آینده پس از cuando؛ کدام درست است؟', promptEs: 'Cuando ___, empezaremos.', options: ['llegas', 'llegues', 'llegaste', 'llegarás'], correctIndex: 1, explanationFa: 'وقتی به آینده اشاره می‌کند، پس از cuando از subjuntivo استفاده کن.' },
+    ],
+    sections: [
+      { title: '۱) جمله را بر اساس رابطه دسته‌بندی کن', body: 'زمان: cuando, en cuanto, hasta que. علت: porque, como, puesto que. هدف: para que, a fin de que. شرط: si, siempre que. امتیاز: aunque, a pesar de que. نتیجه: así que, de modo que. هر گروه الگوی خودش را دارد.' },
+      { title: '۲) زمان آینده با indicativo فرق دارد', body: 'Cuando tengo tiempo، یعنی هر وقت وقت دارم. Cuando tenga tiempo, te llamaré یعنی هر وقت در آینده وقت پیدا کنم. در توالی‌های آینده، subjuntivo را فراموش نکن.' },
+      { title: '۳) هدف را از نتیجه جدا کن', body: 'Trabajo para ahorrar dinero: فاعل یکی است، پس para + مصدر. Trabajo para que mis hijos puedan estudiar: فاعل‌ها متفاوت‌اند، پس para que + subjuntivo.' },
+      { title: '۴) aunque بر اساس واقعیت انتخاب می‌شود', body: 'Aunque está cansada, sigue trabajando: خستگی واقعیت است. Aunque esté cansada, seguirá trabajando: خستگی فرضی یا نامهم در تصمیم است.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Te llamaré cuando llegaré.', correct: 'Te llamaré cuando llegue.', why: 'پس از cuando برای رویداد آینده subjuntivo لازم است.' },
+      { wrong: 'Lo digo para que entiendes.', correct: 'Lo digo para que entiendas.', why: 'هدف با para que + subjuntivo ساخته می‌شود.' },
+    ],
+    practice: [
+      { question: 'بگو وقتی امتحان تمام شود جشن می‌گیریم.', answer: 'Cuando termine el examen, celebraremos.', translation: 'وقتی امتحان تمام شود جشن می‌گیریم.', explanation: 'رویداد آینده در بند زمانی؛ subjuntivo.' },
+      { question: 'بگو آرام صحبت می‌کنم تا بچه‌ها بیدار نشوند.', answer: 'Hablo bajo para que los niños no se despierten.', translation: 'آرام صحبت می‌کنم تا بچه‌ها بیدار نشوند.', explanation: 'هدف + para que + subjuntivo.' },
+    ],
+  },
+  {
+    id: 'gr-b2-estilo-indirecto',
+    level: 'B2',
+    titleFa: 'نقل‌قول غیرمستقیم و تغییر زمان‌ها',
+    titleEs: 'Estilo Indirecto',
+    summaryFa: 'بازگویی حرف دیگران با تغییر زمان، ضمیر، قید مکان و زمان.',
+    explanationFa: 'در نقل قول غیرمستقیم، سخن شخص را بدون نقل کلمه‌به‌کلمه گزارش می‌کنیم. زمان فعل، ضمیر و عبارت‌های زمانی/مکانی ممکن است با نقطهٔ دید گوینده تغییر کنند.',
+    rules: [
+      { label: 'حال به گذشته', formulaEs: '«Estoy cansada» → Dijo que estaba cansada.', meaningFa: 'presente معمولاً به imperfecto عقب می‌رود.' },
+      { label: 'آینده به شرطی', formulaEs: '«Vendré» → Dijo que vendría.', meaningFa: 'futuro ساده به condicional تبدیل می‌شود.' },
+      { label: 'امر به que + subjuntivo', formulaEs: '«Ven» → Me pidió que viniera.', meaningFa: 'دستور یا درخواست به بند وابسته تبدیل می‌شود.' },
+    ],
+    examples: [
+      { es: 'Marta dijo que había perdido las llaves.', fa: 'مارتا گفت کلیدها را گم کرده بود.', noteFa: 'عمل پیش از گفتن اتفاق افتاده است.' },
+      { es: 'El profesor nos pidió que entregáramos el trabajo.', fa: 'استاد از ما خواست تکلیف را تحویل بدهیم.', noteFa: 'درخواست گذشته + subjuntivo گذشته.' },
+      { es: 'Me preguntó si podía ayudarla.', fa: 'از من پرسید آیا می‌توانم کمکش کنم.', noteFa: 'پرسش بله/خیر با si و تغییر زاویهٔ دید.' },
+    ],
+    quiz: [
+      { questionFa: 'نقل غیرمستقیم جملهٔ «Estoy ocupado» با Dijo que را انتخاب کن.', promptEs: 'Dijo que ___ ocupado.', options: ['estoy', 'estaba', 'estaré', 'esté'], correctIndex: 1, explanationFa: 'در گزارش گذشته، presente معمولاً به imperfecto تبدیل می‌شود.' },
+      { questionFa: 'برای گزارش یک درخواست گذشته، شکل درست چیست؟', promptEs: 'Me pidió que ___ la puerta.', options: ['cierro', 'cerrara', 'cerraré', 'cerrar'], correctIndex: 1, explanationFa: 'pedir que + imperfecto de subjuntivo.' },
+    ],
+    sections: [
+      { title: '۱) نقطهٔ دید را عوض کن', body: 'در نقل قول مستقیم، زمان و مکان از زبان گویندهٔ اصلی بیان می‌شود. در نقل غیرمستقیم، گزارشگر آن‌ها را از زمان و مکان خودش بازسازی می‌کند: hoy → ese día، mañana → al día siguiente، aquí → allí.' },
+      { title: '۲) جدول عقب‌بردن زمان‌ها', body: 'Presente → imperfecto؛ pretérito perfecto → pluscuamperfecto (در بسیاری از گزارش‌های گذشته)؛ futuro → condicional؛ imperativo → que + imperfecto de subjuntivo. این‌ها الگوهای رایج‌اند، نه قانون مکانیکی بدون استثنا.' },
+      { title: '۳) سؤال‌های غیرمستقیم', body: 'برای پرسش بله/خیر از si استفاده کن: Me preguntó si tenía tiempo. برای پرسش اطلاعاتی، کلمهٔ پرسشی حفظ می‌شود: Quería saber dónde vivías. در این جمله‌ها علامت سؤال مستقیم لازم نیست.' },
+      { title: '۴) دستور و درخواست', body: 'Dijo: «Cierra la ventana». → Me dijo que cerrara la ventana. اگر فاعل دستور و دریافت‌کننده یکی باشد، ساختار دیگری لازم است؛ اما در نقل درخواست به شخص دیگر از que + subjuntivo استفاده کن.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Me dijo que venga.', correct: 'Me dijo que viniera.', why: 'درخواستِ گزارش‌شده در گذشته معمولاً imperfecto de subjuntivo می‌گیرد.' },
+      { wrong: 'Me preguntó que si tenía tiempo.', correct: 'Me preguntó si tenía tiempo.', why: 'در پرسش بله/خیر مستقیم از si استفاده می‌شود، نه que si.' },
+    ],
+    practice: [
+      { question: 'این جمله را غیرمستقیم کن: «Mañana te llamaré».', answer: 'Dijo que al día siguiente me llamaría.', translation: 'گفت روز بعد به من زنگ خواهد زد.', explanation: 'فردا از دید گزارشگر به al día siguiente و futuro به condicional تغییر می‌کند.' },
+      { question: 'این درخواست را گزارش کن: «No llegues tarde».', answer: 'Me pidió que no llegara tarde.', translation: 'از من خواست دیر نرسم.', explanation: 'امر منفی در نقل غیرمستقیم با que + imperfecto de subjuntivo.' },
+    ],
+  },
+  {
+    id: 'gr-b2-pasiva',
+    level: 'B2',
+    titleFa: 'مجهول با Ser و Estar',
+    titleEs: 'Voz Pasiva con Ser y Estar',
+    summaryFa: 'تمرکز روی نتیجهٔ عمل یا خودِ عمل، عامل انجام‌دهنده و participio.',
+    explanationFa: 'مجهول با ser + participio معمولاً خودِ رویداد را برجسته می‌کند؛ estar + participio بیشتر وضعیت یا نتیجهٔ حاصل‌شده را توصیف می‌کند.',
+    rules: [
+      { label: 'رویداد مجهول', formulaEs: 'ser + participio (+ por + agente)', meaningFa: 'عملی که روی فاعل انجام شده است.' },
+      { label: 'وضعیت حاصل', formulaEs: 'estar + participio', meaningFa: 'نتیجه یا حالت فعلی پس از انجام عمل.' },
+      { label: 'هماهنگی participio', formulaEs: 'Las puertas fueron cerradas.', meaningFa: 'در مجهول با ser، اسم مفعول با فاعل جمله هماهنگ می‌شود.' },
+    ],
+    examples: [
+      { es: 'La novela fue publicada en 1998.', fa: 'این رمان در سال ۱۹۹۸ منتشر شد.', noteFa: 'رویداد انتشار با ser در مجهول.' },
+      { es: 'Las ventanas están cerradas.', fa: 'پنجره‌ها بسته‌اند.', noteFa: 'وضعیت کنونی پنجره‌ها.' },
+      { es: 'El edificio será restaurado por un equipo especializado.', fa: 'ساختمان توسط یک گروه متخصص مرمت خواهد شد.', noteFa: 'مجهول در آینده.' },
+    ],
+    quiz: [
+      { questionFa: 'برای گزارش رویداد انتشار کتاب کدام درست است؟', promptEs: 'El libro ___ publicado en 2020.', options: ['está', 'fue', 'estuvo siendo', 'sea'], correctIndex: 1, explanationFa: 'برای خودِ رویداد از ser در زمان مناسب استفاده می‌شود.' },
+      { questionFa: 'برای توصیف وضعیت درهای بسته کدام درست است؟', promptEs: 'Las puertas ___ cerradas.', options: ['son', 'están', 'fueron', 'sean'], correctIndex: 1, explanationFa: 'وضعیت فعلی با estar + participio توصیف می‌شود.' },
+    ],
+    sections: [
+      { title: '۱) رویداد یا وضعیت؟', body: 'La puerta fue cerrada a las ocho یعنی در ساعت هشت بسته شد (رویداد). La puerta está cerrada یعنی در بسته است (وضعیت فعلی). این تفاوت از حفظ‌کردن «ser دائمی و estar موقت» دقیق‌تر است.' },
+      { title: '۲) ساخت مجهول با ser', body: 'مفعول جملهٔ معلوم به جایگاه فاعل می‌رود؛ فعل ser با زمان جمله صرف می‌شود و participio با فاعل جدید هماهنگ می‌شود: Los cuadros fueron vendidos.' , pattern: 'ser + participio (+ por + agente)' },
+      { title: '۳) عامل انجام‌دهنده', body: 'اگر دانستن عامل مهم باشد، از por استفاده می‌کنیم: La obra fue diseñada por una arquitecta. عامل را فقط وقتی بیاور که اطلاعات مفیدی اضافه می‌کند.' },
+      { title: '۴) در اسپانیایی اغلب se طبیعی‌تر است', body: 'در بسیاری از متن‌های روزمره و خبری، ساختار pasiva refleja با se از مجهول ser رایج‌تر و طبیعی‌تر است: Se venden entradas. شکل‌های آن را در درس بعد جدا می‌کنیم.' },
+    ],
+    commonMistakes: [
+      { wrong: 'La novela está publicada por la editorial en 1998.', correct: 'La novela fue publicada por la editorial en 1998.', why: 'در اینجا رویداد انتشار در زمان گذشته گزارش می‌شود.' },
+      { wrong: 'Las ventanas son cerradas ahora.', correct: 'Las ventanas están cerradas ahora.', why: 'برای وضعیت فعلی از estar استفاده می‌کنیم.' },
+    ],
+    practice: [
+      { question: 'جملهٔ معلوم را مجهول کن: La editorial publicó la novela en 2022.', answer: 'La novela fue publicada por la editorial en 2022.', translation: 'رمان در سال ۲۰۲۲ توسط انتشارات منتشر شد.', explanation: 'مفعول جمله به فاعل مجهول تبدیل شده و participio با آن هماهنگ است.' },
+      { question: 'وضعیت پنجره‌ها را با estar توصیف کن.', answer: 'Las ventanas están abiertas.', translation: 'پنجره‌ها باز هستند.', explanation: 'این جمله رویداد بازشدن را گزارش نمی‌کند؛ وضعیت را توصیف می‌کند.' },
+    ],
+  },
+  {
+    id: 'gr-b2-se-impersonal',
+    level: 'B2',
+    titleFa: 'Se مجهول و Se غیرشخصی',
+    titleEs: 'Pasiva Refleja e Impersonal con Se',
+    summaryFa: 'تشخیص اینکه se جای فاعل نامعلوم را می‌گیرد یا جمله را بدون فاعل مشخص می‌سازد.',
+    explanationFa: 'در pasiva refleja، فعل با اسمِ چیزی که عمل روی آن انجام می‌شود هماهنگ است. در impersonal con se، فاعل دستوری مشخص نداریم و فعل معمولاً سوم‌شخص مفرد می‌ماند.',
+    rules: [
+      { label: 'مجهول با se', formulaEs: 'Se venden pisos.', meaningFa: 'آپارتمان‌ها فروخته می‌شوند؛ فعل با pisos جمع است.' },
+      { label: 'غیرشخصی با se', formulaEs: 'Se vive bien aquí.', meaningFa: 'اینجا خوب زندگی می‌کنند؛ فاعل مشخص نیست.' },
+      { label: 'شخص به‌عنوان مفعول', formulaEs: 'Se entrevistó a los candidatos.', meaningFa: 'از نامزدها مصاحبه شد؛ فعل مفرد می‌ماند.' },
+    ],
+    examples: [
+      { es: 'En esta tienda se venden productos artesanales.', fa: 'در این فروشگاه محصولات دست‌ساز فروخته می‌شوند.', noteFa: 'productos جمع است؛ پس venden جمع می‌آید.' },
+      { es: 'En España se cena más tarde que en otros países.', fa: 'در اسپانیا دیرتر از کشورهای دیگر شام می‌خورند.', noteFa: 'فاعل انسانیِ نامشخص؛ فعل مفرد.' },
+      { es: 'Se busca a dos personas con experiencia.', fa: 'به دنبال دو فرد باتجربه می‌گردند.', noteFa: 'شخص با a مشخص شده؛ ساختار غیرشخصی.' },
+    ],
+    quiz: [
+      { questionFa: 'اسم جمع، فاعل دستوری pasiva refleja است؛ کدام درست است؟', promptEs: 'Se ___ habitaciones.', options: ['alquila', 'alquilan', 'alquiló', 'alquilará'], correctIndex: 1, explanationFa: 'habitaciones جمع است؛ فعل هم جمع می‌شود.' },
+      { questionFa: 'در ساخت غیرشخصی، فعل چگونه می‌آید؟', promptEs: 'En esta ciudad se ___ muy bien.', options: ['vive', 'viven', 'vivimos', 'vivís'], correctIndex: 0, explanationFa: 'در se impersonal فعل سوم‌شخص مفرد می‌ماند.' },
+    ],
+    sections: [
+      { title: '۱) آیا چیزی فروخته می‌شود یا مردم کاری می‌کنند؟', body: 'Se venden libros: کتاب‌ها فروخته می‌شوند؛ libros فاعل دستوری و فعل جمع است. Se trabaja mucho: زیاد کار می‌کنند؛ فاعل مشخصی نداریم و فعل مفرد است.' },
+      { title: '۲) هماهنگی فعل را بررسی کن', body: 'در pasiva refleja، اسم پس از فعل یا پیش از آن با فعل هماهنگ می‌شود: Se alquila una habitación / Se alquilan dos habitaciones.' , pattern: 'Se + verbo concordado + cosa' },
+      { title: '۳) وقتی انسان با a می‌آید', body: 'اگر مفعول شخصی باشد، a personal می‌آید: Se entrevistó a los candidatos. چون اسم شخصی مفعول است، فعل در مفرد می‌ماند؛ این یک نشانهٔ مهم برای ساخت غیرشخصی است.' },
+      { title: '۴) کاربرد رسمی و عمومی', body: 'ساخت‌های se در آگهی‌ها، دستورالعمل‌ها، تابلوها و متن‌های رسمی بسیار رایج‌اند: Se prohíbe fumar، Se ruega silencio، Se necesitan voluntarios.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Se vende apartamentos.', correct: 'Se venden apartamentos.', why: 'در pasiva refleja، فعل با اسم جمع هماهنگ می‌شود.' },
+      { wrong: 'Se viven bien aquí.', correct: 'Se vive bien aquí.', why: 'در ساخت غیرشخصی، فعل سوم‌شخص مفرد است.' },
+    ],
+    practice: [
+      { question: 'یک اطلاعیه بنویس: در این کتابخانه کتاب‌های دست‌دوم فروخته می‌شوند.', answer: 'En esta librería se venden libros de segunda mano.', translation: 'در این کتاب‌فروشی کتاب‌های دست‌دوم فروخته می‌شوند.', explanation: 'pasiva refleja و هماهنگی فعل با libros.' },
+      { question: 'بگو در این محله آرام زندگی می‌کنند.', answer: 'En este barrio se vive tranquilamente.', translation: 'در این محله آرام زندگی می‌کنند.', explanation: 'فاعل انسانی نامشخص؛ se impersonal.' },
+    ],
+  },
+  {
+    id: 'gr-b2-pronombres-combinados',
+    level: 'B2',
+    titleFa: 'ترتیب ضمیرهای مفعولی و ترکیب Se lo',
+    titleEs: 'Combinación y Orden de Pronombres',
+    summaryFa: 'جای ضمیر مستقیم، غیرمستقیم، انعکاسی و تغییر le/les به se.',
+    explanationFa: 'وقتی دو ضمیر مفعولی کنار هم قرار می‌گیرند، ترتیب و شکل آن‌ها ثابت است. le و les پیش از lo/la/los/las به se تبدیل می‌شوند.',
+    rules: [
+      { label: 'ترتیب', formulaEs: 'me / te / se / nos / os + lo / la / los / las', meaningFa: 'اول ضمیر غیرمستقیم/انعکاسی و بعد مستقیم' },
+      { label: 'تغییر le/les', formulaEs: 'Le + lo → Se lo', meaningFa: 'le و les پیش از lo/la/los/las به se تبدیل می‌شوند.' },
+      { label: 'مصدر و gerundio', formulaEs: 'Voy a dárselo / Estoy dándoselo', meaningFa: 'ضمیر می‌تواند قبل از فعل صرف‌شده یا به انتهای مصدر/gerundio بچسبد.' },
+    ],
+    examples: [
+      { es: 'Se las envié ayer.', fa: 'آن‌ها را دیروز برایش فرستادم.', noteFa: 'se = به او؛ las = چیزهای مؤنث جمع.' },
+      { es: '¿Puedes explicármelo otra vez?', fa: 'می‌توانی یک بار دیگر آن را برایم توضیح بدهی؟', noteFa: 'ضمیرها به انتهای مصدر چسبیده‌اند.' },
+      { es: 'No se lo digas todavía.', fa: 'فعلاً آن را به او نگو.', noteFa: 'در امر منفی، ضمیرها پیش از فعل می‌آیند.' },
+    ],
+    quiz: [
+      { questionFa: 'le + la چه شکلی می‌شود؟', promptEs: 'Voy a ___ explicar la situación.', options: ['le la', 'se la', 'la se', 'les la'], correctIndex: 1, explanationFa: 'le پیش از la به se تبدیل می‌شود: se la voy a explicar / voy a explicársela.' },
+      { questionFa: 'در امر منفی، ضمیرها کجا قرار می‌گیرند؟', promptEs: 'No ___ ___ todavía.', options: ['digas / se lo', 'se lo / digas', 'lo se / digas', 'digas / lo se'], correctIndex: 1, explanationFa: 'در امر منفی، ضمیرها قبل از فعل می‌آیند: No se lo digas.' },
+    ],
+    sections: [
+      { title: '۱) دو ضمیر چه ترتیبی دارند؟', body: 'اول ضمیر مفعول غیرمستقیم یا انعکاسی، بعد ضمیر مفعول مستقیم: me lo، te la، se los، nos las. این ترتیب را تغییر نده.' },
+      { title: '۲) چرا se lo می‌گوییم؟', body: 'دو ضمیر le/les + lo/la/los/las پشت سر هم نمی‌آیند. برای جلوگیری از تکرار صدای le، le/les به se تبدیل می‌شود: Le doy el libro → Se lo doy.' },
+      { title: '۳) جای ضمیر در جمله', body: 'با فعل صرف‌شده: Te lo quiero explicar / Quiero explicártelo. با gerundio: Te lo estoy explicando / Estoy explicándotelo. در امر مثبت به انتهای فعل می‌چسبد؛ در امر منفی قبل از فعل می‌آید.' },
+      { title: '۴) تأکید با a + شخص', body: 'چون se می‌تواند به چند شخص اشاره کند، گاهی برای روشن‌شدن مرجع از a ella، a usted یا a mis padres استفاده می‌کنیم: Se lo expliqué a mis padres.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Le lo he dicho.', correct: 'Se lo he dicho.', why: 'le قبل از lo به se تبدیل می‌شود.' },
+      { wrong: 'No dímelo.', correct: 'No me lo digas.', why: 'در امر منفی، ضمیرها پیش از فعل قرار می‌گیرند.' },
+    ],
+    practice: [
+      { question: '«کتاب را به او می‌دهم» را با دو ضمیر بگو.', answer: 'Se lo doy.', translation: 'آن را به او می‌دهم.', explanation: 'le + lo به se lo تبدیل می‌شود.' },
+      { question: '«می‌توانی آن‌ها را برایم بخری؟» را با ضمیرها بساز.', answer: '¿Puedes comprármelos? / ¿Me los puedes comprar?', translation: 'می‌توانی آن‌ها را برایم بخری؟', explanation: 'هر دو جایگاه ضمیر با مصدر درست‌اند.' },
+    ],
+  },
+  {
+    id: 'gr-b2-regimen-preposicional',
+    level: 'B2',
+    titleFa: 'فعل‌ها و صفت‌های نیازمند حرف اضافه',
+    titleEs: 'Régimen Preposicional y Queísmo / Dequeísmo',
+    summaryFa: 'حفظ ترکیب فعل + حرف اضافه و تشخیص que از de que.',
+    explanationFa: 'بعضی فعل‌ها و صفت‌ها حرف اضافهٔ مشخصی می‌خواهند. همچنین باید بفهمی آیا ساختار به que نیاز دارد یا de que؛ این انتخاب را با یک سؤال جایگزین می‌توان بررسی کرد.',
+    rules: [
+      { label: 'فعل + حرف اضافه', formulaEs: 'depender de · insistir en · confiar en · acordarse de', meaningFa: 'حرف اضافه را همراه فعل یاد بگیر.' },
+      { label: 'estar seguro', formulaEs: 'Estoy segura de que vendrá.', meaningFa: 'صفت seguro با de que می‌آید.' },
+      { label: 'پرسش تشخیصی', formulaEs: '¿De qué estoy segura? → Estoy segura de que...', meaningFa: 'اگر سؤال با de باشد، در جمله هم de que لازم است.' },
+    ],
+    examples: [
+      { es: 'No me acordaba de que hoy era festivo.', fa: 'یادم نبود امروز تعطیل است.', noteFa: 'acordarse de que.' },
+      { es: 'Insistió en que revisáramos el contrato.', fa: 'اصرار کرد قرارداد را بررسی کنیم.', noteFa: 'insistir en que + subjuntivo در درخواست.' },
+      { es: 'Me alegro de que hayas encontrado trabajo.', fa: 'خوشحالم که کار پیدا کرده‌ای.', noteFa: 'alegrarse de que.' },
+    ],
+    quiz: [
+      { questionFa: 'ترکیب درست را انتخاب کن.', promptEs: 'Depende ___ la situación.', options: ['a', 'de', 'en', 'por'], correctIndex: 1, explanationFa: 'فعل depender حرف اضافهٔ de می‌گیرد.' },
+      { questionFa: 'کدام جمله dequeísmo ندارد؟', promptEs: 'Creo ___ tienes razón.', options: ['de que', 'que', 'en que', 'a que'], correctIndex: 1, explanationFa: 'creer que؛ حرف اضافهٔ de نمی‌خواهد.' },
+    ],
+    sections: [
+      { title: '۱) حرف اضافه بخشی از فعل است', body: 'به‌جای حفظ‌کردن فقط depender، کل ترکیب depender de را یاد بگیر. نمونه‌ها: soñar con، contar con، preocuparse por، arrepentirse de، acostumbrarse a، consistir en.' },
+      { title: '۲) queísmo و dequeísmo', body: 'Dequeísmo یعنی de را بی‌دلیل اضافه کنیم: Creo de que... نادرست است. Queísmo یعنی de را از جایی حذف کنیم که لازم است: Estoy seguro que... در معیار رسمی بهتر است بگوییم Estoy seguro de que...' },
+      { title: '۳) آزمون جایگزینی', body: 'اگر می‌توانی بند را با «eso» جایگزین کنی و سؤال طبیعی با de eso یا en eso ساخته می‌شود، همان حرف اضافه را نگه دار: Me alegro de eso → Me alegro de que hayas venido.' },
+      { title: '۴) با subjuntivo ترکیب می‌شود', body: 'پس از فعل‌هایی مانند insistir en que، pedir que، alegrarse de que و tener miedo de que، علاوه بر حرف اضافه باید وجه مناسب را هم انتخاب کنی.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Pienso de que es buena idea.', correct: 'Pienso que es buena idea.', why: 'pensar در این ساختار حرف اضافهٔ de نمی‌گیرد.' },
+      { wrong: 'Me alegro que estés aquí.', correct: 'Me alegro de que estés aquí.', why: 'فعل انعکاسی alegrarse با de ساخته می‌شود.' },
+    ],
+    practice: [
+      { question: 'با confiar en que بگو مطمئنم تیم موفق می‌شود.', answer: 'Confío en que el equipo tenga éxito.', translation: 'اعتماد دارم که تیم موفق شود.', explanation: 'confiar en + que؛ subjuntivo برای امید/انتظار.' },
+      { question: 'با estar convencida de que بگو مطمئنی او حقیقت را می‌داند.', answer: 'Estoy convencida de que sabe la verdad.', translation: 'مطمئنم که او حقیقت را می‌داند.', explanation: 'صفت convencida به حرف اضافهٔ de نیاز دارد.' },
+    ],
+  },
+  {
+    id: 'gr-b2-conectores-argumentativos',
+    level: 'B2',
+    titleFa: 'پیونددهنده‌های استدلالی برای نوشتن و صحبت‌کردن B2',
+    titleEs: 'Conectores Argumentativos y Discursivos',
+    summaryFa: 'ساخت متن منسجم با افزودن، تضاد، علت، نتیجه، مثال و بازگویی.',
+    explanationFa: 'در سطح B2 فقط جمله‌های درست کافی نیستند؛ باید ایده‌ها را منطقی و طبیعی به هم وصل کنی. انتخاب connector بر لحن رسمی، ترتیب استدلال و نشانه‌گذاری اثر می‌گذارد.',
+    rules: [
+      { label: 'افزودن', formulaEs: 'además · asimismo · por otra parte', meaningFa: 'افزودن نکتهٔ تازه' },
+      { label: 'تضاد', formulaEs: 'sin embargo · no obstante · aun así', meaningFa: 'نشان‌دادن مخالفت یا محدودیت' },
+      { label: 'نتیجه', formulaEs: 'por lo tanto · por consiguiente · de ahí que', meaningFa: 'نتیجه‌گیری؛ de ahí que + subjuntivo' },
+    ],
+    examples: [
+      { es: 'El transporte público es más económico; además, reduce la contaminación.', fa: 'حمل‌ونقل عمومی ارزان‌تر است؛ علاوه بر این، آلودگی را کاهش می‌دهد.', noteFa: 'افزودن استدلال دوم.' },
+      { es: 'La propuesta parece sencilla. Sin embargo, su aplicación sería costosa.', fa: 'پیشنهاد ساده به نظر می‌رسد؛ بااین‌حال اجرای آن پرهزینه خواهد بود.', noteFa: 'تضاد میان ظاهر و اجرا.' },
+      { es: 'No se tomaron medidas; de ahí que el problema siga creciendo.', fa: 'اقدامی انجام نشد؛ از همین رو مشکل همچنان رو به گسترش است.', noteFa: 'de ahí que + subjuntivo.' },
+    ],
+    quiz: [
+      { questionFa: 'برای تضاد رسمی کدام مناسب‌تر است؟', promptEs: 'La idea es interesante. ___, resulta difícil aplicarla.', options: ['Por ejemplo', 'No obstante', 'En primer lugar', 'Es decir'], correctIndex: 1, explanationFa: 'No obstante نشان‌دهندهٔ تضاد و لحن نسبتاً رسمی است.' },
+      { questionFa: 'بعد از de ahí que کدام وجه لازم است؟', promptEs: 'De ahí que ___ necesario revisar el plan.', options: ['es', 'sea', 'será', 'fue'], correctIndex: 1, explanationFa: 'de ahí que معمولاً subjuntivo می‌خواهد.' },
+    ],
+    sections: [
+      { title: '۱) متن B2 باید مسیر داشته باشد', body: 'مقدمه، طرح مسئله، استدلال اول، استدلال دوم، مخالفت یا محدودیت، مثال و نتیجه را با پیونددهنده‌های روشن به هم وصل کن. هر جمله را با یک connector تزئین نکن؛ رابطهٔ واقعی را نشان بده.' },
+      { title: '۲) گروه‌های اصلی', body: 'افزودن: además, asimismo. تضاد: sin embargo, no obstante, en cambio. علت: dado que, puesto que, debido a que. نتیجه: por lo tanto, por consiguiente. مثال: por ejemplo, en concreto. بازگویی: es decir, en otras palabras.' },
+      { title: '۳) تفاوت رسمی و روزمره', body: 'pero و así que طبیعی و ساده‌اند. No obstante، por consiguiente و en consecuencia رسمی‌ترند. در نامهٔ رسمی و مقاله، از تنوع کنترل‌شده استفاده کن؛ در مکالمه، connectorهای ساده را هم نگه دار.' },
+      { title: '۴) نشانه‌گذاری', body: 'Sin embargo معمولاً با ویرگول از جمله جدا می‌شود: Sin embargo, no estoy de acuerdo. Por lo tanto نیز اغلب در آغاز بند می‌آید. از ویرگول‌گذاری مکانیکی پرهیز کن و ساختار جمله را ببین.' },
+    ],
+    commonMistakes: [
+      { wrong: 'De ahí que es importante...', correct: 'De ahí que sea importante...', why: 'de ahí que + subjuntivo.' },
+      { wrong: 'Por lo tanto, aunque es caro, pero lo compraré.', correct: 'Aunque es caro, lo compraré. / Es caro; sin embargo, lo compraré.', why: 'از دو نشانگر تضاد هم‌زمان و غیرضروری استفاده نکن.' },
+    ],
+    practice: [
+      { question: 'دو دلیل برای یادگیری زبان را با además و por otra parte به هم وصل کن.', answer: 'Aprender idiomas mejora la comunicación. Además, amplía las oportunidades laborales. Por otra parte, permite conocer otras culturas.', translation: 'یادگیری زبان ارتباط را بهتر می‌کند. علاوه بر این، فرصت‌های شغلی را گسترش می‌دهد. از سوی دیگر، امکان آشنایی با فرهنگ‌های دیگر را فراهم می‌کند.', explanation: 'افزودن دلیل و معرفی زاویهٔ دیگر.' },
+      { question: 'یک نتیجه‌گیری رسمی با por consiguiente بنویس.', answer: 'La medida no ha dado los resultados esperados; por consiguiente, conviene revisarla.', translation: 'این اقدام نتایج مورد انتظار را نداشته است؛ بنابراین بهتر است بازبینی شود.', explanation: 'نتیجه منطقی از جملهٔ اول گرفته شده است.' },
+    ],
+  },
+  {
+    id: 'gr-b2-causales-concesivas-finales',
+    level: 'B2',
+    titleFa: 'بندهای علت، امتیاز و هدف',
+    titleEs: 'Causales, Concesivas y Finales',
+    summaryFa: 'تفاوت porque، como، aunque، a pesar de que، para que و a fin de que.',
+    explanationFa: 'این بندها رابطهٔ منطقی بین جمله‌ها را مشخص می‌کنند. بعضی اطلاعات را واقعیت می‌دانند و بعضی را فرض، مانع یا هدف؛ بنابراین انتخاب وجه اهمیت دارد.',
+    rules: [
+      { label: 'علت واقعی', formulaEs: 'porque / puesto que + indicativo', meaningFa: 'دلیل شناخته‌شده یا واقعی' },
+      { label: 'مانع واقعی یا فرضی', formulaEs: 'aunque + indicativo / subjuntivo', meaningFa: 'واقعیت در برابر احتمال' },
+      { label: 'هدف', formulaEs: 'para que / a fin de que + subjuntivo', meaningFa: 'برای اینکه' },
+    ],
+    examples: [
+      { es: 'Como no tenía batería, no pude llamarte.', fa: 'چون شارژ نداشتم، نتوانستم به تو زنگ بزنم.', noteFa: 'علت با indicativo.' },
+      { es: 'A pesar de que estaba enferma, fue a trabajar.', fa: 'با وجود اینکه بیمار بود، سر کار رفت.', noteFa: 'مانع واقعی.' },
+      { es: 'Te lo explico despacio para que lo entiendas.', fa: 'آهسته برایت توضیح می‌دهم تا متوجه شوی.', noteFa: 'هدف و subjuntivo.' },
+    ],
+    quiz: [
+      { questionFa: 'برای هدف کدام درست است؟', promptEs: 'He guardado el documento para que no se ___.', options: ['pierde', 'pierda', 'perdió', 'perderá'], correctIndex: 1, explanationFa: 'para que + subjuntivo.' },
+      { questionFa: 'علت قطعی را بیان کن.', promptEs: 'No salimos porque ___ mucho.', options: ['llueva', 'llovía', 'llovería', 'llover'], correctIndex: 1, explanationFa: 'برای دلیل قطعی از indicativo استفاده می‌کنیم.' },
+    ],
+    sections: [
+      { title: '۱) علت را با هدف قاطی نکن', body: 'Porque contesta a ¿por qué? و دلیل را می‌گوید. Para que responde a ¿para qué? و هدف را بیان می‌کند. مثال: Estudio porque tengo un examen / Estudio para que mi español mejore.' },
+      { title: '۲) ترتیب علت می‌تواند عوض شود', body: 'Porque معمولاً بعد از جملهٔ اصلی می‌آید: No fui porque estaba cansada. Como اغلب علت را در آغاز می‌آورد: Como estaba cansada, no fui. Puesto que و dado que رسمی‌ترند.' },
+      { title: '۳) aunque و a pesar de que', body: 'وقتی مانع واقعیت است، indicativo: Aunque está lloviendo, salgo. وقتی مانع فرضی یا نامعلوم است، subjuntivo: Aunque llueva, saldré.' },
+      { title: '۴) هدف با para و para que', body: 'اگر فاعل دو بخش یکی است: Trabajo para ahorrar. اگر متفاوت است: Trabajo para que mis hijos estudien. پس از para que همیشه فعل صرف‌شده با subjuntivo بیاید.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Te llamo para que estás tranquilo.', correct: 'Te llamo para que estés tranquilo.', why: 'هدف با para que و subjuntivo ساخته می‌شود.' },
+      { wrong: 'Como estaba cansada, no saliera.', correct: 'Como estaba cansada, no salí.', why: 'علت واقعی در گزارش گذشته معمولاً indicativo می‌گیرد.' },
+    ],
+    practice: [
+      { question: 'با para و para que دو جملهٔ جدا بساز.', answer: 'Voy a la biblioteca para estudiar. / Voy a la biblioteca para que mi hermana pueda estudiar.', translation: 'به کتابخانه می‌روم تا درس بخوانم. / به کتابخانه می‌روم تا خواهرم بتواند درس بخواند.', explanation: 'فاعل یکسان → مصدر؛ فاعل متفاوت → que + subjuntivo.' },
+      { question: 'با aunque دو حالت واقعی و فرضی بساز.', answer: 'Aunque está lejos, iremos. / Aunque esté lejos, iremos.', translation: 'با اینکه دور است می‌رویم. / حتی اگر دور باشد می‌رویم.', explanation: 'indicativo برای واقعیت؛ subjuntivo برای فرض.' },
+    ],
+  },
+  {
+    id: 'gr-b2-consecutivas',
+    level: 'B2',
+    titleFa: 'بندهای نتیجه و شدت',
+    titleEs: 'Oraciones Consecutivas e Intensificadores',
+    summaryFa: 'بیان نتیجه با así que، por lo tanto، tan... que و de tal manera que.',
+    explanationFa: 'بندهای نتیجه نشان می‌دهند یک وضعیت چه پیامدی دارد. ساختارهای intensifier شدت را بالا می‌برند و معمولاً به que منتهی می‌شوند.',
+    rules: [
+      { label: 'نتیجه مستقیم', formulaEs: 'así que / por eso / por lo tanto', meaningFa: 'پس، بنابراین' },
+      { label: 'شدت + نتیجه', formulaEs: 'tan + adjetivo/adverbio + que', meaningFa: 'آن‌قدر ... که' },
+      { label: 'اسم + tanto', formulaEs: 'tanto/a/os/as + sustantivo + que', meaningFa: 'آن‌قدر ... که' },
+    ],
+    examples: [
+      { es: 'Estaba tan cansada que se quedó dormida en el tren.', fa: 'آن‌قدر خسته بود که در قطار خوابش برد.', noteFa: 'tan + صفت + que.' },
+      { es: 'Había tanta gente que no encontramos sitio.', fa: 'آن‌قدر آدم بود که جایی پیدا نکردیم.', noteFa: 'tanta با gente هماهنگ است.' },
+      { es: 'No había estudiado; por eso, suspendió el examen.', fa: 'درس نخوانده بود؛ به همین دلیل امتحان را رد شد.', noteFa: 'پیونددهندهٔ نتیجه.' },
+    ],
+    quiz: [
+      { questionFa: 'برای شدت صفت کدام درست است؟', promptEs: 'Era ___ interesante que no podía dejar de leer.', options: ['tanto', 'tan', 'tanta', 'tantos'], correctIndex: 1, explanationFa: 'قبل از صفت از tan استفاده می‌کنیم.' },
+      { questionFa: 'اسم مؤنث مفرد را با tanto هماهنگ کن.', promptEs: 'Había ___ niebla que no veíamos nada.', options: ['tan', 'tanto', 'tanta', 'tantos'], correctIndex: 2, explanationFa: 'niebla مؤنث مفرد است؛ tanta niebla.' },
+    ],
+    sections: [
+      { title: '۱) tan یا tanto؟', body: 'tan قبل از صفت و قید می‌آید: tan rápido، tan difícil. tanto با اسم هماهنگ می‌شود: tanto trabajo، tanta gente، tantos libros، tantas horas. با فعل نیز می‌تواند بیاید: trabaja tanto que...' },
+      { title: '۲) نتیجهٔ جمله', body: 'así que و por eso در گفتار طبیعی‌اند؛ por lo tanto و en consecuencia رسمی‌ترند. در نوشتار B2 می‌توانی با این ابزارها رابطهٔ علت و نتیجه را شفاف کنی.' },
+      { title: '۳) ساختارهای تأکیدی', body: 'de tal manera que، de modo que، hasta tal punto que و tan... que شدت یا نتیجه را برجسته می‌کنند. به اینکه بعد از آن‌ها واقعیت گزارش می‌کنی یا هدف/احتمال را هم توجه کن.' },
+      { title: '۴) هماهنگی جنس و شمار', body: 'tanto/a/os/as با اسم هماهنگ می‌شود، اما tan تغییر نمی‌کند. این تفاوت در جای خالی‌های آزمون بسیار پرتکرار است.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Era tanto difícil...', correct: 'Era tan difícil...', why: 'قبل از صفت tan می‌آید.' },
+      { wrong: 'Había tan personas...', correct: 'Había tantas personas...', why: 'پیش از اسم از tanto استفاده می‌شود و باید هماهنگ شود.' },
+    ],
+    practice: [
+      { question: 'با tan... que جمله‌ای دربارهٔ فیلم بساز.', answer: 'La película era tan emocionante que lloré al final.', translation: 'فیلم آن‌قدر هیجان‌انگیز بود که در پایان گریه کردم.', explanation: 'tan + صفت + que.' },
+      { question: 'با tanto/a... que جمله‌ای دربارهٔ کار زیاد بساز.', answer: 'Tenía tanto trabajo que no pude salir.', translation: 'آن‌قدر کار داشتم که نتوانستم بیرون بروم.', explanation: 'tanto با اسم مذکر مفرد trabajo هماهنگ است.' },
+    ],
+  },
+  {
+    id: 'gr-b2-comparativas',
+    level: 'B2',
+    titleFa: 'مقایسه‌های پیشرفته و ساختارهای درجه',
+    titleEs: 'Comparativas y Superlativos',
+    summaryFa: 'مقایسهٔ برابری، برتری، کمیت، تفاوت و ساختارهای cuanto más.',
+    explanationFa: 'در سطح B2 باید بتوانی تفاوت‌های ظریف را با tan/tanto como، más/menos que، lo mejor، cada vez و cuanto más بیان کنی.',
+    rules: [
+      { label: 'برابری صفت و قید', formulaEs: 'tan + adjetivo/adverbio + como', meaningFa: 'به همان اندازه ... مثل' },
+      { label: 'برابری اسم و فعل', formulaEs: 'tanto/a/os/as + sustantivo + como', meaningFa: 'به همان مقدار ... مثل' },
+      { label: 'رابطهٔ متناسب', formulaEs: 'Cuanto más estudias, más aprendes.', meaningFa: 'هرچه بیشتر درس بخوانی، بیشتر یاد می‌گیری.' },
+    ],
+    examples: [
+      { es: 'Este ejercicio es bastante más complicado que el anterior.', fa: 'این تمرین به‌مراتب پیچیده‌تر از قبلی است.', noteFa: 'شدت‌دهندهٔ bastante با مقایسهٔ برتری.' },
+      { es: 'Cuanto menos duermes, más te cuesta concentrarte.', fa: 'هرچه کمتر بخوابی، تمرکزکردن برایت سخت‌تر می‌شود.', noteFa: 'دو بند مقایسه‌ای متناسب.' },
+      { es: 'Es la decisión más sensata que podríamos tomar.', fa: 'این عاقلانه‌ترین تصمیمی است که می‌توانیم بگیریم.', noteFa: 'عالی‌ترین درجه با گروه مشخص.' },
+    ],
+    quiz: [
+      { questionFa: 'قبل از صفت برای برابری کدام درست است؟', promptEs: 'La segunda parte es ___ difícil como la primera.', options: ['tanto', 'tan', 'más', 'tanta'], correctIndex: 1, explanationFa: 'tan + صفت + como.' },
+      { questionFa: 'ساختار «هرچه بیشتر تمرین کنی...» را کامل کن.', promptEs: 'Cuanto más ___, mejor hablarás.', options: ['practicas', 'practiques', 'practicabas', 'practicar'], correctIndex: 1, explanationFa: 'در ساختار تناسبی، subjuntivo می‌تواند برای رابطهٔ باز و غیرمشخص بیاید؛ این مثال با آیندهٔ نتیجه، practica نیز در برخی بافت‌ها دیده می‌شود؛ aquí «cuanto más practiques» طبیعی‌تر و معیار است.' },
+    ],
+    sections: [
+      { title: '۱) قبل از como، نوع کلمه را ببین', body: 'برای صفت و قید: tan alto como، tan rápido como. برای اسم: tanto dinero como، tantas horas como. برای فعل: trabaja tanto como tú.' },
+      { title: '۲) مقایسهٔ برتری و کم‌تری', body: 'más/menos + adjetivo یا sustantivo + que. برای عدد و مقدار می‌توان از más de / menos de استفاده کرد: más de cien personas. اما در مقایسهٔ دو چیز از más que استفاده می‌کنیم.' },
+      { title: '۳) عالی‌ترین درجه', body: 'el/la/los/las + más/menos + adjective + de. همچنین superlativo absoluto با -ísimo: rapidísimo، clarísima؛ به تغییرهای املایی توجه کن.' },
+      { title: '۴) cuanto más... más...', body: 'این ساختار رابطهٔ متناسب نشان می‌دهد: Cuanto más lees, más vocabulario adquieres. در جمله‌های باز یا آینده، subjuntivo نیز رایج است: Cuanto más practiques, más seguro te sentirás.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Es tanto alto como su padre.', correct: 'Es tan alto como su padre.', why: 'برای صفت از tan استفاده می‌کنیم.' },
+      { wrong: 'Tengo más que veinte años.', correct: 'Tengo más de veinte años.', why: 'برای عدد و مقدار، más de؛ برای مقایسهٔ دو مورد، más que.' },
+    ],
+    practice: [
+      { question: 'دو چیز را با tan... como مقایسه کن.', answer: 'Este libro es tan útil como el otro.', translation: 'این کتاب به‌اندازهٔ کتاب دیگر مفید است.', explanation: 'برابری صفت با tan... como.' },
+      { question: 'با cuanto más دربارهٔ تمرین زبان جمله بساز.', answer: 'Cuanto más practico, más confianza tengo al hablar.', translation: 'هرچه بیشتر تمرین می‌کنم، هنگام صحبت اعتمادبه‌نفس بیشتری دارم.', explanation: 'رابطهٔ متناسب میان دو روند.' },
+    ],
+  },
+  {
+    id: 'gr-b2-perifrasis-avanzadas',
+    level: 'B2',
+    titleFa: 'ساختارهای فعلی پیشرفته و تفاوت معنی',
+    titleEs: 'Perífrasis Verbales Avanzadas',
+    summaryFa: 'تفاوت deber، deber de، venir + gerundio، acabar por و andar + gerundio.',
+    explanationFa: 'در B2 باید بتوانی الزام، احتمال، عادت، تکرار، پیشرفت تدریجی و نتیجهٔ ناخواسته را با ساختارهای فعلی دقیق بیان کنی.',
+    rules: [
+      { label: 'الزام', formulaEs: 'deber / tener que + infinitivo', meaningFa: 'باید؛ الزام یا ضرورت' },
+      { label: 'احتمال', formulaEs: 'deber de + infinitivo', meaningFa: 'احتمالاً؛ حدس' },
+      { label: 'تداوم تدریجی', formulaEs: 'venir / ir / andar + gerundio', meaningFa: 'تغییر یا عمل ادامه‌دار در طول زمان' },
+    ],
+    examples: [
+      { es: 'Debes entregar el formulario antes del viernes.', fa: 'باید فرم را پیش از جمعه تحویل بدهی.', noteFa: 'deber بدون de برای الزام.' },
+      { es: 'Debe de estar en casa; he visto su coche.', fa: 'احتمالاً خانه است؛ ماشینش را دیده‌ام.', noteFa: 'deber de برای حدس.' },
+      { es: 'Los precios han ido aumentando durante los últimos meses.', fa: 'قیمت‌ها طی ماه‌های اخیر به‌تدریج افزایش یافته‌اند.', noteFa: 'ir + gerundio پیشرفت تدریجی.' },
+    ],
+    quiz: [
+      { questionFa: 'برای احتمال کدام ساختار مناسب است؟', promptEs: 'No contesta; ___ estar ocupado.', options: ['debe de', 'tiene que de', 'hay que', 'acaba por'], correctIndex: 0, explanationFa: 'deber de + مصدر برای احتمال و حدس است.' },
+      { questionFa: 'برای تغییر تدریجی کدام درست است؟', promptEs: 'La situación ___ mejorando poco a poco.', options: ['va', 'va de', 'vuelve a', 'acaba de'], correctIndex: 0, explanationFa: 'ir + gerundio تغییر تدریجی را نشان می‌دهد: va mejorando.' },
+    ],
+    sections: [
+      { title: '۱) deber و deber de را از هم جدا کن', body: 'در معیار سنتی آموزشی، deber + مصدر برای الزام و deber de + مصدر برای احتمال است: Debes estudiar؛ Debe de estar dormido. در گفتار واقعی ممکن است هم‌پوشانی ببینی، اما برای نوشتار آزمون این تمایز را رعایت کن.' },
+      { title: '۲) ir/venir + gerundio', body: 'ir + gerundio روندی را نشان می‌دهد که به‌تدریج جلو می‌رود: La tecnología va cambiando. venir + gerundio روندی را از گذشته تا اکنون دنبال می‌کند: Vengo trabajando en esto desde enero.' },
+      { title: '۳) andar + gerundio و llevar + gerundio', body: 'andar + gerundio می‌تواند تکرار یا مشغولیت پراکنده را نشان دهد: Anda diciendo tonterías. llevar + gerundio مدت را برجسته می‌کند: Llevo dos horas esperando.' },
+      { title: '۴) acabarse, acabar de و acabar por', body: 'acabar de + مصدر یعنی همین الان کاری را تمام کرده‌ای. acabar por + مصدر یعنی در نهایت به آن کار رسیدن. terminar de + مصدر یعنی انجام آن کار را به پایان رساندن.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Debe de estudiar para el examen (وقتی منظور الزام است).', correct: 'Debe estudiar para el examen.', why: 'در نگارش آموزشی برای الزام از deber بدون de استفاده کن.' },
+      { wrong: 'Llevo esperar dos horas.', correct: 'Llevo dos horas esperando.', why: 'llevar + مدت + gerundio.' },
+    ],
+    practice: [
+      { question: 'یک جمله با الزام و یک جمله با احتمال دربارهٔ دیر رسیدن بساز.', answer: 'Debes salir ya. Debe de haber mucho tráfico.', translation: 'باید همین حالا بیرون بروی. احتمالاً ترافیک زیادی هست.', explanation: 'deber برای الزام؛ deber de برای حدس.' },
+      { question: 'بگو مدتی است روی پروژه کار می‌کنی.', answer: 'Llevo varias semanas trabajando en el proyecto.', translation: 'چند هفته است روی پروژه کار می‌کنم.', explanation: 'مدت استمرار با llevar + gerundio.' },
+    ],
+  },
+  {
+    id: 'gr-b2-gerundio-participio',
+    level: 'B2',
+    titleFa: 'Gerundio و Participio در ساختارهای پیشرفته',
+    titleEs: 'Gerundio y Participio',
+    summaryFa: 'بیان هم‌زمانی، شیوه، علت، نتیجه و صفت حاصل از عمل.',
+    explanationFa: 'Gerundio معمولاً عمل هم‌زمان یا شیوهٔ انجام را نشان می‌دهد؛ participio در زمان‌های مرکب و نقش صفتی/نتیجه‌ای به کار می‌رود. این دو را نباید بی‌دلیل جایگزین جملهٔ موصولی کرد.',
+    rules: [
+      { label: 'هم‌زمانی', formulaEs: 'Entró sonriendo.', meaningFa: 'در حالی که لبخند می‌زد وارد شد.' },
+      { label: 'زمان مرکب', formulaEs: 'He terminado el trabajo.', meaningFa: 'کار را تمام کرده‌ام.' },
+      { label: 'صفت/نتیجه', formulaEs: 'La puerta está cerrada.', meaningFa: 'در بسته است.' },
+    ],
+    examples: [
+      { es: 'Caminando por el centro, encontré una librería preciosa.', fa: 'هنگام قدم‌زدن در مرکز شهر، کتاب‌فروشی زیبایی پیدا کردم.', noteFa: 'gerundio عمل هم‌زمان را نشان می‌دهد.' },
+      { es: 'Una vez terminada la reunión, todos se marcharon.', fa: 'پس از پایان جلسه، همه رفتند.', noteFa: 'ساختار participio با ارزش زمانی.' },
+      { es: 'La solicitud fue aceptada por el comité.', fa: 'درخواست توسط کمیته پذیرفته شد.', noteFa: 'participio در مجهول با ser.' },
+    ],
+    quiz: [
+      { questionFa: 'کدام gerundio هم‌زمانی را درست نشان می‌دهد؟', promptEs: '___ por la calle, escuchaba un pódcast.', options: ['Caminado', 'Caminando', 'Caminar', 'Caminó'], correctIndex: 1, explanationFa: 'gerundio: caminando.' },
+      { questionFa: 'کدام participio درست است؟', promptEs: 'Las cartas están ___.', options: ['escribido', 'escribidas', 'escritas', 'escribiendo'], correctIndex: 2, explanationFa: 'escribir → escrito؛ با cartas مؤنث جمع هماهنگ می‌شود وقتی نقش صفت دارد.' },
+    ],
+    sections: [
+      { title: '۱) gerundio کارکرد قیدی دارد', body: 'gerundio معمولاً شیوه، هم‌زمانی یا علت را می‌رساند: Entró corriendo؛ Estudiando cada día, mejorarás. فاعل gerundio باید به‌وضوح به فاعل جملهٔ اصلی مربوط باشد.' },
+      { title: '۲) از gerundio برای توصیف اسم استفاده نکن', body: 'در اسپانیایی gerundio معمولاً صفت موصولی نیست. El documento que contiene los datos طبیعی است؛ el documento conteniendo los datos در کاربرد معیار معمولاً نامناسب است.' },
+      { title: '۳) participio با haber و ser', body: 'با haber، participio ثابت می‌ماند: He escrito las cartas. در مجهول با ser و در نقش صفت با estar، معمولاً با فاعل هماهنگ می‌شود: Las cartas fueron escritas؛ las cartas están escritas.' },
+      { title: '۴) ساختارهای participio مستقل', body: 'Una vez terminado el trabajo، Dicho esto، Vistas las circunstancias از ساختارهای فشردهٔ نوشتاری‌اند. participio با اسم مرجع هماهنگ می‌شود و جمله را رسمی‌تر می‌کند.' },
+    ],
+    commonMistakes: [
+      { wrong: 'He escritas las cartas.', correct: 'He escrito las cartas.', why: 'پس از haber، participio تغییر نمی‌کند.' },
+      { wrong: 'Vi un anuncio conteniendo información.', correct: 'Vi un anuncio que contenía información.', why: 'برای توصیف اسم، جملهٔ موصولی روشن‌تر و معیارتر است.' },
+    ],
+    practice: [
+      { question: 'با gerundio بگو در حال گوش‌دادن به موسیقی آشپزی می‌کرد.', answer: 'Cocinaba escuchando música.', translation: 'در حالی که موسیقی گوش می‌داد آشپزی می‌کرد.', explanation: 'دو عمل هم‌زمان با یک فاعل.' },
+      { question: 'جمله را با participio فشرده کن: Cuando terminó la reunión, salimos.', answer: 'Terminada la reunión, salimos.', translation: 'پس از پایان جلسه، بیرون رفتیم.', explanation: 'participio با la reunión مؤنث مفرد هماهنگ شده است.' },
+    ],
+  },
+  {
+    id: 'gr-b2-preposiciones-avanzadas',
+    level: 'B2',
+    titleFa: 'حروف اضافهٔ پیشرفته و تفاوت‌های معنایی',
+    titleEs: 'Preposiciones Avanzadas',
+    summaryFa: 'انتخاب a، de، en، por، para، hacia، hasta و locuciones preposicionales.',
+    explanationFa: 'حروف اضافه اغلب با ترجمهٔ کلمه‌به‌کلمه قابل یادگیری نیستند. باید ترکیب‌های فعلی، حرکت/مکان، علت/هدف و عبارت‌های ثابت را دسته‌بندی کنی.',
+    rules: [
+      { label: 'حرکت به مقصد', formulaEs: 'Voy a Sevilla.', meaningFa: 'حرکت به مقصد' },
+      { label: 'مکان ثابت', formulaEs: 'Estoy en Sevilla.', meaningFa: 'قرار داشتن در مکان' },
+      { label: 'حرکت در جهت', formulaEs: 'Caminó hacia la salida.', meaningFa: 'حرکت به‌سمت چیزی، بدون تأکید بر رسیدن' },
+    ],
+    examples: [
+      { es: 'A pesar de las dificultades, siguieron adelante.', fa: 'با وجود دشواری‌ها، به راهشان ادامه دادند.', noteFa: 'عبارت ثابت a pesar de + اسم.' },
+      { es: 'Lo hizo por respeto a su familia.', fa: 'این کار را از روی احترام به خانواده‌اش انجام داد.', noteFa: 'علت یا انگیزه با por.' },
+      { es: 'La reunión se celebrará dentro de dos semanas.', fa: 'جلسه دو هفتهٔ دیگر برگزار می‌شود.', noteFa: 'عبارت زمانی dentro de.' },
+    ],
+    quiz: [
+      { questionFa: 'برای حرکت به سمت مقصد کدام حرف اضافه مناسب است؟', promptEs: 'Mañana viajamos ___ Granada.', options: ['en', 'a', 'de', 'por'], correctIndex: 1, explanationFa: 'جهت حرکت به مقصد با a بیان می‌شود.' },
+      { questionFa: 'برای علت یا انگیزه کدام درست است؟', promptEs: 'Lo hice ___ ti.', options: ['para', 'por', 'a', 'en'], correctIndex: 1, explanationFa: 'por ti می‌تواند معنی «به خاطر تو» بدهد.' },
+    ],
+    sections: [
+      { title: '۱) مکان و حرکت', body: 'a مقصد یا حرکت به‌سمت مقصد را نشان می‌دهد؛ en مکان ثابت را؛ de مبدأ را؛ desde نقطهٔ شروع را؛ hacia جهت را؛ hasta حد نهایی را. تفاوت این‌ها را در جمله یاد بگیر، نه با یک معادل فارسی.' },
+      { title: '۲) por و para را از سطح B1 گسترش بده', body: 'por علت، مسیر، مدت یا مبادله را می‌رساند؛ para هدف، مقصد نهایی، گیرنده و مهلت را. عبارت‌های ثابت مانند por lo visto، para colmo و por si acaso هم در B2 مفیدند.' },
+      { title: '۳) locuciones preposicionales', body: 'a pesar de، en lugar de، con respecto a، en cuanto a، a raíz de، de cara a، gracias a و debido a را به‌عنوان واحدهای ثابت یاد بگیر.' },
+      { title: '۴) فعل را همراه حرف اضافه حفظ کن', body: 'pensar en، depender de، soñar con، insistir en، contribuir a، enfrentarse a و carecer de ترکیب‌های پرتکرارند. دیکشنری را برای مثال جمله‌ای بررسی کن.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Estoy a Madrid.', correct: 'Estoy en Madrid.', why: 'برای مکان ثابت از en استفاده می‌شود.' },
+      { wrong: 'Lo hice para ti (وقتی منظورت علت/به خاطر تو است).', correct: 'Lo hice por ti.', why: 'por ti انگیزه یا دلیل را می‌رساند؛ para ti یعنی برای تو/به‌عنوان گیرنده.' },
+    ],
+    practice: [
+      { question: 'در یک جمله از a pesar de و در جملهٔ دیگر از debido a استفاده کن.', answer: 'A pesar de la lluvia, salimos. Debido al tráfico, llegué tarde.', translation: 'با وجود باران بیرون رفتیم. به علت ترافیک دیر رسیدم.', explanation: 'هر دو عبارت حرف اضافه‌ای ثابت‌اند.' },
+      { question: 'با depender de جمله‌ای بساز.', answer: 'El resultado depende de cómo organicemos el trabajo.', translation: 'نتیجه به نحوهٔ سازمان‌دهی کار بستگی دارد.', explanation: 'depender همیشه در این ساختار de می‌گیرد.' },
+    ],
+  },
+  {
+    id: 'gr-b2-orden-enfasis',
+    level: 'B2',
+    titleFa: 'ترتیب واژه‌ها و تأکید در جمله',
+    titleEs: 'Orden de Palabras y Énfasis',
+    summaryFa: 'جابجایی اجزای جمله، موضوع‌سازی، ضمیرهای تکراری و ساختارهای تأکیدی.',
+    explanationFa: 'ترتیب پایهٔ اسپانیایی معمولاً فاعل-فعل-مفعول است، اما برای تأکید یا پیوستگی متن می‌توان اجزا را جابه‌جا کرد. ضمیرهای مفعولی در این جابه‌جایی مهم‌اند.',
+    rules: [
+      { label: 'موضوع‌سازی', formulaEs: 'A María, la conozco desde hace años.', meaningFa: 'ماریـا را سال‌هاست می‌شناسم؛ مفعول در آغاز برای تأکید' },
+      { label: 'تأکید بر جمله', formulaEs: 'Lo que necesito es descansar.', meaningFa: 'آنچه نیاز دارم استراحت‌کردن است.' },
+      { label: 'جای قید', formulaEs: 'Solo entonces comprendí...', meaningFa: 'فقط آن زمان بود که فهمیدم...' },
+    ],
+    examples: [
+      { es: 'A tu hermana la vi ayer en el centro.', fa: 'خواهرت را دیروز در مرکز شهر دیدم.', noteFa: 'مفعول در آغاز آمده و با ضمیر la تکرار می‌شود.' },
+      { es: 'Fue en Madrid donde nos conocimos.', fa: 'در مادرید بود که با هم آشنا شدیم.', noteFa: 'ساختار تأکیدی cleft.' },
+      { es: 'Lo más importante es que todos participen.', fa: 'مهم‌ترین چیز این است که همه مشارکت کنند.', noteFa: 'موضوع‌سازی با lo + صفت.' },
+    ],
+    quiz: [
+      { questionFa: 'کدام جمله با مفعول در آغاز و ضمیر تکراری درست است؟', promptEs: 'A Marta, ___ conozco desde pequeña.', options: ['la', 'le', 'lo', 'se'], correctIndex: 0, explanationFa: 'مفعول مستقیم مؤنث مفرد با la تکرار می‌شود.' },
+      { questionFa: 'کدام ساختار برای تأکید بر مکان است؟', promptEs: '___ en Sevilla donde empezó todo.', options: ['Era', 'Fue', 'Está', 'Hay'], correctIndex: 1, explanationFa: 'Fue en Sevilla donde... ساختار تأکیدی برای مکان.' },
+    ],
+    sections: [
+      { title: '۱) ترتیب پایه را بشناس، بعد تغییرش بده', body: 'جملهٔ خنثی معمولاً فاعل + فعل + مفعول است. جابه‌جایی وقتی انجام می‌شود که بخواهی یک عنصر را موضوع یا نقطهٔ شروع اطلاعات کنی، یا با جملهٔ قبل پیوند بدهی.' },
+      { title: '۲) مفعول در آغاز و ضمیر تکراری', body: 'در گفتار اسپانیایی، «A Ana la vi ayer» بسیار طبیعی است. اسم/ضمیر پررنگ‌شده در آغاز می‌آید و ضمیر مفعولی در جایگاه معمول خودش باقی می‌ماند.' },
+      { title: '۳) ساختارهای lo que و lo más', body: 'Lo que quiero es descansar یعنی آنچه می‌خواهم استراحت است. Lo importante es que...؛ این ساختارها برای سازمان‌دهی استدلال و پاسخ‌های شفاهی مفیدند.' },
+      { title: '۴) ساختارهای fue... donde / lo que', body: 'Fue ayer cuando lo supe؛ Fue Ana quien me llamó. این ساختارها یک بخش اطلاعات را برجسته می‌کنند و در نوشتن رسمی و روایت بسیار کاربردی‌اند.' },
+    ],
+    commonMistakes: [
+      { wrong: 'A María conozco desde hace años.', correct: 'A María la conozco desde hace años.', why: 'در این ساختار، ضمیر مفعولیِ تکراری لازم است.' },
+      { wrong: 'Lo que necesito que es descansar.', correct: 'Lo que necesito es descansar.', why: 'ساختار تأکیدی یک فعل ربطی دارد؛ que اضافه نکن.' },
+    ],
+    practice: [
+      { question: 'جملهٔ «دیروز کتاب را خریدم» را با تأکید روی کتاب بازنویسی کن.', answer: 'El libro, lo compré ayer.', translation: 'کتاب را دیروز خریدم.', explanation: 'مفعول در آغاز برای موضوع‌سازی آمده و با lo تکرار شده است.' },
+      { question: 'با Fue... donde محل آشنایی را برجسته کن.', answer: 'Fue en la universidad donde nos conocimos.', translation: 'در دانشگاه بود که با هم آشنا شدیم.', explanation: 'ساختار تأکیدی برای مکان.' },
+    ],
+  },
+  {
+    id: 'gr-b2-ortografia-acentuacion',
+    level: 'B2',
+    titleFa: 'تکیه، املای آکسان و نشانه‌گذاری',
+    titleEs: 'Acentuación y Puntuación',
+    summaryFa: 'تشخیص تفاوت‌های معنایی با tilde و نوشتن متن رسمی خوانا.',
+    explanationFa: 'در B2 باید بتوانی متن را دقیق و خوانا بنویسی. علامت تکیه گاهی فقط تلفظ را نشان نمی‌دهد؛ معنا و نقش دستوری واژه را هم تغییر می‌دهد.',
+    rules: [
+      { label: 'پرسشی و موصولی', formulaEs: 'qué / que · cómo / como · cuándo / cuando', meaningFa: 'در سؤال مستقیم یا غیرمستقیم، واژهٔ پرسشی آکسان دارد.' },
+      { label: 'تمایز ضمیر و صفت', formulaEs: 'tú / tu · él / el · mí / mi · sí / si', meaningFa: 'tilde diacrítica نقش و معنا را جدا می‌کند.' },
+      { label: 'ویرگول', formulaEs: 'Sin embargo, ... · Por una parte, ...', meaningFa: 'پیونددهنده‌های آغاز بند اغلب با ویرگول جدا می‌شوند.' },
+    ],
+    examples: [
+      { es: 'No sé cómo resolver este problema.', fa: 'نمی‌دانم چگونه این مسئله را حل کنم.', noteFa: 'پرسش غیرمستقیم؛ cómo آکسان دارد.' },
+      { es: 'Dijo que vendría cuando pudiera.', fa: 'گفت هر وقت بتواند خواهد آمد.', noteFa: 'que و cuando در نقش پیونددهنده بدون آکسان.' },
+      { es: 'Tú sabes que tu esfuerzo dará resultado.', fa: 'تو می‌دانی که تلاش تو نتیجه خواهد داد.', noteFa: 'tú ضمیر و tu صفت ملکی.' },
+    ],
+    quiz: [
+      { questionFa: 'کدام گزینه درست است؟', promptEs: 'No recuerdo ___ empezó la reunión.', options: ['cuando', 'cuándo', 'cuanto', 'cuánto'], correctIndex: 1, explanationFa: 'پرسش غیرمستقیم دربارهٔ زمان است؛ cuándo آکسان دارد.' },
+      { questionFa: 'ضمیر شخصی را انتخاب کن.', promptEs: '___ eres mi mejor amiga.', options: ['Tu', 'Tú', 'Tú'', 'Tús'], correctIndex: 1, explanationFa: 'tú با آکسان ضمیر فاعلی است؛ tu بدون آکسان ملکی است.' },
+    ],
+    sections: [
+      { title: '۱) کلمات پرسشی همیشه در سؤال مستقیم نیستند', body: 'در پرسش مستقیم و غیرمستقیم، qué، quién، cuál، cómo، cuándo، dónde، cuánto آکسان دارند: ¿No sabes dónde vive? وقتی پیونددهنده یا موصولی‌اند، معمولاً بدون آکسان‌اند: La casa donde vivo.' },
+      { title: '۲) آکسان تمایزی', body: 'tú/tu، él/el، mí/mi، sí/si، té/te و más/mas از جفت‌های مهم‌اند. آکسان نقش دستوری و معنی را مشخص می‌کند؛ در ویرایش متن، این جفت‌ها را جداگانه بررسی کن.' },
+      { title: '۳) ویرگول و پیونددهنده‌ها', body: 'در ابتدای جمله، Por otra parte, ... و Sin embargo, ... معمولاً با ویرگول می‌آیند. در جملهٔ موصولی توضیحی، ویرگول ضروری است؛ در جملهٔ موصولی محدودکننده، ویرگول نمی‌گذاریم.' },
+      { title: '۴) نقطه‌ویرگول و دونقطه', body: 'نقطه‌ویرگول برای جداکردن دو جملهٔ مرتبط و نسبتاً مستقل مفید است. دونقطه برای توضیح، فهرست یا نقل قول می‌آید. در نوشتار B2، جمله‌های خیلی طولانی را با نشانه‌گذاری درست تقسیم کن.' },
+    ],
+    commonMistakes: [
+      { wrong: 'No sé donde está.', correct: 'No sé dónde está.', why: 'پرسش غیرمستقیم با dónde آکسان دارد.' },
+      { wrong: 'Tu tienes razón.', correct: 'Tú tienes razón.', why: 'ضمیر فاعلی tú با آکسان نوشته می‌شود.' },
+    ],
+    practice: [
+      { question: 'جمله را با علامت‌گذاری درست بنویس: sin embargo no estoy de acuerdo', answer: 'Sin embargo, no estoy de acuerdo.', translation: 'بااین‌حال موافق نیستم.', explanation: 'connector در ابتدای بند با ویرگول جدا می‌شود.' },
+      { question: 'یک جمله با پرسش غیرمستقیم و dónde یا cómo بنویس.', answer: 'No sé dónde dejé las llaves. / Me gustaría saber cómo funciona.', translation: 'نمی‌دانم کلیدها را کجا گذاشتم. / دوست دارم بدانم چطور کار می‌کند.', explanation: 'واژهٔ پرسشی در پرسش غیرمستقیم هم آکسان دارد.' },
+    ],
+  },
+  {
+    id: 'gr-b2-oraciones-concesivas',
+    level: 'B2',
+    titleFa: 'ساختارهای امتیازی پیشرفته و فرض‌های جایگزین',
+    titleEs: 'Concesivas Avanzadas',
+    summaryFa: 'حتی اگر، هرچند، با وجود اینکه، صرف‌نظر از اینکه و ساختارهای نامتناهی.',
+    explanationFa: 'این ساختارها مانعی را بیان می‌کنند که نتیجهٔ جمله را متوقف نمی‌کند. انتخاب indicativo یا subjuntivo به واقعی‌بودن و میزان اهمیت اطلاعات بستگی دارد.',
+    rules: [
+      { label: 'با اینکه واقعیت دارد', formulaEs: 'aunque + indicativo', meaningFa: 'واقعیت شناخته‌شده' },
+      { label: 'حتی اگر فرضی باشد', formulaEs: 'aunque + subjuntivo', meaningFa: 'مانع فرضی یا نامشخص' },
+      { label: 'ساختارهای رسمی', formulaEs: 'por mucho que / por más que + subjuntivo', meaningFa: 'هرقدر هم که...' },
+    ],
+    examples: [
+      { es: 'Por mucho que insistas, no cambiaré de opinión.', fa: 'هرقدر هم اصرار کنی، نظرم را عوض نمی‌کنم.', noteFa: 'por mucho que + subjuntivo.' },
+      { es: 'Aun teniendo poco tiempo, terminó el proyecto.', fa: 'با اینکه وقت کمی داشت، پروژه را تمام کرد.', noteFa: 'ساختار gerundio امتیازی.' },
+      { es: 'Pese a que las condiciones eran difíciles, aceptaron el reto.', fa: 'با وجود اینکه شرایط دشوار بود، چالش را پذیرفتند.', noteFa: 'واقعیت گذشته با indicativo.' },
+    ],
+    quiz: [
+      { questionFa: 'پس از por mucho que کدام وجه مناسب است؟', promptEs: 'Por mucho que ___, no lo convencerás.', options: ['insistes', 'insistas', 'insististe', 'insistirás'], correctIndex: 1, explanationFa: 'por mucho que معمولاً با subjuntivo می‌آید.' },
+      { questionFa: 'ساختار کوتاه‌شدهٔ درست را انتخاب کن.', promptEs: 'Aun ___ cansada, siguió trabajando.', options: ['estando', 'está', 'estuvo', 'estar'], correctIndex: 0, explanationFa: 'aun + gerundio برای بیان مانع هم‌زمان.' },
+    ],
+    sections: [
+      { title: '۱) مانع، نتیجه را تغییر نمی‌دهد', body: 'Aunque estaba cansada, salió؛ خستگی واقعی است. Aunque estuviera cansada, saldría؛ خستگی فرضی است. معنای رابطه را قبل از انتخاب وجه تعیین کن.' },
+      { title: '۲) por mucho que و por más que', body: 'این ترکیب‌ها شدت یا تکرار مانع را برجسته می‌کنند: Por mucho que lo intentes, no será fácil. در کاربرد معیار، subjuntivo رایج است.' },
+      { title: '۳) با وجودِ + اسم یا مصدر', body: 'A pesar de la lluvia، Pese a tener poco tiempo، Aun siendo difícil. این‌ها به جای بند کامل استفاده می‌شوند و متن را فشرده‌تر می‌کنند.' },
+      { title: '۴) ساختارهای پیشرفته', body: 'Diga lo que diga، Haga lo que haga، Sea como sea و Pase lo que pase ساختارهای قالبی بسیار مفیدند. آن‌ها را به‌صورت عبارت کامل تمرین کن.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Por mucho que insistes, no cambiará.', correct: 'Por mucho que insistas, no cambiará.', why: 'ساختار por mucho que معمولاً subjuntivo می‌گیرد.' },
+      { wrong: 'A pesar que estaba cansada...', correct: 'A pesar de que estaba cansada...', why: 'حرف اضافهٔ de در این عبارت لازم است.' },
+    ],
+    practice: [
+      { question: 'با haga lo que haga جمله‌ای دربارهٔ نتیجه بساز.', answer: 'Haga lo que haga, nunca está satisfecho.', translation: 'هر کاری که بکند، هرگز راضی نیست.', explanation: 'ساختار قالبیِ امتیازی.' },
+      { question: 'یک جمله با a pesar de + مصدر بساز.', answer: 'A pesar de estar cansada, fui a clase.', translation: 'با وجود خسته‌بودن، به کلاس رفتم.', explanation: 'مصدر پس از a pesar de می‌آید.' },
+    ],
+  },
+  {
+    id: 'gr-b2-complementos-temporales',
+    level: 'B2',
+    titleFa: 'عبارت‌های زمانی و نسبت گذشته، حال و آینده',
+    titleEs: 'Relaciones Temporales y Marcadores',
+    summaryFa: 'از hace، desde، desde hace، llevar، acabar de، dentro de و al + infinitivo درست استفاده کن.',
+    explanationFa: 'برای بیان زمان شروع، مدت، پایان، تقدم و هم‌زمانی باید میان حروف اضافه و ساختارهای فعلی فرق بگذاری.',
+    rules: [
+      { label: 'مدت تا اکنون', formulaEs: 'desde hace + duración', meaningFa: 'از ... پیش تا حالا' },
+      { label: 'نقطهٔ شروع', formulaEs: 'desde + fecha / momento', meaningFa: 'از یک زمان مشخص' },
+      { label: 'زمان آینده', formulaEs: 'dentro de + duración', meaningFa: '... دیگر / در فاصلهٔ ...' },
+    ],
+    examples: [
+      { es: 'Vivo aquí desde 2022.', fa: 'از سال ۲۰۲۲ اینجا زندگی می‌کنم.', noteFa: 'نقطهٔ شروع مشخص.' },
+      { es: 'Vivo aquí desde hace cuatro años.', fa: 'چهار سال است اینجا زندگی می‌کنم.', noteFa: 'مدت زمان تا اکنون.' },
+      { es: 'Al terminar la reunión, enviaremos el acta.', fa: 'پس از پایان جلسه، صورت‌جلسه را می‌فرستیم.', noteFa: 'al + infinitivo برای توالی زمانی.' },
+    ],
+    quiz: [
+      { questionFa: 'برای «سه سال است اینجا زندگی می‌کنم» کدام درست است؟', promptEs: 'Vivo aquí ___ tres años.', options: ['desde', 'desde hace', 'hace', 'dentro'], correctIndex: 1, explanationFa: 'برای مدت ادامه‌دار تا حال، desde hace + مدت.' },
+      { questionFa: 'برای «دو ساعت دیگر» کدام درست است؟', promptEs: 'Volveré ___ dos horas.', options: ['hace', 'desde', 'dentro de', 'durante'], correctIndex: 2, explanationFa: 'dentro de به فاصله تا آینده اشاره می‌کند.' },
+    ],
+    sections: [
+      { title: '۱) hace، desde و desde hace', body: 'Hace dos años me mudé: دو سال پیش اسباب‌کشی کردم (گذشتهٔ تمام‌شده). Vivo aquí desde hace dos años: دو سال است اینجا زندگی می‌کنم (شروع در گذشته و ادامه تا حال). Desde 2024: از نقطهٔ شروع مشخص.' },
+      { title: '۲) llevar و durar', body: 'Llevo dos años viviendo aquí بر مدت استمرار از دید فاعل تأکید دارد. La reunión dura dos horas طول خود رویداد را بیان می‌کند. این دو ساختار جایگزین هم نیستند.' },
+      { title: '۳) al + infinitivo', body: 'Al entrar, apaga la luz؛ با واردشدن، چراغ را خاموش کن. این ساختار معمولاً هم‌زمانی یا تقدم نزدیک را بیان می‌کند و فاعل دو عمل باید روشن باشد.' },
+      { title: '۴) نشانه‌های ترتیب', body: 'antes de، después de، nada más، una vez، en cuanto، hasta que و tan pronto como را با مصدر یا بند صرف‌شده درست ترکیب کن.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Vivo aquí desde tres años.', correct: 'Vivo aquí desde hace tres años.', why: 'برای مدت از گذشته تا حال، desde hace لازم است.' },
+      { wrong: 'Hace tres años que vivo aquí desde.', correct: 'Hace tres años que vivo aquí.', why: 'ساختار hace + مدت + que هم درست است؛ از دو نشانگر زمان هم‌زمان و تکراری استفاده نکن.' },
+    ],
+    practice: [
+      { question: 'دو شکل متفاوت برای «پنج سال است اسپانیایی می‌خوانم» بساز.', answer: 'Estudio español desde hace cinco años. / Llevo cinco años estudiando español.', translation: 'پنج سال است اسپانیایی می‌خوانم.', explanation: 'هر دو مدت استمرار را نشان می‌دهند.' },
+      { question: 'با dentro de و آینده جمله‌ای دربارهٔ آزمون بساز.', answer: 'Haré el examen dentro de seis meses.', translation: 'شش ماه دیگر آزمون می‌دهم.', explanation: 'dentro de فاصله تا آینده را نشان می‌دهد.' },
+    ],
+  },
+];
+
+export const EXTENDED_GRAMMAR_LESSONS: GrammarLesson[] = TOPICS.map((topic) => ({
+  id: topic.id,
+  level: topic.level,
+  titleFa: topic.titleFa,
+  titleEs: topic.titleEs,
+  summaryFa: topic.summaryFa,
+  explanationFa: topic.explanationFa,
+  rules: topic.rules,
+  examples: topic.examples,
+  quiz: topic.quiz,
+}));
+
+export const EXTENDED_GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = Object.fromEntries(
+  TOPICS.map((topic) => [
+    topic.id,
+    {
+      sections: topic.sections,
+      examples: topic.examples,
+      commonMistakes: topic.commonMistakes,
+      practice: topic.practice,
+    },
+  ])
+);
