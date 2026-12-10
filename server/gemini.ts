@@ -1154,3 +1154,69 @@ export async function importPdfToModule(params: {
   );
   return parseModelJson(response.text, 'ساخت داستان از فایل با خطا مواجه شد.');
 }
+
+
+export async function generateStoryCover(params: {
+  titleEs: string;
+  titleFa: string;
+  summaryFa: string;
+  excerpt: string;
+}): Promise<{ imageBase64: string; mimeType: string }> {
+  const cleanTitle = params.titleEs.trim().slice(0, 160);
+  const cleanSummary = params.summaryFa.trim().slice(0, 700);
+  const cleanExcerpt = params.excerpt.trim().slice(0, 2400);
+  if (!cleanTitle || (!cleanSummary && !cleanExcerpt)) {
+    throw new Error('برای ساخت جلد، عنوان و بخشی از داستان لازم است.');
+  }
+
+  const prompt = [
+    'Create one original, visually rich illustrated literary book-cover image for a Spanish-learning story.',
+    'The cover must be specifically inspired by the story details below. Do not reuse a generic template or repeat the same composition for different stories.',
+    'Infer the genre, mood, setting, important objects, visual motif and colour palette from the story. Make a strong focal point and a clear visual hierarchy.',
+    'Use a sophisticated editorial illustration style with cinematic lighting, tactile painterly detail and elegant composition. It should feel like a professionally art-directed contemporary book cover.',
+    'Portrait 3:4 composition, edge-to-edge artwork. Leave a small calm area near the top and bottom for the app to overlay the title.',
+    'Do not render any letters, words, typography, logos, borders, watermarks or UI. The app will place the story title separately.',
+    'Avoid generic stock imagery, clip-art, flat emoji-like graphics, and repeated visual clichés. Make this cover distinct and tailored to this story.',
+    'Spanish title: ' + cleanTitle,
+    'Persian title: ' + params.titleFa.trim().slice(0, 160),
+    'Story summary: ' + cleanSummary,
+    'Story excerpt: ' + cleanExcerpt,
+  ].join('\n\n');
+
+  const ai = getAiClient();
+  const interactions = (ai as unknown as {
+    interactions: { create: (input: Record<string, unknown>) => Promise<unknown> };
+  }).interactions;
+  const raw = await interactions.create({
+    model: 'gemini-3.1-flash-lite-image',
+    input: prompt,
+    response_format: {
+      type: 'image',
+      mime_type: 'image/png',
+      aspect_ratio: '3:4',
+      image_size: '1K',
+    },
+  });
+  const result = raw as {
+    output_image?: { data?: string; mime_type?: string; mimeType?: string };
+    steps?: Array<{ type?: string; content?: Array<{ type?: string; data?: string; mime_type?: string }> }>;
+  };
+  let image = result.output_image;
+  if (!image?.data) {
+    for (const step of result.steps || []) {
+      if (step.type !== 'model_output') continue;
+      const found = step.content?.find((part) => part.type === 'image' && part.data);
+      if (found?.data) {
+        image = { data: found.data, mime_type: found.mime_type };
+        break;
+      }
+    }
+  }
+  if (!image?.data) {
+    throw new Error('مدل تصویر تولید کرد اما فایل جلد در پاسخ دریافت نشد.');
+  }
+  return {
+    imageBase64: image.data,
+    mimeType: image.mime_type || image.mimeType || 'image/png',
+  };
+}

@@ -9,6 +9,7 @@ import {
   conjugateSpanishVerb,
   generateDialogueTts,
   generateSingleVoiceTts,
+  generateStoryCover,
   getLiveAiClient,
   importPdfToModule,
   lookupSpanishWord,
@@ -336,6 +337,49 @@ async function startServer() {
       res.json(result);
     } catch (err) {
       const info = formatServerError(err, 'خطا در پردازش فایل PDF');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+
+  const storyCoverUsage = new Map<string, { day: string; count: number }>();
+
+  app.post('/api/story-cover', async (req, res) => {
+    try {
+      const { titleEs, titleFa, summaryFa, excerpt } = req.body ?? {};
+      if (
+        typeof titleEs !== 'string' || !titleEs.trim() || titleEs.length > 160 ||
+        typeof titleFa !== 'string' || titleFa.length > 160 ||
+        typeof summaryFa !== 'string' || summaryFa.length > 700 ||
+        typeof excerpt !== 'string' || excerpt.length > 2400 ||
+        (!summaryFa.trim() && !excerpt.trim())
+      ) {
+        res.status(400).json({ error: 'عنوان و خلاصه یا بخشی از متن داستان را وارد کنید.' });
+        return;
+      }
+
+      // Image generation can incur API charges. Keep a conservative per-IP daily cap.
+      const clientKey = req.ip || req.socket.remoteAddress || 'unknown';
+      const day = new Date().toISOString().slice(0, 10);
+      const usage = storyCoverUsage.get(clientKey);
+      if (usage?.day === day && usage.count >= 8) {
+        res.status(429).json({ error: 'سقف روزانهٔ ساخت کاور برای این اتصال پر شده است. فردا دوباره امتحان کنید.' });
+        return;
+      }
+      storyCoverUsage.set(clientKey, {
+        day,
+        count: usage?.day === day ? usage.count + 1 : 1,
+      });
+
+      const result = await generateStoryCover({
+        titleEs: titleEs.trim(),
+        titleFa: titleFa.trim(),
+        summaryFa: summaryFa.trim(),
+        excerpt: excerpt.trim(),
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'ساخت کاور داستان ناموفق بود.');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });
