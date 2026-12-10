@@ -699,7 +699,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 >
                   {uiLang === 'fa' ? 'باز کردن داستان ←' : uiLang === 'es' ? 'Leer cuento →' : 'Read story →'}
                 </button>
-                {story.isCustom && !coverUrls[story.id] && !story.coverImage && (
+                {story.isCustom && !coverUrls[story.id] && (!story.coverImage || story.coverImage.startsWith('idb://')) && (
                   <button type="button" disabled={generatingCoverId === story.id}
                     onClick={() => void handleGenerateCoverForStory(story)}
                     className="min-h-[32px] inline-flex items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-purple-700 dark:text-amber-300 bg-purple-50 dark:bg-purple-950/40 disabled:opacity-50">
