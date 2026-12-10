@@ -132,12 +132,14 @@ interface AudioPauseBarProps {
   uiLang: 'fa' | 'en' | 'es';
   showWhenIdle?: boolean;
   compact?: boolean;
+  hideStop?: boolean;
 }
 
 export const AudioPauseBar: React.FC<AudioPauseBarProps> = ({
   uiLang,
   showWhenIdle = false,
   compact = false,
+  hideStop = false,
 }) => {
   const [audioState, setAudioState] = useState<AudioPlaybackState>({ status: 'idle' });
 
@@ -195,7 +197,7 @@ export const AudioPauseBar: React.FC<AudioPauseBarProps> = ({
         </span>
       </button>
 
-      {isActive && (
+      {isActive && !hideStop && (
         <button
           type="button"
           onClick={() => {

@@ -783,7 +783,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <span>{uiLang === 'fa' ? 'شنیدن داستان (es-ES)' : 'Listen (es-ES)'}</span>
                 </button>
 
-                <AudioPauseBar uiLang={uiLang} showWhenIdle compact />
+                <AudioPauseBar uiLang={uiLang} showWhenIdle compact hideStop />
                 {playingStory && (
                   <button type="button" onClick={stopStoryPlayback} className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300" aria-label={uiLang === 'fa' ? 'توقف داستان' : 'Stop story'}>
                     <X className="h-4 w-4" />

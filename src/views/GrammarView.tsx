@@ -68,11 +68,16 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   useEffect(() => {
     if (!lessonOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setLessonOpen(false);
+      if (event.key === 'Escape') closeLesson();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lessonOpen]);
+
+  const closeLesson = () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setLessonOpen(false);
+  };
 
   const handleSelectLesson = (id: string) => {
     playSfx('pop');
@@ -248,7 +253,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
             <h2 className="text-base sm:text-xl font-extrabold text-purple-950 dark:text-white leading-snug">{activeLesson.titleFa}</h2>
             <p dir="ltr" className="font-es text-xs sm:text-sm text-purple-700 dark:text-amber-300">{activeLesson.titleEs}</p>
           </div>
-          <button type="button" onClick={() => setLessonOpen(false)} aria-label={uiLang === 'fa' ? 'بستن درس' : 'Close lesson'}
+          <button type="button" onClick={closeLesson} aria-label={uiLang === 'fa' ? 'بستن درس' : 'Close lesson'}
             className="min-h-[40px] min-w-[40px] shrink-0 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] inline-flex items-center justify-center text-purple-800 dark:text-purple-200">
             <X className="h-5 w-5" />
           </button>
