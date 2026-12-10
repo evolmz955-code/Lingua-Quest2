@@ -1,4 +1,4 @@
-import type { ConjugationForm, VerbEntry, VerbTenseKey } from '../types';
+import type { ConjugationForm, VerbEntry, VerbTenseKey } from '../types.ts';
 
 export const SPANISH_PRONOUNS = [
   'yo',

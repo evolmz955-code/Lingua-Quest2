@@ -17,7 +17,7 @@ import {
   transcribeAudioAndMaybeTranslate,
   translateDialogueBatch,
   translateText,
-} from './server/gemini';
+} from './server/gemini.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -200,7 +200,7 @@ async function startServer() {
       res.json(result);
     } catch {
       const { buildOfflineVerbEntry, buildVerbTenseExample } = await import(
-        './src/utils/spanishConjugator'
+        './src/utils/spanishConjugator.ts'
       );
       const fallback = buildOfflineVerbEntry(cleanVerb, `فعل اسپانیایی (${cleanVerb})`);
       const tenseKey = validTense as keyof typeof fallback.tenses;
