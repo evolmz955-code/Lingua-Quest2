@@ -535,7 +535,7 @@ async function tryPlayOfflineSingle(params: {
   onEnded?: () => void;
   onError?: (message: string) => void;
 }): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; streamed?: boolean; offline?: boolean }> {
-  const { text, gender, cacheKey, activeKey, allowFetchNeuralIfOnline, strictNeural, onEnded } = params;
+  const { text, gender, cacheKey, activeKey, allowFetchNeuralIfOnline, strictNeural, onEnded, onError } = params;
 
   // Reuse full recordings only for short phrases. Long texts are synthesized as bounded chunks.
   if (text.length <= 180) {
