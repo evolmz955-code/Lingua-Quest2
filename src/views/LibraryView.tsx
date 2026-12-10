@@ -1,21 +1,29 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import catImage from '../assets/images/mascot_cat_library_1796706763557.jpg';
 import {
   BookOpen,
+  CloudRain,
+  Compass,
   Eye,
   EyeOff,
+  Feather,
+  ImagePlus,
   Loader2,
+  MoonStar,
+  Palette,
   Plus,
   RotateCcw,
   Search,
   Sparkles,
   Trash2,
   Volume2,
+  Waves,
   X,
 } from 'lucide-react';
 import type { CefrLevel, StoryItem, UiLanguage } from '../types';
 import { getUiStrings } from '../utils/i18n';
-import { playDialogueTts, playNaturalTts } from '../utils/audioPlayer';
+import { playNaturalTts, stopActiveAudio } from '../utils/audioPlayer';
+import { getStoryCoverBlob, saveStoryCoverBlob } from '../utils/storyCoverStorage';
 import { playSfx } from '../utils/soundEffects';
 import {
   ClickableSpanishText,
@@ -29,10 +37,50 @@ interface LibraryViewProps {
   stories: StoryItem[];
   hiddenCount: number;
   onAddStory: (story: StoryItem) => void;
+  onUpdateStory: (story: StoryItem) => void;
   onDeleteStory: (id: string) => void;
   onRestoreDefaults: () => void;
   onTapWord: TapWordHandler;
   onAudioError: (msg: string) => void;
+}
+
+
+function StoryCoverArt({ story }: { story: StoryItem }) {
+  const context = (story.titleEs + ' ' + story.titleFa + ' ' + story.summaryFa + ' ' + story.paragraphs.slice(0, 2).map((p) => p.es).join(' ')).toLowerCase();
+  const themes = [
+    { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-rose-200 via-orange-100 to-amber-200 dark:from-rose-950 dark:via-orange-950 dark:to-amber-900', accent: 'text-rose-800 dark:text-amber-200', icon: Palette },
+    { test: /mar|faro|puerto|costa|olas|barcelona|barco/, title: 'Mar & misterio', bg: 'from-cyan-200 via-sky-100 to-blue-300 dark:from-cyan-950 dark:via-sky-950 dark:to-blue-900', accent: 'text-sky-900 dark:text-cyan-200', icon: Waves },
+    { test: /estrella|noche|luna|cielo|mapa|decisi/, title: 'Viaje interior', bg: 'from-indigo-200 via-violet-100 to-fuchsia-200 dark:from-indigo-950 dark:via-violet-950 dark:to-fuchsia-950', accent: 'text-indigo-900 dark:text-violet-200', icon: Compass },
+    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua/, title: 'Naturaleza', bg: 'from-emerald-200 via-teal-100 to-cyan-200 dark:from-emerald-950 dark:via-teal-950 dark:to-cyan-950', accent: 'text-emerald-900 dark:text-emerald-200', icon: CloudRain },
+    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare/, title: 'Misterio', bg: 'from-slate-300 via-indigo-200 to-purple-300 dark:from-slate-950 dark:via-indigo-950 dark:to-purple-950', accent: 'text-slate-900 dark:text-indigo-200', icon: MoonStar },
+    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón/, title: 'Fábula', bg: 'from-amber-200 via-yellow-100 to-pink-200 dark:from-amber-950 dark:via-yellow-950 dark:to-pink-950', accent: 'text-amber-900 dark:text-yellow-200', icon: Feather },
+  ];
+  let theme = themes.find((item) => item.test.test(context));
+  if (!theme) {
+    const fallback = [
+      { title: 'Pequeños encuentros', bg: 'from-fuchsia-200 via-pink-100 to-orange-200 dark:from-fuchsia-950 dark:via-pink-950 dark:to-orange-950', accent: 'text-fuchsia-900 dark:text-pink-200', icon: Sparkles },
+      { title: 'Nuevos caminos', bg: 'from-violet-200 via-sky-100 to-teal-200 dark:from-violet-950 dark:via-sky-950 dark:to-teal-950', accent: 'text-violet-900 dark:text-sky-200', icon: Compass },
+      { title: 'Recuerdos', bg: 'from-orange-200 via-amber-100 to-rose-200 dark:from-orange-950 dark:via-amber-950 dark:to-rose-950', accent: 'text-orange-900 dark:text-amber-200', icon: Feather },
+    ];
+    const seed = story.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    theme = fallback[seed % fallback.length];
+  }
+  const Icon = theme.icon;
+  return (
+    <div className={`relative w-full h-full min-h-[150px] bg-gradient-to-br ${theme.bg} overflow-hidden flex items-center justify-center`}>
+      <div className="absolute -left-8 -top-10 h-40 w-40 rounded-full border border-white/40 opacity-70" />
+      <div className="absolute -right-10 -bottom-14 h-48 w-48 rounded-full border-[18px] border-white/20" />
+      <div className="absolute inset-3 rounded-xl border border-white/45" />
+      <div className="relative z-10 flex flex-col items-center text-center px-5 py-4 gap-2">
+        <span className={`text-[9px] uppercase tracking-[0.3em] font-bold ${theme.accent}`}>LINGUA QUEST · {story.level}</span>
+        <div className={`h-14 w-14 rounded-2xl bg-white/40 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center shadow-lg ${theme.accent}`}>
+          <Icon className="h-8 w-8" strokeWidth={1.4} />
+        </div>
+        <span className={`font-display-es text-sm sm:text-base font-extrabold leading-snug ${theme.accent} line-clamp-2`} dir="ltr">{story.titleEs}</span>
+        <span className={`text-[10px] font-semibold opacity-80 ${theme.accent}`}>{theme.title}</span>
+      </div>
+    </div>
+  );
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
@@ -40,6 +88,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   stories,
   hiddenCount,
   onAddStory,
+  onUpdateStory,
   onDeleteStory,
   onRestoreDefaults,
   onTapWord,
@@ -53,12 +102,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [showTranslations, setShowTranslations] = useState(true);
   const [narrationMode, setNarrationMode] = useState<'single' | 'dual'>('dual');
   const [playingStory, setPlayingStory] = useState(false);
+  const [activeParagraphIndex, setActiveParagraphIndex] = useState(-1);
+  const [activeWordIndex, setActiveWordIndex] = useState(-1);
+  const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
+  const [generatingCoverId, setGeneratingCoverId] = useState<string | null>(null);
+  const [coverGenerationError, setCoverGenerationError] = useState('');
+  const [manualCoverBlob, setManualCoverBlob] = useState<Blob | null>(null);
+  const [manualCoverPreview, setManualCoverPreview] = useState<string | null>(null);
+  const [manualCoverLoading, setManualCoverLoading] = useState(false);
+  const storyPlaybackToken = useRef(0);
   const [catHop, setCatHop] = useState(false);
 
   useEffect(() => {
     if (!readerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        storyPlaybackToken.current += 1;
+        stopActiveAudio();
+        setPlayingStory(false);
+        setActiveParagraphIndex(-1);
+        setActiveWordIndex(-1);
         setReaderOpen(false);
       }
     };
@@ -73,6 +136,45 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [newLevel, setNewLevel] = useState<CefrLevel>('A1');
   const [newBodyEs, setNewBodyEs] = useState('');
   const [newBodyFa, setNewBodyFa] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    const createdUrls: string[] = [];
+    const loadCovers = async () => {
+      const next: Record<string, string> = {};
+      for (const story of stories) {
+        if (!story.coverImage?.startsWith('idb://')) continue;
+        try {
+          const blob = await getStoryCoverBlob(story.id);
+          if (!blob) continue;
+          const url = URL.createObjectURL(blob);
+          createdUrls.push(url);
+          next[story.id] = url;
+        } catch {
+          // A missing IndexedDB cover falls back to the story's illustrated placeholder.
+        }
+      }
+      if (alive) setCoverUrls(next);
+      else createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+    void loadCovers();
+    return () => {
+      alive = false;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [stories]);
+
+  useEffect(() => {
+    return () => {
+      storyPlaybackToken.current += 1;
+      stopActiveAudio();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!manualCoverPreview) return;
+    return () => URL.revokeObjectURL(manualCoverPreview);
+  }, [manualCoverPreview]);
 
   const filteredStories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -90,31 +192,98 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const activeStory =
     filteredStories.find((s) => s.id === selectedStoryId) || filteredStories[0] || stories[0];
 
-  const handleCreateManualStory = (e: React.FormEvent) => {
-    e.preventDefault();
-    const esLines = newBodyEs
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const faLines = newBodyFa
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
+  const requestStoryCover = async (input: {
+    titleEs: string;
+    titleFa: string;
+    summaryFa: string;
+    excerpt: string;
+  }): Promise<Blob> => {
+    const response = await fetch('/api/story-cover', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    const data = await response.json() as { imageBase64?: string; mimeType?: string; error?: string };
+    if (!response.ok || !data.imageBase64) {
+      throw new Error(data.error || 'ساخت کاور انجام نشد. اتصال سرور و کلید Gemini را بررسی کن.');
+    }
+    const binary = atob(data.imageBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return new Blob([bytes], { type: data.mimeType || 'image/png' });
+  };
 
+  const handleGenerateManualCover = async () => {
+    if (!newTitleEs.trim() || !newBodyEs.trim()) {
+      setCoverGenerationError(uiLang === 'fa' ? 'اول عنوان و متن اسپانیایی داستان را وارد کن.' : 'Enter the Spanish title and story text first.');
+      return;
+    }
+    setManualCoverLoading(true);
+    setCoverGenerationError('');
+    try {
+      const blob = await requestStoryCover({
+        titleEs: newTitleEs.trim(),
+        titleFa: newTitleFa.trim() || newTitleEs.trim(),
+        summaryFa: newBodyFa.trim().slice(0, 700) || newBodyEs.trim().slice(0, 700),
+        excerpt: newBodyEs.trim().slice(0, 2400),
+      });
+      setManualCoverBlob(blob);
+      setManualCoverPreview(URL.createObjectURL(blob));
+    } catch (error) {
+      setCoverGenerationError(error instanceof Error ? error.message : 'ساخت کاور ناموفق بود.');
+    } finally {
+      setManualCoverLoading(false);
+    }
+  };
+
+  const handleGenerateCoverForStory = async (story: StoryItem) => {
+    setGeneratingCoverId(story.id);
+    setCoverGenerationError('');
+    try {
+      const blob = await requestStoryCover({
+        titleEs: story.titleEs,
+        titleFa: story.titleFa,
+        summaryFa: story.summaryFa,
+        excerpt: story.paragraphs.slice(0, 5).map((paragraph) => paragraph.es).join(' ').slice(0, 2400),
+      });
+      await saveStoryCoverBlob(story.id, blob);
+      onUpdateStory({ ...story, coverImage: `idb://${story.id}` });
+    } catch (error) {
+      setCoverGenerationError(error instanceof Error ? error.message : 'ساخت کاور ناموفق بود.');
+    } finally {
+      setGeneratingCoverId(null);
+    }
+  };
+
+  const handleCreateManualStory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const esLines = newBodyEs.split('\\n').map((line) => line.trim()).filter(Boolean);
+    const faLines = newBodyFa.split('\\n').map((line) => line.trim()).filter(Boolean);
     if (!newTitleEs.trim() || esLines.length === 0) return;
 
+    const id = `manual-st-${Date.now()}`;
+    let coverImage: string | undefined;
+    if (manualCoverBlob) {
+      try {
+        await saveStoryCoverBlob(id, manualCoverBlob);
+        coverImage = `idb://${id}`;
+      } catch {
+        setCoverGenerationError('داستان ذخیره شد، اما فضای ذخیره‌سازی دستگاه برای نگهداری کاور کافی نبود.');
+      }
+    }
     playSfx('save');
     const story: StoryItem = {
-      id: `manual-st-${Date.now()}`,
+      id,
       level: newLevel,
       titleEs: newTitleEs.trim(),
       titleFa: newTitleFa.trim() || newTitleEs.trim(),
-      summaryFa: 'داستان افزوده‌شده توسط شما با معنی لمسی کلمات',
-      readingMinutes: Math.max(2, esLines.length),
+      summaryFa: newBodyFa.trim().slice(0, 700) || 'داستان افزوده‌شده توسط شما با معنی لمسی کلمات',
+      readingMinutes: Math.max(2, Math.ceil(esLines.length * 0.6)),
+      coverImage,
       paragraphs: esLines.map((es, idx) => ({
         speaker: 'narrator',
         es,
-        fa: faLines[idx] || 'برای ترجمه دقیق روی کلمات ضربه بزنید.',
+        fa: faLines[idx] || 'برای ترجمهٔ دقیق روی کلمات ضربه بزن.',
       })),
       glossary: [],
       isCustom: true,
@@ -127,48 +296,85 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setNewTitleFa('');
     setNewBodyEs('');
     setNewBodyFa('');
+    setManualCoverBlob(null);
+    setManualCoverPreview(null);
     setShowAddStory(false);
   };
 
   const handlePlayWholeStory = async () => {
-    if (!activeStory) return;
+    if (!activeStory || playingStory) return;
     playSfx('pop');
+    const token = ++storyPlaybackToken.current;
     setPlayingStory(true);
-    if (narrationMode === 'single') {
-      const fullText = activeStory.paragraphs.map((p) => p.es).join(' ');
-      const res = await playNaturalTts({
-        text: fullText,
-        voiceName: 'Zephyr',
-        style: 'Expressive, warm Castilian Spanish audiobook narrator from Spain',
-        onEnded: () => setPlayingStory(false),
+    setActiveParagraphIndex(0);
+    setActiveWordIndex(0);
+
+    for (let paragraphIndex = 0; paragraphIndex < activeStory.paragraphs.length; paragraphIndex++) {
+      if (storyPlaybackToken.current !== token) break;
+      const paragraph = activeStory.paragraphs[paragraphIndex];
+      setActiveParagraphIndex(paragraphIndex);
+      setActiveWordIndex(0);
+
+      const voiceName = narrationMode === 'single'
+        ? 'Zephyr'
+        : paragraph.speaker === 'male'
+          ? 'Puck'
+          : paragraph.speaker === 'female'
+            ? 'Kore'
+            : paragraphIndex % 2 === 0 ? 'Kore' : 'Puck';
+
+      const result = await new Promise<{ ok: boolean; error?: string }>((resolve) => {
+        let finished = false;
+        const finish = (value: { ok: boolean; error?: string }) => {
+          if (finished) return;
+          finished = true;
+          resolve(value);
+        };
+        void playNaturalTts({
+          text: paragraph.es,
+          voiceName,
+          style: narrationMode === 'single'
+            ? 'Warm, expressive Castilian Spanish audiobook narrator from Spain'
+            : 'Natural dialogue delivery in Peninsular Spanish from Spain',
+          preferStudio: true,
+          bypassPocketTts: true,
+          activeKey: `story:${activeStory.id}:${paragraphIndex}`,
+          onWordBoundary: (wordIndex) => {
+            if (storyPlaybackToken.current === token) setActiveWordIndex(wordIndex);
+          },
+          onEnded: () => finish({ ok: true }),
+          onError: (message) => {
+            if (storyPlaybackToken.current === token) onAudioError(message);
+            finish({ ok: false, error: message });
+          },
+        }).then((response) => {
+          if (!response.ok) finish({ ok: false, error: response.error });
+        }).catch((error) => {
+          finish({ ok: false, error: error instanceof Error ? error.message : 'پخش داستان ناموفق بود.' });
+        });
       });
-      if (!res.ok) {
-        setPlayingStory(false);
-        if (res.error) onAudioError(res.error);
-      }
-    } else {
-      const lines = activeStory.paragraphs.map((p, idx) => ({
-        speaker: (
-          p.speaker === 'male'
-            ? 'male'
-            : p.speaker === 'female'
-              ? 'female'
-              : idx % 2 === 0
-                ? 'female'
-                : 'male'
-        ) as 'male' | 'female',
-        text: p.es,
-      }));
-      const res = await playDialogueTts({
-        lines,
-        onEnded: () => setPlayingStory(false),
-      });
-      if (!res.ok) {
-        setPlayingStory(false);
-        if (res.error) onAudioError(res.error);
+
+      if (!result.ok) {
+        if (result.error) onAudioError(result.error);
+        break;
       }
     }
+
+    if (storyPlaybackToken.current === token) {
+      setPlayingStory(false);
+      setActiveParagraphIndex(-1);
+      setActiveWordIndex(-1);
+    }
   };
+
+  const stopStoryPlayback = () => {
+    storyPlaybackToken.current += 1;
+    stopActiveAudio();
+    setPlayingStory(false);
+    setActiveParagraphIndex(-1);
+    setActiveWordIndex(-1);
+  };
+
 
   return (
     <div className="space-y-2.5">
@@ -359,12 +565,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] p-3.5 text-sm text-slate-900 dark:text-white"
             />
           </div>
-          <button
-            type="submit"
-            className="min-h-[38px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-1.5 text-xs sm:text-sm font-semibold"
-          >
-            {t.common.save}
-          </button>
+          <div className="rounded-2xl border border-dashed border-purple-300 dark:border-purple-700 bg-white/70 dark:bg-[#17112E]/70 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="text-xs font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'جلد اختصاصی همین داستان' : 'A unique cover for this story'}</p>
+                <p className="text-[11px] leading-5 text-slate-500 dark:text-purple-300/80">{uiLang === 'fa' ? 'تصویر بر اساس عنوان و متن همین داستان ساخته می‌شود؛ کاور همهٔ داستان‌ها یکسان نخواهد بود. تولید تصویر ممکن است هزینهٔ API داشته باشد.' : 'The image is generated from this story’s own title and text. Image generation may incur API charges.'}</p>
+              </div>
+              <button type="button" disabled={manualCoverLoading || !newTitleEs.trim() || !newBodyEs.trim()} onClick={() => void handleGenerateManualCover()}
+                className="min-h-[38px] rounded-xl border border-purple-300 dark:border-purple-700 px-3 py-2 text-xs font-semibold text-purple-800 dark:text-amber-300 inline-flex items-center gap-1.5 disabled:opacity-50">
+                {manualCoverLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                {manualCoverLoading ? (uiLang === 'fa' ? 'در حال تصویرسازی…' : 'Creating…') : (uiLang === 'fa' ? 'ساخت کاور اختصاصی' : 'Generate unique cover')}
+              </button>
+            </div>
+            {manualCoverPreview && <img src={manualCoverPreview} alt={uiLang === 'fa' ? 'پیش‌نمایش کاور داستان' : 'Story cover preview'} className="w-full max-h-64 object-contain rounded-xl bg-slate-100 dark:bg-black/20" />}
+            {coverGenerationError && <p role="status" className="text-xs text-red-600 dark:text-red-300">{coverGenerationError}</p>}
+          </div>
+          <div className="flex justify-end">
+            <button type="submit" className="min-h-[38px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-1.5 text-xs sm:text-sm font-semibold">
+              {t.common.save}
+            </button>
+          </div>
         </form>
       )}
 
@@ -391,21 +611,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   t.dir === 'rtl' ? 'text-right' : 'text-left'
                 }`}
               >
-                <div className="aspect-[4/3] w-full bg-gradient-to-br from-purple-100 via-fuchsia-50 to-amber-100 dark:from-[#241645] dark:via-[#1c1338] dark:to-amber-950/50 relative overflow-hidden">
-                  {story.coverImage ? (
+                <div className="aspect-[4/3] w-full relative overflow-hidden">
+                  {coverUrls[story.id] || (story.coverImage && !story.coverImage.startsWith('idb://') ? story.coverImage : null) ? (
                     <img
-                      src={story.coverImage}
+                      src={coverUrls[story.id] || story.coverImage}
                       alt={story.titleFa}
-                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center">
-                      <BookOpen className="h-7 w-7 text-purple-700 dark:text-amber-300 mb-2" />
-                      <span className="font-display-es text-sm font-bold text-purple-950 dark:text-purple-100">
-                        {story.titleEs}
-                      </span>
-                    </div>
+                    <StoryCoverArt story={story} />
                   )}
                 </div>
                 <div className="p-3.5 pb-2 space-y-0.5 w-full">
@@ -433,6 +647,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 >
                   {uiLang === 'fa' ? 'باز کردن داستان ←' : uiLang === 'es' ? 'Leer cuento →' : 'Read story →'}
                 </button>
+                {story.isCustom && !coverUrls[story.id] && !story.coverImage && (
+                  <button type="button" disabled={generatingCoverId === story.id}
+                    onClick={() => void handleGenerateCoverForStory(story)}
+                    className="min-h-[32px] inline-flex items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-purple-700 dark:text-amber-300 bg-purple-50 dark:bg-purple-950/40 disabled:opacity-50">
+                    {generatingCoverId === story.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />}
+                    {uiLang === 'fa' ? 'ساخت جلد' : 'Make cover'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -527,6 +749,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </button>
 
                 <AudioPauseBar uiLang={uiLang} showWhenIdle compact />
+                {playingStory && (
+                  <button type="button" onClick={stopStoryPlayback} className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300" aria-label={uiLang === 'fa' ? 'توقف داستان' : 'Stop story'}>
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -546,7 +773,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 {activeStory.paragraphs.map((para, pIdx) => (
                   <div
                     key={pIdx}
-                    className="rounded-2xl bg-purple-50/60 dark:bg-[#1E1638] border border-purple-200/70 dark:border-purple-800/60 p-4 sm:p-5 space-y-2.5"
+                    className={`rounded-2xl border p-4 sm:p-5 space-y-2.5 transition-all ${activeParagraphIndex === pIdx ? 'bg-amber-50/90 dark:bg-amber-950/25 border-amber-400 ring-2 ring-amber-300/40' : 'bg-purple-50/60 dark:bg-[#1E1638] border-purple-200/70 dark:border-purple-800/60'}`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <p
@@ -558,6 +785,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           text={para.es}
                           onTapWord={onTapWord}
                           sourceLabel={activeStory.titleFa}
+                          highlightWordIndex={activeParagraphIndex === pIdx ? activeWordIndex : -1}
                         />
                       </p>
                       <SpeakButton
