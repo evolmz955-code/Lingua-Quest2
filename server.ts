@@ -9,6 +9,7 @@ import {
   conjugateSpanishVerb,
   generateDialogueTts,
   generateSingleVoiceTts,
+  generateStoryCover,
   getLiveAiClient,
   importPdfToModule,
   lookupSpanishWord,
@@ -65,6 +66,45 @@ function formatServerError(
 
 async function startServer() {
   const app = express();
+  const configuredOrigins = new Set(
+    (process.env.CORS_ORIGINS || '').split(',').map((item) => item.trim()).filter(Boolean)
+  );
+  const nativeOrigins = new Set([
+    'capacitor://localhost',
+    'ionic://localhost',
+    'http://localhost',
+    'https://localhost',
+  ]);
+
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    let sameOrigin = false;
+    if (origin) {
+      try {
+        sameOrigin = new URL(origin).host === req.get('host');
+      } catch {
+        sameOrigin = false;
+      }
+    }
+    const allowed = !origin || sameOrigin || nativeOrigins.has(origin) || configuredOrigins.has(origin);
+    if (!allowed) {
+      res.status(403).json({ error: 'Origin is not allowed by CORS policy.' });
+      return;
+    }
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '30mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -267,8 +307,21 @@ async function startServer() {
   app.post('/api/import-pdf', async (req, res) => {
     try {
       const { targetModule, fileBase64, mimeType, fileName } = req.body ?? {};
-      if (!fileBase64 || typeof fileBase64 !== 'string') {
-        res.status(400).json({ error: 'فایل برای پردازش ارسال نشده است.' });
+      const maxUploadBytes = 15 * 1024 * 1024;
+      const isBase64 =
+        typeof fileBase64 === 'string' &&
+        fileBase64.length >= 32 &&
+        fileBase64.length % 4 === 0 &&
+        /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(fileBase64);
+      const paddingBytes =
+        typeof fileBase64 === 'string'
+          ? (fileBase64.endsWith('==') ? 2 : fileBase64.endsWith('=') ? 1 : 0)
+          : 0;
+      const decodedBytes = isBase64
+        ? Math.floor(fileBase64.length * 3 / 4) - paddingBytes
+        : Number.MAX_SAFE_INTEGER;
+      if (!isBase64 || decodedBytes > maxUploadBytes) {
+        res.status(400).json({ error: 'فایل باید Base64 معتبر و حداکثر ۱۵ مگابایت باشد.' });
         return;
       }
       const moduleKey =
@@ -284,6 +337,49 @@ async function startServer() {
       res.json(result);
     } catch (err) {
       const info = formatServerError(err, 'خطا در پردازش فایل PDF');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+
+  const storyCoverUsage = new Map<string, { day: string; count: number }>();
+
+  app.post('/api/story-cover', async (req, res) => {
+    try {
+      const { titleEs, titleFa, summaryFa, excerpt } = req.body ?? {};
+      if (
+        typeof titleEs !== 'string' || !titleEs.trim() || titleEs.length > 160 ||
+        typeof titleFa !== 'string' || titleFa.length > 160 ||
+        typeof summaryFa !== 'string' || summaryFa.length > 700 ||
+        typeof excerpt !== 'string' || excerpt.length > 2400 ||
+        (!summaryFa.trim() && !excerpt.trim())
+      ) {
+        res.status(400).json({ error: 'عنوان و خلاصه یا بخشی از متن داستان را وارد کنید.' });
+        return;
+      }
+
+      // Image generation can incur API charges. Keep a conservative per-IP daily cap.
+      const clientKey = req.ip || req.socket.remoteAddress || 'unknown';
+      const day = new Date().toISOString().slice(0, 10);
+      const usage = storyCoverUsage.get(clientKey);
+      if (usage?.day === day && usage.count >= 8) {
+        res.status(429).json({ error: 'سقف روزانهٔ ساخت کاور برای این اتصال پر شده است. فردا دوباره امتحان کنید.' });
+        return;
+      }
+      storyCoverUsage.set(clientKey, {
+        day,
+        count: usage?.day === day ? usage.count + 1 : 1,
+      });
+
+      const result = await generateStoryCover({
+        titleEs: titleEs.trim(),
+        titleFa: titleFa.trim(),
+        summaryFa: summaryFa.trim(),
+        excerpt: excerpt.trim(),
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'ساخت کاور داستان ناموفق بود.');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });
@@ -315,6 +411,20 @@ async function startServer() {
 
   server.on('upgrade', (request, socket, head) => {
     try {
+      const origin = request.headers.origin;
+      if (origin) {
+        let sameOrigin = false;
+        try {
+          sameOrigin = new URL(origin).host === (request.headers.host || '');
+        } catch {
+          sameOrigin = false;
+        }
+        if (!sameOrigin && !nativeOrigins.has(origin) && !configuredOrigins.has(origin)) {
+          socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+          socket.destroy();
+          return;
+        }
+      }
       const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
       if (url.pathname === '/ws/live-tutor') {
         wss.handleUpgrade(request, socket, head, (ws) => {

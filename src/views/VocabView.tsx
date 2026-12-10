@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import rabbitImage from '../assets/images/mascot_rabbit_vocab_1796706762220.jpg';
 import {
   Bookmark,
   BookmarkCheck,
@@ -298,7 +299,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
               className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
               <img
-                src="/src/assets/images/mascot_rabbit_vocab_1796706762220.jpg"
+                src={rabbitImage}
                 alt={uiLang === 'fa' ? 'خرگوش واژه‌چین' : 'Word-Collector Rabbit'}
                 className={`h-full w-full rounded-xl object-cover ${
                   rabbitHop ? 'animate-mascot-hop' : 'animate-mascot-float'

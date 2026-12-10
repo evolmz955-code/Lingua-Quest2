@@ -1,3 +1,4 @@
+import { isPocketTtsAvailable, isPocketTtsEnabled, pausePocketTts, resumePocketTts, speakPocketTts, stopPocketTts } from './pocketTts';
 import { loadStorage, saveStorage, STORAGE_KEYS } from './storage';
 import {
   getPersistedAudioClip,
@@ -24,9 +25,32 @@ interface CachedClientAudio {
 }
 
 const ttsCache = new Map<string, CachedClientAudio>();
+const MAX_CACHED_TTS_ENTRIES = 12;
+const MAX_CACHED_TTS_BASE64_CHARS = 8 * 1024 * 1024;
+
+function setCachedTts(key: string, entry: CachedClientAudio): void {
+  if (ttsCache.has(key)) ttsCache.delete(key);
+  ttsCache.set(key, entry);
+
+  let totalChars = 0;
+  for (const cached of ttsCache.values()) totalChars += cached.audioBase64.length;
+
+  while (
+    ttsCache.size > MAX_CACHED_TTS_ENTRIES ||
+    totalChars > MAX_CACHED_TTS_BASE64_CHARS
+  ) {
+    const oldestKey = ttsCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = ttsCache.get(oldestKey);
+    ttsCache.delete(oldestKey);
+    if (oldest) totalChars -= oldest.audioBase64.length;
+  }
+}
 let activeAudio: HTMLAudioElement | null = null;
 let activeObjectUrl: string | null = null;
 let activeStopCallback: (() => void) | null = null;
+let nativePocketSpeechActive = false;
+let nativePocketToken = 0;
 let sequenceCancelled = false;
 let currentState: AudioPlaybackState = { status: 'idle' };
 const stateListeners = new Set<(state: AudioPlaybackState) => void>();
@@ -59,6 +83,11 @@ export function subscribeAudioState(
   return () => {
     stateListeners.delete(listener);
   };
+}
+
+function countSpanishWords(text: string): number {
+  return [...text.matchAll(/\S+/g)]
+    .filter((match) => /[a-záéíóúüñ]/i.test(match[0] || '')).length;
 }
 
 export function sanitizeBase64(raw: string): string {
@@ -176,6 +205,11 @@ function revokeActiveUrl(): void {
 
 export function stopActiveAudio(): void {
   sequenceCancelled = true;
+  if (nativePocketSpeechActive) {
+    nativePocketSpeechActive = false;
+    nativePocketToken += 1;
+    void stopPocketTts().catch(() => undefined);
+  }
   if (activeAudio) {
     try {
       activeAudio.pause();
@@ -203,6 +237,11 @@ export function stopActiveAudio(): void {
 }
 
 export function pauseActiveAudio(): void {
+  if (nativePocketSpeechActive) {
+    void pausePocketTts().catch(() => undefined);
+    notifyState({ status: 'paused', activeText: currentState.activeText, activeKey: currentState.activeKey });
+    return;
+  }
   if (activeAudio && !activeAudio.paused) {
     try {
       activeAudio.pause();
@@ -233,6 +272,11 @@ export function pauseActiveAudio(): void {
 }
 
 export function resumeActiveAudio(): void {
+  if (nativePocketSpeechActive) {
+    void resumePocketTts().catch(() => undefined);
+    notifyState({ status: 'playing', activeText: currentState.activeText, activeKey: currentState.activeKey });
+    return;
+  }
   if (activeAudio && activeAudio.paused) {
     activeAudio
       .play()
@@ -298,6 +342,8 @@ async function speakGenderedSpainBrowserAsync(params: {
   notifyOnEnd?: boolean;
   stopPrevious?: boolean;
   onEnded?: () => void;
+  onWordBoundary?: (wordIndex: number) => void;
+  wordOffset?: number;
 }): Promise<boolean> {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
   const voices = await getAvailableVoicesAsync();
@@ -338,6 +384,14 @@ async function speakGenderedSpainBrowserAsync(params: {
         resolve(ok);
       };
 
+      utter.onboundary = (event) => {
+        if (event.name !== 'word') return;
+        const prefix = params.text.slice(0, event.charIndex);
+        // Keep indices identical to ClickableSpanishText: punctuation-only tokens
+        // are not words and must never shift the highlighted word.
+        const wordIndex = countSpanishWords(prefix);
+        params.onWordBoundary?.(wordIndex + (params.wordOffset || 0));
+      };
       utter.onend = () => finish(true);
       utter.onerror = () => finish(false);
       window.speechSynthesis.speak(utter);
@@ -356,6 +410,8 @@ function playSingleAudioInternal(params: {
   activeKey?: string;
   notifyOnEnd?: boolean;
   onEnded?: () => void;
+  onWordBoundary?: (wordIndex: number) => void;
+  wordOffset?: number;
 }): Promise<void> {
   return new Promise((resolve) => {
     try {
@@ -388,7 +444,10 @@ function playSingleAudioInternal(params: {
         activeKey: params.activeKey,
       });
 
+      let finished = false;
       const finish = () => {
+        if (finished) return;
+        finished = true;
         if (activeAudio === audio) {
           activeAudio = null;
         }
@@ -401,6 +460,31 @@ function playSingleAudioInternal(params: {
         resolve();
       };
 
+      const wordMatches = [...(params.activeText || '').matchAll(/\S+/g)]
+        .filter((match) => /[a-záéíóúüñ]/i.test(match[0] || ''));
+      const wordWeights = wordMatches.map((match) => Math.max(1, (match[0] || '').length) + 0.45);
+      const totalWeight = wordWeights.reduce((sum, value) => sum + value, 0);
+      let lastWordIndex = -1;
+      const updateWordHighlight = () => {
+        if (!params.onWordBoundary || wordWeights.length === 0 || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        const progress = Math.min(0.999, Math.max(0, audio.currentTime / audio.duration));
+        const target = progress * totalWeight;
+        let accumulated = 0;
+        let nextIndex = 0;
+        for (let index = 0; index < wordWeights.length; index++) {
+          accumulated += wordWeights[index];
+          if (target < accumulated) {
+            nextIndex = index;
+            break;
+          }
+          nextIndex = index;
+        }
+        if (nextIndex !== lastWordIndex) {
+          lastWordIndex = nextIndex;
+          params.onWordBoundary?.(nextIndex + (params.wordOffset || 0));
+        }
+      };
+      audio.addEventListener('timeupdate', updateWordHighlight);
       audio.addEventListener('ended', finish, { once: true });
       audio.addEventListener('error', finish, { once: true });
       audio.play().catch(() => {
@@ -421,7 +505,7 @@ export function playAudioBase64(
   base64: string,
   mimeType = 'audio/wav',
   onEnded?: () => void,
-  meta?: { activeText?: string; activeKey?: string }
+  meta?: { activeText?: string; activeKey?: string; onWordBoundary?: (wordIndex: number) => void }
 ): void {
   stopActiveAudio();
   sequenceCancelled = false;
@@ -433,6 +517,7 @@ export function playAudioBase64(
     activeKey: meta?.activeKey,
     notifyOnEnd: true,
     onEnded,
+    onWordBoundary: meta?.onWordBoundary,
   });
 }
 
@@ -462,65 +547,207 @@ export function downloadWavBase64(base64: string, filename: string): void {
   downloadAudioBase64(base64, filename, 'audio/wav');
 }
 
+function splitTextIntoSpeechChunks(input: string, maxChars = 160): string[] {
+  const normalized = input.trim().replace(/\s+/g, ' ');
+  if (!normalized) return [];
+  const sentences = normalized.match(/[^.!?؟؛;]+[.!?؟؛;]*/gu) || [normalized];
+  const chunks: string[] = [];
+  let current = '';
+
+  for (const sentence of sentences) {
+    for (const word of sentence.trim().split(/\s+/).filter(Boolean)) {
+      if (current && current.length + word.length + 1 > maxChars) {
+        chunks.push(current);
+        current = '';
+      }
+      current = current ? current + ' ' + word : word;
+    }
+    if (current && /[.!?؟؛;]$/.test(sentence.trim())) {
+      chunks.push(current);
+      current = '';
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.filter(Boolean);
+}
+
 async function tryPlayOfflineSingle(params: {
   text: string;
   gender: VoiceGender;
   cacheKey: string;
   activeKey: string;
   allowFetchNeuralIfOnline?: boolean;
+  strictNeural?: boolean;
   onEnded?: () => void;
-}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string }> {
-  const { text, gender, cacheKey, activeKey, allowFetchNeuralIfOnline, onEnded } = params;
+  onError?: (message: string) => void;
+  onWordBoundary?: (wordIndex: number) => void;
+}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; streamed?: boolean; offline?: boolean }> {
+  const { text, gender, cacheKey, activeKey, allowFetchNeuralIfOnline, strictNeural, onEnded, onError, onWordBoundary } = params;
 
-  const persisted = await getPersistedAudioClip(cacheKey, text, gender);
-  if (persisted?.audioBase64) {
-    const entry: CachedClientAudio = {
-      audioBase64: persisted.audioBase64,
-      mimeType: persisted.mimeType || 'audio/wav',
-    };
-    ttsCache.set(cacheKey, entry);
-    playAudioBase64(entry.audioBase64, entry.mimeType, onEnded, {
-      activeText: text,
-      activeKey,
-    });
-    return { ok: true, audioBase64: entry.audioBase64, mimeType: entry.mimeType };
+  // Reuse full recordings only for short phrases. Long texts are synthesized as bounded chunks.
+  if (text.length <= 180) {
+    const persisted = await getPersistedAudioClip(cacheKey, text, gender);
+    if (persisted?.audioBase64) {
+      const entry: CachedClientAudio = {
+        audioBase64: persisted.audioBase64,
+        mimeType: persisted.mimeType || 'audio/wav',
+      };
+      setCachedTts(cacheKey, entry);
+      playAudioBase64(entry.audioBase64, entry.mimeType, onEnded, {
+        activeText: text,
+        activeKey,
+        onWordBoundary,
+      });
+      return { ok: true, audioBase64: entry.audioBase64, mimeType: entry.mimeType };
+    }
   }
 
   const neuralReady = allowFetchNeuralIfOnline || (await isNeuralOfflineModelReady(gender));
   if (neuralReady) {
+    const chunks = splitTextIntoSpeechChunks(text);
+    if (chunks.length > 1) {
+      const firstKey = `${cacheKey}::chunk:0`;
+      let firstEntry: CachedClientAudio | null = ttsCache.get(firstKey) || null;
+      try {
+        if (!firstEntry) {
+          const persistedFirst = await getPersistedAudioClip(firstKey, chunks[0], gender);
+          if (persistedFirst?.audioBase64) {
+            firstEntry = {
+              audioBase64: persistedFirst.audioBase64,
+              mimeType: persistedFirst.mimeType || 'audio/wav',
+            };
+          }
+        }
+        if (!firstEntry) {
+          firstEntry = await synthesizeOfflineNeuralWav(chunks[0], gender, {
+            allowFetchIfOnline: Boolean(allowFetchNeuralIfOnline),
+          });
+          void persistAudioClip({
+            cacheKey: firstKey, text: chunks[0], gender,
+            audioBase64: firstEntry.audioBase64, mimeType: firstEntry.mimeType,
+          });
+        }
+        setCachedTts(firstKey, firstEntry);
+      } catch (error) {
+        if (strictNeural) {
+          return {
+            ok: false,
+            error: normalizeClientErrorMessage(error, 'تولید صدای آفلاین انجام نشد. بستهٔ صدا را دوباره بررسی کن.'),
+          };
+        }
+      }
+
+      if (firstEntry) {
+        stopActiveAudio();
+        sequenceCancelled = false;
+        activeStopCallback = onEnded || null;
+        void (async () => {
+          try {
+            let wordOffset = 0;
+            for (let index = 0; index < chunks.length; index++) {
+              if (sequenceCancelled) break;
+              const part = chunks[index];
+              const partWordCount = countSpanishWords(part);
+              const partKey = `${cacheKey}::chunk:${index}`;
+              let entry: CachedClientAudio | null =
+                index === 0 ? firstEntry : ttsCache.get(partKey) || null;
+
+              if (!entry) {
+                const persistedPart = await getPersistedAudioClip(partKey, part, gender);
+                if (persistedPart?.audioBase64) {
+                  entry = {
+                    audioBase64: persistedPart.audioBase64,
+                    mimeType: persistedPart.mimeType || 'audio/wav',
+                  };
+                }
+              }
+              if (!entry) {
+                try {
+                  entry = await synthesizeOfflineNeuralWav(part, gender, {
+                    allowFetchIfOnline: Boolean(allowFetchNeuralIfOnline),
+                  });
+                  void persistAudioClip({
+                    cacheKey: partKey, text: part, gender,
+                    audioBase64: entry.audioBase64, mimeType: entry.mimeType,
+                  });
+                } catch {
+                  if (strictNeural) throw new Error('تولید یکی از بخش‌های صدای آفلاین ناموفق بود.');
+                  await speakGenderedSpainBrowserAsync({
+                    text: part, gender, activeKey,
+                    notifyOnEnd: false, stopPrevious: false,
+                    onWordBoundary,
+                    wordOffset,
+                  });
+                  wordOffset += partWordCount;
+                  continue;
+                }
+              }
+              setCachedTts(partKey, entry);
+              if (sequenceCancelled) break;
+              await playSingleAudioInternal({
+                base64: entry.audioBase64,
+                mimeType: entry.mimeType || 'audio/wav',
+                activeText: part,
+                activeKey,
+                notifyOnEnd: false,
+                onWordBoundary,
+                wordOffset,
+              });
+              wordOffset += partWordCount;
+            }
+          } catch (error) {
+            if (!sequenceCancelled) {
+              notifyState({ status: 'idle' });
+              activeStopCallback = null;
+              if (strictNeural) {
+                onError?.(normalizeClientErrorMessage(error, 'پخش یکی از بخش‌های صدای آفلاین ناموفق بود.'));
+              }
+              onEnded?.();
+            }
+            return;
+          }
+          if (!sequenceCancelled) {
+            activeStopCallback = null;
+            notifyState({ status: 'idle' });
+            onEnded?.();
+          }
+        })();
+        return { ok: true, streamed: true };
+      }
+    }
+
     try {
       const synth = await synthesizeOfflineNeuralWav(text, gender, {
         allowFetchIfOnline: Boolean(allowFetchNeuralIfOnline),
       });
-      const entry: CachedClientAudio = {
-        audioBase64: synth.audioBase64,
-        mimeType: synth.mimeType,
-      };
-      ttsCache.set(cacheKey, entry);
+      const entry: CachedClientAudio = { audioBase64: synth.audioBase64, mimeType: synth.mimeType };
+      setCachedTts(cacheKey, entry);
       void persistAudioClip({
-        cacheKey,
-        text,
-        gender,
-        audioBase64: entry.audioBase64,
-        mimeType: entry.mimeType,
+        cacheKey, text, gender, audioBase64: entry.audioBase64, mimeType: entry.mimeType,
       });
       playAudioBase64(entry.audioBase64, entry.mimeType, onEnded, {
-        activeText: text,
-        activeKey,
+        activeText: text, activeKey, onWordBoundary,
       });
       return { ok: true, audioBase64: entry.audioBase64, mimeType: entry.mimeType };
-    } catch {
-      // fall through to browser speech synthesis
+    } catch (error) {
+      if (strictNeural) {
+        return {
+          ok: false,
+          error: normalizeClientErrorMessage(error, 'تولید صدای آفلاین انجام نشد. بستهٔ صدا را دوباره بررسی کن.'),
+        };
+      }
     }
   }
 
+  if (strictNeural) {
+    return {
+      ok: false,
+      error: 'بستهٔ صدای آفلاین انتخاب‌شده آماده نیست. از استودیو صدا وضعیت دانلود را بررسی کن.',
+    };
+  }
+
   const spoke = await speakGenderedSpainBrowserAsync({
-    text,
-    gender,
-    activeKey,
-    notifyOnEnd: true,
-    stopPrevious: true,
-    onEnded,
+    text, gender, activeKey, notifyOnEnd: true, stopPrevious: true, onEnded, onWordBoundary,
   });
   return { ok: spoke };
 }
@@ -532,7 +759,10 @@ export async function playNaturalTts(params: {
   preferStudio?: boolean;
   activeKey?: string;
   onEnded?: () => void;
-}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string }> {
+  onError?: (message: string) => void;
+  onWordBoundary?: (wordIndex: number) => void;
+  bypassPocketTts?: boolean;
+}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; streamed?: boolean; offline?: boolean }> {
   const trimmed = params.text.trim();
   if (!trimmed) return { ok: false, error: 'متن خالی است.' };
 
@@ -541,33 +771,63 @@ export async function playNaturalTts(params: {
   const gender = resolveVoiceGender(requestedVoice);
   const explicitOffline = isExplicitOfflineVoice(requestedVoice);
 
+  // On Android, the native streaming engine is much lighter than running ONNX
+  // inside WebView. PocketTTS currently provides one Castilian female voice (Lola).
+  if (!params.bypassPocketTts && isPocketTtsAvailable() && isPocketTtsEnabled() && gender === 'female') {
+    stopActiveAudio();
+    const token = ++nativePocketToken;
+    nativePocketSpeechActive = true;
+    activeStopCallback = params.onEnded || null;
+    notifyState({ status: 'playing', activeText: trimmed, activeKey });
+    void speakPocketTts(trimmed, globalPlaybackRate).then(() => {
+      if (token !== nativePocketToken) return;
+      nativePocketSpeechActive = false;
+      activeStopCallback = null;
+      notifyState({ status: 'idle' });
+      params.onEnded?.();
+    }).catch((error) => {
+      if (token !== nativePocketToken) return;
+      nativePocketSpeechActive = false;
+      activeStopCallback = null;
+      notifyState({ status: 'idle' });
+      params.onError?.(normalizeClientErrorMessage(error, 'صدای آفلاین Lola پخش نشد.'));
+    });
+    return { ok: true, offline: true };
+  }
+
   const cacheKey = explicitOffline
     ? `es-ES-offline::${gender}::${trimmed}`
     : `es-ES-v3::${requestedVoice}::${params.style || ''}::${
         params.preferStudio ? '1' : '0'
       }::${trimmed}`;
 
-  const cached = ttsCache.get(cacheKey);
-  if (cached) {
-    playAudioBase64(cached.audioBase64, cached.mimeType, params.onEnded, {
-      activeText: trimmed,
-      activeKey,
-    });
-    return { ok: true, audioBase64: cached.audioBase64, mimeType: cached.mimeType };
-  }
+  // Keep the in-memory and IndexedDB whole-clip cache for short phrases only.
+  // Long offline texts are cached per short chunk by tryPlayOfflineSingle().
+  if (trimmed.length <= 180) {
+    const cached = ttsCache.get(cacheKey);
+    if (cached) {
+      playAudioBase64(cached.audioBase64, cached.mimeType, params.onEnded, {
+        activeText: trimmed,
+        activeKey,
+        onWordBoundary: params.onWordBoundary,
+      });
+      return { ok: true, audioBase64: cached.audioBase64, mimeType: cached.mimeType };
+    }
 
-  const persistedExact = await getPersistedAudioClip(cacheKey);
-  if (persistedExact?.audioBase64) {
-    const entry: CachedClientAudio = {
-      audioBase64: persistedExact.audioBase64,
-      mimeType: persistedExact.mimeType || 'audio/wav',
-    };
-    ttsCache.set(cacheKey, entry);
-    playAudioBase64(entry.audioBase64, entry.mimeType, params.onEnded, {
-      activeText: trimmed,
-      activeKey,
-    });
-    return { ok: true, audioBase64: entry.audioBase64, mimeType: entry.mimeType };
+    const persistedExact = await getPersistedAudioClip(cacheKey);
+    if (persistedExact?.audioBase64) {
+      const entry: CachedClientAudio = {
+        audioBase64: persistedExact.audioBase64,
+        mimeType: persistedExact.mimeType || 'audio/wav',
+      };
+      setCachedTts(cacheKey, entry);
+      playAudioBase64(entry.audioBase64, entry.mimeType, params.onEnded, {
+        activeText: trimmed,
+        activeKey,
+        onWordBoundary: params.onWordBoundary,
+      });
+      return { ok: true, audioBase64: entry.audioBase64, mimeType: entry.mimeType };
+    }
   }
 
   const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -579,13 +839,15 @@ export async function playNaturalTts(params: {
       cacheKey,
       activeKey,
       allowFetchNeuralIfOnline: explicitOffline && !isOffline,
+      strictNeural: explicitOffline,
       onEnded: params.onEnded,
+      onError: params.onError,
+      onWordBoundary: params.onWordBoundary,
     });
     if (offlineResult.ok) return offlineResult;
     return {
       ok: false,
-      error:
-        'برای پخش آفلاین با صدای طبیعی مرد و زن، بسته صداهای آفلاین را از استودیو صدا دانلود کنید.',
+      error: offlineResult.error || 'برای پخش آفلاین با صدای طبیعی مرد و زن، بسته صداهای آفلاین را از استودیو صدا دانلود کنید.',
     };
   }
 
@@ -611,7 +873,7 @@ export async function playNaturalTts(params: {
       audioBase64: data.audioBase64,
       mimeType: data.mimeType || 'audio/wav',
     };
-    ttsCache.set(cacheKey, entry);
+    setCachedTts(cacheKey, entry);
     void persistAudioClip({
       cacheKey,
       text: trimmed,
@@ -622,6 +884,7 @@ export async function playNaturalTts(params: {
     playAudioBase64(entry.audioBase64, entry.mimeType, params.onEnded, {
       activeText: trimmed,
       activeKey,
+      onWordBoundary: params.onWordBoundary,
     });
     return { ok: true, audioBase64: entry.audioBase64, mimeType: entry.mimeType };
   } catch (err) {
@@ -632,6 +895,8 @@ export async function playNaturalTts(params: {
       activeKey,
       allowFetchNeuralIfOnline: false,
       onEnded: params.onEnded,
+      onError: params.onError,
+      onWordBoundary: params.onWordBoundary,
     });
     if (offlineResult.ok) return offlineResult;
 
@@ -702,7 +967,7 @@ async function playDialogueOfflineSequentially(params: {
             audioBase64: persisted.audioBase64,
             mimeType: persisted.mimeType || 'audio/wav',
           };
-          ttsCache.set(lineCacheKey, audioEntry);
+          setCachedTts(lineCacheKey, audioEntry);
         }
       }
 
@@ -712,7 +977,7 @@ async function playDialogueOfflineSequentially(params: {
             allowFetchIfOnline: Boolean(params.allowFetchNeuralIfOnline),
           });
           audioEntry = synth;
-          ttsCache.set(lineCacheKey, audioEntry);
+          setCachedTts(lineCacheKey, audioEntry);
           void persistAudioClip({
             cacheKey: lineCacheKey,
             text: cleanLine,

@@ -1154,3 +1154,67 @@ export async function importPdfToModule(params: {
   );
   return parseModelJson(response.text, 'ساخت داستان از فایل با خطا مواجه شد.');
 }
+
+
+export async function generateStoryCover(params: {
+  titleEs: string;
+  titleFa: string;
+  summaryFa: string;
+  excerpt: string;
+}): Promise<{ imageBase64: string; mimeType: string }> {
+  const cleanTitle = params.titleEs.trim().slice(0, 160);
+  const cleanSummary = params.summaryFa.trim().slice(0, 700);
+  const cleanExcerpt = params.excerpt.trim().slice(0, 2400);
+  if (!cleanTitle || (!cleanSummary && !cleanExcerpt)) {
+    throw new Error('برای ساخت جلد، عنوان و بخشی از داستان لازم است.');
+  }
+
+  const prompt = [
+    'Create one original, visually rich illustrated literary book-cover image for a Spanish-learning story.',
+    'The cover must be specifically inspired by the story details below. Do not reuse a generic template or repeat the same composition for different stories.',
+    'Infer the genre, mood, setting, important objects, visual motif and colour palette from the story. Make a strong focal point and a clear visual hierarchy.',
+    'Use a sophisticated editorial illustration style with cinematic lighting, tactile painterly detail and elegant composition. It should feel like a professionally art-directed contemporary book cover.',
+    'Portrait 3:4 composition, edge-to-edge artwork. Leave a small calm area near the top and bottom for the app to overlay the title.',
+    'Do not render any letters, words, typography, logos, borders, watermarks or UI. The app will place the story title separately.',
+    'Avoid generic stock imagery, clip-art, flat emoji-like graphics, and repeated visual clichés. Make this cover distinct and tailored to this story.',
+    'Spanish title: ' + cleanTitle,
+    'Persian title: ' + params.titleFa.trim().slice(0, 160),
+    'Story summary: ' + cleanSummary,
+    'Story excerpt: ' + cleanExcerpt,
+  ].join('\n\n');
+
+  // Gemini 3.1 Flash Lite Image supports GenerateContent, not Interactions.
+  // Request IMAGE only and read the first actual image part.
+  const ai = getAiClient();
+  const response = await ai.models.generateContent({
+    model: 'gemini-3.1-flash-lite-image',
+    contents: prompt,
+    config: {
+      responseModalities: ['IMAGE'],
+      imageConfig: {
+        aspectRatio: '3:4',
+        imageSize: '1K',
+      },
+      thinkingConfig: {
+        thinkingLevel: ThinkingLevel.MINIMAL,
+      },
+    },
+  });
+  const imagePart = response.candidates
+    ?.flatMap((candidate) => candidate.content?.parts || [])
+    .find((part) => Boolean(part.inlineData?.data && part.inlineData.mimeType?.startsWith('image/')));
+
+  if (!imagePart?.inlineData?.data) {
+    const reason = response.promptFeedback?.blockReason;
+    throw new Error(
+      reason
+        ? `ساخت جلد به‌دلیل محدودیت ایمنی متوقف شد: ${reason}`
+        : 'مدل تصویر تولید کرد اما فایل جلد در پاسخ دریافت نشد.'
+    );
+  }
+
+  return {
+    imageBase64: imagePart.inlineData.data,
+    mimeType: imagePart.inlineData.mimeType || 'image/png',
+  };
+}
