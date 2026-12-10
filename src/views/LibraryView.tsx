@@ -287,7 +287,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       await saveStoryCoverBlob(story.id, blob);
       onUpdateStory({ ...story, coverImage: `idb://${story.id}` });
     } catch (error) {
-      setCoverGenerationError(error instanceof Error ? error.message : 'ساخت کاور ناموفق بود.');
+      const message = error instanceof Error ? error.message : 'ساخت کاور ناموفق بود.';
+      setCoverGenerationError(message);
+      onAudioError(message);
     } finally {
       setGeneratingCoverId(null);
     }
