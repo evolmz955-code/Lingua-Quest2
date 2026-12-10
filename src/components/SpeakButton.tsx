@@ -17,6 +17,9 @@ interface SpeakButtonProps {
   label?: string;
   compact?: boolean;
   onError?: (msg: string) => void;
+  onPlayStart?: () => void;
+  onEnded?: () => void;
+  onWordBoundary?: (wordIndex: number) => void;
 }
 
 export const SpeakButton: React.FC<SpeakButtonProps> = ({
@@ -26,6 +29,9 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
   label,
   compact = false,
   onError,
+  onPlayStart,
+  onEnded,
+  onWordBoundary,
 }) => {
   const [loading, setLoading] = useState(false);
   const [audioState, setAudioState] = useState<AudioPlaybackState>({ status: 'idle' });
@@ -56,6 +62,7 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
     }
 
     playSfx('pop');
+    onPlayStart?.();
     setLoading(true);
     const result = await playNaturalTts({
       text,
@@ -63,6 +70,8 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
       style,
       activeKey: itemKey,
       onError,
+      onEnded,
+      onWordBoundary,
     });
     setLoading(false);
     if (!result.ok && onError && result.error) {

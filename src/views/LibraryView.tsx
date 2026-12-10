@@ -256,20 +256,41 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const handleCreateManualStory = async (e: React.FormEvent) => {
     e.preventDefault();
-    const esLines = newBodyEs.split('\\n').map((line) => line.trim()).filter(Boolean);
-    const faLines = newBodyFa.split('\\n').map((line) => line.trim()).filter(Boolean);
-    if (!newTitleEs.trim() || esLines.length === 0) return;
+    const esLines = newBodyEs.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const faLines = newBodyFa.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    if (!newTitleEs.trim() || esLines.length === 0 || manualCoverLoading) return;
 
     const id = `manual-st-${Date.now()}`;
     let coverImage: string | undefined;
-    if (manualCoverBlob) {
+    let coverBlob = manualCoverBlob;
+
+    // Custom stories get an individual cover by default; a previewed cover is reused.
+    if (!coverBlob) {
+      setManualCoverLoading(true);
+      setCoverGenerationError('');
       try {
-        await saveStoryCoverBlob(id, manualCoverBlob);
+        coverBlob = await requestStoryCover({
+          titleEs: newTitleEs.trim(),
+          titleFa: newTitleFa.trim() || newTitleEs.trim(),
+          summaryFa: newBodyFa.trim().slice(0, 700) || newBodyEs.trim().slice(0, 700),
+          excerpt: newBodyEs.trim().slice(0, 2400),
+        });
+      } catch (error) {
+        setCoverGenerationError(error instanceof Error ? error.message : 'ساخت خودکار جلد انجام نشد؛ داستان با جلد جایگزین ذخیره می‌شود.');
+      } finally {
+        setManualCoverLoading(false);
+      }
+    }
+
+    if (coverBlob) {
+      try {
+        await saveStoryCoverBlob(id, coverBlob);
         coverImage = `idb://${id}`;
       } catch {
         setCoverGenerationError('داستان ذخیره شد، اما فضای ذخیره‌سازی دستگاه برای نگهداری کاور کافی نبود.');
       }
     }
+
     playSfx('save');
     const story: StoryItem = {
       id,
@@ -299,7 +320,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setManualCoverPreview(null);
     setShowAddStory(false);
   };
-
   const handlePlayWholeStory = async () => {
     if (!activeStory || playingStory) return;
     playSfx('pop');
@@ -450,6 +470,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     isCustom: true,
                   };
                   onAddStory(newStory);
+                  if (!newStory.coverImage) void handleGenerateCoverForStory(newStory);
                   setSelectedStoryId(newStory.id);
                   setReaderOpen(true);
                 }
@@ -610,7 +631,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   t.dir === 'rtl' ? 'text-right' : 'text-left'
                 }`}
               >
-                <div className="aspect-[4/3] w-full relative overflow-hidden">
+                <div className="aspect-[3/4] w-full relative overflow-hidden">
                   {coverUrls[story.id] || (story.coverImage && !story.coverImage.startsWith('idb://') ? story.coverImage : null) ? (
                     <img
                       src={coverUrls[story.id] || story.coverImage}
@@ -698,6 +719,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   type="button"
                   onClick={() => {
                     playSfx('pop');
+                    stopStoryPlayback();
                     setReaderOpen(false);
                   }}
                   aria-label={uiLang === 'fa' ? 'بستن داستان' : 'Close story'}
@@ -792,6 +814,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         voiceName={para.speaker === 'male' ? 'Puck' : 'Kore'}
                         compact
                         onError={onAudioError}
+                        onPlayStart={() => {
+                          storyPlaybackToken.current += 1;
+                          setPlayingStory(false);
+                          setActiveParagraphIndex(pIdx);
+                          setActiveWordIndex(0);
+                        }}
+                        onWordBoundary={setActiveWordIndex}
+                        onEnded={() => {
+                          setActiveParagraphIndex(-1);
+                          setActiveWordIndex(-1);
+                        }}
                       />
                     </div>
                     {showTranslations && (
