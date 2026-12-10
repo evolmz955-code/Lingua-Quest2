@@ -1,29 +1,30 @@
-name: Build and verify Lingua Quest
+name: Build and Test App
 
 on:
   push:
-    branches: [main, fix/aistudio-layout-stability]
+    branches: [ "main", "master" ]
   pull_request:
-    branches: [main]
-
-concurrency:
-  group: lingua-quest-build-${{ github.ref }}
-  cancel-in-progress: true
+    branches: [ "main", "master" ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+
     steps:
-      - name: Check out source
+      - name: Checkout Repository
         uses: actions/checkout@v4
-      - name: Set up Node.js
+
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: TypeScript check
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Type Check & Lint
         run: npm run lint
-      - name: Build frontend
+
+      - name: Build Project
         run: npm run build

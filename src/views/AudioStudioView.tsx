@@ -32,6 +32,8 @@ import {
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { OfflineVoicePackPanel } from '../components/OfflineVoicePackPanel';
+import { ServerConnectionCard } from '../components/ServerConnectionCard';
+import songbirdImage from '../assets/images/mascot_songbird_audio_1796706766381.jpg';
 import { OFFLINE_FEMALE_VOICE_ID, OFFLINE_MALE_VOICE_ID } from '../utils/offlineVoices';
 
 interface AudioStudioViewProps {
@@ -170,12 +172,13 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
       preferStudio: true,
     });
     setGeneratingTts(false);
-    if (!result.ok || !result.audioBase64) {
+    if (!result.ok) {
       playSfx('wrong');
       setStudioError(result.error || 'خطا در تبدیل متن به صدا');
     } else {
-      setTtsAudioBase64(result.audioBase64);
-      setTtsAudioMime(result.mimeType || 'audio/wav');
+      // Long offline passages may be streamed chunk-by-chunk without one giant audio buffer.
+      setTtsAudioBase64(result.audioBase64 || null);
+      if (result.mimeType) setTtsAudioMime(result.mimeType);
     }
   };
 
@@ -310,7 +313,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
               className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
               <img
-                src="/src/assets/images/mascot_songbird_audio_1796706766381.jpg"
+                src={songbirdImage}
                 alt={uiLang === 'fa' ? 'سهره خوش‌آواز' : 'Melody Songbird'}
                 className={`h-full w-full rounded-xl object-cover ${
                   birdHop ? 'animate-mascot-hop' : 'animate-mascot-float'
@@ -527,6 +530,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
               </div>
 
               <OfflineVoicePackPanel uiLang={uiLang} onAudioError={onAudioError} />
+              <ServerConnectionCard uiLang={uiLang} />
             </>
           ) : (
             <div className="space-y-4">
