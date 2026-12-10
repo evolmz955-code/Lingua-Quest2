@@ -295,22 +295,42 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const handleCreateManualStory = async (e: React.FormEvent) => {
     e.preventDefault();
-    const esLines = newBodyEs.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    const faLines = newBodyFa.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const esLines = newBodyEs.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const faLines = newBodyFa.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
     if (!newTitleEs.trim() || esLines.length === 0 || manualCoverLoading) return;
 
     const id = `manual-st-${Date.now()}`;
     let coverImage: string | undefined;
-    // Only attach a generated image when the user explicitly requested a preview.
-    // Otherwise the story receives a tailored illustrated placeholder at no API cost.
-    const coverBlob = manualCoverBlob;
+    let coverBlob = manualCoverBlob;
+
+    // Every manually added story gets its own generated cover unless a preview was selected.
+    if (!coverBlob) {
+      setManualCoverLoading(true);
+      setCoverGenerationError('');
+      try {
+        coverBlob = await requestStoryCover({
+          titleEs: newTitleEs.trim(),
+          titleFa: newTitleFa.trim() || newTitleEs.trim(),
+          summaryFa: newBodyFa.trim().slice(0, 700) || newBodyEs.trim().slice(0, 700),
+          excerpt: newBodyEs.trim().slice(0, 2400),
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'ساخت خودکار جلد انجام نشد؛ داستان با جلد جایگزین ذخیره می‌شود.';
+        setCoverGenerationError(message);
+        onAudioError(message);
+      } finally {
+        setManualCoverLoading(false);
+      }
+    }
 
     if (coverBlob) {
       try {
         await saveStoryCoverBlob(id, coverBlob);
         coverImage = `idb://${id}`;
       } catch {
-        setCoverGenerationError('داستان ذخیره شد، اما فضای ذخیره‌سازی دستگاه برای نگهداری کاور کافی نبود.');
+        const message = 'داستان ذخیره شد، اما فضای ذخیره‌سازی دستگاه برای نگهداری کاور کافی نبود.';
+        setCoverGenerationError(message);
+        onAudioError(message);
       }
     }
 
