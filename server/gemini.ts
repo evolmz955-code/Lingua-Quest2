@@ -1197,7 +1197,7 @@ export async function generateStoryCover(params: {
         imageSize: '1K',
       },
       thinkingConfig: {
-        thinkingLevel: 'minimal',
+        thinkingLevel: ThinkingLevel.MINIMAL,
       },
     },
   });

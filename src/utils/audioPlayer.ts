@@ -380,8 +380,8 @@ async function speakGenderedSpainBrowserAsync(params: {
 
       utter.onboundary = (event) => {
         if (event.name !== 'word') return;
-        const prefix = params.text.slice(0, event.charIndex).trim();
-        const wordIndex = prefix ? prefix.split(/\\s+/).length : 0;
+        const prefix = params.text.slice(0, event.charIndex);
+        const wordIndex = [...prefix.matchAll(/\S+/g)].length;
         params.onWordBoundary?.(wordIndex);
       };
       utter.onend = () => finish(true);
