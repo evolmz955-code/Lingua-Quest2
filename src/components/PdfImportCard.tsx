@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { CheckCircle2, FileUp, Loader2, AlertCircle } from 'lucide-react';
 import type { UiLanguage } from '../types';
 import { fileToBase64, safeFetchJson } from '../utils/audioPlayer';
@@ -50,7 +51,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
       return;
     }
 
-    if (typeof window !== 'undefined' && /^(capacitor|ionic):/i.test(window.location.protocol) && !getApiBaseUrl()) {
+    if (Capacitor.isNativePlatform() && !getApiBaseUrl()) {
       setMessage({
         type: 'error',
         text: uiLang === 'fa'
