@@ -1060,6 +1060,43 @@ const TOPICS: Topic[] = [
       { question: 'دو شکل متفاوت برای «پنج سال است اسپانیایی می‌خوانم» بساز.', answer: 'Estudio español desde hace cinco años. / Llevo cinco años estudiando español.', translation: 'پنج سال است اسپانیایی می‌خوانم.', explanation: 'هر دو مدت استمرار را نشان می‌دهند.' },
       { question: 'با dentro de و آینده جمله‌ای دربارهٔ آزمون بساز.', answer: 'Haré el examen dentro de seis meses.', translation: 'شش ماه دیگر آزمون می‌دهم.', explanation: 'dentro de فاصله تا آینده را نشان می‌دهد.' },
     ],
+  },,
+
+  {
+    id: 'gr-b2-condicional-compuesto',
+    level: 'B2',
+    titleFa: 'وجه شرطی کامل: نتیجهٔ فرضی در گذشته و حدس مؤدبانه',
+    titleEs: 'Condicional Compuesto',
+    summaryFa: 'برای گفتن «انجام می‌دادم/شده بود» در نتیجهٔ شرطیِ خلاف واقع، و حدس دربارهٔ گذشته.',
+    explanationFa: 'Condicional compuesto با haber در وجه شرطی و participio ساخته می‌شود. در B2 باید آن را هم در نتیجهٔ شرطیِ غیرواقعیِ گذشته، هم برای حدس یا گزارش محتاطانه دربارهٔ اتفاقی در گذشته بشناسی.',
+    rules: [
+      { label: 'ساختار', formulaEs: 'habría / habrías / habría / habríamos / habríais / habrían + participio', meaningFa: 'haber در Condicional simple + اسم مفعول' },
+      { label: 'نتیجهٔ شرط خلاف واقع', formulaEs: 'Si lo hubiera sabido, habría venido.', meaningFa: 'اگر می‌دانستم، می‌آمدم.' },
+      { label: 'حدس دربارهٔ گذشته', formulaEs: 'Habría salido sobre las ocho.', meaningFa: 'احتمالاً حدود ساعت هشت بیرون رفته است.' },
+    ],
+    examples: [
+      { es: 'Si hubiéramos reservado antes, habríamos conseguido una mesa junto a la ventana.', fa: 'اگر زودتر رزرو کرده بودیم، می‌توانستیم میزی کنار پنجره بگیریم.', noteFa: 'نتیجهٔ فرضی در گذشته؛ شرط با Pluscuamperfecto de Subjuntivo ساخته شده است.' },
+      { es: 'No contestó al teléfono; habría tenido una reunión.', fa: 'به تلفن جواب نداد؛ احتمالاً جلسه داشته است.', noteFa: 'برای حدس محتاطانه دربارهٔ علت یک اتفاق گذشته.' },
+      { es: 'Yo en tu lugar no habría aceptado esa oferta.', fa: 'اگر جای تو بودم، آن پیشنهاد را قبول نمی‌کردم.', noteFa: 'برای ارزیابی یک تصمیم در گذشته.' },
+    ],
+    quiz: [
+      { questionFa: 'نتیجهٔ شرط غیرواقعی در گذشته را کامل کن.', promptEs: 'Si me hubieras avisado, yo ___ antes.', options: ['saldría', 'habría salido', 'salía', 'salga'], correctIndex: 1, explanationFa: 'برای نتیجهٔ خلاف واقع در گذشته از Condicional compuesto استفاده می‌کنیم.' },
+      { questionFa: 'برای حدس دربارهٔ گذشته کدام شکل مناسب است؟', promptEs: 'No está en casa; ___ al trabajo.', options: ['habrá ido', 'habría ido', 'iba', 'vaya'], correctIndex: 1, explanationFa: 'Condicional compuesto می‌تواند احتمال یا گزارش غیرقطعی دربارهٔ گذشته را بیان کند؛ Futuro perfecto نیز در حدس گذشته کاربرد دارد، اما این گزینه با ساختار شرطی کامل سنجیده می‌شود.' },
+    ],
+    sections: [
+      { title: '۱) فرمول را مرحله‌به‌مرحله بساز', body: 'haber را در Condicional simple صرف کن: habría، habrías، habría، habríamos، habríais، habrían. سپس participio ثابت می‌آید: habría hecho، habríamos visto، habrían escrito. پس از haber، participio با جنس و شمار هماهنگ نمی‌شود.', pattern: 'habría(n) + participio' },
+      { title: '۲) نقش آن در شرطی نوع سوم', body: 'در شرطی خلاف واقعِ گذشته، بند si معمولاً Pluscuamperfecto de Subjuntivo می‌گیرد و نتیجه با Condicional compuesto می‌آید: Si hubiera tenido tiempo, habría viajado. در بند si از habría استفاده نکن.' },
+      { title: '۳) تفاوت با Condicional simple', body: 'Estudiaría más یعنی در شرایطی درس می‌خواندم (معمولاً فرض دربارهٔ حال یا آینده). Habría estudiado más یعنی در گذشته بیشتر درس می‌خواندم/خوانده بودم، اما چنین نشد. زمان مرجع را مشخص کن.' },
+      { title: '۴) حدس دربارهٔ گذشته', body: 'در بافت‌هایی مانند No vi a Ana; habría salido، گوینده با احتیاط دربارهٔ اتفاق گذشته حدس می‌زند. Futuro perfecto هم برای حدس گذشته رایج است: Habrá perdido el autobús. این دو یکی نیستند و بافت جمله تعیین‌کننده است.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Si habría tenido tiempo, habría viajado.', correct: 'Si hubiera tenido tiempo, habría viajado.', why: 'بعد از si در شرطی نوع سوم، Pluscuamperfecto de Subjuntivo می‌آید؛ Condicional compuesto در بند نتیجه است.' },
+      { wrong: 'Habría hacido los deberes.', correct: 'Habría hecho los deberes.', why: 'اسم مفعول فعل hacer بی‌قاعده است: hecho.' },
+    ],
+    practice: [
+      { question: 'بگو اگر زودتر حرکت کرده بودیم، به موقع می‌رسیدیم.', answer: 'Si hubiéramos salido antes, habríamos llegado a tiempo.', translation: 'اگر زودتر راه افتاده بودیم، به‌موقع می‌رسیدیم.', explanation: 'شرط گذشته با hubiéramos salido و نتیجه با habríamos llegado ساخته می‌شود.' },
+      { question: 'با احتمال دربارهٔ این جمله حدس بزن: او پیام را ندید.', answer: 'No vio el mensaje; habría estado ocupado.', translation: 'پیام را ندید؛ احتمالاً مشغول بوده است.', explanation: 'Condicional compuesto می‌تواند توضیحی غیرقطعی دربارهٔ گذشته ارائه کند.' },
+    ],
   },
 ];
 
