@@ -85,6 +85,11 @@ export function subscribeAudioState(
   };
 }
 
+function countSpanishWords(text: string): number {
+  return [...text.matchAll(/\\S+/g)]
+    .filter((match) => /[a-záéíóúüñ]/i.test(match[0] || '')).length;
+}
+
 export function sanitizeBase64(raw: string): string {
   return raw
     .trim()
@@ -338,6 +343,7 @@ async function speakGenderedSpainBrowserAsync(params: {
   stopPrevious?: boolean;
   onEnded?: () => void;
   onWordBoundary?: (wordIndex: number) => void;
+  wordOffset?: number;
 }): Promise<boolean> {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
   const voices = await getAvailableVoicesAsync();
@@ -406,6 +412,7 @@ function playSingleAudioInternal(params: {
   notifyOnEnd?: boolean;
   onEnded?: () => void;
   onWordBoundary?: (wordIndex: number) => void;
+  wordOffset?: number;
 }): Promise<void> {
   return new Promise((resolve) => {
     try {
@@ -475,7 +482,7 @@ function playSingleAudioInternal(params: {
         }
         if (nextIndex !== lastWordIndex) {
           lastWordIndex = nextIndex;
-          params.onWordBoundary?.(nextIndex);
+          params.onWordBoundary?.(nextIndex + (params.wordOffset || 0));
         }
       };
       audio.addEventListener('timeupdate', updateWordHighlight);
@@ -637,9 +644,11 @@ async function tryPlayOfflineSingle(params: {
         activeStopCallback = onEnded || null;
         void (async () => {
           try {
+            let wordOffset = 0;
             for (let index = 0; index < chunks.length; index++) {
               if (sequenceCancelled) break;
               const part = chunks[index];
+              const partWordCount = countSpanishWords(part);
               const partKey = `${cacheKey}::chunk:${index}`;
               let entry: CachedClientAudio | null =
                 index === 0 ? firstEntry : ttsCache.get(partKey) || null;
@@ -668,7 +677,9 @@ async function tryPlayOfflineSingle(params: {
                     text: part, gender, activeKey,
                     notifyOnEnd: false, stopPrevious: false,
                     onWordBoundary,
+                    wordOffset,
                   });
+                  wordOffset += partWordCount;
                   continue;
                 }
               }
@@ -677,11 +688,13 @@ async function tryPlayOfflineSingle(params: {
               await playSingleAudioInternal({
                 base64: entry.audioBase64,
                 mimeType: entry.mimeType || 'audio/wav',
-                activeText: text,
+                activeText: part,
                 activeKey,
                 notifyOnEnd: false,
                 onWordBoundary,
+                wordOffset,
               });
+              wordOffset += partWordCount;
             }
           } catch (error) {
             if (!sequenceCancelled) {
