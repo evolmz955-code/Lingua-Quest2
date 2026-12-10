@@ -65,6 +65,45 @@ function formatServerError(
 
 async function startServer() {
   const app = express();
+  const configuredOrigins = new Set(
+    (process.env.CORS_ORIGINS || '').split(',').map((item) => item.trim()).filter(Boolean)
+  );
+  const nativeOrigins = new Set([
+    'capacitor://localhost',
+    'ionic://localhost',
+    'http://localhost',
+    'https://localhost',
+  ]);
+
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    let sameOrigin = false;
+    if (origin) {
+      try {
+        sameOrigin = new URL(origin).host === req.get('host');
+      } catch {
+        sameOrigin = false;
+      }
+    }
+    const allowed = !origin || sameOrigin || nativeOrigins.has(origin) || configuredOrigins.has(origin);
+    if (!allowed) {
+      res.status(403).json({ error: 'Origin is not allowed by CORS policy.' });
+      return;
+    }
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '30mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -267,8 +306,21 @@ async function startServer() {
   app.post('/api/import-pdf', async (req, res) => {
     try {
       const { targetModule, fileBase64, mimeType, fileName } = req.body ?? {};
-      if (!fileBase64 || typeof fileBase64 !== 'string') {
-        res.status(400).json({ error: 'فایل برای پردازش ارسال نشده است.' });
+      const maxUploadBytes = 15 * 1024 * 1024;
+      const isBase64 =
+        typeof fileBase64 === 'string' &&
+        fileBase64.length >= 32 &&
+        fileBase64.length % 4 === 0 &&
+        /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(fileBase64);
+      const paddingBytes =
+        typeof fileBase64 === 'string'
+          ? (fileBase64.endsWith('==') ? 2 : fileBase64.endsWith('=') ? 1 : 0)
+          : 0;
+      const decodedBytes = isBase64
+        ? Math.floor(fileBase64.length * 3 / 4) - paddingBytes
+        : Number.MAX_SAFE_INTEGER;
+      if (!isBase64 || decodedBytes > maxUploadBytes) {
+        res.status(400).json({ error: 'فایل باید Base64 معتبر و حداکثر ۱۵ مگابایت باشد.' });
         return;
       }
       const moduleKey =
