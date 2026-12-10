@@ -29,7 +29,7 @@ const MAX_CACHED_TTS_BASE64_CHARS = 8 * 1024 * 1024;
 
 function setCachedTts(key: string, entry: CachedClientAudio): void {
   if (ttsCache.has(key)) ttsCache.delete(key);
-  setCachedTts(key, entry);
+  ttsCache.set(key, entry);
 
   let totalChars = 0;
   for (const cached of ttsCache.values()) totalChars += cached.audioBase64.length;
