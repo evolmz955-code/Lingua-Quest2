@@ -229,7 +229,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       setManualCoverBlob(blob);
       setManualCoverPreview(URL.createObjectURL(blob));
     } catch (error) {
-      setCoverGenerationError(error instanceof Error ? error.message : 'ساخت کاور ناموفق بود.');
+      const message = error instanceof Error ? error.message : 'ساخت کاور ناموفق بود.';
+      setCoverGenerationError(message);
+      onAudioError(message);
     } finally {
       setManualCoverLoading(false);
     }
@@ -276,7 +278,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           excerpt: newBodyEs.trim().slice(0, 2400),
         });
       } catch (error) {
-        setCoverGenerationError(error instanceof Error ? error.message : 'ساخت خودکار جلد انجام نشد؛ داستان با جلد جایگزین ذخیره می‌شود.');
+        const message = error instanceof Error ? error.message : 'ساخت خودکار جلد انجام نشد؛ داستان با جلد جایگزین ذخیره می‌شود.';
+        setCoverGenerationError(message);
+        onAudioError(message);
       } finally {
         setManualCoverLoading(false);
       }
