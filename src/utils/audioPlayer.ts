@@ -86,7 +86,7 @@ export function subscribeAudioState(
 }
 
 function countSpanishWords(text: string): number {
-  return [...text.matchAll(/\\S+/g)]
+  return [...text.matchAll(/\S+/g)]
     .filter((match) => /[a-záéíóúüñ]/i.test(match[0] || '')).length;
 }
 
