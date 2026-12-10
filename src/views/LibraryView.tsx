@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import type { CefrLevel, StoryItem, UiLanguage } from '../types';
 import { getUiStrings } from '../utils/i18n';
-import { playNaturalTts, stopActiveAudio } from '../utils/audioPlayer';
+import { playNaturalTts, safeFetchJson, stopActiveAudio } from '../utils/audioPlayer';
 import { getStoryCoverBlob, saveStoryCoverBlob } from '../utils/storyCoverStorage';
 import { playSfx } from '../utils/soundEffects';
 import {
@@ -234,14 +234,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     if (Capacitor.isNativePlatform() && !getApiBaseUrl()) {
       throw new Error('برای ساخت کاور در نسخه اندروید، ابتدا آدرس سرور HTTPS را در استودیو صدا ← اتصال به سرور ذخیره کن.');
     }
-    const response = await fetch('/api/story-cover', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const data = await response.json() as { imageBase64?: string; mimeType?: string; error?: string };
-    if (!response.ok || !data.imageBase64) {
-      throw new Error(data.error || 'ساخت کاور انجام نشد. اتصال سرور و کلید Gemini را بررسی کن.');
+    const data = await safeFetchJson<{
+      imageBase64?: string;
+      mimeType?: string;
+      error?: string;
+    }>(
+      '/api/story-cover',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      },
+      'ساخت کاور انجام نشد. اتصال سرور و کلید Gemini را بررسی کن.'
+    );
+    if (!data.imageBase64) {
+      throw new Error(data.error || 'سرور پاسخ داد، اما تصویر کاور دریافت نشد.');
     }
     const binary = atob(data.imageBase64);
     const bytes = new Uint8Array(binary.length);
