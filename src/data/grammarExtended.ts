@@ -1081,7 +1081,7 @@ const TOPICS: Topic[] = [
     ],
     quiz: [
       { questionFa: 'نتیجهٔ شرط غیرواقعی در گذشته را کامل کن.', promptEs: 'Si me hubieras avisado, yo ___ antes.', options: ['saldría', 'habría salido', 'salía', 'salga'], correctIndex: 1, explanationFa: 'برای نتیجهٔ خلاف واقع در گذشته از Condicional compuesto استفاده می‌کنیم.' },
-      { questionFa: 'برای حدس دربارهٔ گذشته کدام شکل مناسب است؟', promptEs: 'No está en casa; ___ al trabajo.', options: ['habrá ido', 'habría ido', 'iba', 'vaya'], correctIndex: 1, explanationFa: 'Condicional compuesto می‌تواند احتمال یا گزارش غیرقطعی دربارهٔ گذشته را بیان کند؛ Futuro perfecto نیز در حدس گذشته کاربرد دارد، اما این گزینه با ساختار شرطی کامل سنجیده می‌شود.' },
+      { questionFa: 'در نقل غیرمستقیمِ یک آیندهٔ کامل از دید گذشته، کدام شکل درست است؟', promptEs: 'Dijo que a las ocho ya ___ a casa.', options: ['habrá vuelto', 'habría vuelto', 'volvía', 'vuelva'], correctIndex: 1, explanationFa: 'در نقل غیرمستقیم، Futuro perfecto می‌تواند به Condicional compuesto تبدیل شود: habrá vuelto → habría vuelto.' },
     ],
     sections: [
       { title: '۱) فرمول را مرحله‌به‌مرحله بساز', body: 'haber را در Condicional simple صرف کن: habría، habrías، habría، habríamos، habríais، habrían. سپس participio ثابت می‌آید: habría hecho، habríamos visto، habrían escrito. پس از haber، participio با جنس و شمار هماهنگ نمی‌شود.', pattern: 'habría(n) + participio' },
