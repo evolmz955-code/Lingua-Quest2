@@ -182,6 +182,32 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
         ))}
       </div>
 
+      {uiLang === 'fa' && (
+        <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-gradient-to-r from-purple-50/90 via-white to-amber-50/80 dark:from-[#21183B] dark:via-[#19132E] dark:to-[#2A2038] px-3.5 py-3.5 space-y-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-300" />
+            <h2 className="text-xs font-extrabold text-purple-950 dark:text-white">مسیر پیشنهادی تا B2</h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="rounded-xl bg-white/80 dark:bg-[#17112E]/70 border border-purple-100 dark:border-purple-900/60 p-2.5">
+              <p className="text-[11px] font-bold text-purple-800 dark:text-purple-200">۱. A1–A2 · پایه</p>
+              <p className="text-[10px] leading-5 text-slate-600 dark:text-purple-200/75">افعال اصلی، جمله‌سازی، ضمیرها و گذشتهٔ پایه را محکم کن.</p>
+            </div>
+            <div className="rounded-xl bg-white/80 dark:bg-[#17112E]/70 border border-purple-100 dark:border-purple-900/60 p-2.5">
+              <p className="text-[11px] font-bold text-purple-800 dark:text-purple-200">۲. B1 · پل ورود</p>
+              <p className="text-[10px] leading-5 text-slate-600 dark:text-purple-200/75">زمان‌های گذشته، آینده، ساختارهای فعلی و جمله‌های موصولی را مسلط شو.</p>
+            </div>
+            <div className="rounded-xl bg-white/80 dark:bg-[#17112E]/70 border border-purple-100 dark:border-purple-900/60 p-2.5">
+              <p className="text-[11px] font-bold text-purple-800 dark:text-purple-200">۳. B2 · تسلط پیشرفته</p>
+              <p className="text-[10px] leading-5 text-slate-600 dark:text-purple-200/75">زمان‌های Subjuntivo، شرطی‌ها، نقل‌قول غیرمستقیم، مجهول و پیونددهنده‌های استدلالی.</p>
+            </div>
+          </div>
+          <p className="text-[10px] leading-5 text-slate-600 dark:text-purple-200/75">
+            روش هر درس: توضیح را کامل بخوان یا گوش بده، مثال‌ها و خطاهای رایج را مقایسه کن، تمرین را بدون دیدن پاسخ حل کن و در پایان آزمون کوتاه را بزن. لازم نیست تا وقتی یک درس را نفهمیده‌ای سراغ درس بعدی بروی.
+          </p>
+        </section>
+      )}
+
       <div className="space-y-2.5">
 <aside className="lg:col-span-4 space-y-2.5">
           {filteredLessons.map((lesson) => {
