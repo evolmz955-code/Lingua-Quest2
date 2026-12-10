@@ -367,6 +367,20 @@ async function startServer() {
 
   server.on('upgrade', (request, socket, head) => {
     try {
+      const origin = request.headers.origin;
+      if (origin) {
+        let sameOrigin = false;
+        try {
+          sameOrigin = new URL(origin).host === (request.headers.host || '');
+        } catch {
+          sameOrigin = false;
+        }
+        if (!sameOrigin && !nativeOrigins.has(origin) && !configuredOrigins.has(origin)) {
+          socket.write('HTTP/1.1 403 Forbidden\\r\\nConnection: close\\r\\n\\r\\n');
+          socket.destroy();
+          return;
+        }
+      }
       const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
       if (url.pathname === '/ws/live-tutor') {
         wss.handleUpgrade(request, socket, head, (ws) => {

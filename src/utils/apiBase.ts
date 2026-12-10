@@ -26,6 +26,26 @@ export function saveApiBaseUrl(value: string): void {
   window.dispatchEvent(new Event('lq-api-base-changed'));
 }
 
+export function getApiWebSocketUrl(path: string): string {
+  if (typeof window === 'undefined') throw new Error('اتصال مکالمه فقط در محیط برنامه در دسترس است.');
+  if (!path.startsWith('/ws/')) throw new Error('مسیر اتصال مکالمه معتبر نیست.');
+  const configuredBase = getApiBaseUrl();
+  const nativeApp = /^(capacitor|ionic):/i.test(window.location.protocol);
+  if (!configuredBase && nativeApp) {
+    throw new Error('برای مکالمه زنده، ابتدا آدرس سرور را در استودیو صدا ذخیره کن.');
+  }
+  let target: URL;
+  try {
+    target = new URL(path, configuredBase || window.location.origin);
+  } catch {
+    throw new Error('آدرس اتصال مکالمه معتبر نیست.');
+  }
+  if (target.protocol === 'https:') target.protocol = 'wss:';
+  else if (target.protocol === 'http:') target.protocol = 'ws:';
+  else throw new Error('سرور مکالمه باید از HTTP یا HTTPS پشتیبانی کند.');
+  return target.toString();
+}
+
 export function installApiFetchRouting(): void {
   if (typeof window === 'undefined' || window.__lqFetchPatched) return;
   const originalFetch = window.fetch.bind(window);

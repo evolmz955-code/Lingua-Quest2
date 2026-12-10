@@ -53,6 +53,7 @@ import {
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { OfflineVoicePackPanel } from '../components/OfflineVoicePackPanel';
+import { getApiWebSocketUrl } from '../utils/apiBase';
 
 interface ConversationViewProps {
   uiLang: UiLanguage;
@@ -532,13 +533,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     setChatError(null);
     liveTurnIdsRef.current = { user: null, model: null };
     try {
+      const socketUrl = new URL(getApiWebSocketUrl('/ws/live-tutor'));
+      socketUrl.searchParams.set('level', level);
+      socketUrl.searchParams.set('scenario', effectiveScenario);
+      socketUrl.searchParams.set('voice', 'Kore');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws/live-tutor?level=${encodeURIComponent(
-        level
-      )}&scenario=${encodeURIComponent(effectiveScenario)}&voice=Kore`;
-      const ws = new WebSocket(wsUrl);
+      const ws = new WebSocket(socketUrl.toString());
       wsRef.current = ws;
 
       const AudioCtx =

@@ -700,7 +700,8 @@ export async function playNaturalTts(params: {
   preferStudio?: boolean;
   activeKey?: string;
   onEnded?: () => void;
-}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; streamed?: boolean }> {
+  onError?: (message: string) => void;
+}): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; streamed?: boolean; offline?: boolean }> {
   const trimmed = params.text.trim();
   if (!trimmed) return { ok: false, error: 'متن خالی است.' };
 
