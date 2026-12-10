@@ -57,7 +57,10 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
     ? GRAMMAR_DEEP_DIVE[activeLesson.id] || EXTENDED_GRAMMAR_DEEP_DIVE[activeLesson.id]
     : undefined;
   const lessonExamples = activeLesson
-    ? [...activeLesson.examples, ...(activeDeepDive?.examples || [])]
+    ? [...activeLesson.examples, ...(activeDeepDive?.examples || [])].filter(
+        (example, index, all) =>
+          all.findIndex((candidate) => candidate.es.trim() === example.es.trim()) === index
+      )
     : [];
 
   useEffect(() => {
