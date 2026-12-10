@@ -448,7 +448,7 @@ function playSingleAudioInternal(params: {
         resolve();
       };
 
-      const wordMatches = [...(params.activeText || '').matchAll(/\\S+/g)];
+      const wordMatches = [...(params.activeText || '').matchAll(/\S+/g)];
       const wordWeights = wordMatches.map((match) => Math.max(1, (match[0] || '').length) + 0.45);
       const totalWeight = wordWeights.reduce((sum, value) => sum + value, 0);
       let lastWordIndex = -1;

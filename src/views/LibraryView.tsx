@@ -256,8 +256,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const handleCreateManualStory = async (e: React.FormEvent) => {
     e.preventDefault();
-    const esLines = newBodyEs.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
-    const faLines = newBodyFa.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const esLines = newBodyEs.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const faLines = newBodyFa.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     if (!newTitleEs.trim() || esLines.length === 0 || manualCoverLoading) return;
 
     const id = `manual-st-${Date.now()}`;
