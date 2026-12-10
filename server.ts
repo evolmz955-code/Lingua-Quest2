@@ -376,7 +376,7 @@ async function startServer() {
           sameOrigin = false;
         }
         if (!sameOrigin && !nativeOrigins.has(origin) && !configuredOrigins.has(origin)) {
-          socket.write('HTTP/1.1 403 Forbidden\\r\\nConnection: close\\r\\n\\r\\n');
+          socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
           socket.destroy();
           return;
         }
