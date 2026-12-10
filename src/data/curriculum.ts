@@ -9,6 +9,9 @@ import type {
   WordLookupResult,
 } from '../types';
 import { buildOfflineVerbEntry } from '../utils/spanishConjugator';
+import storyMadridCafe from '../assets/images/story_madrid_cafe_1796704698535.jpg';
+import storyBarcelonaMarket from '../assets/images/story_barcelona_market_1796704699203.jpg';
+import storyGranadaCourtyard from '../assets/images/story_granada_courtyard_1796704700107.jpg';
 
 const owlMascotImg = '/mascots/owl.png';
 const foxMascotImg = '/mascots/fox.png';
@@ -823,7 +826,7 @@ export const INITIAL_STORIES: StoryItem[] = [
     titleFa: 'یک قهوه در میدان پلاسا مایور',
     summaryFa: 'داستان کوتاه و شیرین یک صبح آفتابی در مادرید و سفارش صبحانه در کافه.',
     readingMinutes: 3,
-    coverImage: '/src/assets/images/story_madrid_cafe_1796704698535.jpg',
+    coverImage: storyMadridCafe,
     paragraphs: [
       {
         speaker: 'narrator',
@@ -865,7 +868,7 @@ export const INITIAL_STORIES: StoryItem[] = [
     titleFa: 'صبحی در بازار ساحلی بارسلونا',
     summaryFa: 'گفت‌وگو با فروشنده‌های میوه و زیتون و خرید مواد تازه کنار دریا.',
     readingMinutes: 4,
-    coverImage: '/src/assets/images/story_barcelona_market_1796704699203.jpg',
+    coverImage: storyBarcelonaMarket,
     paragraphs: [
       {
         speaker: 'narrator',
@@ -906,7 +909,7 @@ export const INITIAL_STORIES: StoryItem[] = [
     titleFa: 'عصر در حیاط نارنج گرانادا',
     summaryFa: 'تأمل در تاریخ اندلس، صدای آب فواره و گفت‌وگو درباره معماری.',
     readingMinutes: 5,
-    coverImage: '/src/assets/images/story_granada_courtyard_1796704700107.jpg',
+    coverImage: storyGranadaCourtyard,
     paragraphs: [
       {
         speaker: 'narrator',
