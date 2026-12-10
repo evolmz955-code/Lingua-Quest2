@@ -381,7 +381,10 @@ async function speakGenderedSpainBrowserAsync(params: {
       utter.onboundary = (event) => {
         if (event.name !== 'word') return;
         const prefix = params.text.slice(0, event.charIndex);
-        const wordIndex = [...prefix.matchAll(/\S+/g)].length;
+        // Keep indices identical to ClickableSpanishText: punctuation-only tokens
+        // are not words and must never shift the highlighted word.
+        const wordIndex = [...prefix.matchAll(/\S+/g)]
+          .filter((match) => /[a-záéíóúüñ]/i.test(match[0] || '')).length;
         params.onWordBoundary?.(wordIndex);
       };
       utter.onend = () => finish(true);
@@ -435,7 +438,10 @@ function playSingleAudioInternal(params: {
         activeKey: params.activeKey,
       });
 
+      let finished = false;
       const finish = () => {
+        if (finished) return;
+        finished = true;
         if (activeAudio === audio) {
           activeAudio = null;
         }
@@ -448,7 +454,8 @@ function playSingleAudioInternal(params: {
         resolve();
       };
 
-      const wordMatches = [...(params.activeText || '').matchAll(/\S+/g)];
+      const wordMatches = [...(params.activeText || '').matchAll(/\S+/g)]
+        .filter((match) => /[a-záéíóúüñ]/i.test(match[0] || ''));
       const wordWeights = wordMatches.map((match) => Math.max(1, (match[0] || '').length) + 0.45);
       const totalWeight = wordWeights.reduce((sum, value) => sum + value, 0);
       let lastWordIndex = -1;
