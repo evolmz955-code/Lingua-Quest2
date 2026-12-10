@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { EXTENDED_GRAMMAR_LESSONS } from './data/grammarExtended';
 import {
   AlertCircle,
   BookOpen,
@@ -244,6 +245,7 @@ export default function App() {
   const allGrammar = [
     ...customGrammar,
     ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
+    ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
   ];
   const allStories = [
     ...customStories,
