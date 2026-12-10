@@ -63,6 +63,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   useEffect(() => {
     setQuizAnswers({});
     setRevealedPractice({});
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }, [activeLesson?.id]);
 
   useEffect(() => {
@@ -218,6 +219,9 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                   </h2>
                   <p dir="ltr" className="font-es text-xs text-slate-500 dark:text-purple-300/80 text-start">
                     {lesson.titleEs}
+                  </p>
+                  <p className="text-[11px] leading-5 text-slate-600 dark:text-purple-200/75 line-clamp-2">
+                    {lesson.summaryFa}
                   </p>
                 </button>
                 <button
