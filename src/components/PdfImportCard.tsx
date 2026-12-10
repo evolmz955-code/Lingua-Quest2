@@ -4,7 +4,6 @@ import type { UiLanguage } from '../types';
 import { fileToBase64, safeFetchJson } from '../utils/audioPlayer';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
-import { getApiBaseUrl } from '../utils/apiBase';
 
 interface PdfImportCardProps {
   targetModule: 'vocab' | 'slang' | 'grammar' | 'library';
@@ -45,19 +44,6 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
             : uiLang === 'es'
               ? 'El archivo debe pesar menos de 15 MB.'
               : 'File size must be under 15 MB.',
-      });
-      e.target.value = '';
-      return;
-    }
-
-    if (typeof window !== 'undefined' && /^(capacitor|ionic):/i.test(window.location.protocol) && !getApiBaseUrl()) {
-      setMessage({
-        type: 'error',
-        text: uiLang === 'fa'
-          ? 'ابتدا آدرس سرور را در استودیو صدا ← اتصال به سرور هوش مصنوعی وارد و ذخیره کن.'
-          : uiLang === 'es'
-            ? 'Configura primero la URL del servidor en Estudio de audio.'
-            : 'Set the API server URL in Audio Studio before importing a PDF.',
       });
       e.target.value = '';
       return;
