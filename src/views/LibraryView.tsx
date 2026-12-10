@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import catImage from '../assets/images/mascot_cat_library_1796706763557.jpg';
 import {
   BookOpen,
@@ -31,6 +32,7 @@ import {
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
+import { getApiBaseUrl } from '../utils/apiBase';
 
 interface LibraryViewProps {
   uiLang: UiLanguage;
@@ -197,6 +199,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     summaryFa: string;
     excerpt: string;
   }): Promise<Blob> => {
+    if (Capacitor.isNativePlatform() && !getApiBaseUrl()) {
+      throw new Error('برای ساخت کاور در نسخه اندروید، ابتدا آدرس سرور HTTPS را در استودیو صدا ← اتصال به سرور ذخیره کن.');
+    }
     const response = await fetch('/api/story-cover', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -349,7 +354,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           },
           onEnded: () => finish({ ok: true }),
           onError: (message) => {
-            if (storyPlaybackToken.current === token) onAudioError(message);
             finish({ ok: false, error: message });
           },
         }).then((response) => {
@@ -575,7 +579,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <p className="text-xs font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'جلد اختصاصی همین داستان' : 'A unique cover for this story'}</p>
-                <p className="text-[11px] leading-5 text-slate-500 dark:text-purple-300/80">{uiLang === 'fa' ? 'تصویر بر اساس عنوان و متن همین داستان ساخته می‌شود؛ کاور همهٔ داستان‌ها یکسان نخواهد بود. تولید تصویر ممکن است هزینهٔ API داشته باشد.' : 'The image is generated from this story’s own title and text. Image generation may incur API charges.'}</p>
+                <p className="text-[11px] leading-5 text-slate-500 dark:text-purple-300/80">{uiLang === 'fa' ? 'تصویر بر اساس عنوان و متن همین داستان ساخته می‌شود؛ کاور همهٔ داستان‌ها یکسان نخواهد بود. تولید تصویر از سهمیهٔ Gemini استفاده می‌کند. در اندروید باید سرور را در استودیو صدا متصل کرده باشی.' : 'The image is generated from this story’s own title and text. Image generation may incur API charges.'}</p>
               </div>
               <button type="button" disabled={manualCoverLoading || !newTitleEs.trim() || !newBodyEs.trim()} onClick={() => void handleGenerateManualCover()}
                 className="min-h-[38px] rounded-xl border border-purple-300 dark:border-purple-700 px-3 py-2 text-xs font-semibold text-purple-800 dark:text-amber-300 inline-flex items-center gap-1.5 disabled:opacity-50">
