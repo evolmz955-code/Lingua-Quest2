@@ -502,14 +502,14 @@ export function downloadWavBase64(base64: string, filename: string): void {
 }
 
 function splitTextIntoSpeechChunks(input: string, maxChars = 160): string[] {
-  const normalized = input.trim().replace(/\\s+/g, ' ');
+  const normalized = input.trim().replace(/\s+/g, ' ');
   if (!normalized) return [];
   const sentences = normalized.match(/[^.!?؟؛;]+[.!?؟؛;]*/gu) || [normalized];
   const chunks: string[] = [];
   let current = '';
 
   for (const sentence of sentences) {
-    for (const word of sentence.trim().split(/\\s+/).filter(Boolean)) {
+    for (const word of sentence.trim().split(/\s+/).filter(Boolean)) {
       if (current && current.length + word.length + 1 > maxChars) {
         chunks.push(current);
         current = '';
