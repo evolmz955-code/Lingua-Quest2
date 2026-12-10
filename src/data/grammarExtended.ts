@@ -1063,6 +1063,46 @@ const TOPICS: Topic[] = [
   },
 
   {
+    id: 'gr-b2-ser-estar-avanzado',
+    level: 'B2',
+    titleFa: 'Ser و Estar در سطح پیشرفته: تغییر معنی صفت‌ها',
+    titleEs: 'Ser y Estar: Matices y Cambios de Significado',
+    summaryFa: 'در B2 فقط قانون «دائمی/موقت» کافی نیست؛ ببین انتخاب فعل چطور معنی صفت را عوض می‌کند.',
+    explanationFa: 'Ser و Estar را نباید فقط با قانون سادهٔ «دائمی در برابر موقت» انتخاب کرد. Ser معمولاً هویت، طبقه‌بندی، ویژگی یا ارزیابی را بیان می‌کند؛ Estar حالت، وضعیت، نتیجه یا برداشت وابسته به موقعیت را نشان می‌دهد. بعضی صفت‌ها با تغییر فعل، معنی واژگانی متفاوتی پیدا می‌کنند. در آزمون B2 باید معنی جمله را بفهمی، نه اینکه فقط صفت را حفظ کنی.',
+    rules: [
+      { label: 'هویت و ویژگی در برابر حالت', formulaEs: 'ser + adjetivo / estar + adjetivo', meaningFa: 'ویژگی یا طبقه‌بندی در برابر وضعیت یا حالت در یک موقعیت' },
+      { label: 'هوش در برابر آمادگی', formulaEs: 'Es listo. / Está listo.', meaningFa: 'باهوش است. / آماده است.' },
+      { label: 'ویژگی خسته‌کننده در برابر احساس', formulaEs: 'La película es aburrida. / Estoy aburrida.', meaningFa: 'فیلم خسته‌کننده است. / من حوصله‌ام سر رفته است.' },
+      { label: 'شخصیت خوب در برابر بیماری یا حال بد', formulaEs: 'Es malo. / Está malo.', meaningFa: 'بدجنس یا نامطلوب است. / مریض است یا حالش خوب نیست.' },
+    ],
+    examples: [
+      { es: 'Lucía es muy lista, pero todavía no está lista para dirigir el proyecto.', fa: 'لوسیا بسیار باهوش است، اما هنوز برای مدیریت پروژه آماده نیست.', noteFa: 'یک صفت با دو معنی متفاوت: هوش و آمادگی.' },
+      { es: 'El profesor es aburrido, pero hoy está aburrido y no explica con entusiasmo.', fa: 'استاد آدم یا سخنرانی خسته‌کننده‌ای است، اما امروز خودش حوصله ندارد و با اشتیاق توضیح نمی‌دهد.', noteFa: 'با ser دربارهٔ ویژگی فرد و با estar دربارهٔ حالت امروز او حرف می‌زنیم.' },
+      { es: 'La tienda está abierta, aunque el horario de verano es diferente.', fa: 'مغازه باز است، هرچند ساعت کاری تابستان متفاوت است.', noteFa: 'estar abierta وضعیت فعلی مغازه را توصیف می‌کند.' },
+      { es: 'Este queso está muy bueno; además, es de una pequeña cooperativa asturiana.', fa: 'این پنیر خیلی خوشمزه است؛ علاوه بر این، محصول یک تعاونی کوچک آستوریایی است.', noteFa: 'estar bueno برای مزهٔ غذا؛ ser de برای منشأ.' },
+      { es: 'No estoy segura de que el plan sea seguro.', fa: 'مطمئن نیستم که این طرح امن باشد.', noteFa: 'estar segura یعنی مطمئن‌بودن؛ ser seguro یعنی امن‌بودن به‌عنوان ویژگی.' },
+    ],
+    quiz: [
+      { questionFa: 'کدام گزینه می‌گوید «مارتا باهوش است، اما الان آماده نیست»؟', promptEs: 'Marta ___ lista, pero hoy no ___ lista para el examen.', options: ['está / es', 'es / está', 'es / es', 'está / está'], correctIndex: 1, explanationFa: 'ser lista یعنی باهوش‌بودن؛ estar lista یعنی آماده‌بودن.' },
+      { questionFa: 'برای توصیف مغازه‌ای که همین حالا باز است کدام درست است؟', promptEs: 'La tienda ___ abierta hasta las nueve.', options: ['es', 'está', 'sea', 'será'], correctIndex: 1, explanationFa: 'بازبودن مغازه در این جمله یک وضعیت فعلی است: está abierta.' },
+    ],
+    sections: [
+      { title: '۱) قانون ساده کافی نیست', body: 'Ser فقط برای ویژگی‌های همیشگی نیست و estar فقط برای حالت‌های چنددقیقه‌ای نیست. «La reunión es en Madrid» مکان رویداد را با ser می‌گوید؛ «Madrid está en España» مکان جغرافیایی را با estar می‌گوید. معنای ساختار را بررسی کن.' },
+      { title: '۲) صفت‌هایی که با فعل معنی عوض می‌کنند', body: 'ser listo = باهوش؛ estar listo = آماده. ser aburrido = خسته‌کننده؛ estar aburrido = بی‌حوصله. ser bueno = خوب یا خوش‌رفتار؛ estar bueno = خوشمزه یا، دربارهٔ شخص، جذاب و در برخی بافت‌ها سالم. ser malo = بد یا نامطلوب؛ estar malo = مریض یا خراب‌شده. ser verde = سبز؛ estar verde = نارس یا ناپخته، و به‌صورت استعاری بی‌تجربه.' },
+      { title: '۳) یقین، امنیت و وضعیت باز/بسته', body: 'estar seguro de algo = از چیزی مطمئن‌بودن؛ ser seguro = امن یا قابل‌اعتماد بودن. ser abierto = فردی پذیرا و صریح؛ estar abierto = در یا مغازه باز است. ser cerrado می‌تواند ذهنیت بسته را توصیف کند؛ estar cerrado وضعیت بسته‌بودن را نشان می‌دهد.' },
+      { title: '۴) درک بافت در جمله‌های پیچیده', body: 'گاهی صفت با هر دو فعل می‌آید، اما منظور تغییر می‌کند. Es rico یعنی ثروتمند است؛ está rico دربارهٔ غذا یعنی خوشمزه است. Es delicado یعنی حساس یا ظریف است؛ está delicado می‌تواند بگوید حال بیمار خوب نیست. جملهٔ کامل و موقعیت را بخوان.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Mi hermana está muy lista; aprende idiomas rápidamente.', correct: 'Mi hermana es muy lista; aprende idiomas rápidamente.', why: 'وقتی منظور باهوش‌بودن است از ser lista استفاده می‌کنیم؛ estar lista یعنی آماده‌بودن.' },
+      { wrong: 'La película está aburrida.', correct: 'La película es aburrida.', why: 'برای گفتن اینکه خود فیلم خسته‌کننده است، ویژگی آن را با ser بیان می‌کنیم.' },
+      { wrong: 'Estoy segura de que la puerta es abierta.', correct: 'Estoy segura de que la puerta está abierta.', why: 'بازبودن در یک وضعیت است؛ estar abierta.' },
+    ],
+    practice: [
+      { question: 'با ser و estar دو جمله بساز که در یکی «باهوش» و در دیگری «آماده» معنی بدهد.', answer: 'Mi hermano es listo, pero todavía no está listo para salir.', translation: 'برادرم باهوش است، اما هنوز برای بیرون‌رفتن آماده نیست.', explanation: 'ser listo ویژگی ذهنی و estar listo آمادگی فعلی را می‌رساند.' },
+      { question: 'ترجمه کن: «این سوپ خوشمزه است، اما من مطمئن نیستم که تازه باشد.»', answer: 'La sopa está muy buena, pero no estoy seguro/a de que esté fresca.', translation: 'سوپ خیلی خوشمزه است، اما مطمئن نیستم تازه باشد.', explanation: 'برای مزه از estar bueno و برای اطمینان از estar seguro/a استفاده می‌شود؛ بعد از تردید، subjuntivo در esté می‌آید.' },
+    ],
+  },
+  {
     id: 'gr-b2-condicional-compuesto',
     level: 'B2',
     titleFa: 'وجه شرطی کامل: نتیجهٔ فرضی در گذشته و حدس مؤدبانه',
