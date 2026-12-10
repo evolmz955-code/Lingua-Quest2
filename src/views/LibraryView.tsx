@@ -631,7 +631,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <p className="text-xs font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'جلد اختصاصی همین داستان' : 'A unique cover for this story'}</p>
-                <p className="text-[11px] leading-5 text-slate-500 dark:text-purple-300/80">{uiLang === 'fa' ? 'تصویر بر اساس عنوان و متن همین داستان ساخته می‌شود؛ کاور همهٔ داستان‌ها یکسان نخواهد بود. تولید تصویر از سهمیهٔ Gemini استفاده می‌کند. در اندروید باید سرور را در استودیو صدا متصل کرده باشی.' : 'The image is generated from this story’s own title and text. Image generation may incur API charges.'}</p>
+                <p className="text-[11px] leading-5 text-slate-500 dark:text-purple-300/80">{uiLang === 'fa' ? 'با ذخیرهٔ داستان، اگر پیش‌نمایش جلد نساخته باشی، یک تصویر AI متناسب با عنوان و متن همین داستان ساخته می‌شود و از سهمیهٔ Gemini استفاده می‌کند. کاور داستان‌ها تکراری نیست. در اندروید باید سرور را در استودیو صدا متصل کرده باشی؛ اگر ساخت تصویر ممکن نباشد، داستان با جلد هنری جایگزین ذخیره می‌شود.' : 'The image is generated from this story’s own title and text. Image generation may incur API charges.'}</p>
               </div>
               <button type="button" disabled={manualCoverLoading || !newTitleEs.trim() || !newBodyEs.trim()} onClick={() => void handleGenerateManualCover()}
                 className="min-h-[38px] rounded-xl border border-purple-300 dark:border-purple-700 px-3 py-2 text-xs font-semibold text-purple-800 dark:text-amber-300 inline-flex items-center gap-1.5 disabled:opacity-50">
@@ -643,8 +643,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             {coverGenerationError && <p role="status" className="text-xs text-red-600 dark:text-red-300">{coverGenerationError}</p>}
           </div>
           <div className="flex justify-end">
-            <button type="submit" className="min-h-[38px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-1.5 text-xs sm:text-sm font-semibold">
-              {t.common.save}
+            <button type="submit" disabled={manualCoverLoading} className="min-h-[38px] rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-60 text-white px-5 py-1.5 text-xs sm:text-sm font-semibold">
+              {manualCoverLoading ? (uiLang === 'fa' ? 'در حال ذخیره و ساخت جلد…' : 'Saving and creating cover…') : t.common.save}
             </button>
           </div>
         </form>
