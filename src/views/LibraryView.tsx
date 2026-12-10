@@ -264,27 +264,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
     const id = `manual-st-${Date.now()}`;
     let coverImage: string | undefined;
-    let coverBlob = manualCoverBlob;
-
-    // Custom stories get an individual cover by default; a previewed cover is reused.
-    if (!coverBlob) {
-      setManualCoverLoading(true);
-      setCoverGenerationError('');
-      try {
-        coverBlob = await requestStoryCover({
-          titleEs: newTitleEs.trim(),
-          titleFa: newTitleFa.trim() || newTitleEs.trim(),
-          summaryFa: newBodyFa.trim().slice(0, 700) || newBodyEs.trim().slice(0, 700),
-          excerpt: newBodyEs.trim().slice(0, 2400),
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'ساخت خودکار جلد انجام نشد؛ داستان با جلد جایگزین ذخیره می‌شود.';
-        setCoverGenerationError(message);
-        onAudioError(message);
-      } finally {
-        setManualCoverLoading(false);
-      }
-    }
+    // Only attach a generated image when the user explicitly requested a preview.
+    // Otherwise the story receives a tailored illustrated placeholder at no API cost.
+    const coverBlob = manualCoverBlob;
 
     if (coverBlob) {
       try {
@@ -474,7 +456,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     isCustom: true,
                   };
                   onAddStory(newStory);
-                  if (!newStory.coverImage) void handleGenerateCoverForStory(newStory);
                   stopStoryPlayback();
                   setSelectedStoryId(newStory.id);
                   setReaderOpen(true);
