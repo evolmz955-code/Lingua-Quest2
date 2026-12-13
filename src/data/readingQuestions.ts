@@ -1,0 +1,93 @@
+import type { CefrLevel } from '../types';
+
+export interface ReadingQuestion {
+  questionFa: string;
+  questionEs: string;
+  options: string[];
+  correctIndex: number;
+  explanationFa: string;
+}
+
+// Two factual comprehension checks per graded reader; options stay in Spanish.
+export const READING_QUESTIONS: Record<string, ReadingQuestion[]> = {
+  'st-madrid-cafe': [
+    { questionFa: 'سوفیا در کدام میدان قدم می‌زند؟', questionEs: '¿Dónde camina Sofía?', options: ['En la Plaza Mayor', 'En el puerto', 'En un museo'], correctIndex: 0, explanationFa: 'در متن آمده است که سوفیا در میدان پلاسا مایور قدم می‌زند.' },
+    { questionFa: 'سوفیا در کافه چه چیزی سفارش می‌دهد؟', questionEs: '¿Qué pide Sofía?', options: ['Un té y una tostada', 'Un café con leche y dos churros', 'Un zumo y un bocadillo'], correctIndex: 1, explanationFa: 'او یک قهوه با شیر و دو چوروس سفارش می‌دهد.' },
+  ],
+  'st-barcelona-market': [
+    { questionFa: 'بازار بارسلونتا نزدیک کجاست؟', questionEs: '¿Dónde está el mercado?', options: ['Cerca del mar', 'Junto a una montaña', 'En el centro de Madrid'], correctIndex: 0, explanationFa: 'جملهٔ اول می‌گوید بازار نزدیک دریاست.' },
+    { questionFa: 'قیمت پرتقال‌ها چقدر است؟', questionEs: '¿Cuánto cuestan las naranjas?', options: ['Un euro el kilo', 'Dos euros el kilo', 'Tres euros la cesta'], correctIndex: 1, explanationFa: 'فروشنده می‌گوید کیلویی دو یورو.' },
+  ],
+  'st-granada-courtyard': [
+    { questionFa: 'حیاط چه زمانی آرام می‌شود؟', questionEs: '¿Cuándo se vuelve silencioso el patio?', options: ['Al amanecer', 'Cuando baja el sol', 'A medianoche'], correctIndex: 1, explanationFa: 'متن به پایین‌رفتن خورشید پشت سیرا نوادا اشاره می‌کند.' },
+    { questionFa: 'نور طلایی روی چه چیزهایی منعکس می‌شود؟', questionEs: '¿Dónde se refleja la luz dorada?', options: ['En la fuente y los arcos', 'En los coches', 'En las ventanas del mercado'], correctIndex: 0, explanationFa: 'نور روی فوارهٔ مرکزی و طاق‌های قدیمی منعکس می‌شود.' },
+  ],
+  'st-toledo-clock': [
+    { questionFa: 'ساعت برج چه زمانی را نشان می‌داد؟', questionEs: '¿Qué hora marcaba el reloj?', options: ['Las cinco', 'Las seis y cuarto', 'Las siete y media'], correctIndex: 1, explanationFa: 'در گفت‌وگو به ساعت شش و ربع اشاره شده است.' },
+    { questionFa: 'ساعت‌ساز امیدوار است چه چیزی پیدا شود؟', questionEs: '¿Qué espera encontrar el relojero?', options: ['La llave', 'Una carta', 'Un mapa'], correctIndex: 0, explanationFa: 'او امیدوار است کلید پیش از بسته‌شدن بایگانی پیدا شود.' },
+  ],
+  'repo-story-a1': [
+    { questionFa: 'مارتا چه ساعتی بیدار می‌شود؟', questionEs: '¿A qué hora se levanta Marta?', options: ['A las seis', 'A las siete', 'A las ocho'], correctIndex: 1, explanationFa: 'او هر روز ساعت هفت بیدار می‌شود.' },
+    { questionFa: 'مارتا برای صبحانه چه می‌خورد؟', questionEs: '¿Qué desayuna Marta?', options: ['Pan con tomate', 'Una tortilla', 'Fruta y yogur'], correctIndex: 0, explanationFa: 'صبحانهٔ او نان با گوجه و قهوه با شیر است.' },
+  ],
+  'repo-story-a2': [
+    { questionFa: 'لوسیا کجا کار می‌کند؟', questionEs: '¿Dónde trabaja Lucía?', options: ['En una biblioteca', 'En una galería de arte', 'En un restaurante'], correctIndex: 1, explanationFa: 'او در یک گالری هنری کوچک کار می‌کند.' },
+    { questionFa: 'تابلو را کجا پیدا می‌کند؟', questionEs: '¿Dónde encuentra el cuadro?', options: ['Detrás de una cortina', 'En la calle', 'En el almacén'], correctIndex: 0, explanationFa: 'در پایان تابلو را پشت پرده پیدا می‌کند.' },
+  ],
+  'repo-story-b1': [
+    { questionFa: 'چرا آندرس می‌خواست کتاب‌فروشی را ببندد؟', questionEs: '¿Por qué quería cerrar la librería?', options: ['Porque las ventas habían bajado', 'Porque iba a viajar', 'Porque el edificio era nuevo'], correctIndex: 0, explanationFa: 'فروش کتاب‌فروشی بسیار کم شده بود.' },
+    { questionFa: 'دانشجو چه پیشنهادی داد؟', questionEs: '¿Qué propuso la estudiante?', options: ['Vender los libros', 'Organizar lecturas cada viernes', 'Cambiar de ciudad'], correctIndex: 1, explanationFa: 'او پیشنهاد دورهمی کتاب‌خوانی آزاد در جمعه‌ها را داد.' },
+  ],
+  'repo-story-b2': [
+    { questionFa: 'النا ستاره‌ها را از کجا تماشا می‌کرد؟', questionEs: '¿Desde dónde observaba Elena las estrellas?', options: ['Desde la azotea de su abuela', 'Desde la playa', 'Desde el colegio'], correctIndex: 0, explanationFa: 'او سال‌ها از پشت‌بام مادربزرگش آسمان را نگاه می‌کرد.' },
+    { questionFa: 'در دفترچهٔ مادربزرگ چه چیزی وجود داشت؟', questionEs: '¿Qué contenía el cuaderno?', options: ['Recetas', 'Dibujos y notas astronómicas', 'Cartas de viaje'], correctIndex: 1, explanationFa: 'دفترچه پر از طراحی‌ها و یادداشت‌های نجومی بود.' },
+  ],
+  'classic-a1-princess': [
+    { questionFa: 'دختر جوان در چه شبی به قلعه می‌رسد؟', questionEs: '¿Qué noche llega la joven al castillo?', options: ['Una noche de lluvia', 'Una noche de verano', 'Una noche de nieve'], correctIndex: 0, explanationFa: 'داستان با یک شب بارانی آغاز می‌شود.' },
+    { questionFa: 'ملکه زیر تشک‌ها چه چیزی می‌گذارد؟', questionEs: '¿Qué pone la reina debajo de los colchones?', options: ['Una moneda', 'Un pequeño guisante', 'Una flor'], correctIndex: 1, explanationFa: 'ملکه یک نخود کوچک زیر تشک‌ها می‌گذارد.' },
+  ],
+  'classic-a1-rana': [
+    { questionFa: 'شاهزاده با چه چیزی بازی می‌کند؟', questionEs: '¿Con qué juega la princesa?', options: ['Una pelota dorada', 'Una muñeca', 'Un anillo'], correctIndex: 0, explanationFa: 'او کنار چاه با توپ طلایی بازی می‌کند.' },
+    { questionFa: 'توپ کجا می‌افتد؟', questionEs: '¿Dónde cae la pelota?', options: ['En el jardín', 'En el agua del pozo', 'En el bosque'], correctIndex: 1, explanationFa: 'توپ داخل آب چاه می‌افتد.' },
+  ],
+  'classic-a2-bremen': [
+    { questionFa: 'حیوان‌ها به کجا می‌خواهند بروند؟', questionEs: '¿Adónde quieren ir los animales?', options: ['A Bremen', 'A Madrid', 'A Toledo'], correctIndex: 0, explanationFa: 'حیوان‌ها تصمیم می‌گیرند به برمن بروند.' },
+    { questionFa: 'چرا حیوان‌ها با هم همراه می‌شوند؟', questionEs: '¿Por qué viajan juntos?', options: ['Para buscar comida y una vida mejor', 'Para visitar un museo', 'Para encontrar un tesoro'], correctIndex: 0, explanationFa: 'آن‌ها به دنبال زندگی بهتر و جای تازه‌ای هستند.' },
+  ],
+  'classic-a2-fosforos': [
+    { questionFa: 'دختر در شب سرد چه چیزی می‌فروشد؟', questionEs: '¿Qué vende la niña?', options: ['Flores', 'Cerillas', 'Pan'], correctIndex: 1, explanationFa: 'او کبریت می‌فروشد.' },
+    { questionFa: 'دختر برای گرم‌شدن چه کار می‌کند؟', questionEs: '¿Qué hace para calentarse?', options: ['Enciende una cerilla', 'Entra en una tienda', 'Corre a casa'], correctIndex: 0, explanationFa: 'او یک کبریت روشن می‌کند تا کمی گرم شود.' },
+  ],
+  'classic-b1-ugly-duckling': [
+    { questionFa: 'جوجه‌اردک متفاوت در آغاز چه احساسی دارد؟', questionEs: '¿Cómo se siente al principio?', options: ['Aceptado por todos', 'Rechazado y solo', 'Muy orgulloso'], correctIndex: 1, explanationFa: 'دیگران او را نمی‌پذیرند و تنها می‌ماند.' },
+    { questionFa: 'در پایان چه چیزی دربارهٔ خودش می‌فهمد؟', questionEs: '¿Qué descubre al final?', options: ['Que es un cisne', 'Que puede volar a otro país', 'Que es el más pequeño'], correctIndex: 0, explanationFa: 'او درمی‌یابد که یک قو بوده است.' },
+  ],
+  'classic-b1-aladino': [
+    { questionFa: 'علاءالدین چه چیزی پیدا می‌کند؟', questionEs: '¿Qué encuentra Aladino?', options: ['Una lámpara maravillosa', 'Una corona', 'Un libro antiguo'], correctIndex: 0, explanationFa: 'او چراغ جادویی را پیدا می‌کند.' },
+    { questionFa: 'چه کسی از چراغ بیرون می‌آید؟', questionEs: '¿Quién aparece de la lámpara?', options: ['Un genio', 'Un rey', 'Un dragón'], correctIndex: 0, explanationFa: 'غولی جادویی از چراغ بیرون می‌آید.' },
+  ],
+  'classic-b2-snow-queen': [
+    { questionFa: 'چه چیزی قلب کای را سرد می‌کند؟', questionEs: '¿Qué enfría el corazón de Kai?', options: ['Un fragmento de espejo mágico', 'Una tormenta', 'Una piedra del río'], correctIndex: 0, explanationFa: 'تکه‌ای از آینهٔ جادویی به قلب او می‌رسد.' },
+    { questionFa: 'گردا برای پیدا کردن کای چه می‌کند؟', questionEs: '¿Qué hace Gerda para encontrar a Kai?', options: ['Emprende un largo viaje', 'Espera en casa', 'Escribe una carta'], correctIndex: 0, explanationFa: 'گردا سفری طولانی را برای یافتن کای آغاز می‌کند.' },
+  ],
+  'classic-b2-emperador': [
+    { questionFa: 'دو فریبکار چه چیزی برای امپراتور ادعا می‌کنند؟', questionEs: '¿Qué afirman los dos estafadores?', options: ['Que tejen una tela invisible para los incapaces', 'Que han encontrado oro', 'Que pueden curar al emperador'], correctIndex: 0, explanationFa: 'آن‌ها می‌گویند پارچه‌ای می‌بافند که نادان‌ها نمی‌توانند ببینند.' },
+    { questionFa: 'چه کسی سرانجام حقیقت را می‌گوید؟', questionEs: '¿Quién dice la verdad?', options: ['Un niño', 'El ministro', 'El sastre'], correctIndex: 0, explanationFa: 'یک کودک با صداقت می‌گوید امپراتور لباسی به تن ندارد.' },
+  ],
+  'story-b2-color-faltaba': [
+    { questionFa: 'لباس در پرتره در اصل چه رنگی بوده است؟', questionEs: '¿De qué color era originalmente el vestido?', options: ['Azul', 'Gris', 'Rojo'], correctIndex: 0, explanationFa: 'تحلیل نشان می‌دهد رنگ آبی اصلی بوده و خاکستری بعداً اضافه شده است.' },
+    { questionFa: 'کلارا چرا با پاک‌سازی فوری مخالفت می‌کند؟', questionEs: '¿Por qué quiere analizar primero la superficie?', options: ['Para no destruir una parte irrepetible', 'Porque quiere terminar antes', 'Porque el cuadro está perdido'], correctIndex: 0, explanationFa: 'او می‌ترسد اثر اصلی و تکرارنشدنی از بین برود.' },
+  ],
+  'story-b2-ultima-carta-faro': [
+    { questionFa: 'نامه‌ها برای چه کسی نوشته شده بودند؟', questionEs: '¿A quién iban dirigidas las cartas?', options: ['A Mateo', 'A Inés', 'Al alcalde'], correctIndex: 0, explanationFa: 'همهٔ پاکت‌ها خطاب به ماتئو بودند.' },
+    { questionFa: 'توماس در آخرین نامه دربارهٔ چه چیزی پشیمان بود؟', questionEs: '¿De qué se arrepentía Tomás?', options: ['De su orgullo y de los años perdidos', 'De haber dejado el faro', 'De viajar a Argentina'], correctIndex: 0, explanationFa: 'او نوشته بود غرورش سال‌های زیادی را از او گرفته است.' },
+  ],
+  'story-b2-ciudad-olvido-llover': [
+    { questionFa: 'نورا در نوار قدیمی چه صدایی می‌شنود؟', questionEs: '¿Qué sonido escucha Nora en la cinta?', options: ['La lluvia', 'El viento', 'Un tren'], correctIndex: 0, explanationFa: 'مادربزرگش صدای ضبط‌شده را باران تشخیص می‌دهد.' },
+    { questionFa: 'سد برای چه منظوری مسیر رود را تغییر داده بود؟', questionEs: '¿Para qué desviaron el río?', options: ['Para abastecer una región industrial', 'Para llenar una piscina', 'Para construir un puerto'], correctIndex: 0, explanationFa: 'آب برای تأمین منطقهٔ صنعتی منحرف شده بود.' },
+  ],
+  'story-b2-mapa-decisiones': [
+    { questionFa: 'روی نقشه به‌جای خیابان‌ها چه چیزی نوشته شده بود؟', questionEs: '¿Qué aparecía en lugar de calles y fronteras?', options: ['Decisiones y verbos como «perdonar»', 'Nombres de países', 'Rutas de tren'], correctIndex: 0, explanationFa: 'نقشه واژه‌هایی دربارهٔ انتخاب‌های زندگی داشت.' },
+    { questionFa: 'ایرنه در پایان چه تصمیمی می‌گیرد؟', questionEs: '¿Qué decide hacer Irene?', options: ['Abrir un taller de restauración', 'Vender todos los objetos', 'Mudarse a Argentina'], correctIndex: 0, explanationFa: 'او کارگاه مرمت کتابش را در اتاق پشتی باز می‌کند.' },
+  ],
+};
