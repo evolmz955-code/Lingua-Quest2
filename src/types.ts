@@ -50,6 +50,10 @@ export type VerbTenseKey =
   | 'Condicional Simple'
   | 'Pretérito Perfecto'
   | 'Presente de Subjuntivo'
+  | 'Imperfecto de Subjuntivo'
+  | 'Pretérito Pluscuamperfecto'
+  | 'Futuro Perfecto'
+  | 'Condicional Compuesto'
   | 'Imperativo';
 
 export interface VerbEntry {
