@@ -258,6 +258,22 @@ test('subjunctive orthographic changes combine correctly with stem changes', () 
   ]);
 });
 
+test('imperative tables use usted and ustedes and irregular preterites stay accurate', () => {
+  const hablar = buildOfflineVerbEntry('hablar', 'صحبت کردن');
+  assert.deepEqual(hablar.tenses.Imperativo.map((row) => row.pronoun), [
+    'yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes',
+  ]);
+  assert.deepEqual(hablar.tenses['Imperativo negativo'].map((row) => row.pronoun), [
+    'yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('convertir', 'Pretérito Indefinido'), [
+    'convertí', 'convertiste', 'convirtió', 'convertimos', 'convertisteis', 'convirtieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('elegir', 'Pretérito Indefinido'), [
+    'elegí', 'elegiste', 'eligió', 'elegimos', 'elegisteis', 'eligieron',
+  ]);
+});
+
 test('conjugator covers present perfect subjunctive, near future and negative commands', () => {
   assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Perfecto de Subjuntivo'), [
     'haya hablado', 'hayas hablado', 'haya hablado', 'hayamos hablado', 'hayáis hablado', 'hayan hablado',
