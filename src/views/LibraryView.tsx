@@ -832,7 +832,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   t.dir === 'rtl' ? 'text-right' : 'text-left'
                 }`}
               >
-                <div className="h-36 sm:h-40 w-full relative overflow-hidden">
+                <div className="relative w-full aspect-[3/4] overflow-hidden">
                   {coverUrls[story.id] || (story.coverImage && !story.coverImage.startsWith('idb://') ? story.coverImage : null) ? (
                     <>
                       <img
