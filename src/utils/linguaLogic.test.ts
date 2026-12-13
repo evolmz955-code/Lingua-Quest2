@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { VerbTenseKey } from '../types';
 import {
   buildExamDeck,
   buildGameDeck,
