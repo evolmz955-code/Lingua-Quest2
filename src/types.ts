@@ -49,7 +49,12 @@ export type VerbTenseKey =
   | 'Futuro Simple'
   | 'Condicional Simple'
   | 'Pretérito Perfecto'
+  | 'Pretérito Pluscuamperfecto'
+  | 'Futuro Perfecto'
+  | 'Condicional Perfecto'
   | 'Presente de Subjuntivo'
+  | 'Imperfecto de Subjuntivo'
+  | 'Pluscuamperfecto de Subjuntivo'
   | 'Imperativo';
 
 export interface VerbEntry {
