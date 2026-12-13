@@ -1457,6 +1457,9 @@ export async function importPdfToModule(params: {
     (params.mimeType.startsWith('text/') ||
       params.fileName.toLowerCase().endsWith('.txt') ||
       params.fileName.toLowerCase().endsWith('.md'));
+  if (!isPdfMagic && !isTextFile) {
+    throw new Error('فایل PDF معتبر نیست یا نوع فایل پشتیبانی نمی‌شود. فایل PDF سالم یا TXT/MD انتخاب کن.');
+  }
 
   const plainTextContent = isTextFile
     ? Buffer.from(cleanB64, 'base64').toString('utf8').slice(0, 45000)
@@ -1634,7 +1637,7 @@ export async function importPdfToModule(params: {
           parts: [
             docPart,
             {
-              text: `Convert this uploaded Spanish document ("${params.fileName}") into a leveled Spanish reading story for our Library. Preserve or adapt the text into 3-6 readable Spanish paragraphs with accurate Persian translations for each paragraph, CEFR level (A1/A2/B1/B2), title in Spanish & Persian, and 4-8 key vocabulary words from the story.`,
+              text: `Convert this uploaded Spanish document ("${params.fileName}") into a leveled Spanish reading story for our Library. Preserve/adapt it into 3-6 readable paragraphs with accurate Persian translations, CEFR level A1/A2/B1/B2, titles in both languages and 4-8 glossary entries. Also write 4 genuine reading-comprehension questions about details, sequence, cause or inference found in the story (not grammar questions). Keep question wording Persian and natural es-ES Spanish, provide 3 plausible options in Spanish, exactly one correct index, and a concise Persian explanation.`,
             },
           ],
         },
@@ -1670,8 +1673,22 @@ export async function importPdfToModule(params: {
                   required: ['word', 'meaningFa'],
                 },
               },
+              readingQuestions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    questionFa: { type: Type.STRING },
+                    questionEs: { type: Type.STRING },
+                    options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    correctIndex: { type: Type.INTEGER },
+                    explanationFa: { type: Type.STRING },
+                  },
+                  required: ['questionFa', 'questionEs', 'options', 'correctIndex', 'explanationFa'],
+                },
+              },
             },
-            required: ['level', 'titleEs', 'titleFa', 'summaryFa', 'paragraphs', 'glossary'],
+            required: ['level', 'titleEs', 'titleFa', 'summaryFa', 'paragraphs', 'glossary', 'readingQuestions'],
           },
         },
       })
@@ -1679,7 +1696,12 @@ export async function importPdfToModule(params: {
     return parseModelJson(response.text, 'ساخت داستان از فایل با خطا مواجه شد.');
   } catch (err) {
     const status = getErrorStatus(err);
-    if (isTextFile && plainTextContent && (status === 429 || status === 503 || status === 404)) {
+    if (
+      isTextFile &&
+      plainTextContent &&
+      params.targetModule !== 'grammar' &&
+      (status === 429 || status === 503 || status === 404)
+    ) {
       return importPlainTextFallback({
         targetModule: params.targetModule,
         text: plainTextContent,
@@ -1696,6 +1718,7 @@ export async function generateStoryCover(params: {
   titleFa: string;
   summaryFa: string;
   excerpt: string;
+  variation?: number;
 }): Promise<{ imageBase64: string; mimeType: string }> {
   const cleanTitle = params.titleEs.trim().slice(0, 160);
   const cleanSummary = params.summaryFa.trim().slice(0, 700);
@@ -1704,14 +1727,36 @@ export async function generateStoryCover(params: {
     throw new Error('برای ساخت جلد، عنوان و بخشی از داستان لازم است.');
   }
 
+  const artDirections = [
+    'Art direction: enchanted forest fantasy, luminous bioluminescent details, layered painterly foliage, mysterious depth and a tiny human silhouette for scale.',
+    'Art direction: dreamlike storybook fantasy, moonlit architecture, floating particles, rich jewel tones and expressive hand-painted brushwork.',
+    'Art direction: cinematic fantasy concept art, a strong magical focal point, atmospheric perspective, dramatic light beams and intricate environmental storytelling.',
+    'Art direction: folklore-inspired fantasy illustration, ornamental natural motifs, aged pigments, tactile gouache texture and an elegant fairytale atmosphere.',
+    'Art direction: surreal magical realism, impossible but believable architecture, glowing water, suspended objects and sophisticated painterly colour harmony.',
+    'Art direction: adventurous high-fantasy digital painting, monumental landscape, miniature characters, luminous skies and rich painterly detail.',
+    'Art direction: an enchanted coastal world with impossible cliffs, luminous waterfalls, ancient bridges and a tiny solitary traveller; atmospheric painterly environment art.',
+    'Art direction: a hidden library of floating books and celestial maps, warm candlelight against deep indigo shadows, intricate magical architecture and delicate gold details.',
+    'Art direction: a surreal underwater kingdom with glowing coral gardens, drifting particles, translucent architecture and a mysterious central relic.',
+    'Art direction: a forgotten desert sanctuary at twilight, monumental stone forms, rare glowing flowers, wind-carved patterns and a rose-gold horizon.',
+    'Art direction: an autumnal witchwood with a tiny cottage, foxlike silhouettes, firefly trails, layered moss and beautiful painterly foliage.',
+    'Art direction: a stormlit lighthouse above a fantastical sea, luminous windows, sweeping clouds and an expressive cinematic composition.',
+    'Art direction: an ancient observatory beneath a sky full of impossible constellations, brass instruments, floating astrolabes and refined fantasy concept art.',
+    'Art direction: a subterranean garden of giant bioluminescent mushrooms, crystalline streams and atmospheric teal-violet light.',
+    'Art direction: a grand fairytale city suspended between cliffs, delicate towers, magical bridges, distant waterfalls and rich environmental storytelling.',
+    'Art direction: intimate magical realism with one emotionally resonant character, fantastical natural details, painterly fabric textures and cinematic depth.',
+    'Art direction: a folklore-inspired mountain valley at blue hour, luminous snow, carved wooden architecture and a warm magical light source in the distance.',
+  ];
+  const directionIndex = Math.abs(Math.trunc(params.variation || 0)) % artDirections.length;
   const prompt = [
-    'Create one original, visually rich illustrated literary book-cover image for a Spanish-learning story.',
-    'The cover must be specifically inspired by the story details below. Do not reuse a generic template or repeat the same composition for different stories.',
-    'Infer the genre, mood, setting, important objects, visual motif and colour palette from the story. Make a strong focal point and a clear visual hierarchy.',
-    'Use a sophisticated editorial illustration style with cinematic lighting, tactile painterly detail and elegant composition. It should feel like a professionally art-directed contemporary book cover.',
-    'Portrait 3:4 composition, edge-to-edge artwork. Leave a small calm area near the top and bottom for the app to overlay the title.',
-    'Do not render any letters, words, typography, logos, borders, watermarks or UI. The app will place the story title separately.',
-    'Avoid generic stock imagery, clip-art, flat emoji-like graphics, and repeated visual clichés. Make this cover distinct and tailored to this story.',
+    'Create a breathtaking, premium fantasy book-cover illustration for a literary Spanish-learning story.',
+    'This must look like original professional fantasy concept art commissioned for a beautiful illustrated book, not a generic stock image, icon, poster template or flat cartoon.',
+    'Build a specific visual scene from the characters, setting, objects, conflict and emotional atmosphere in the story. Use one clear focal subject, cinematic composition, layered depth, rich painterly textures and imaginative environmental details.',
+    'Use magical realism and fantasy storytelling where appropriate: luminous mist, subtle glowing particles, ancient details, enchanted flora, dramatic skies, mysterious architecture or symbolic objects. Do not force castles, dragons or generic fantasy clichés when the story does not call for them.',
+    'Use an expressive, sophisticated palette with deep violet/indigo, teal, emerald, rose, copper or antique gold where it suits the story. Strong atmospheric lighting and carefully controlled contrast; richly rendered but not visually noisy.',
+    artDirections[directionIndex],
+    'Portrait 3:4 composition, full-bleed edge-to-edge artwork. Keep the central scene readable at small mobile-card size. Leave a quiet area at the top and bottom for title overlays.',
+    'Do not render letters, words, typography, logos, borders, watermarks, labels or UI. The app adds the title separately.',
+    'Make this composition visibly distinct from previous generations; do not reuse the previous layout, focal-object position, colour scheme or silhouette arrangement.',
     'Spanish title: ' + cleanTitle,
     'Persian title: ' + params.titleFa.trim().slice(0, 160),
     'Story summary: ' + cleanSummary,

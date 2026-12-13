@@ -49,8 +49,16 @@ export type VerbTenseKey =
   | 'Futuro Simple'
   | 'Condicional Simple'
   | 'Pretérito Perfecto'
+  | 'Pretérito Perfecto de Subjuntivo'
+  | 'Futuro Próximo (Ir a + infinitivo)'
+  | 'Pretérito Pluscuamperfecto'
+  | 'Futuro Perfecto'
+  | 'Condicional Perfecto'
   | 'Presente de Subjuntivo'
-  | 'Imperativo';
+  | 'Imperfecto de Subjuntivo'
+  | 'Pluscuamperfecto de Subjuntivo'
+  | 'Imperativo'
+  | 'Imperativo negativo';
 
 export interface VerbEntry {
   infinitive: string;
@@ -106,6 +114,15 @@ export interface StoryGlossaryEntry {
   pronunciation?: string;
 }
 
+export interface ReadingQuestion {
+  id: string;
+  questionFa: string;
+  questionEs: string;
+  options: string[];
+  correctIndex: number;
+  explanationFa: string;
+}
+
 export interface StoryItem {
   id: string;
   level: CefrLevel;
@@ -116,6 +133,7 @@ export interface StoryItem {
   coverImage?: string;
   paragraphs: StoryParagraph[];
   glossary: StoryGlossaryEntry[];
+  readingQuestions?: ReadingQuestion[];
   isCustom?: boolean;
 }
 

@@ -9,9 +9,6 @@ import type {
   WordLookupResult,
 } from '../types';
 import { buildOfflineVerbEntry } from '../utils/spanishConjugator';
-import storyMadridCafe from '../assets/images/story_madrid_cafe_1796704698535.jpg';
-import storyBarcelonaMarket from '../assets/images/story_barcelona_market_1796704699203.jpg';
-import storyGranadaCourtyard from '../assets/images/story_granada_courtyard_1796704700107.jpg';
 
 const owlMascotImg = '/mascots/owl.png';
 const foxMascotImg = '/mascots/fox.png';
@@ -412,9 +409,9 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     level: 'A1',
     titleFa: 'تفاوت Ser و Estar (دو فعل «بودن»)',
     titleEs: 'Ser vs. Estar',
-    summaryFa: 'یاد بگیرید چه زمانی از Ser برای هویت و ویژگی پایدار و چه زمانی از Estar برای حالت‌ها و مکان استفاده کنید.',
+    summaryFa: 'کاربرد Ser برای هویت، شغل، مبدأ، زمان و ویژگی‌ها را از کاربرد Estar برای مکان اشخاص و اشیا، حالت‌ها و وضعیت‌ها تشخیص دهید؛ تفاوت این دو فقط «دائمی در برابر موقت» نیست.',
     explanationFa:
-      'در زبان اسپانیایی دو فعل برای «بودن» وجود دارد. فعل Ser برای هویت، ملیت، شغل، زمان و صفات ذاتی به کار می‌رود. در مقابل، Estar برای موقعیت مکانی، احساسات لحظه‌ای و وضعیت‌های موقت استفاده می‌شود.',
+      'در اسپانیایی دو فعل رایج برای «بودن» داریم. Ser برای هویت، شغل، مبدأ، زمان، جنس/ماده و ویژگی یا طبقه‌بندی به کار می‌رود. Estar برای مکان اشخاص و اشیا، حالت‌ها و وضعیت‌ها و ساختارهای استمراری استفاده می‌شود. تفاوت را فقط «دائمی در برابر موقت» حفظ نکن: محل برگزاری رویداد معمولاً با ser می‌آید، اما مکان ساختمان با estar.',
     rules: [
       { label: 'هویت و شغل (Ser)', formulaEs: 'Zara es artista / Soy estudiante', meaningFa: 'زارا هنرمند است / من دانشجو هستم' },
       { label: 'ساعت و تاریخ (Ser)', formulaEs: 'Son las tres / Hoy es lunes', meaningFa: 'ساعت سه است / امروز دوشنبه است' },
@@ -423,7 +420,7 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     ],
     examples: [
       { es: 'Mi hermano es médico, pero hoy está cansado.', fa: 'برادرم پزشک است، اما امروز خسته است.', noteFa: 'شغل (دائمی) با es و خستگی (موقت) با está آمده است.' },
-      { es: 'El café está caliente y es delicioso.', fa: 'قهوه داغ است و خوشمزه است.', noteFa: 'دما حالت موقت دارد (está) و طعم ذاتی قهوه (es) است.' },
+      { es: 'El café está caliente y es delicioso.', fa: 'قهوه داغ است و خوشمزه است.', noteFa: 'برای دمای فعلی از está و برای توصیف کلی از es استفاده شده است؛ هنگام چشیدن، está delicioso هم کاملاً طبیعی است.' },
     ],
     quiz: [
       {
@@ -431,14 +428,14 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
         promptEs: 'La biblioteca ___ cerca del parque.',
         options: ['es', 'está', 'son', 'están'],
         correctIndex: 1,
-        explanationFa: 'برای بیان موقعیت مکانی همیشه از فعل Estar استفاده می‌کنیم: está.',
+        explanationFa: 'برای بیان محل قرارگرفتن کتابخانه به‌عنوان یک ساختمان از estar استفاده می‌کنیم: está.',
       },
       {
-        questionFa: 'برای معرفی ملیت چه فعلی به کار می‌رود؟',
-        promptEs: 'Nosotros ___ de Teherán.',
+        questionFa: 'برای بیان ملیت کدام فعل درست است؟',
+        promptEs: 'Nosotros ___ iraníes.',
         options: ['estamos', 'somos', 'están', 'sois'],
         correctIndex: 1,
-        explanationFa: 'ملیت یک ویژگی پایدار هویتی است و با Ser (somos) بیان می‌شود.',
+        explanationFa: 'ملیت با فعل Ser بیان می‌شود: Nosotros somos iraníes (ما ایرانی هستیم).',
       },
     ],
   },
@@ -826,7 +823,6 @@ export const INITIAL_STORIES: StoryItem[] = [
     titleFa: 'یک قهوه در میدان پلاسا مایور',
     summaryFa: 'داستان کوتاه و شیرین یک صبح آفتابی در مادرید و سفارش صبحانه در کافه.',
     readingMinutes: 3,
-    coverImage: storyMadridCafe,
     paragraphs: [
       {
         speaker: 'narrator',
@@ -868,7 +864,6 @@ export const INITIAL_STORIES: StoryItem[] = [
     titleFa: 'صبحی در بازار ساحلی بارسلونا',
     summaryFa: 'گفت‌وگو با فروشنده‌های میوه و زیتون و خرید مواد تازه کنار دریا.',
     readingMinutes: 4,
-    coverImage: storyBarcelonaMarket,
     paragraphs: [
       {
         speaker: 'narrator',
@@ -909,7 +904,6 @@ export const INITIAL_STORIES: StoryItem[] = [
     titleFa: 'عصر در حیاط نارنج گرانادا',
     summaryFa: 'تأمل در تاریخ اندلس، صدای آب فواره و گفت‌وگو درباره معماری.',
     readingMinutes: 5,
-    coverImage: storyGranadaCourtyard,
     paragraphs: [
       {
         speaker: 'narrator',
