@@ -150,7 +150,7 @@ const BANK: Record<string, QuestionDraft[]> = {
   ],
   'story-b2-mapa-decisiones': [
     q('نقشهٔ قدیمی چه چیزی را نشان می‌دهد؟', '¿Qué representa el mapa antiguo?', ['Decisiones que la gente había descartado.', 'Las rutas de los trenes.', 'Los límites de una ciudad.'], 0, 'به‌جای خیابان، انتخاب‌هایی را نشان می‌دهد که مردم از آن‌ها صرف‌نظر کرده‌اند.'),
-    q('چه کسی نقشه را پیدا می‌کند؟', '¿Quién descubre el mapa?', ['Una restauradora.', 'Un policía.', 'Un estudiante de medicina.'], 0, 'شخصیت اصلی یک مرمت‌گر است.'),
+    q('چه کسی نقشه را پیدا می‌کند؟', '¿Quién encuentra el mapa?', ['Irene, la sobrina de la dueña.', 'El último farero.', 'Un marinero del pueblo.'], 0, 'ایرنه پس از به‌دست آوردن کلیدهای مغازهٔ عتیقه‌فروشی خاله‌اش، میان وسایل مغازه نقشه را پیدا می‌کند.'),
     q('کدام ایده به مضمون داستان نزدیک‌تر است؟', '¿Qué idea refleja mejor el relato?', ['Las decisiones y las posibilidades que dejamos atrás.', 'La importancia de memorizar direcciones.', 'La construcción de carreteras nuevas.'], 0, 'نقشه استعاره‌ای از انتخاب‌های زندگی و راه‌های کنارگذاشته‌شده است.'),
   ],
 };
