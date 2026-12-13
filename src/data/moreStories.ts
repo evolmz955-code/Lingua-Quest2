@@ -18,8 +18,8 @@ export const MORE_STORIES: StoryItem[] = [
     ],
     readingQuestions: [
       { id: 'story-a1-paraguas-azul-q1', questionFa: 'چرا آنا در ابتدا به چتر نیاز دارد؟', questionEs: '¿Por qué necesita Ana un paraguas?', options: ['Porque llueve mucho.', 'Porque hace mucho calor.', 'Porque va a la playa.'], correctIndex: 0, explanationFa: 'در ابتدای داستان باران شدیدی می‌بارد و آنا چتر ندارد.' },
-      { id: 'story-a1-paraguas-azul-q2', questionFa: 'آنا چتر را کجا می‌بیند؟', questionEs: '¿Dónde encuentra Ana el paraguas?', options: ['Junto a un banco en la parada del autobús.', 'Dentro de una cafetería.', 'En el asiento del autobús.'], correctIndex: 0, explanationFa: 'چتر آبی کنار نیمکت ایستگاه اتوبوس است.' },
-      { id: 'story-a1-paraguas-azul-q3', questionFa: 'صاحب چتر در پایان چه پیشنهادی می‌دهد؟', questionEs: '¿Qué propone la mujer al final?', options: ['Compartir el paraguas hasta la próxima calle.', 'Regalarle otro paraguas a Ana.', 'Esperar sola dentro del autobús.'], correctIndex: 0, explanationFa: 'زن پیشنهاد می‌کند تا خیابان بعدی چتر را با هم استفاده کنند.' },
+      { id: 'story-a1-paraguas-azul-q2', questionFa: 'آنا چتر را کجا می‌بیند؟', questionEs: '¿Dónde encuentra Ana el paraguas?', options: ['Dentro de una cafetería.', 'En el asiento del autobús.', 'Junto a un banco en la parada del autobús.'], correctIndex: 2, explanationFa: 'چتر آبی کنار نیمکت ایستگاه اتوبوس است.' },
+      { id: 'story-a1-paraguas-azul-q3', questionFa: 'صاحب چتر در پایان چه پیشنهادی می‌دهد؟', questionEs: '¿Qué propone la mujer al final?', options: ['Esperar sola dentro del autobús.', 'Compartir el paraguas hasta la próxima calle.', 'Regalarle otro paraguas a Ana.'], correctIndex: 1, explanationFa: 'زن پیشنهاد می‌کند تا خیابان بعدی چتر را با هم استفاده کنند.' },
     ],
     glossary: [
       { word: 'llueve', meaningFa: 'باران می‌بارد' },
@@ -44,8 +44,8 @@ export const MORE_STORIES: StoryItem[] = [
     ],
     readingQuestions: [
       { id: 'story-a1-bicicleta-lucia-q1', questionFa: 'لوسیا پیش از حرکت چه چیزی را بررسی می‌کند؟', questionEs: '¿Qué comprueba Lucía antes de salir?', options: ['Los frenos de la bicicleta.', 'La rueda del autobús.', 'El mapa del tren.'], correctIndex: 0, explanationFa: 'او پیش از بیرون رفتن ترمزهای دوچرخه را بررسی می‌کند.' },
-      { id: 'story-a1-bicicleta-lucia-q2', questionFa: 'لوسیا و پابلو کدام مسیر را انتخاب می‌کنند؟', questionEs: '¿Por qué camino van?', options: ['Por el camino del río.', 'Por el centro comercial.', 'Por la carretera principal.'], correctIndex: 0, explanationFa: 'پابلو پیشنهاد مسیر کنار رودخانه را می‌دهد.' },
-      { id: 'story-a1-bicicleta-lucia-q3', questionFa: 'آن‌ها برای چه چیزی کنار پل توقف می‌کنند؟', questionEs: '¿Por qué paran junto al puente?', options: ['Para hacer una foto.', 'Para comprar comida.', 'Para reparar la bicicleta.'], correctIndex: 0, explanationFa: 'در مسیر پلی چوبی پیدا می‌کنند و برای عکس گرفتن می‌ایستند.' },
+      { id: 'story-a1-bicicleta-lucia-q2', questionFa: 'لوسیا و پابلو کدام مسیر را انتخاب می‌کنند؟', questionEs: '¿Por qué camino van?', options: ['Por el centro comercial.', 'Por la carretera principal.', 'Por el camino del río.'], correctIndex: 2, explanationFa: 'پابلو پیشنهاد مسیر کنار رودخانه را می‌دهد.' },
+      { id: 'story-a1-bicicleta-lucia-q3', questionFa: 'آن‌ها برای چه چیزی کنار پل توقف می‌کنند؟', questionEs: '¿Por qué paran junto al puente?', options: ['Para reparar la bicicleta.', 'Para hacer una foto.', 'Para comprar comida.'], correctIndex: 1, explanationFa: 'در مسیر پلی چوبی پیدا می‌کنند و برای عکس گرفتن می‌ایستند.' },
     ],
     glossary: [
       { word: 'bicicleta', meaningFa: 'دوچرخه' },
@@ -70,8 +70,8 @@ export const MORE_STORIES: StoryItem[] = [
     ],
     readingQuestions: [
       { id: 'story-a2-receta-abuela-q1', questionFa: 'مارتا تعطیلات را کجا می‌گذراند؟', questionEs: '¿Dónde pasa Marta unos días?', options: ['En casa de su abuela, cerca de Salamanca.', 'En un hotel de Madrid.', 'En casa de una amiga en Valencia.'], correctIndex: 0, explanationFa: 'او در روستایی نزدیک سالامانکا مهمان مادربزرگش است.' },
-      { id: 'story-a2-receta-abuela-q2', questionFa: 'مارتا در ابتدا کدام اشتباه را انجام می‌دهد؟', questionEs: '¿Qué error comete Marta al principio?', options: ['Corta la cebolla demasiado grande.', 'Añade demasiada sal.', 'Quema el aceite.'], correctIndex: 0, explanationFa: 'او پیاز را به قطعات بیش از حد بزرگ خرد می‌کند.' },
-      { id: 'story-a2-receta-abuela-q3', questionFa: 'مارتا علاوه بر دستور غذا چه چیزی به دست می‌آورد؟', questionEs: '¿Qué aprende además de una receta?', options: ['Una historia familiar.', 'Una nueva profesión.', 'Una dirección secreta.'], correctIndex: 0, explanationFa: 'پایان داستان می‌گوید او داستان خانوادگی پشت غذا را هم می‌آموزد.' },
+      { id: 'story-a2-receta-abuela-q2', questionFa: 'مارتا در ابتدا کدام اشتباه را انجام می‌دهد؟', questionEs: '¿Qué error comete Marta al principio?', options: ['Añade demasiada sal.', 'Quema el aceite.', 'Corta la cebolla demasiado grande.'], correctIndex: 2, explanationFa: 'او پیاز را به قطعات بیش از حد بزرگ خرد می‌کند.' },
+      { id: 'story-a2-receta-abuela-q3', questionFa: 'مارتا علاوه بر دستور غذا چه چیزی به دست می‌آورد؟', questionEs: '¿Qué aprende además de una receta?', options: ['Una dirección secreta.', 'Una historia familiar.', 'Una nueva profesión.'], correctIndex: 1, explanationFa: 'پایان داستان می‌گوید او داستان خانوادگی پشت غذا را هم می‌آموزد.' },
     ],
     glossary: [
       { word: 'pueblo', meaningFa: 'روستا / شهر کوچک' },
@@ -97,8 +97,8 @@ export const MORE_STORIES: StoryItem[] = [
     ],
     readingQuestions: [
       { id: 'story-a2-tarde-sin-movil-q1', questionFa: 'دیه‌گو و نوریا در کدام شهر قرار می‌گذارند؟', questionEs: '¿En qué ciudad quedan Diego y Nuria?', options: ['En Zaragoza.', 'En Sevilla.', 'En Bilbao.'], correctIndex: 0, explanationFa: 'قرار آن‌ها در مرکز ساراگوساست.' },
-      { id: 'story-a2-tarde-sin-movil-q2', questionFa: 'چرا نوریا پیشنهاد می‌کند تلفن‌ها را کنار بگذارند؟', questionEs: '¿Por qué propone guardar los teléfonos?', options: ['Para pasear sin mirar las notificaciones.', 'Para ahorrar batería durante un viaje.', 'Porque han perdido sus teléfonos.'], correctIndex: 0, explanationFa: 'او می‌خواهد یک ساعت بدون اعلان‌ها و صفحه‌نمایش قدم بزنند.' },
-      { id: 'story-a2-tarde-sin-movil-q3', questionFa: 'دیه‌گو در این گردش چه جای تازه‌ای کشف می‌کند؟', questionEs: '¿Qué lugar descubre Diego?', options: ['Una librería pequeña.', 'Un museo de ciencias.', 'Una estación antigua.'], correctIndex: 0, explanationFa: 'او در مسیر یک کتاب‌فروشی کوچک پیدا می‌کند.' },
+      { id: 'story-a2-tarde-sin-movil-q2', questionFa: 'چرا نوریا پیشنهاد می‌کند تلفن‌ها را کنار بگذارند؟', questionEs: '¿Por qué propone guardar los teléfonos?', options: ['Para ahorrar batería durante un viaje.', 'Porque han perdido sus teléfonos.', 'Para pasear sin mirar las notificaciones.'], correctIndex: 2, explanationFa: 'او می‌خواهد یک ساعت بدون اعلان‌ها و صفحه‌نمایش قدم بزنند.' },
+      { id: 'story-a2-tarde-sin-movil-q3', questionFa: 'دیه‌گو در این گردش چه جای تازه‌ای کشف می‌کند؟', questionEs: '¿Qué lugar descubre Diego?', options: ['Una estación antigua.', 'Una librería pequeña.', 'Un museo de ciencias.'], correctIndex: 1, explanationFa: 'او در مسیر یک کتاب‌فروشی کوچک پیدا می‌کند.' },
     ],
     glossary: [
       { word: 'quedar', meaningFa: 'قرار گذاشتن' },
@@ -123,8 +123,8 @@ export const MORE_STORIES: StoryItem[] = [
     ],
     readingQuestions: [
       { id: 'story-b1-llave-taller-q1', questionFa: 'کارگاه متعلق به چه کسی بوده است؟', questionEs: '¿De quién era el taller?', options: ['Del abuelo de Irene.', 'De la madre de Irene.', 'De un vecino del barrio.'], correctIndex: 0, explanationFa: 'کارگاه قدیمی متعلق به پدربزرگ ایرنه بوده است.' },
-      { id: 'story-b1-llave-taller-q2', questionFa: 'در کشو چه چیزهایی پیدا می‌شود؟', questionEs: '¿Qué encuentra Irene en el cajón?', options: ['Dibujos, medidas y una carta.', 'Dinero y joyas.', 'Herramientas nuevas y un mapa.'], correctIndex: 0, explanationFa: 'داخل کشو طرح مبلمان، اندازه‌ها و نامه‌ای برای ایرنه قرار دارد.' },
-      { id: 'story-b1-llave-taller-q3', questionFa: 'نگاه ایرنه به کارگاه در پایان چگونه تغییر می‌کند؟', questionEs: '¿Cómo cambia su forma de ver el taller?', options: ['Lo ve como una posibilidad para empezar algo propio.', 'Decide venderlo inmediatamente.', 'Lo considera un lugar peligroso.'], correctIndex: 0, explanationFa: 'او دیگر کارگاه را متروک نمی‌بیند، بلکه فرصتی برای ساختن چیزی تازه می‌داند.' },
+      { id: 'story-b1-llave-taller-q2', questionFa: 'در کشو چه چیزهایی پیدا می‌شود؟', questionEs: '¿Qué encuentra Irene en el cajón?', options: ['Dinero y joyas.', 'Herramientas nuevas y un mapa.', 'Dibujos, medidas y una carta.'], correctIndex: 2, explanationFa: 'داخل کشو طرح مبلمان، اندازه‌ها و نامه‌ای برای ایرنه قرار دارد.' },
+      { id: 'story-b1-llave-taller-q3', questionFa: 'نگاه ایرنه به کارگاه در پایان چگونه تغییر می‌کند؟', questionEs: '¿Cómo cambia su forma de ver el taller?', options: ['Lo considera un lugar peligroso.', 'Lo ve como una posibilidad para empezar algo propio.', 'Decide venderlo inmediatamente.'], correctIndex: 1, explanationFa: 'او دیگر کارگاه را متروک نمی‌بیند، بلکه فرصتی برای ساختن چیزی تازه می‌داند.' },
     ],
     glossary: [
       { word: 'oxidada', meaningFa: 'زنگ‌زده' },
@@ -150,8 +150,8 @@ export const MORE_STORIES: StoryItem[] = [
     ],
     readingQuestions: [
       { id: 'story-b1-estacion-pequena-q1', questionFa: 'قطار به کدام شهر می‌رود؟', questionEs: '¿Adónde va el tren?', options: ['A León.', 'A Zaragoza.', 'A Salamanca.'], correctIndex: 0, explanationFa: 'در جملهٔ نخست مقصد قطار لئون ذکر شده است.' },
-      { id: 'story-b1-estacion-pequena-q2', questionFa: 'مرد چرا به لئون سفر می‌کند؟', questionEs: '¿Por qué viaja el hombre a León?', options: ['Para visitar a su hermana.', 'Para empezar un trabajo nuevo.', 'Para visitar un museo.'], correctIndex: 0, explanationFa: 'او می‌خواهد خواهرش را ببیند و با او بدون عجله صحبت کند.' },
-      { id: 'story-b1-estacion-pequena-q3', questionFa: 'تأخیر قطار چه نتیجهٔ غیرمنتظره‌ای دارد؟', questionEs: '¿Qué consecuencia inesperada tiene el retraso?', options: ['Los viajeros mantienen una conversación agradable.', 'Los viajeros pierden todo su equipaje.', 'La estación cierra durante la noche.'], correctIndex: 0, explanationFa: 'دو مسافر در زمان انتظار گفت‌وگویی پیدا می‌کنند و متوجه وجه اشتراکشان می‌شوند.' },
+      { id: 'story-b1-estacion-pequena-q2', questionFa: 'مرد چرا به لئون سفر می‌کند؟', questionEs: '¿Por qué viaja el hombre a León?', options: ['Para empezar un trabajo nuevo.', 'Para visitar un museo.', 'Para visitar a su hermana.'], correctIndex: 2, explanationFa: 'او می‌خواهد خواهرش را ببیند و با او بدون عجله صحبت کند.' },
+      { id: 'story-b1-estacion-pequena-q3', questionFa: 'تأخیر قطار چه نتیجهٔ غیرمنتظره‌ای دارد؟', questionEs: '¿Qué consecuencia inesperada tiene el retraso?', options: ['La estación cierra durante la noche.', 'Los viajeros mantienen una conversación agradable.', 'Los viajeros pierden todo su equipaje.'], correctIndex: 1, explanationFa: 'دو مسافر در زمان انتظار گفت‌وگویی پیدا می‌کنند و متوجه وجه اشتراکشان می‌شوند.' },
     ],
     glossary: [
       { word: 'retrasarse', meaningFa: 'تأخیر داشتن' },
@@ -176,8 +176,8 @@ export const MORE_STORIES: StoryItem[] = [
     ],
     readingQuestions: [
       { id: 'story-b2-archivo-voces-q1', questionFa: 'وظیفهٔ کلارا در آغاز چه بود؟', questionEs: '¿Cuál era el encargo inicial de Clara?', options: ['Digitalizar grabaciones de una emisora local.', 'Escribir un libro sobre arquitectura.', 'Restaurar fotografías familiares.'], correctIndex: 0, explanationFa: 'او مأمور دیجیتالی کردن ضبط‌های یک رادیوی محلی تعطیل‌شده بود.' },
-      { id: 'story-b2-archivo-voces-q2', questionFa: 'چه چیزی باعث می‌شود کلارا به دست‌کاری نوارها شک کند؟', questionEs: '¿Qué le hace sospechar que alguien manipuló las cintas?', options: ['Hay fragmentos borrados antes de una entrevista.', 'Todas las grabaciones tienen la misma fecha.', 'Faltan las etiquetas de las cajas.'], correctIndex: 0, explanationFa: 'بخش‌هایی درست پیش از مصاحبه حذف شده‌اند و این سکوت تصادفی نیست.' },
-      { id: 'story-b2-archivo-voces-q3', questionFa: 'چرا کلارا یافته‌اش را همراه اسناد منتشر می‌کند؟', questionEs: '¿Por qué publica el hallazgo con documentos?', options: ['Para contextualizarlo y explicar los límites de la investigación.', 'Para acusar públicamente a una persona sin pruebas.', 'Para ocultar el origen de las grabaciones.'], correctIndex: 0, explanationFa: 'او می‌خواهد شواهد و محدودیت‌های پژوهش روشن باشد و از اتهام ناعادلانه جلوگیری کند.' },
+      { id: 'story-b2-archivo-voces-q2', questionFa: 'چه چیزی باعث می‌شود کلارا به دست‌کاری نوارها شک کند؟', questionEs: '¿Qué le hace sospechar que alguien manipuló las cintas?', options: ['Todas las grabaciones tienen la misma fecha.', 'Faltan las etiquetas de las cajas.', 'Hay fragmentos borrados antes de una entrevista.'], correctIndex: 2, explanationFa: 'بخش‌هایی درست پیش از مصاحبه حذف شده‌اند و این سکوت تصادفی نیست.' },
+      { id: 'story-b2-archivo-voces-q3', questionFa: 'چرا کلارا یافته‌اش را همراه اسناد منتشر می‌کند؟', questionEs: '¿Por qué publica el hallazgo con documentos?', options: ['Para ocultar el origen de las grabaciones.', 'Para contextualizarlo y explicar los límites de la investigación.', 'Para acusar públicamente a una persona sin pruebas.'], correctIndex: 1, explanationFa: 'او می‌خواهد شواهد و محدودیت‌های پژوهش روشن باشد و از اتهام ناعادلانه جلوگیری کند.' },
     ],
     glossary: [
       { word: 'emisora', meaningFa: 'ایستگاه رادیویی' },
@@ -204,8 +204,8 @@ export const MORE_STORIES: StoryItem[] = [
     ],
     readingQuestions: [
       { id: 'story-b2-ciudad-escucha-q1', questionFa: 'مشکل اصلی طرح نخست النا چه بود؟', questionEs: '¿Cuál era el principal problema del primer proyecto?', options: ['No tenía en cuenta las necesidades reales de los vecinos.', 'Era demasiado caro para iluminar la plaza.', 'No incluía suficientes bancos.'], correctIndex: 0, explanationFa: 'طرح روی کاغذ زیبا بود، اما نیازهای واقعی ساکنان را نادیده می‌گرفت.' },
-      { id: 'story-b2-ciudad-escucha-q2', questionFa: 'سالمندان در جلسه چه نیازی را مطرح می‌کنند؟', questionEs: '¿Qué necesitan las personas mayores?', options: ['Sombra.', 'Más espacio para descargar mercancías.', 'Una zona para jugar al fútbol.'], correctIndex: 0, explanationFa: 'ساکنان مسن به سایه نیاز دارند.' },
-      { id: 'story-b2-ciudad-escucha-q3', questionFa: 'النا در پایان دربارهٔ طراحی چه نتیجه‌ای می‌گیرد؟', questionEs: '¿Qué comprende Elena al final?', options: ['Que diseñar también exige escuchar a quienes usan el espacio.', 'Que la estética siempre debe ser lo primero.', 'Que los planos son más importantes que las personas.'], correctIndex: 0, explanationFa: 'او می‌فهمد طراحی واقعی وقتی آغاز می‌شود که مردم بتوانند از فضا استفاده و آن را از آن خود کنند.' },
+      { id: 'story-b2-ciudad-escucha-q2', questionFa: 'سالمندان در جلسه چه نیازی را مطرح می‌کنند؟', questionEs: '¿Qué necesitan las personas mayores?', options: ['Más espacio para descargar mercancías.', 'Una zona para jugar al fútbol.', 'Sombra.'], correctIndex: 2, explanationFa: 'ساکنان مسن به سایه نیاز دارند.' },
+      { id: 'story-b2-ciudad-escucha-q3', questionFa: 'النا در پایان دربارهٔ طراحی چه نتیجه‌ای می‌گیرد؟', questionEs: '¿Qué comprende Elena al final?', options: ['Que los planos son más importantes que las personas.', 'Que diseñar también exige escuchar a quienes usan el espacio.', 'Que la estética siempre debe ser lo primero.'], correctIndex: 1, explanationFa: 'او می‌فهمد طراحی واقعی وقتی آغاز می‌شود که مردم بتوانند از فضا استفاده و آن را از آن خود کنند.' },
     ],
     glossary: [
       { word: 'impecable', meaningFa: 'بی‌نقص' },
