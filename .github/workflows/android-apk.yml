@@ -3,7 +3,9 @@ name: Build Lingua Quest Android APK
 on:
   push:
     branches:
+      - main
       - fix/aistudio-layout-stability
+      - fix/fantasy-widget-sudoku-crossword
   pull_request:
     branches:
       - main
@@ -36,6 +38,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Type-check
         run: npm run lint
+      - name: Test learning and puzzle logic
+        run: npm test
       - name: Build web application
         run: npm run build
       - name: Generate Android project
