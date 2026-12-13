@@ -16,6 +16,61 @@ import {
 import { conjugateSpanishOffline } from './spanishConjugator';
 import { INITIAL_GRAMMAR_LESSONS, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
 
+function countMiniSudokuSolutions(givens: (number | null)[][]): number {
+  const board = givens.map((row) => [...row]);
+  let solutions = 0;
+
+  const candidatesAt = (row: number, col: number): number[] => {
+    const used = new Set<number>();
+    for (let index = 0; index < 4; index++) {
+      const rowValue = board[row][index];
+      const colValue = board[index][col];
+      if (rowValue !== null) used.add(rowValue);
+      if (colValue !== null) used.add(colValue);
+    }
+    const boxRow = Math.floor(row / 2) * 2;
+    const boxCol = Math.floor(col / 2) * 2;
+    for (let r = boxRow; r < boxRow + 2; r++) {
+      for (let c = boxCol; c < boxCol + 2; c++) {
+        const value = board[r][c];
+        if (value !== null) used.add(value);
+      }
+    }
+    return [0, 1, 2, 3].filter((value) => !used.has(value));
+  };
+
+  const solve = () => {
+    if (solutions >= 2) return;
+    let bestCell: [number, number] | null = null;
+    let bestCandidates: number[] | null = null;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        if (board[row][col] !== null) continue;
+        const candidates = candidatesAt(row, col);
+        if (candidates.length === 0) return;
+        if (!bestCandidates || candidates.length < bestCandidates.length) {
+          bestCell = [row, col];
+          bestCandidates = candidates;
+        }
+      }
+    }
+    if (!bestCell || !bestCandidates) {
+      solutions++;
+      return;
+    }
+    const [row, col] = bestCell;
+    for (const value of bestCandidates) {
+      board[row][col] = value;
+      solve();
+      board[row][col] = null;
+      if (solutions >= 2) return;
+    }
+  };
+
+  solve();
+  return solutions;
+}
+
 test('normalizeSpanishWord strips Spanish punctuation and accents stay intact', () => {
   assert.equal(normalizeSpanishWord('¡Hola!'), 'hola');
   assert.equal(normalizeSpanishWord('¿Cómo?'), 'cómo');
@@ -335,7 +390,7 @@ test('resolveUserLevel, pickDailyWord, and pickDailyGrammar adapt cleanly to CEF
 test('buildWordSudokuPuzzle and buildSpanishCrosswordPuzzle produce structurally valid grids', async () => {
   const { buildWordSudokuPuzzle, buildSpanishCrosswordPuzzle } = await import('./wordPuzzleLogic');
 
-  for (let seed = 0; seed < 4; seed++) {
+  for (let seed = 0; seed < 16; seed++) {
     const sudoku = buildWordSudokuPuzzle(INITIAL_VOCAB, INITIAL_VERBS, seed, seed % 2 === 1);
     assert.equal(sudoku.tokens.length, 4);
     assert.equal(sudoku.solution.length, 4);
@@ -343,7 +398,13 @@ test('buildWordSudokuPuzzle and buildSpanishCrosswordPuzzle produce structurally
     for (let r = 0; r < 4; r++) {
       assert.equal(sudoku.solution[r].length, 4);
       assert.equal(new Set(sudoku.solution[r]).size, 4);
+      assert.equal(new Set(sudoku.solution.map((row) => row[r])).size, 4);
     }
+    assert.equal(
+      countMiniSudokuSolutions(sudoku.givens),
+      1,
+      `seed ${seed} must produce exactly one valid Sudoku solution`
+    );
 
     const cw = buildSpanishCrosswordPuzzle(
       INITIAL_VOCAB,
@@ -356,6 +417,17 @@ test('buildWordSudokuPuzzle and buildSpanishCrosswordPuzzle produce structurally
     assert.equal(cw.solutionGrid.length, cw.rows);
     for (let r = 0; r < cw.rows; r++) {
       assert.equal(cw.solutionGrid[r].length, cw.cols);
+    }
+    for (const entry of cw.entries) {
+      const stepRow = entry.direction === 'down' ? 1 : 0;
+      const stepCol = entry.direction === 'across' ? 1 : 0;
+      for (let index = 0; index < entry.answer.length; index++) {
+        assert.equal(
+          cw.solutionGrid[entry.row + stepRow * index][entry.col + stepCol * index],
+          entry.answer[index],
+          `crossword entry ${entry.number} must match its grid cells`
+        );
+      }
     }
   }
 });

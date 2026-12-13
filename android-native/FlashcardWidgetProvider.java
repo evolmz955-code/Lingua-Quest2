@@ -57,7 +57,7 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
             return;
         }
 
-        int current = prefs.getInt(KEY_INDEX, 0);
+        int current = Math.floorMod(prefs.getInt(KEY_INDEX, 0), count);
         boolean flipped = prefs.getBoolean(KEY_FLIPPED, false);
 
         if (ACTION_NEXT.equals(action)) {
@@ -103,6 +103,16 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         return resId != 0 ? resId : R.drawable.widget_flashcard_bg;
     }
 
+    private static int resolveThemeAccentButtonRes(Context context, String themeId) {
+        String safe = sanitizeThemeId(themeId);
+        int resId = context.getResources().getIdentifier(
+            "widget_btn_accent_" + safe,
+            "drawable",
+            context.getPackageName()
+        );
+        return resId != 0 ? resId : R.drawable.widget_btn_accent;
+    }
+
     private static JSONArray loadCards(SharedPreferences prefs) {
         String raw = prefs.getString(KEY_CARDS_JSON, null);
         if (raw != null && !raw.trim().isEmpty()) {
@@ -125,7 +135,7 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         JSONArray cards = loadCards(prefs);
         int count = cards.length();
-        int index = count > 0 ? Math.abs(prefs.getInt(KEY_INDEX, 0)) % count : 0;
+        int index = count > 0 ? Math.floorMod(prefs.getInt(KEY_INDEX, 0), count) : 0;
         boolean flipped = prefs.getBoolean(KEY_FLIPPED, false);
         String theme = prefs.getString(KEY_THEME, "royal");
 
@@ -151,6 +161,11 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_flashcard);
         int bgRes = resolveThemeBackgroundRes(context, theme);
         views.setInt(R.id.widget_root, "setBackgroundResource", bgRes);
+        views.setInt(
+            R.id.widget_btn_flip,
+            "setBackgroundResource",
+            resolveThemeAccentButtonRes(context, theme)
+        );
 
         views.setTextViewText(
             R.id.widget_brand,
@@ -185,12 +200,12 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
             } else {
                 views.setViewVisibility(R.id.widget_ex, View.GONE);
             }
-            views.setTextViewText(R.id.widget_btn_flip, "روی کارت");
+            views.setTextViewText(R.id.widget_btn_flip, "برگشت");
         } else {
             views.setViewVisibility(R.id.widget_flip_hint, View.VISIBLE);
             views.setViewVisibility(R.id.widget_fa, View.GONE);
             views.setViewVisibility(R.id.widget_ex, View.GONE);
-            views.setTextViewText(R.id.widget_btn_flip, "چرخاندن کارت");
+            views.setTextViewText(R.id.widget_btn_flip, "معنی");
         }
 
         Intent launchIntent = new Intent(context, MainActivity.class);
