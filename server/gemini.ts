@@ -1688,7 +1688,7 @@ export async function importPdfToModule(params: {
                 },
               },
             },
-            required: ['level', 'titleEs', 'titleFa', 'summaryFa', 'paragraphs', 'glossary'],
+            required: ['level', 'titleEs', 'titleFa', 'summaryFa', 'paragraphs', 'glossary', 'readingQuestions'],
           },
         },
       })
