@@ -15,6 +15,9 @@ import {
 } from './linguaLogic';
 import { buildOfflineVerbEntry, conjugateSpanishOffline, normalizeVerbEntry } from './spanishConjugator';
 import { INITIAL_GRAMMAR_LESSONS, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
+import { EXTENDED_STORIES } from '../data/extendedStories';
+import { MORE_STORIES } from '../data/moreStories';
+import { getReadingQuestionsForStory } from '../data/readingQuestions';
 import { MORE_STORIES } from '../data/moreStories';
 
 test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
@@ -561,6 +564,24 @@ test('Sudoku and crossword generators stay valid across a wider range of seeds',
           `Crossword entry ${entry.number} should match its solution grid`
         );
       }
+    }
+  }
+});
+
+test('all built-in graded readers have story-specific, answerable reading questions', () => {
+  const allStories = [...INITIAL_STORIES, ...EXTENDED_STORIES, ...MORE_STORIES];
+  assert.ok(allStories.length >= 25);
+  for (const story of allStories) {
+    const questions = getReadingQuestionsForStory(story);
+    assert.ok(questions.length >= 3, `${story.id} should have at least three reading questions`);
+    for (const question of questions) {
+      assert.ok(question.id);
+      assert.ok(question.questionFa.trim());
+      assert.ok(question.questionEs.trim());
+      assert.equal(question.options.length, 3, `${story.id} should have three options per question`);
+      assert.equal(new Set(question.options).size, 3, `${story.id} should use distinct answer options`);
+      assert.ok(question.correctIndex >= 0 && question.correctIndex < question.options.length);
+      assert.ok(question.explanationFa.trim());
     }
   }
 });
