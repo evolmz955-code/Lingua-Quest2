@@ -179,6 +179,30 @@ test('conjugateSpanishOffline handles regular and irregular verbs across the cor
   assert.equal(conjugateSpanishOffline('ir', 'Imperativo')[1], 've');
 });
 
+test('present and subjunctive stem-changing verbs use the correct e-to-ie, e-to-i and o-to-ue patterns', () => {
+  assert.deepEqual(conjugateSpanishOffline('preferir', 'Presente'), [
+    'prefiero', 'prefieres', 'prefiere', 'preferimos', 'preferís', 'prefieren',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('preferir', 'Presente de Subjuntivo'), [
+    'prefiera', 'prefieras', 'prefiera', 'prefiramos', 'prefiráis', 'prefieran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('repetir', 'Presente'), [
+    'repito', 'repites', 'repite', 'repetimos', 'repetís', 'repiten',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('repetir', 'Presente de Subjuntivo'), [
+    'repita', 'repitas', 'repita', 'repitamos', 'repitáis', 'repitan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('volver', 'Presente'), [
+    'vuelvo', 'vuelves', 'vuelve', 'volvemos', 'volvéis', 'vuelven',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('empezar', 'Presente de Subjuntivo'), [
+    'empiece', 'empieces', 'empiece', 'empecemos', 'empecéis', 'empiecen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('seguir', 'Presente de Subjuntivo'), [
+    'siga', 'sigas', 'siga', 'sigamos', 'sigáis', 'sigan',
+  ]);
+});
+
 test('conjugator covers present perfect subjunctive, near future and negative commands', () => {
   assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Perfecto de Subjuntivo'), [
     'haya hablado', 'hayas hablado', 'haya hablado', 'hayamos hablado', 'hayáis hablado', 'hayan hablado',
