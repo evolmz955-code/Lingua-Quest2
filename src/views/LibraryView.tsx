@@ -619,6 +619,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           : `${id}-reading-${index + 1}`,
                       }))
                   : [];
+                if (safeQuestions.length < 3) {
+                  throw new Error('برای این داستان حداقل سه سؤال درک مطلب معتبر ساخته نشد؛ دوباره فایل را وارد کن یا متن واضح‌تری انتخاب کن.');
+                }
                 const safeParagraphs = data.paragraphs.map((paragraph) => ({
                   es: paragraph.es.trim(),
                   fa: paragraph.fa.trim(),
