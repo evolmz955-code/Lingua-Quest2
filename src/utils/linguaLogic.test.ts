@@ -402,6 +402,37 @@ test('buildVerbTenseExample produces single Spanish and Persian example sentence
   assert.ok(customEx.fa.length > 4);
 });
 
+
+test('every built-in verb has a natural bilingual example for all sixteen displayed tenses', async () => {
+  const { buildVerbTenseExample } = await import('./spanishConjugator');
+  const tenses = [
+    'Presente',
+    'Pretérito Indefinido',
+    'Pretérito Imperfecto',
+    'Futuro Simple',
+    'Condicional Simple',
+    'Pretérito Perfecto',
+    'Pretérito Perfecto de Subjuntivo',
+    'Futuro Próximo (Ir a + infinitivo)',
+    'Pretérito Pluscuamperfecto',
+    'Futuro Perfecto',
+    'Condicional Perfecto',
+    'Presente de Subjuntivo',
+    'Imperfecto de Subjuntivo',
+    'Pluscuamperfecto de Subjuntivo',
+    'Imperativo',
+    'Imperativo negativo',
+  ] as const;
+  for (const verb of INITIAL_VERBS) {
+    for (const tense of tenses) {
+      const example = buildVerbTenseExample(verb, tense);
+      assert.ok(example.es.trim(), `Missing Spanish example for ${verb.infinitive} / ${tense}`);
+      assert.ok(example.fa.trim(), `Missing Persian translation for ${verb.infinitive} / ${tense}`);
+      assert.ok(!example.es.includes('con tranquilidad en Madrid'), `Generic placeholder remained for ${verb.infinitive} / ${tense}`);
+    }
+  }
+});
+
 test('buildGameDeck builds mixed, listening, and cloze questions with valid answers', () => {
   const deck = buildGameDeck({
     vocab: INITIAL_VOCAB,
