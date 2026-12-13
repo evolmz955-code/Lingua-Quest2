@@ -219,6 +219,15 @@ test('conjugator handles irregular yo forms with e-to-i spelling changes', () =>
   assert.deepEqual(conjugateSpanishOffline('seguir', 'Pretérito Indefinido'), [
     'seguí', 'seguiste', 'siguió', 'seguimos', 'seguisteis', 'siguieron',
   ]);
+  assert.deepEqual(conjugateSpanishOffline('conseguir', 'Pretérito Indefinido'), [
+    'conseguí', 'conseguiste', 'consiguió', 'conseguimos', 'conseguisteis', 'consiguieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('elegir', 'Pretérito Indefinido'), [
+    'elegí', 'elegiste', 'eligió', 'elegimos', 'elegisteis', 'eligieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('corregir', 'Pretérito Indefinido'), [
+    'corregí', 'corregiste', 'corrigió', 'corregimos', 'corregisteis', 'corrigieron',
+  ]);
   assert.deepEqual(conjugateSpanishOffline('pedir', 'Pretérito Indefinido'), [
     'pedí', 'pediste', 'pidió', 'pedimos', 'pedisteis', 'pidieron',
   ]);
