@@ -332,14 +332,14 @@ fs.writeFileSync(gradleFile, gradle);
 // Maven Central can return HTTP 429 on shared CI runners. Add Google's
 // read-through mirror before Maven Central in every generated repository block,
 // while keeping google() and Maven Central as fallbacks.
-const mavenMirror = "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }";
-const ensureMavenMirror = (source) =>
-  source.replace(/repositories\\s*\\{([\\s\\S]*?)\\}/g, (block, body) => {
+const mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/";
+const ensureMavenMirror = (source, mirrorLine) =>
+  source.replace(/repositories\s*\{([\s\S]*?)\}/g, (block, body) => {
     if (body.includes("maven-central.storage-download.googleapis.com")) return block;
     if (body.includes("mavenCentral()")) {
-      return block.replace("mavenCentral()", mavenMirror + "\\n        mavenCentral()");
+      return block.replace("mavenCentral()", mirrorLine + "\n        mavenCentral()");
     }
-    return block.replace("{", "{\\n        " + mavenMirror);
+    return block.replace("{", "{\n        " + mirrorLine);
   });
 
 for (const gradlePath of [
@@ -350,7 +350,10 @@ for (const gradlePath of [
 ]) {
   if (!fs.existsSync(gradlePath)) continue;
   const original = fs.readFileSync(gradlePath, "utf8");
-  const mirrored = ensureMavenMirror(original);
+  const mirrorLine = gradlePath.endsWith(".kts")
+    ? `maven { url = uri("${mirrorUrl}") }`
+    : `maven { url '${mirrorUrl}' }`;
+  const mirrored = ensureMavenMirror(original, mirrorLine);
   if (mirrored !== original) fs.writeFileSync(gradlePath, mirrored);
 }
 
