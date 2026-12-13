@@ -151,6 +151,57 @@ const IMPERATIVE_OVERRIDES: Record<string, string[]> = {
   salir: ['sal', 'salga', 'salgamos', 'salid', 'salgan'],
 };
 
+const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue'; toStem: 'i' | 'u' }> = {
+  pensar: { from: 'e', to: 'ie', toStem: 'i' },
+  cerrar: { from: 'e', to: 'ie', toStem: 'i' },
+  empezar: { from: 'e', to: 'ie', toStem: 'i' },
+  comenzar: { from: 'o', to: 'ue', toStem: 'u' },
+  entender: { from: 'e', to: 'ie', toStem: 'i' },
+  perder: { from: 'e', to: 'ie', toStem: 'i' },
+  sentir: { from: 'e', to: 'ie', toStem: 'i' },
+  mentir: { from: 'e', to: 'ie', toStem: 'i' },
+  preferir: { from: 'e', to: 'ie', toStem: 'i' },
+  repetir: { from: 'e', to: 'ie', toStem: 'i' },
+  servir: { from: 'e', to: 'ie', toStem: 'i' },
+  vestir: { from: 'e', to: 'ie', toStem: 'i' },
+  convertir: { from: 'e', to: 'ie', toStem: 'i' },
+  advertir: { from: 'e', to: 'ie', toStem: 'i' },
+  divertir: { from: 'e', to: 'ie', toStem: 'i' },
+  encontrar: { from: 'o', to: 'ue', toStem: 'u' },
+  contar: { from: 'o', to: 'ue', toStem: 'u' },
+  recordar: { from: 'o', to: 'ue', toStem: 'u' },
+  costar: { from: 'o', to: 'ue', toStem: 'u' },
+  mostrar: { from: 'o', to: 'ue', toStem: 'u' },
+  volver: { from: 'o', to: 'ue', toStem: 'u' },
+  devolver: { from: 'o', to: 'ue', toStem: 'u' },
+  llover: { from: 'o', to: 'ue', toStem: 'u' },
+  resolver: { from: 'o', to: 'ue', toStem: 'u' },
+  sonar: { from: 'o', to: 'ue', toStem: 'u' },
+  volar: { from: 'o', to: 'ue', toStem: 'u' },
+};
+
+function applyPresentStemChange(
+  verb: string,
+  forms: string[],
+  tense: 'Presente' | 'Presente de Subjuntivo',
+  ending: string
+): string[] {
+  const rule = STEM_CHANGE_RULES[verb];
+  if (!rule) return forms;
+  const stem = verb.slice(0, -2);
+  const vowelIndex = stem.lastIndexOf(rule.from);
+  if (vowelIndex < 0) return forms;
+
+  return forms.map((form, index) => {
+    const isNosotrosOrVosotros = index === 3 || index === 4;
+    const changeMiddleStem = tense === 'Presente de Subjuntivo' && ending === 'ir' && isNosotrosOrVosotros;
+    if (isNosotrosOrVosotros && !changeMiddleStem) return form;
+    const replacement = changeMiddleStem ? rule.toStem : rule.to;
+    const changedStem = stem.slice(0, vowelIndex) + replacement + stem.slice(vowelIndex + 1);
+    return changedStem + form.slice(stem.length);
+  });
+}
+
 const REGULAR_ENDINGS: Record<string, string[]> = {
   Presente_ar: ['o', 'as', 'a', 'amos', 'áis', 'an'],
   Presente_er: ['o', 'es', 'e', 'emos', 'éis', 'en'],
@@ -186,7 +237,8 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
 
   if (tense === 'Presente') {
     if (PRESENT_IRREGULAR[verb]) return PRESENT_IRREGULAR[verb];
-    return REGULAR_ENDINGS[`Presente_${ending}`].map((s) => stem + s);
+    const forms = REGULAR_ENDINGS[`Presente_${ending}`].map((suffix) => stem + suffix);
+    return applyPresentStemChange(verb, forms, 'Presente', ending);
   }
 
   if (tense === 'Pretérito Indefinido') {
@@ -263,11 +315,11 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
 
   if (tense === 'Presente de Subjuntivo') {
     if (SUBJUNCTIVE_IRREGULAR[verb]) return SUBJUNCTIVE_IRREGULAR[verb];
-    const forms = REGULAR_ENDINGS[`Presente de Subjuntivo_${ending}`].map((suffix) => stem + suffix);
-    if (verb.endsWith('car')) return forms.map((form) => form.replace(/c(?=e)/g, 'qu'));
-    if (verb.endsWith('gar')) return forms.map((form) => form.replace(/g(?=e)/g, 'gu'));
-    if (verb.endsWith('zar')) return forms.map((form) => form.replace(/z(?=e)/g, 'c'));
-    return forms;
+    let forms = REGULAR_ENDINGS[`Presente de Subjuntivo_${ending}`].map((suffix) => stem + suffix);
+    if (verb.endsWith('car')) forms = forms.map((form) => form.replace(/c(?=e)/g, 'qu'));
+    else if (verb.endsWith('gar')) forms = forms.map((form) => form.replace(/g(?=e)/g, 'gu'));
+    else if (verb.endsWith('zar')) forms = forms.map((form) => form.replace(/z(?=e)/g, 'c'));
+    return applyPresentStemChange(verb, forms, 'Presente de Subjuntivo', ending);
   }
 
   if (tense === 'Imperativo negativo') {
