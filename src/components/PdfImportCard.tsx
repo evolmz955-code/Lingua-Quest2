@@ -60,10 +60,10 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
         type: 'error',
         text:
           uiLang === 'fa'
-            ? 'لطفاً فقط فایل PDF یا متنی (TXT) انتخاب کنید.'
+            ? 'لطفاً فقط فایل PDF، TXT یا Markdown (MD) انتخاب کنید.'
             : uiLang === 'es'
-              ? 'Selecciona únicamente un archivo PDF o TXT.'
-              : 'Please select a PDF or TXT file.',
+              ? 'Selecciona únicamente un archivo PDF, TXT o MD.'
+              : 'Please select a PDF, TXT, or Markdown file.',
       });
       e.target.value = '';
       return;
