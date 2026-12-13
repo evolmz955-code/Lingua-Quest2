@@ -34,7 +34,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --no-progress
       - name: Type-check
         run: npm run lint
       - name: Build web application
