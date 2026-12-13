@@ -273,7 +273,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }, [stories, levelFilter, searchQuery]);
 
   const activeStory =
-    filteredStories.find((s) => s.id === selectedStoryId) || filteredStories[0] || stories[0];
+    stories.find((story) => story.id === selectedStoryId) || filteredStories[0] || stories[0];
 
   const readingQuestions = useMemo(
     () => activeStory ? getReadingQuestionsForStory(activeStory) : [],
