@@ -338,20 +338,20 @@ const kotlinMain = path.join(root, "app/src/main/java/com/linguaquest/app/MainAc
 function injectBeforeSuperOnCreate(source, language) {
   const isJava = language === "java";
   const methodPattern = isJava
-    ? /(?:public|protected)\\s+void\\s+onCreate\\s*\\([^)]*Bundle[^)]*\\)\\s*\\{/m
-    : /override\\s+fun\\s+onCreate\\s*\\([^)]*Bundle[^)]*\\)\\s*\\{/m;
+    ? /(?:public|protected)\s+void\s+onCreate\s*\([^)]*Bundle[^)]*\)\s*\{/m
+    : /override\s+fun\s+onCreate\s*\([^)]*Bundle[^)]*\)\s*\{/m;
   const methodMatch = source.match(methodPattern);
 
   if (!methodMatch || methodMatch.index == null) {
     const classPattern = isJava
-      ? /(public\\s+class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*\\{)/m
-      : /(class\\s+MainActivity\\s*:\\s*BridgeActivity\\(\\)\\s*\\{)/m;
+      ? /(public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)/m
+      : /(class\s+MainActivity\s*:\s*BridgeActivity\(\)\s*\{)/m;
     if (!classPattern.test(source)) {
       throw new Error("Could not locate MainActivity class declaration.");
     }
     const method = isJava
-      ? `\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(PocketTtsPlugin.class);\\n        registerPlugin(FlashcardWidgetPlugin.class);\\n        super.onCreate(savedInstanceState);\\n        if (getBridge() != null && getBridge().getWebView() != null) {\\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\\n        }\\n    }\\n`
-      : `\\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\\n        registerPlugin(PocketTtsPlugin::class.java)\\n        registerPlugin(FlashcardWidgetPlugin::class.java)\\n        super.onCreate(savedInstanceState)\\n        getBridge()?.webView?.let { android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(it, true) }\\n    }\\n`;
+      ? `\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(PocketTtsPlugin.class);\n        registerPlugin(FlashcardWidgetPlugin.class);\n        super.onCreate(savedInstanceState);\n        if (getBridge() != null && getBridge().getWebView() != null) {\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\n        }\n    }\n`
+      : `\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(PocketTtsPlugin::class.java)\n        registerPlugin(FlashcardWidgetPlugin::class.java)\n        super.onCreate(savedInstanceState)\n        getBridge()?.webView?.let { android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(it, true) }\n    }\n`;
     source = source.replace(classPattern, `$1${method}`);
     return source;
   }
@@ -373,12 +373,12 @@ function injectBeforeSuperOnCreate(source, language) {
       ];
   let updatedBody = methodBody;
   const superPattern = isJava
-    ? /super\\.onCreate\\s*\\(\\s*savedInstanceState\\s*\\)\\s*;/
-    : /super\\.onCreate\\s*\\(\\s*savedInstanceState\\s*\\)/;
+    ? /super\.onCreate\s*\(\s*savedInstanceState\s*\)\s*;/
+    : /super\.onCreate\s*\(\s*savedInstanceState\s*\)/;
   const superMatch = updatedBody.match(superPattern);
   const missingRegistrations = registrations.filter((line) => !updatedBody.includes(line.trim()));
   if (missingRegistrations.length > 0) {
-    const insertion = `\\n${missingRegistrations.join("\\n")}\\n`;
+    const insertion = `\n${missingRegistrations.join("\n")}\n`;
     if (superMatch && superMatch.index != null) {
       updatedBody =
         updatedBody.slice(0, superMatch.index) +
@@ -390,8 +390,8 @@ function injectBeforeSuperOnCreate(source, language) {
   }
 
   const cookieCode = isJava
-    ? `\\n        if (getBridge() != null && getBridge().getWebView() != null) {\\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\\n        }\\n`
-    : `\\n        getBridge()?.webView?.let { android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(it, true) }\\n`;
+    ? `\n        if (getBridge() != null && getBridge().getWebView() != null) {\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\n        }\n`
+    : `\n        getBridge()?.webView?.let { android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(it, true) }\n`;
   if (!updatedBody.includes("setAcceptThirdPartyCookies")) {
     const updatedSuperMatch = updatedBody.match(superPattern);
     if (updatedSuperMatch && updatedSuperMatch.index != null) {
@@ -407,18 +407,18 @@ if (fs.existsSync(javaMain)) {
   let main = fs.readFileSync(javaMain, "utf8");
   if (!main.includes("import com.linguaquest.app.plugins.PocketTtsPlugin;")) {
     main = main.replace(
-      /import com\\.getcapacitor\\.BridgeActivity;/,
-      "import com.getcapacitor.BridgeActivity;\\nimport com.linguaquest.app.plugins.PocketTtsPlugin;"
+      /import com\.getcapacitor\.BridgeActivity;/,
+      "import com.getcapacitor.BridgeActivity;\nimport com.linguaquest.app.plugins.PocketTtsPlugin;"
     );
   }
   if (!main.includes("import com.linguaquest.app.plugins.FlashcardWidgetPlugin;")) {
     main = main.replace(
-      /import com\\.linguaquest\\.app\\.plugins\\.PocketTtsPlugin;/,
-      "import com.linguaquest.app.plugins.PocketTtsPlugin;\\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
+      /import com\.linguaquest\.app\.plugins\.PocketTtsPlugin;/,
+      "import com.linguaquest.app.plugins.PocketTtsPlugin;\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
     );
   }
   main = injectBeforeSuperOnCreate(main, "java");
-  const javaOnCreateCount = (main.match(/onCreate\\s*\\([^)]*Bundle[^)]*\\)\\s*\\{/g) || []).length;
+  const javaOnCreateCount = (main.match(/onCreate\s*\([^)]*Bundle[^)]*\)\s*\{/g) || []).length;
   if (javaOnCreateCount !== 1) {
     throw new Error(`Expected exactly one MainActivity.onCreate method; found ${javaOnCreateCount}.`);
   }
@@ -427,18 +427,18 @@ if (fs.existsSync(javaMain)) {
   let main = fs.readFileSync(kotlinMain, "utf8");
   if (!main.includes("import com.linguaquest.app.plugins.PocketTtsPlugin")) {
     main = main.replace(
-      /import com\\.getcapacitor\\.BridgeActivity/,
-      "import com.getcapacitor.BridgeActivity\\nimport com.linguaquest.app.plugins.PocketTtsPlugin"
+      /import com\.getcapacitor\.BridgeActivity/,
+      "import com.getcapacitor.BridgeActivity\nimport com.linguaquest.app.plugins.PocketTtsPlugin"
     );
   }
   if (!main.includes("import com.linguaquest.app.plugins.FlashcardWidgetPlugin")) {
     main = main.replace(
-      /import com\\.linguaquest\\.app\\.plugins\\.PocketTtsPlugin/,
-      "import com.linguaquest.app.plugins.PocketTtsPlugin\\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
+      /import com\.linguaquest\.app\.plugins\.PocketTtsPlugin/,
+      "import com.linguaquest.app.plugins.PocketTtsPlugin\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
     );
   }
   main = injectBeforeSuperOnCreate(main, "kotlin");
-  const kotlinOnCreateCount = (main.match(/onCreate\\s*\\([^)]*Bundle[^)]*\\)\\s*\\{/g) || []).length;
+  const kotlinOnCreateCount = (main.match(/onCreate\s*\([^)]*Bundle[^)]*\)\s*\{/g) || []).length;
   if (kotlinOnCreateCount !== 1) {
     throw new Error(`Expected exactly one MainActivity.onCreate method; found ${kotlinOnCreateCount}.`);
   }
