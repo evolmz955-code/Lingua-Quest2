@@ -325,12 +325,15 @@ export default function App() {
     ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
     ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
   ];
-  const allStories = [
-    ...customStories,
-    ...INITIAL_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
-    ...EXTENDED_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
-    ...MORE_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
-  ];
+  // Merge default readers with saved overrides by id. Updating a built-in story
+  // (for example, replacing its cover) must replace that reader, not duplicate it.
+  const storyById = new Map<string, StoryItem>();
+  for (const story of [...INITIAL_STORIES, ...EXTENDED_STORIES, ...MORE_STORIES, ...customStories]) {
+    storyById.set(story.id, story);
+  }
+  const allStories = Array.from(storyById.values()).filter(
+    (item) => !hiddenStoryIds.includes(item.id)
+  );
 
   const handleSelectTab = (tab: AppTab) => {
     playSfx('pop');
