@@ -370,7 +370,7 @@ test('accented -ír verbs use the correct future and compound forms', () => {
     'reiría', 'reirías', 'reiría', 'reiríamos', 'reiríais', 'reirían',
   ]);
   assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Indefinido'), [
-    'freí', 'freíste', 'frió', 'freímos', 'freísteis', 'frieron',
+    'freí', 'freíste', 'frio', 'freímos', 'freísteis', 'frieron',
   ]);
   assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Perfecto'), [
     'he freído', 'has freído', 'ha freído', 'hemos freído', 'habéis freído', 'han freído',
