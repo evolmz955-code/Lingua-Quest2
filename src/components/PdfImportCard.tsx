@@ -68,7 +68,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
       e.target.value = '';
       return;
     }
-    if (file.size === 0) {
+    if (file.size === 0 && !Capacitor.isNativePlatform()) {
       setMessage({ type: 'error', text: uiLang === 'fa' ? 'فایل انتخاب‌شده خالی است؛ فایل دیگری را انتخاب کن.' : 'The selected file is empty. Choose another file.' });
       e.target.value = '';
       return;
