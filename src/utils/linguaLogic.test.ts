@@ -32,7 +32,12 @@ test('saved custom verbs gain newly added tense tables without losing existing f
     'Presente de Subjuntivo',
     'Imperativo',
   ] as const;
-  const legacyTenses = Object.fromEntries(legacyKeys.map((key) => [key, complete.tenses[key]]));
+  const legacyTenses = Object.fromEntries(legacyKeys.map((key) => [key, complete.tenses[key]])) as Record<string, typeof complete.tenses[VerbTenseKey]>;
+  const oldImperativePronouns = ['yo', 'tú', 'él/ella', 'nosotros', 'vosotros', 'ellos'];
+  legacyTenses.Imperativo = legacyTenses.Imperativo.map((row, index) => ({
+    ...row,
+    pronoun: oldImperativePronouns[index],
+  }));
   const legacy = { ...complete, tenses: legacyTenses } as unknown as typeof complete;
   const upgraded = normalizeVerbEntry(legacy);
 
