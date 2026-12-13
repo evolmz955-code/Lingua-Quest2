@@ -225,8 +225,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const loadCovers = async () => {
       const next: Record<string, string> = {};
       for (const story of stories) {
-        if (story.coverImage && !story.coverImage.startsWith('idb://')) continue;
         try {
+          // Generated covers also override bundled/default artwork. Always check
+          // IndexedDB so a replacement survives closing and reopening the app.
           const blob = await getStoryCoverBlob(story.id);
           if (!blob) continue;
           const url = URL.createObjectURL(blob);
@@ -808,13 +809,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </form>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3">
+      {!showAddStory && coverGenerationError && (
+        <div role="alert" aria-live="polite" className="flex items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 px-3.5 py-3 text-xs leading-relaxed text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-200">
+          <span>{coverGenerationError}</span>
+          <button type="button" onClick={() => setCoverGenerationError('')} aria-label={uiLang === 'fa' ? 'بستن پیام خطا' : 'Dismiss error'} className="shrink-0 rounded-lg px-2 py-1 font-bold hover:bg-rose-100 dark:hover:bg-rose-900/50">×</button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
         {filteredStories.map((story) => {
           const active = readerOpen && activeStory?.id === story.id;
           return (
             <article
               key={story.id}
-              className={`rounded-2xl border overflow-hidden transition-all flex flex-col bg-white dark:bg-[#17112E] ${
+              className={`group rounded-[22px] border overflow-hidden transition-all flex flex-col bg-white dark:bg-[#17112E] shadow-xs hover:-translate-y-0.5 hover:shadow-md ${
                 active
                   ? 'border-purple-600 ring-2 ring-purple-600/25 shadow-sm'
                   : 'border-purple-200/80 dark:border-purple-800/60 hover:border-purple-400 hover:shadow-xs'
@@ -838,7 +846,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       <img
                         src={coverUrls[story.id] || story.coverImage}
                         alt={story.titleFa}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#160D2D]/90 via-[#160D2D]/15 to-transparent pointer-events-none" />
                       <div className="absolute inset-x-0 bottom-0 p-2.5 pointer-events-none">
@@ -879,7 +887,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
-                    disabled={generatingCoverId === story.id}
+                    disabled={generatingCoverId !== null}
                     onClick={() => void handleGenerateCoverForStory(story)}
                     title={
                       uiLang === 'fa'
@@ -898,8 +906,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       : (story.coverImage || coverUrls[story.id]
                         ? <RotateCcw className="h-3.5 w-3.5" />
                         : <ImagePlus className="h-4 w-4" />)}
-                    <span className="hidden sm:inline">
-                      {uiLang === 'fa' ? 'کاور' : uiLang === 'es' ? 'Portada' : 'Cover'}
+                    <span className="text-[10px] sm:text-[11px]">
+                      {uiLang === 'fa' ? (story.coverImage || coverUrls[story.id] ? 'تعویض' : 'کاور') : uiLang === 'es' ? 'Portada' : 'Cover'}
                     </span>
                   </button>
                   <button
