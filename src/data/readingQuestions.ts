@@ -169,19 +169,17 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
     : [];
   const selected = supplied.length ? supplied : BANK[story.id] || [];
   if (selected.length >= 2) {
-    return selected.map((item, index) => ({ ...item, id: item.id || `${story.id}-reading-${index + 1}` }));
+    return selected.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
   }
 
   const paragraphs = story.paragraphs.map((item) => item.es.trim()).filter(Boolean);
-  if (!paragraphs.length) return [];
+  if (paragraphs.length < 3) return [];
   const pick = (index: number) => paragraphs[Math.min(Math.max(index, 0), paragraphs.length - 1)];
   const shorten = (value: string) => value.length > 125 ? value.slice(0, 122).trimEnd() + '…' : value;
   const first = shorten(pick(0));
   const middle = shorten(pick(Math.floor((paragraphs.length - 1) / 2)));
   const last = shorten(pick(paragraphs.length - 1));
-  const options = [first, middle, last].filter((value, index, list) => list.indexOf(value) === index);
-  const padded = [...options];
-  while (padded.length < 3) padded.push(shorten(pick(padded.length % paragraphs.length)));
+  if (new Set([first, middle, last]).size < 3) return [];
   return [
     { id: `${story.id}-reading-1`, questionFa: 'کدام جمله از آغاز داستان آمده است؟', questionEs: '¿Qué frase aparece al comienzo?', options: [first, middle, last], correctIndex: 0, explanationFa: 'پاسخ از نخستین بند داستان برداشته شده است.' },
     { id: `${story.id}-reading-2`, questionFa: 'کدام جمله به بخش میانی داستان مربوط است؟', questionEs: '¿Qué frase corresponde a la parte central?', options: [first, middle, last], correctIndex: 1, explanationFa: 'این گزینه از بخش میانی متن انتخاب شده است.' },
