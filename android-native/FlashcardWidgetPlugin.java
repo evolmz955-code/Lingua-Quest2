@@ -119,9 +119,17 @@ public class FlashcardWidgetPlugin extends Plugin {
                     call.reject("حداکثر ۴۰ کارت برای ویجت پشتیبانی می‌شود.");
                     return;
                 }
-                editor.putString(FlashcardWidgetProvider.KEY_CARDS_JSON, parsed.toString());
+                String normalizedCards = parsed.toString();
+                String previousCards = prefs.getString(FlashcardWidgetProvider.KEY_CARDS_JSON, "");
+                if (!normalizedCards.equals(previousCards)) {
+                    editor.putBoolean(FlashcardWidgetProvider.KEY_FLIPPED, false);
+                    editor.putInt(FlashcardWidgetProvider.KEY_INDEX, 0);
+                }
+                editor.putString(FlashcardWidgetProvider.KEY_CARDS_JSON, normalizedCards);
                 dirty = true;
-            } catch (Exception ignored) {
+            } catch (Exception err) {
+                call.reject("اطلاعات کارت‌های ویجت معتبر نیست.", err);
+                return;
             }
         }
 
