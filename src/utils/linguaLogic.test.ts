@@ -527,3 +527,72 @@ test('local account registration, persistent session, and password checks work o
     (error: unknown) => error instanceof LocalAccountError && error.code === 'WRONG_PASSWORD'
   );
 });
+
+test('local account keeps its session across app restarts and only clears it on explicit sign-out', async () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, String(value)); },
+    removeItem: (key: string) => { values.delete(key); },
+    clear: () => { values.clear(); },
+    key: (index: number) => Array.from(values.keys())[index] ?? null,
+    get length() { return values.size; },
+  };
+  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { localStorage: storage },
+  });
+
+  try {
+    const {
+      getCurrentLocalAccount,
+      loginLocalAccount,
+      logoutLocalAccount,
+      registerLocalAccount,
+      LocalAccountError,
+    } = await import('./localAccount');
+
+    const created = await registerLocalAccount({
+      displayName: 'Zara',
+      email: 'Zara@example.com',
+      password: 'FantasyPass2026',
+      confirmPassword: 'FantasyPass2026',
+    });
+
+    assert.equal(created.email, 'zara@example.com');
+    assert.equal(getCurrentLocalAccount()?.displayName, 'Zara');
+
+    const storedAccounts = JSON.parse(values.get('lq_local_accounts_v1') || '[]') as Array<{
+      salt: string;
+      passwordHash: string;
+    }>;
+    assert.equal(storedAccounts.length, 1);
+    assert.ok(storedAccounts[0].salt.length > 0);
+    assert.ok(storedAccounts[0].passwordHash.length > 0);
+    assert.ok(!values.get('lq_local_accounts_v1')?.includes('FantasyPass2026'));
+    assert.ok(values.has('lq_local_session_v1'));
+
+    // A fresh App instance reads the same persisted local session on startup.
+    assert.equal(getCurrentLocalAccount()?.email, 'zara@example.com');
+
+    await assert.rejects(
+      () => loginLocalAccount('zara@example.com', 'WrongPassword2026'),
+      (error: unknown) => error instanceof LocalAccountError && error.code === 'WRONG_PASSWORD'
+    );
+
+    logoutLocalAccount();
+    assert.equal(getCurrentLocalAccount(), null);
+    assert.equal(values.has('lq_local_accounts_v1'), true);
+
+    const loggedIn = await loginLocalAccount('ZARA@example.com', 'FantasyPass2026');
+    assert.equal(loggedIn.displayName, 'Zara');
+    assert.equal(getCurrentLocalAccount()?.email, 'zara@example.com');
+  } finally {
+    if (oldWindow) {
+      Object.defineProperty(globalThis, 'window', oldWindow);
+    } else {
+      delete (globalThis as typeof globalThis & { window?: unknown }).window;
+    }
+  }
+});
