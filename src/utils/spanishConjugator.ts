@@ -301,8 +301,15 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
       (ending === 'er' || ending === 'ir') &&
       /[aeou]$/.test(stem)
     ) {
-      // Leer, caer, creer, oír and -uir verbs use y in third-person forms:
-      // leyó/leyeron, cayó/cayeron, construyó/construyeron.
+      // Leer, caer, creer and oír have an accented -íste/-ímos/-ísteis,
+      // while -uir verbs keep the unaccented regular endings.
+      const hiatusVerbs = new Set(['leer', 'caer', 'creer', 'oír', 'poseer', 'proveer', 'roer']);
+      if (hiatusVerbs.has(verb)) {
+        forms[1] = stem + 'íste';
+        forms[3] = stem + 'ímos';
+        forms[4] = stem + 'ísteis';
+      }
+      // Both groups use y in third-person forms: leyó/leyeron, construyó/construyeron.
       forms[2] = stem + 'yó';
       forms[5] = stem + 'yeron';
     }
