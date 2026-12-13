@@ -413,37 +413,47 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 flat={true}
                 onImported={(payload) => {
                   const data = payload as { items?: Array<Record<string, string>> };
-                  if (!Array.isArray(data.items) || data.items.length === 0) {
-                    throw new Error('هیچ واژه یا اصطلاحی برای افزودن وجود ندارد.');
+                  const validItems = Array.isArray(data.items)
+                    ? data.items.filter((item) =>
+                        Boolean(
+                          item &&
+                          typeof item.es === 'string' && item.es.trim() &&
+                          typeof item.fa === 'string' && item.fa.trim()
+                        )
+                      )
+                    : [];
+                  if (validItems.length === 0) {
+                    throw new Error('هیچ واژه یا اصطلاح معتبر و دارای معنی برای افزودن پیدا نشد.');
                   }
+                  const batchId = Date.now();
                   if (subTab === 'slang') {
-                    data.items.slice().reverse().forEach((item, idx) => {
+                    validItems.slice().reverse().forEach((item, idx) => {
                       onAddSlangItem({
-                        es: item.es || '',
-                        fa: item.fa || '',
-                        pronunciation: item.pronunciation || '',
-                        region: item.region || 'اسپانیا (PDF)',
-                        exampleEs: item.exampleEs || item.es || '',
-                        exampleFa: item.exampleFa || item.fa || '',
-                        id: `custom-sl-${Date.now()}-${idx}`,
+                        es: item.es.trim(),
+                        fa: item.fa.trim(),
+                        pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
+                        region: item.region?.trim() || 'اسپانیا (PDF)',
+                        exampleEs: item.exampleEs?.trim() || item.es.trim(),
+                        exampleFa: item.exampleFa?.trim() || item.fa.trim(),
+                        id: 'custom-sl-' + batchId + '-' + idx,
                         isCustom: true,
                       });
                     });
                   } else {
-                    const mapped: VocabItem[] = data.items.map((item, idx) => ({
-                      es: item.es || '',
-                      fa: item.fa || '',
-                      pronunciation: item.pronunciation || '',
+                    const mapped: VocabItem[] = validItems.map((item, idx) => ({
+                      es: item.es.trim(),
+                      fa: item.fa.trim(),
+                      pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
                       level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
-                      category: item.category || 'واژه واردشده',
-                      exampleEs: item.exampleEs || item.es || '',
-                      exampleFa: item.exampleFa || item.fa || '',
-                      id: `custom-v-${Date.now()}-${idx}`,
+                      category: item.category?.trim() || 'واژه واردشده',
+                      exampleEs: item.exampleEs?.trim() || item.es.trim(),
+                      exampleFa: item.exampleFa?.trim() || item.fa.trim(),
+                      id: 'custom-v-' + batchId + '-' + idx,
                       isCustom: true,
                     }));
                     onImportVocabItems(mapped);
                   }
-                  return data.items.length;
+                  return validItems.length;
                 }}
               />
 
