@@ -451,10 +451,35 @@ export function buildVerbTenseExample(
         es: `Esta semana ya ${formYo} dos veces.`,
         fa: `این هفته تا الان دو بار ${meaningfulFa} را انجام داده‌ام.`,
       };
+    case 'Pretérito Pluscuamperfecto':
+      return {
+        es: `Cuando llegaste, yo ya ${formYo}.`,
+        fa: `وقتی رسیدی، من قبلاً ${meaningfulFa} را انجام داده بودم.`,
+      };
+    case 'Futuro Perfecto':
+      return {
+        es: `Para mañana, ya ${formYo}.`,
+        fa: `تا فردا، ${meaningfulFa} را انجام داده خواهم بود.`,
+      };
+    case 'Condicional Perfecto':
+      return {
+        es: `Con más tiempo, yo ${formYo} antes.`,
+        fa: `اگر وقت بیشتری داشتم، پیش‌تر ${meaningfulFa} را انجام داده بودم.`,
+      };
     case 'Presente de Subjuntivo':
       return {
         es: `Espero que tú ${formTu} pronto.`,
         fa: `امیدوارم تو به‌زودی ${meaningfulFa} را انجام بدهی.`,
+      };
+    case 'Imperfecto de Subjuntivo':
+      return {
+        es: `Esperaba que tú ${formTu} pronto.`,
+        fa: `امیدوار بودم تو به‌زودی ${meaningfulFa} را انجام بدهی.`,
+      };
+    case 'Pluscuamperfecto de Subjuntivo':
+      return {
+        es: `Ojalá yo ${formYo} antes.`,
+        fa: `ای کاش پیش‌تر ${meaningfulFa} را انجام داده بودم.`,
       };
     case 'Imperativo':
       return {
