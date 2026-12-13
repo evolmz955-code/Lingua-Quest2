@@ -380,6 +380,24 @@ test('accented -ír verbs use the correct future and compound forms', () => {
   ]);
 });
 
+test('accented -ír verbs keep correct modern RAE future and compound forms', () => {
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Futuro Simple'), [
+    'oiré', 'oirás', 'oirá', 'oiremos', 'oiréis', 'oirán',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('reír', 'Condicional Simple'), [
+    'reiría', 'reirías', 'reiría', 'reiríamos', 'reiríais', 'reirían',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Perfecto'), [
+    'he freído', 'has freído', 'ha freído', 'hemos freído', 'habéis freído', 'han freído',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Pluscuamperfecto'), [
+    'había freído', 'habías freído', 'había freído', 'habíamos freído', 'habíais freído', 'habían freído',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Imperfecto de Subjuntivo'), [
+    'friera', 'frieras', 'friera', 'f riéramos'.replace(' ', ''), 'frierais', 'frieran',
+  ]);
+});
+
 test('conjugator handles vowel-stem preterites and present forms ending in -uir', () => {
   assert.deepEqual(conjugateSpanishOffline('creer', 'Pretérito Indefinido'), [
     'creí', 'creíste', 'creyó', 'creímos', 'creísteis', 'creyeron',
