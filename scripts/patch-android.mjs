@@ -61,11 +61,19 @@ const widgetBtnBgXml = `<?xml version="1.0" encoding="utf-8"?>
 </shape>
 `;
 
-const widgetBtnAccentXml = `<?xml version="1.0" encoding="utf-8"?>
+const buildWidgetBtnAccentXml = (start, end, stroke) => `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="0" android:startColor="#D97706" android:endColor="#9333EA" android:type="linear" />
-    <corners android:radius="11dp" />
-    <stroke android:width="0.8dp" android:color="#66FDE68A" />
+    <gradient android:angle="0" android:startColor="${start}" android:endColor="${end}" android:type="linear" />
+    <corners android:radius="12dp" />
+    <stroke android:width="1dp" android:color="${stroke}" />
+</shape>
+`;
+
+const widgetCardPanelXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#1FFFFFFF" />
+    <corners android:radius="18dp" />
+    <stroke android:width="0.8dp" android:color="#44FDE68A" />
 </shape>
 `;
 
@@ -76,7 +84,7 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
     android:layout_height="match_parent"
     android:background="@drawable/widget_flashcard_bg"
     android:orientation="vertical"
-    android:padding="15dp">
+    android:padding="13dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -104,15 +112,23 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:textStyle="bold" />
     </LinearLayout>
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="7dp"
+        android:background="#55FDE68A" />
+
     <LinearLayout
         android:id="@+id/widget_card_area"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/widget_card_panel"
         android:gravity="center"
         android:orientation="vertical"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:padding="8dp">
 
         <TextView
             android:id="@+id/widget_es"
@@ -144,7 +160,7 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:layout_marginTop="4dp"
             android:gravity="center"
             android:maxLines="1"
-            android:text="✦ برای دیدن ترجمه لمس کنید ✦"
+            android:text="✧ برای دیدن معنی لمس کن ✧"
             android:textColor="#CBD5E1"
             android:textSize="10sp" />
 
@@ -167,7 +183,7 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center"
-            android:maxLines="3"
+            android:maxLines="2"
             android:text=""
             android:textColor="#F1F5F9"
             android:textSize="11sp"
@@ -183,7 +199,7 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
         <TextView
             android:id="@+id/widget_btn_prev"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="36dp"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_bg"
@@ -196,12 +212,12 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
         <TextView
             android:id="@+id/widget_btn_flip"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="36dp"
             android:layout_marginEnd="6dp"
             android:layout_weight="1.3"
             android:background="@drawable/widget_btn_accent"
             android:gravity="center"
-            android:text="چرخاندن کارت"
+            android:text="معنی"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -209,7 +225,7 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
         <TextView
             android:id="@+id/widget_btn_next"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_bg"
             android:gravity="center"
@@ -226,7 +242,7 @@ const widgetInfoXml = `<?xml version="1.0" encoding="utf-8"?>
     android:description="@string/app_name"
     android:initialLayout="@layout/widget_flashcard"
     android:minWidth="250dp"
-    android:minHeight="130dp"
+    android:minHeight="154dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
@@ -243,9 +259,17 @@ for (const th of widgetThemeDefs) {
     path.join(resDir, `drawable/widget_flashcard_bg_${th.id}.xml`),
     buildWidgetBgXml(th.start, th.end, th.stroke)
   );
+  fs.writeFileSync(
+    path.join(resDir, `drawable/widget_btn_accent_${th.id}.xml`),
+    buildWidgetBtnAccentXml(th.start, th.end, th.stroke)
+  );
 }
 fs.writeFileSync(path.join(resDir, "drawable/widget_btn_bg.xml"), widgetBtnBgXml);
-fs.writeFileSync(path.join(resDir, "drawable/widget_btn_accent.xml"), widgetBtnAccentXml);
+fs.writeFileSync(
+  path.join(resDir, "drawable/widget_btn_accent.xml"),
+  buildWidgetBtnAccentXml(widgetThemeDefs[0].start, widgetThemeDefs[0].end, widgetThemeDefs[0].stroke)
+);
+fs.writeFileSync(path.join(resDir, "drawable/widget_card_panel.xml"), widgetCardPanelXml);
 fs.writeFileSync(path.join(resDir, "layout/widget_flashcard.xml"), widgetLayoutXml);
 fs.writeFileSync(path.join(resDir, "xml/flashcard_widget_info.xml"), widgetInfoXml);
 
