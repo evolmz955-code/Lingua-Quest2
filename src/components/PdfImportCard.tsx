@@ -172,7 +172,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
           <input
             ref={inputRef}
             type="file"
-            accept={Capacitor.isNativePlatform() ? '*/*' : '.pdf,application/pdf,.txt,text/plain'}
+            accept=".pdf,application/pdf,.txt,text/plain,.md,text/markdown"
             onChange={handleFileChange}
             aria-hidden="true"
             tabIndex={-1}
