@@ -15,10 +15,10 @@ import {
 } from './linguaLogic';
 import { buildOfflineVerbEntry, conjugateSpanishOffline, normalizeVerbEntry } from './spanishConjugator';
 import { INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
+import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/grammarExtended';
 import { EXTENDED_STORIES } from '../data/extendedStories';
 import { MORE_STORIES } from '../data/moreStories';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
-import { MORE_STORIES } from '../data/moreStories';
 
 test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
   const complete = buildOfflineVerbEntry('hablar', 'صحبت کردن');
@@ -613,6 +613,39 @@ test('Sudoku and crossword generators stay valid across a wider range of seeds',
           `Crossword entry ${entry.number} should match its solution grid`
         );
       }
+    }
+  }
+});
+
+test('all extended B1/B2 grammar lessons have complete rules, examples, quizzes and deep-dive practice', () => {
+  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 31);
+
+  for (const lesson of EXTENDED_GRAMMAR_LESSONS) {
+    assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Lesson ${lesson.id} needs a bilingual title`);
+    assert.ok(lesson.summaryFa.trim() && lesson.explanationFa.trim(), `Lesson ${lesson.id} needs a clear explanation`);
+    assert.ok(lesson.rules.length >= 2, `Lesson ${lesson.id} needs rule examples`);
+    for (const rule of lesson.rules) {
+      assert.ok(rule.label.trim() && rule.formulaEs.trim() && rule.meaningFa.trim(), `Rule in ${lesson.id} is incomplete`);
+    }
+    assert.ok(lesson.examples.length >= 2, `Lesson ${lesson.id} needs bilingual examples`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim() && example.noteFa.trim(), `Example in ${lesson.id} is incomplete`);
+    }
+    assert.ok(lesson.quiz.length >= 2, `Lesson ${lesson.id} needs at least two quiz questions`);
+    for (const question of lesson.quiz) {
+      assert.ok(question.questionFa.trim() && question.promptEs.trim(), `Quiz prompt in ${lesson.id} is incomplete`);
+      assert.ok(question.options.length >= 3, `Quiz in ${lesson.id} needs at least three options`);
+      assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length, `Quiz answer in ${lesson.id} is out of range`);
+      assert.ok(question.explanationFa.trim(), `Quiz explanation in ${lesson.id} is missing`);
+    }
+
+    const deepDive = EXTENDED_GRAMMAR_DEEP_DIVE[lesson.id];
+    assert.ok(deepDive, `Lesson ${lesson.id} needs deep-dive content`);
+    assert.ok(deepDive.sections.length >= 2, `Lesson ${lesson.id} needs explanatory sections`);
+    assert.ok(deepDive.commonMistakes.length >= 1, `Lesson ${lesson.id} needs common-mistake guidance`);
+    assert.ok(deepDive.practice.length >= 2, `Lesson ${lesson.id} needs written practice`);
+    for (const task of deepDive.practice) {
+      assert.ok(task.question.trim() && task.answer.trim() && task.translation.trim() && task.explanation.trim(), `Practice in ${lesson.id} is incomplete`);
     }
   }
 });
