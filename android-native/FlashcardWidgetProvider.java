@@ -107,10 +107,9 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         String raw = prefs.getString(KEY_CARDS_JSON, null);
         if (raw != null && !raw.trim().isEmpty()) {
             try {
-                JSONArray arr = new JSONArray(raw);
-                if (arr.length() > 0) {
-                    return arr;
-                }
+                // An explicitly synced empty deck is valid; do not silently replace it
+                // with demo cards from DEFAULT_CARDS_JSON.
+                return new JSONArray(raw);
             } catch (Exception ignored) {
             }
         }
@@ -125,12 +124,15 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         JSONArray cards = loadCards(prefs);
         int count = cards.length();
-        int index = count > 0 ? Math.abs(prefs.getInt(KEY_INDEX, 0)) % count : 0;
+        int rawIndex = prefs.getInt(KEY_INDEX, 0);
+        int index = count > 0 ? ((rawIndex % count) + count) % count : 0;
         boolean flipped = prefs.getBoolean(KEY_FLIPPED, false);
         String theme = prefs.getString(KEY_THEME, "royal");
 
-        String es = "Lingua Quest";
-        String fa = "برای مرور واژگان برنامه را باز کنید";
+        String es = count > 0 ? "Lingua Quest" : "✧ Lingua Quest ✧";
+        String fa = count > 0
+            ? "برای مرور واژگان برنامه را باز کنید"
+            : "هنوز فلش‌کارتی برای نمایش نیست. برنامه را باز کن تا محتوا همگام شود.";
         String pron = "";
         String exEs = "";
         String exFa = "";
@@ -158,15 +160,26 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         );
         views.setTextViewText(R.id.widget_counter, count > 0 ? (index + 1) + " / " + count : "0 / 0");
         views.setTextViewText(R.id.widget_es, es);
+        views.setViewVisibility(R.id.widget_controls, count > 0 ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_card_area, View.VISIBLE);
 
-        if (pron != null && !pron.trim().isEmpty()) {
+        if (count == 0) {
+            views.setViewVisibility(R.id.widget_pron, View.GONE);
+            views.setViewVisibility(R.id.widget_flip_hint, View.GONE);
+            views.setViewVisibility(R.id.widget_fa, View.VISIBLE);
+            views.setTextViewText(R.id.widget_fa, fa);
+            views.setViewVisibility(R.id.widget_ex, View.GONE);
+            views.setViewVisibility(R.id.widget_btn_prev, View.GONE);
+            views.setViewVisibility(R.id.widget_btn_flip, View.GONE);
+            views.setViewVisibility(R.id.widget_btn_next, View.GONE);
+        } else if (pron != null && !pron.trim().isEmpty()) {
             views.setViewVisibility(R.id.widget_pron, View.VISIBLE);
             views.setTextViewText(R.id.widget_pron, pron);
         } else {
             views.setViewVisibility(R.id.widget_pron, View.GONE);
         }
 
-        if (flipped) {
+        if (count > 0 && flipped) {
             views.setViewVisibility(R.id.widget_flip_hint, View.GONE);
             views.setViewVisibility(R.id.widget_fa, View.VISIBLE);
             views.setTextViewText(R.id.widget_fa, fa);
@@ -186,7 +199,7 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
                 views.setViewVisibility(R.id.widget_ex, View.GONE);
             }
             views.setTextViewText(R.id.widget_btn_flip, "روی کارت");
-        } else {
+        } else if (count > 0) {
             views.setViewVisibility(R.id.widget_flip_hint, View.VISIBLE);
             views.setViewVisibility(R.id.widget_fa, View.GONE);
             views.setViewVisibility(R.id.widget_ex, View.GONE);
