@@ -334,6 +334,37 @@ test('the expanded conjugator covers compound indicative and past subjunctive fo
   ]);
 });
 
+
+test('conjugator handles vowel-stem preterites and present forms ending in -uir', () => {
+  assert.deepEqual(conjugateSpanishOffline('leer', 'Pretérito Indefinido'), [
+    'leí', 'leíste', 'leyó', 'leímos', 'leísteis', 'leyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('caer', 'Pretérito Indefinido'), [
+    'caí', 'caíste', 'cayó', 'caímos', 'caísteis', 'cayeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('creer', 'Pretérito Indefinido'), [
+    'creí', 'creíste', 'creyó', 'creímos', 'creísteis', 'creyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('construir', 'Presente'), [
+    'construyo', 'construyes', 'construye', 'construimos', 'construís', 'construyen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('construir', 'Presente de Subjuntivo'), [
+    'construya', 'construyas', 'construya', 'construyamos', 'construyáis', 'construyan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('construir', 'Pretérito Indefinido'), [
+    'construí', 'construiste', 'construyó', 'construimos', 'construisteis', 'construyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Presente'), [
+    'oigo', 'oyes', 'oye', 'oímos', 'oís', 'oyen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Pretérito Indefinido'), [
+    'oí', 'oíste', 'oyó', 'oímos', 'oísteis', 'oyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('reír', 'Presente'), [
+    'río', 'ríes', 'ríe', 'reímos', 'reís', 'ríen',
+  ]);
+});
+
 test('buildVerbTenseExample produces single Spanish and Persian example sentence per tense', async () => {
   const { buildOfflineVerbEntry, buildVerbTenseExample } = await import('./spanishConjugator');
   const hablar = INITIAL_VERBS.find((v) => v.infinitive === 'hablar')!;
