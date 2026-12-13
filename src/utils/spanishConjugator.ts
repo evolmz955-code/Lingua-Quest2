@@ -299,11 +299,12 @@ export function buildPersianConjugationHint(
   const who = PRONOUN_PREFIX_FA[pronounIdx] || '';
   if (tense === 'Imperativo' || tense === 'Imperativo negativo') {
     if (pronounIdx === 0) return 'حالت اول‌شخص ندارد';
-    if (pronounIdx === 1) return `امر (تو): ${translationFa}`;
-    if (pronounIdx === 2) return `امر محترمانه: ${translationFa}`;
-    if (pronounIdx === 3) return `پیشنهاد جمع (بیایید): ${translationFa}`;
-    if (pronounIdx === 4) return `امر جمع (شما): ${translationFa}`;
-    return `امر محترمانه جمع: ${translationFa}`;
+    const polarity = tense === 'Imperativo negativo' ? 'منفی ' : '';
+    if (pronounIdx === 1) return `امر ${polarity}(تو): ${translationFa}`;
+    if (pronounIdx === 2) return `امر ${polarity}محترمانه: ${translationFa}`;
+    if (pronounIdx === 3) return `پیشنهاد ${polarity}جمع (بیایید): ${translationFa}`;
+    if (pronounIdx === 4) return `امر ${polarity}جمع (شما): ${translationFa}`;
+    return `امر ${polarity}محترمانه جمع: ${translationFa}`;
   }
   const tenseHint: Record<Exclude<VerbTenseKey, 'Imperativo' | 'Imperativo negativo'>, string> = {
     Presente: 'حال',
@@ -320,7 +321,6 @@ export function buildPersianConjugationHint(
     'Presente de Subjuntivo': 'التزامی حال',
     'Imperfecto de Subjuntivo': 'التزامی گذشته',
     'Pluscuamperfecto de Subjuntivo': 'التزامی ماضی بعید',
-    'Imperativo negativo': 'امر منفی',
   };
   return `${who} · ${translationFa} (${tenseHint[tense]})`;
 }
