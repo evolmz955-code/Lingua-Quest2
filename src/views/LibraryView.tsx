@@ -621,9 +621,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           : `${id}-reading-${index + 1}`,
                       }))
                   : [];
-                if (safeQuestions.length < 3) {
-                  throw new Error('برای این داستان حداقل سه سؤال درک مطلب معتبر ساخته نشد؛ دوباره فایل را وارد کن یا متن واضح‌تری انتخاب کن.');
-                }
                 const safeParagraphs = data.paragraphs.map((paragraph) => ({
                   es: paragraph.es.trim(),
                   fa: paragraph.fa.trim(),
@@ -631,6 +628,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     ? paragraph.speaker
                     : 'narrator') as 'male' | 'female' | 'narrator',
                 }));
+                const questionFallbackStory: StoryItem = {
+                  id,
+                  level: (['A1', 'A2', 'B1', 'B2'].includes(data.level) ? data.level : 'A2') as CefrLevel,
+                  titleEs: data.titleEs.trim(),
+                  titleFa: typeof data.titleFa === 'string' && data.titleFa.trim()
+                    ? data.titleFa.trim()
+                    : data.titleEs.trim(),
+                  summaryFa: typeof data.summaryFa === 'string' ? data.summaryFa : '',
+                  readingMinutes: 1,
+                  paragraphs: safeParagraphs,
+                  glossary: safeGlossary,
+                  readingQuestions: [],
+                  isCustom: true,
+                };
+                const completedQuestions = safeQuestions.length >= 3
+                  ? safeQuestions
+                  : getReadingQuestionsForStory(questionFallbackStory);
+                if (completedQuestions.length < 3) {
+                  throw new Error('متن داستان برای ساخت سه سؤال درک مطلب کافی نیست. یک فایل طولانی‌تر یا نسخهٔ متنی کامل‌تر وارد کن.');
+                }
                 const newStory: StoryItem = {
                   ...data,
                   level: (['A1', 'A2', 'B1', 'B2'].includes(data.level)
@@ -645,7 +662,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     : (uiLang === 'fa' ? 'داستان واردشده به کتابخانه' : 'Imported reading story'),
                   paragraphs: safeParagraphs,
                   glossary: safeGlossary,
-                  readingQuestions: safeQuestions,
+                  readingQuestions: completedQuestions,
                   readingMinutes: Math.max(
                     1,
                     Math.ceil(safeParagraphs.map((paragraph) => paragraph.es).join(' ').trim().split(/\s+/).filter(Boolean).length / 90)
@@ -875,13 +892,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         ? (story.coverImage || coverUrls[story.id] ? 'تعویض کاور' : 'ساخت کاور')
                         : (story.coverImage || coverUrls[story.id] ? 'Replace cover' : 'Create cover')
                     }
-                    className="min-h-[30px] min-w-[30px] inline-flex items-center justify-center gap-1 rounded-lg px-1.5 text-[10px] font-semibold text-purple-700 dark:text-amber-300 bg-purple-50 dark:bg-purple-950/40 disabled:opacity-50"
+                    className="min-h-[42px] min-w-[42px] sm:min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200/80 dark:border-purple-800/70 px-2 text-[10px] font-semibold text-purple-800 dark:text-amber-200 bg-purple-50/90 dark:bg-purple-950/50 hover:bg-purple-100 dark:hover:bg-purple-900/60 transition-colors disabled:opacity-50"
                   >
                     {generatingCoverId === story.id
                       ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       : (story.coverImage || coverUrls[story.id]
                         ? <RotateCcw className="h-3.5 w-3.5" />
-                        : <ImagePlus className="h-3.5 w-3.5" />)}
+                        : <ImagePlus className="h-4 w-4" />)}
+                    <span className="hidden sm:inline">
+                      {uiLang === 'fa' ? 'کاور' : uiLang === 'es' ? 'Portada' : 'Cover'}
+                    </span>
                   </button>
                   <button
                     type="button"
