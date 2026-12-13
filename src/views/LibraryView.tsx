@@ -35,6 +35,7 @@ import {
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
+import { getReadingQuestionsForStory } from '../data/readingQuestions';
 import { getApiBaseUrl } from '../utils/apiBase';
 
 interface LibraryViewProps {
@@ -133,6 +134,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [activeParagraphIndex, setActiveParagraphIndex] = useState(-1);
   const [activeWordIndex, setActiveWordIndex] = useState(-1);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
+  const coverPreviewUrls = useRef<string[]>([]);
   const [generatingCoverId, setGeneratingCoverId] = useState<string | null>(null);
   const [coverGenerationError, setCoverGenerationError] = useState('');
   const [manualCoverBlob, setManualCoverBlob] = useState<Blob | null>(null);
@@ -205,6 +207,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return () => {
       storyPlaybackToken.current += 1;
       stopActiveAudio();
+      coverPreviewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      coverPreviewUrls.current = [];
     };
   }, []);
 
@@ -229,63 +233,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const activeStory =
     filteredStories.find((s) => s.id === selectedStoryId) || filteredStories[0] || stories[0];
 
-  const readingQuestions = useMemo(() => {
-    if (!activeStory) return [];
-    const provided = (activeStory.readingQuestions || []).filter((question) =>
-      Boolean(
-        question.questionFa?.trim() &&
-        question.questionEs?.trim() &&
-        Array.isArray(question.options) &&
-        question.options.length >= 3 &&
-        question.correctIndex >= 0 &&
-        question.correctIndex < question.options.length
-      )
-    );
-    if (provided.length >= 3) return provided.slice(0, 5);
-
-    // Every fallback question is grounded in an actual paragraph of this story.
-    const paragraphs = activeStory.paragraphs
-      .map((paragraph, index) => ({ paragraph, index }))
-      .filter(({ paragraph }) => paragraph.es.trim() && paragraph.fa.trim());
-    if (paragraphs.length < 2) return provided;
-
-    const targetPositions = Array.from(new Set([
-      0,
-      Math.floor((paragraphs.length - 1) / 2),
-      paragraphs.length - 1,
-    ]));
-    const directions = [
-      { fa: 'در آغاز داستان، چه اتفاقی می‌افتد؟', es: '¿Qué ocurre al principio de la historia?' },
-      { fa: 'در بخش میانی داستان، چه چیزی تغییر می‌کند یا آشکار می‌شود؟', es: '¿Qué cambia o se descubre en la parte central?' },
-      { fa: 'در پایان داستان، نتیجه چه می‌شود؟', es: '¿Cómo termina la historia?' },
-    ];
-    const hash = activeStory.id.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
-    return targetPositions.map((target, questionIndex) => {
-      const wrongPositions = paragraphs
-        .map((_, index) => index)
-        .filter((index) => index !== target);
-      const distractors = wrongPositions
-        .slice()
-        .sort((a, b) => ((a + hash + questionIndex) % paragraphs.length) - ((b + hash + questionIndex) % paragraphs.length))
-        .slice(0, 2);
-      const choiceIndexes = [target, ...distractors];
-      const rotated = choiceIndexes
-        .map((index, order) => ({ index, order, key: (index + hash + questionIndex * 3) % 7 }))
-        .sort((a, b) => a.key - b.key || a.order - b.order);
-      const options = rotated.map(({ index }) => {
-        const text = paragraphs[index].paragraph.es.replace(/\s+/g, ' ').trim();
-        return text.length > 138 ? text.slice(0, 135).trimEnd() + '…' : text;
-      });
-      return {
-        id: activeStory.id + '-reading-' + questionIndex,
-        questionFa: directions[questionIndex]?.fa || 'کدام جمله با متن داستان هماهنگ است؟',
-        questionEs: directions[questionIndex]?.es || '¿Qué frase coincide con la historia?',
-        options,
-        correctIndex: rotated.findIndex(({ index }) => index === target),
-        explanationFa: paragraphs[target].paragraph.fa,
-      };
-    });
-  }, [activeStory]);
+  const readingQuestions = useMemo(
+    () => activeStory ? getReadingQuestionsForStory(activeStory) : [],
+    [activeStory]
+  );
 
   const openReadingQuiz = () => {
     stopStoryPlayback();
@@ -369,6 +320,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         variation: Date.now(),
       });
       await saveStoryCoverBlob(story.id, blob);
+      const previewUrl = URL.createObjectURL(blob);
+      coverPreviewUrls.current.push(previewUrl);
+      setCoverUrls((previous) => ({ ...previous, [story.id]: previewUrl }));
       onUpdateStory({ ...story, coverImage: `idb://${story.id}` });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'ساخت کاور ناموفق بود.';
@@ -1003,6 +957,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     )}
                   </div>
                 ))}
+                {activeStory.glossary.length > 0 && (
+                  <section className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/80 to-white p-4 dark:border-amber-900/60 dark:from-[#2B2034] dark:to-[#1B1330]">
+                    <h3 className="mb-3 text-sm font-extrabold text-purple-950 dark:text-amber-200">
+                      {uiLang === 'fa' ? 'واژه‌های کلیدی داستان' : uiLang === 'es' ? 'Vocabulario clave' : 'Key vocabulary'}
+                    </h3>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {activeStory.glossary.map((entry, index) => (
+                        <div key={`${entry.word}-${index}`} className="rounded-xl border border-purple-100 bg-white/80 px-3 py-2 dark:border-purple-900/70 dark:bg-[#140D26]/80">
+                          <p dir="ltr" className="font-es text-sm font-bold text-purple-900 dark:text-white">{entry.word}</p>
+                          <p className="text-xs text-slate-600 dark:text-purple-200/80">{entry.meaningFa}</p>
+                          {entry.pronunciation && <p className="text-[10px] text-amber-700 dark:text-amber-300">{entry.pronunciation}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
                 {readingQuestions.length > 0 && (
                   <section className="pt-3">
                     <div className="rounded-2xl border border-amber-300/70 dark:border-amber-700/60 bg-gradient-to-br from-[#FFF8E8] via-white to-[#F3E9FF] dark:from-[#241A38] dark:via-[#19122E] dark:to-[#211432] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
@@ -1012,7 +982,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         </span>
                         <div>
                           <h3 className="text-sm font-extrabold text-purple-950 dark:text-white">
-                            {uiLang === 'fa' ? 'آزمون درک مطلب داستان' : 'Reading comprehension'}
+                            {uiLang === 'fa' ? 'آزمون درک مطلب داستان' : uiLang === 'es' ? 'Comprensión lectora' : 'Reading comprehension'}
                           </h3>
                           <p className="text-xs leading-relaxed text-slate-600 dark:text-purple-200/80 mt-1">
                             {uiLang === 'fa'
