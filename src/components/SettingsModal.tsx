@@ -123,6 +123,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   const isFa = uiLang === 'fa';
+  const selectedWidgetTheme =
+    WIDGET_THEMES.find((item) => item.id === widgetTheme) ?? WIDGET_THEMES[0];
 
   return (
     <div
@@ -343,8 +345,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-purple-200/80">
                   {isFa
-                    ? 'برنامه هر روز به‌صورت خودکار کلمه و گرامر مناسب سطح فعلی شما را در ویجت قرار می‌دهد.'
-                    : 'Automatically selects daily words and grammar flashcards matched to your level.'}
+                    ? 'کارت روزانه با سطح شما هماهنگ می‌شود؛ ویجت واقعی صفحهٔ اصلی در نسخهٔ نصب‌شدهٔ اندروید کار می‌کند.'
+                    : 'Daily cards adapt to your level. The actual home-screen widget runs in the installed Android app.'}
                 </p>
               </div>
             </div>
@@ -361,10 +363,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     ? 'افزودن ویجت به صفحه اصلی گوشی'
                     : 'Add Widget to Home Screen'
                   : isFa
-                    ? 'افزودن / همگام‌سازی ویجت گوشی'
-                    : 'Sync / Setup Android Widget'}
+                    ? 'راهنمای ویجت نسخه اندروید'
+                    : 'Android Widget Setup'}
               </span>
             </button>
+          </div>
+
+          <div
+            className={'widget-preview-shell relative isolate overflow-hidden rounded-[24px] border p-4 text-white ' + selectedWidgetTheme.shellClass}
+            aria-label={isFa ? 'پیش‌نمایش ویجت' : 'Widget preview'}
+          >
+            <span className="pointer-events-none absolute -right-2 -top-5 animate-widget-glimmer text-6xl text-white/20">✧</span>
+            <div className="relative flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black tracking-[0.16em] text-amber-200">✦ LINGUA QUEST</span>
+              <span className="rounded-full border border-white/20 bg-black/15 px-2.5 py-1 text-[10px] font-bold text-white/90">01 / 12</span>
+            </div>
+            <div className="relative mt-2 text-[10px] font-bold text-white/75">
+              {isFa ? 'کلمه امروز' : 'WORD OF THE DAY'} · {userLevel}
+            </div>
+            <div className="relative mt-2 rounded-[18px] border border-white/20 bg-black/15 px-4 py-3 text-center shadow-inner">
+              <p dir="ltr" className="font-es text-xl font-extrabold tracking-wide text-white">¿Qué tal?</p>
+              <p className="mt-1 text-sm font-bold text-amber-200">{isFa ? 'چطوری؟ / اوضاع چطوره؟' : 'How are you?'}</p>
+              <p className="mt-2 text-[10px] text-white/70">✧ {isFa ? 'برای دیدن مثال لمس کن' : 'Tap to reveal an example'} ✧</p>
+            </div>
+            <div className="relative mt-3 flex items-center justify-center gap-2 text-[10px] font-bold">
+              <span className="rounded-xl border border-white/20 bg-white/10 px-4 py-2">‹ {isFa ? 'قبلی' : 'PREV'}</span>
+              <span className="rounded-xl border border-amber-200/50 bg-gradient-to-r from-amber-500 to-fuchsia-600 px-4 py-2 shadow-md">✦ {isFa ? 'ترجمه' : 'FLIP'}</span>
+              <span className="rounded-xl border border-white/20 bg-white/10 px-4 py-2">{isFa ? 'بعدی' : 'NEXT'} ›</span>
+            </div>
           </div>
 
           <div className="space-y-2.5">
@@ -442,8 +468,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {widgetNotice && (
-            <p className="text-xs text-purple-900 dark:text-amber-200 bg-purple-100/80 dark:bg-purple-900/50 rounded-xl p-3 leading-relaxed border border-purple-200 dark:border-purple-700/60">
+            <p role="status" aria-live="polite" className="text-xs text-purple-900 dark:text-amber-200 bg-purple-100/80 dark:bg-purple-900/50 rounded-xl p-3 leading-relaxed border border-purple-200 dark:border-purple-700/60">
               {widgetNotice}
+            </p>
+          )}
+          {!isAndroidWidgetNativeAvailable() && (
+            <p className="text-[11px] leading-relaxed text-slate-500 dark:text-purple-300/80">
+              {isFa
+                ? 'نکته: پیش‌نمایش و تنظیم رنگ در همهٔ نسخه‌ها در دسترس است؛ برای قرار دادن ویجت روی صفحهٔ اصلی باید APK اندروید را نصب کنید.'
+                : 'Preview and theme settings work everywhere; install the Android APK to place this widget on your home screen.'}
             </p>
           )}
         </section>
