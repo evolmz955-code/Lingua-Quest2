@@ -89,6 +89,22 @@ const TENSES: Array<{ key: VerbTenseKey; label: Record<UiLanguage, string> }> = 
     label: { fa: 'وجه‌التزامی (Subjuntivo)', en: 'Subjunctive (Subjuntivo)', es: 'Subjuntivo' },
   },
   {
+    key: 'Imperfecto de Subjuntivo',
+    label: { fa: 'وجه‌التزامی گذشته (Imperfecto de Subjuntivo)', en: 'Imperfect Subjunctive', es: 'Imperfecto de Subjuntivo' },
+  },
+  {
+    key: 'Pretérito Pluscuamperfecto',
+    label: { fa: 'ماضی بعید (Pluscuamperfecto)', en: 'Pluperfect', es: 'Pretérito Pluscuamperfecto' },
+  },
+  {
+    key: 'Futuro Perfecto',
+    label: { fa: 'آینده کامل (Futuro Perfecto)', en: 'Future Perfect', es: 'Futuro Perfecto' },
+  },
+  {
+    key: 'Condicional Compuesto',
+    label: { fa: 'شرطی مرکب (Condicional Compuesto)', en: 'Conditional Perfect', es: 'Condicional Compuesto' },
+  },
+  {
     key: 'Imperativo',
     label: { fa: 'امری (Imperativo)', en: 'Imperative (Imperativo)', es: 'Imperativo' },
   },
