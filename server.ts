@@ -401,10 +401,11 @@ async function startServer() {
         res.status(400).json({ error: 'فایل باید Base64 معتبر و حداکثر ۱۵ مگابایت باشد.' });
         return;
       }
-      const moduleKey =
-        targetModule === 'grammar' || targetModule === 'library' || targetModule === 'slang'
-          ? targetModule
-          : 'vocab';
+      if (!['vocab', 'slang', 'grammar', 'library'].includes(targetModule)) {
+        res.status(400).json({ error: 'بخش مقصد برای وارد کردن فایل معتبر نیست.' });
+        return;
+      }
+      const moduleKey = targetModule as 'vocab' | 'slang' | 'grammar' | 'library';
       const result = await importPdfToModule({
         targetModule: moduleKey,
         fileBase64: cleanFileB64,
@@ -487,7 +488,7 @@ async function startServer() {
 
   app.post('/api/story-cover', async (req, res) => {
     try {
-      const { titleEs, titleFa, summaryFa, excerpt } = req.body ?? {};
+      const { titleEs, titleFa, summaryFa, excerpt, variation } = req.body ?? {};
       if (
         typeof titleEs !== 'string' || !titleEs.trim() || titleEs.length > 160 ||
         typeof titleFa !== 'string' || titleFa.length > 160 ||
@@ -517,6 +518,7 @@ async function startServer() {
         titleFa: titleFa.trim(),
         summaryFa: summaryFa.trim(),
         excerpt: excerpt.trim(),
+        variation: typeof variation === 'number' && Number.isFinite(variation) ? Math.trunc(variation) : 0,
       });
       res.json(result);
     } catch (err) {
