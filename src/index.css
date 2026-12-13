@@ -112,6 +112,26 @@
   animation: sparkle-twinkle 2.8s ease-in-out infinite;
 }
 
+/* 3D Fantasy Flashcard Flip Utilities */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+  -webkit-transform: rotateY(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-mascot-float,
   .animate-mascot-hop,

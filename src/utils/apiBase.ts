@@ -37,7 +37,7 @@ export function getApiWebSocketUrl(path: string): string {
   const configuredBase = getApiBaseUrl();
   const nativeApp = /^(capacitor|ionic):/i.test(window.location.protocol);
   if (!configuredBase && nativeApp) {
-    throw new Error('برای مکالمه زنده، ابتدا آدرس سرور را در استودیو صدا ذخیره کن.');
+    throw new Error('برای مکالمه زنده، ابتدا آدرس سرور را در بخش تنظیمات (آیکون چرخ‌دنده بالای صفحه) ذخیره کن.');
   }
   let target: URL;
   try {

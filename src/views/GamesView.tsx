@@ -1,14 +1,26 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
+  ArrowRight,
   Award,
+  BookOpen,
   CheckCircle2,
   ClipboardCheck,
+  Eraser,
+  Gamepad2,
+  Grid2x2,
+  Grid3x3,
   Headphones,
   HelpCircle,
+  Keyboard,
+  Layers,
+  Lightbulb,
+  PenLine,
   Puzzle,
   RotateCcw,
   Sparkles,
   Trophy,
+  X,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -16,6 +28,7 @@ import type {
   GameQuizItem,
   GrammarLesson,
   MascotId,
+  SlangItem,
   UiLanguage,
   VerbEntry,
   VocabItem,
@@ -31,16 +44,29 @@ import {
   scoreGameRound,
 } from '../utils/linguaLogic';
 import {
+  buildSpanishCrosswordPuzzle,
+  buildWordSudokuPuzzle,
+  getSudokuConflicts,
+  normalizeSpanishCrosswordLetter,
+  type CrosswordDirection,
+} from '../utils/wordPuzzleLogic';
+import {
   ClickableSpanishText,
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
+import { GamesWritingWorkspace } from '../components/GamesWritingWorkspace';
 import { SpeakButton } from '../components/SpeakButton';
 
 interface GamesViewProps {
   uiLang: UiLanguage;
   vocab: VocabItem[];
+  slangs: SlangItem[];
   grammar: GrammarLesson[];
   verbs: VerbEntry[];
+  learnedVocabIds: string[];
+  learnedSlangIds: string[];
+  learnedVerbInfinitives: string[];
+  completedLessons: string[];
   mascot: MascotId;
   onEarnXp: (xp: number) => void;
   onTapWord: TapWordHandler;
@@ -57,21 +83,36 @@ type GameMode =
   | 'grammar'
   | 'verb'
   | 'match'
+  | 'sudoku'
+  | 'crossword'
+  | 'writing'
   | 'exam';
 
 const ACCENT_CHARS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
+const CROSSWORD_KEY_ROWS = [
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ñ'],
+  ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
+];
 
 export const GamesView: React.FC<GamesViewProps> = ({
   uiLang,
   vocab,
+  slangs,
   grammar,
   verbs,
+  learnedVocabIds,
+  learnedSlangIds,
+  learnedVerbInfinitives,
+  completedLessons,
   onEarnXp,
   onTapWord,
   onAudioError,
 }) => {
   const t = getUiStrings(uiLang);
+  const [activeGameOpen, setActiveGameOpen] = useState(false);
   const [mode, setMode] = useState<GameMode>('mixed');
+  const [onlyLearnedMode, setOnlyLearnedMode] = useState(false);
   const [roundSeed, setRoundSeed] = useState(0);
   const [quizIndex, setQuizIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -82,6 +123,100 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [finished, setFinished] = useState(false);
   const [foxHop, setFoxHop] = useState(false);
 
+  const learnedSlangAsVocab = useMemo<VocabItem[]>(
+    () =>
+      slangs
+        .filter((s) => learnedSlangIds.includes(s.id))
+        .map((s) => ({
+          id: `sl-${s.id}`,
+          es: s.es,
+          fa: s.fa,
+          pronunciation: s.pronunciation,
+          level: 'B1',
+          category: 'اصطلاح اسپانیا',
+          exampleEs: s.exampleEs,
+          exampleFa: s.exampleFa,
+        })),
+    [slangs, learnedSlangIds]
+  );
+
+  const learnedVocabItems = useMemo(
+    () => vocab.filter((v) => learnedVocabIds.includes(v.id)),
+    [vocab, learnedVocabIds]
+  );
+
+  const learnedWordPool = useMemo(
+    () => [...learnedVocabItems, ...learnedSlangAsVocab],
+    [learnedVocabItems, learnedSlangAsVocab]
+  );
+
+  const learnedVerbPool = useMemo(() => {
+    const set = new Set(learnedVerbInfinitives.map((v) => v.toLowerCase()));
+    return verbs.filter((v) => set.has(v.infinitive.toLowerCase()));
+  }, [verbs, learnedVerbInfinitives]);
+
+  const learnedGrammarPool = useMemo(
+    () => grammar.filter((g) => completedLessons.includes(g.id)),
+    [grammar, completedLessons]
+  );
+
+  const totalLearnedCount =
+    learnedWordPool.length + learnedVerbPool.length + learnedGrammarPool.length;
+  const hasLearnedItems = totalLearnedCount > 0;
+  const effectiveOnlyLearned = onlyLearnedMode && hasLearnedItems;
+
+  const effectiveVocab = useMemo(() => {
+    const rest = vocab.filter((v) => !learnedVocabIds.includes(v.id));
+    if (effectiveOnlyLearned && learnedWordPool.length > 0) {
+      if (learnedWordPool.length >= 4) return learnedWordPool;
+      return [...learnedWordPool, ...rest.slice(0, 6 - learnedWordPool.length)];
+    }
+    return learnedWordPool.length > 0 ? [...learnedWordPool, ...rest] : vocab;
+  }, [vocab, learnedVocabIds, learnedWordPool, effectiveOnlyLearned]);
+
+  const effectiveVerbs = useMemo(() => {
+    const learnedSet = new Set(learnedVerbInfinitives.map((v) => v.toLowerCase()));
+    const rest = verbs.filter((v) => !learnedSet.has(v.infinitive.toLowerCase()));
+    if (effectiveOnlyLearned && learnedVerbPool.length > 0) {
+      return learnedVerbPool;
+    }
+    return learnedVerbPool.length > 0 ? [...learnedVerbPool, ...rest] : verbs;
+  }, [verbs, learnedVerbInfinitives, learnedVerbPool, effectiveOnlyLearned]);
+
+  const effectiveGrammar = useMemo(() => {
+    const rest = grammar.filter((g) => !completedLessons.includes(g.id));
+    if (effectiveOnlyLearned && learnedGrammarPool.length > 0) {
+      return learnedGrammarPool;
+    }
+    return learnedGrammarPool.length > 0 ? [...learnedGrammarPool, ...rest] : grammar;
+  }, [grammar, completedLessons, learnedGrammarPool, effectiveOnlyLearned]);
+
+  const writingLearnedWords = useMemo(() => {
+    const seen = new Set<string>();
+    const items: Array<{ es: string; fa: string }> = [];
+    const pushItem = (es: string, fa: string) => {
+      const k = es.trim().toLowerCase();
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      items.push({ es: es.trim(), fa: fa.trim() });
+    };
+    for (const w of learnedWordPool) pushItem(w.es, w.fa);
+    for (const v of learnedVerbPool) pushItem(v.infinitive, v.translationFa);
+    if (items.length < 6) {
+      for (const w of vocab.slice(0, 12)) pushItem(w.es, w.fa);
+    }
+    return items;
+  }, [learnedWordPool, learnedVerbPool, vocab]);
+
+  const writingLearnedGrammar = useMemo(() => {
+    const source = learnedGrammarPool.length > 0 ? learnedGrammarPool : grammar.slice(0, 6);
+    return source.map((g) => ({
+      titleFa: g.titleFa,
+      titleEs: g.titleEs,
+      summaryFa: g.summaryFa,
+    }));
+  }, [learnedGrammarPool, grammar]);
+
   // Typing Challenge State
   const [typedInput, setTypedInput] = useState('');
   const [typingResult, setTypingResult] = useState<'idle' | 'exact' | 'relaxed' | 'wrong'>('idle');
@@ -91,7 +226,10 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [scrambleState, setScrambleState] = useState<'idle' | 'correct' | 'wrong'>('idle');
 
   // Word Match state
-  const matchPairs = useMemo(() => buildMatchPairs(vocab, 6, roundSeed), [vocab, roundSeed]);
+  const matchPairs = useMemo(
+    () => buildMatchPairs(effectiveVocab, 6, roundSeed),
+    [effectiveVocab, roundSeed]
+  );
   const shuffledFa = useMemo(() => {
     const arr = [...matchPairs];
     return arr.sort((a, b) => a.fa.localeCompare(b.fa));
@@ -100,6 +238,131 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
   const [matchErrorPair, setMatchErrorPair] = useState<string | null>(null);
   const [matchMistakes, setMatchMistakes] = useState(0);
+
+  // Word Sudoku state (keyed by puzzle id to avoid stale frame mismatches)
+  const sudokuPuzzle = useMemo(
+    () =>
+      buildWordSudokuPuzzle(
+        effectiveVocab,
+        effectiveVerbs,
+        roundSeed,
+        effectiveOnlyLearned || hasLearnedItems
+      ),
+    [effectiveVocab, effectiveVerbs, roundSeed, effectiveOnlyLearned, hasLearnedItems]
+  );
+  const cloneSudokuGivens = (givens: (number | null)[][]) =>
+    givens.map((row) => [...row]);
+  const [sudokuState, setSudokuState] = useState<{
+    puzzleId: string;
+    board: (number | null)[][];
+  }>(() => ({
+    puzzleId: sudokuPuzzle.id,
+    board: cloneSudokuGivens(sudokuPuzzle.givens),
+  }));
+  const sudokuBoard = useMemo(
+    () =>
+      sudokuState.puzzleId === sudokuPuzzle.id
+        ? sudokuState.board
+        : cloneSudokuGivens(sudokuPuzzle.givens),
+    [sudokuState, sudokuPuzzle]
+  );
+  const setSudokuBoard = (
+    updater:
+      | (number | null)[][]
+      | ((prev: (number | null)[][]) => (number | null)[][])
+  ) => {
+    setSudokuState((prev) => {
+      const base =
+        prev.puzzleId === sudokuPuzzle.id
+          ? prev.board
+          : cloneSudokuGivens(sudokuPuzzle.givens);
+      const nextBoard = typeof updater === 'function' ? updater(base) : updater;
+      return { puzzleId: sudokuPuzzle.id, board: nextBoard };
+    });
+  };
+  const [selectedSudokuCell, setSelectedSudokuCell] = useState<[number, number] | null>(null);
+  const [sudokuSolved, setSudokuSolved] = useState(false);
+  const [sudokuStatusMsg, setSudokuStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSudokuState({
+      puzzleId: sudokuPuzzle.id,
+      board: cloneSudokuGivens(sudokuPuzzle.givens),
+    });
+    let firstEmpty: [number, number] | null = null;
+    for (let r = 0; r < 4 && !firstEmpty; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (sudokuPuzzle.givens[r]?.[c] === null) {
+          firstEmpty = [r, c];
+          break;
+        }
+      }
+    }
+    setSelectedSudokuCell(firstEmpty);
+    setSudokuSolved(false);
+    setSudokuStatusMsg(null);
+  }, [sudokuPuzzle]);
+
+  const sudokuConflicts = useMemo(() => getSudokuConflicts(sudokuBoard), [sudokuBoard]);
+
+  // Crossword state (keyed by puzzle id so dimension changes are immediately in sync)
+  const crosswordPuzzle = useMemo(
+    () =>
+      buildSpanishCrosswordPuzzle(
+        effectiveVocab,
+        effectiveVerbs,
+        effectiveGrammar,
+        roundSeed,
+        effectiveOnlyLearned || hasLearnedItems
+      ),
+    [effectiveVocab, effectiveVerbs, effectiveGrammar, roundSeed, effectiveOnlyLearned, hasLearnedItems]
+  );
+  const createEmptyCwGrid = (puzzle: typeof crosswordPuzzle) =>
+    puzzle.solutionGrid.map((row) => row.map(() => ''));
+  const [cwState, setCwState] = useState<{
+    puzzleId: string;
+    grid: string[][];
+  }>(() => ({
+    puzzleId: crosswordPuzzle.id,
+    grid: createEmptyCwGrid(crosswordPuzzle),
+  }));
+  const cwGrid = useMemo(
+    () =>
+      cwState.puzzleId === crosswordPuzzle.id
+        ? cwState.grid
+        : createEmptyCwGrid(crosswordPuzzle),
+    [cwState, crosswordPuzzle]
+  );
+  const setCwGrid = (
+    updater: string[][] | ((prev: string[][]) => string[][])
+  ) => {
+    setCwState((prev) => {
+      const base =
+        prev.puzzleId === crosswordPuzzle.id
+          ? prev.grid
+          : createEmptyCwGrid(crosswordPuzzle);
+      const nextGrid = typeof updater === 'function' ? updater(base) : updater;
+      return { puzzleId: crosswordPuzzle.id, grid: nextGrid };
+    });
+  };
+  const [selectedCwCell, setSelectedCwCell] = useState<[number, number] | null>(null);
+  const [cwDir, setCwDir] = useState<CrosswordDirection>('across');
+  const [cwChecked, setCwChecked] = useState(false);
+  const [cwSolved, setCwSolved] = useState(false);
+  const [cwMistakes, setCwMistakes] = useState(0);
+
+  useEffect(() => {
+    setCwState({
+      puzzleId: crosswordPuzzle.id,
+      grid: createEmptyCwGrid(crosswordPuzzle),
+    });
+    const firstEntry = crosswordPuzzle.entries[0];
+    setSelectedCwCell(firstEntry ? [firstEntry.row, firstEntry.col] : [0, 0]);
+    setCwDir(firstEntry ? firstEntry.direction : 'across');
+    setCwChecked(false);
+    setCwSolved(false);
+    setCwMistakes(0);
+  }, [crosswordPuzzle]);
 
   // Exam Mode State
   const [examScope, setExamScope] = useState<'level' | 'grammar'>('level');
@@ -111,30 +374,36 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [examDeck, setExamDeck] = useState<GameQuizItem[]>([]);
 
   const typingDeck = useMemo(() => {
-    if (vocab.length === 0) return [];
-    const offset = (roundSeed * 4) % vocab.length;
-    return [...vocab.slice(offset), ...vocab.slice(0, offset)].slice(0, 8);
-  }, [vocab, roundSeed]);
+    if (effectiveVocab.length === 0) return [];
+    const offset = (roundSeed * 4) % effectiveVocab.length;
+    return [...effectiveVocab.slice(offset), ...effectiveVocab.slice(0, offset)].slice(0, 8);
+  }, [effectiveVocab, roundSeed]);
 
   const scrambleDeck = useMemo(
-    () => buildScrambleItems(vocab, 6, roundSeed),
-    [vocab, roundSeed]
+    () => buildScrambleItems(effectiveVocab, 6, roundSeed),
+    [effectiveVocab, roundSeed]
   );
 
   const deck = useMemo(
     () =>
       buildGameDeck({
-        vocab,
-        grammar,
-        verbs,
+        vocab: effectiveVocab,
+        grammar: effectiveGrammar,
+        verbs: effectiveVerbs,
         mode:
-          mode === 'match' || mode === 'typing' || mode === 'scramble' || mode === 'exam'
+          mode === 'match' ||
+          mode === 'typing' ||
+          mode === 'scramble' ||
+          mode === 'exam' ||
+          mode === 'sudoku' ||
+          mode === 'crossword' ||
+          mode === 'writing'
             ? 'mixed'
             : mode,
         limit: 8,
         seed: roundSeed,
       }),
-    [vocab, grammar, verbs, mode, roundSeed]
+    [effectiveVocab, effectiveGrammar, effectiveVerbs, mode, roundSeed]
   );
 
   const resetQuiz = (nextMode: GameMode) => {
@@ -162,12 +431,47 @@ export const GamesView: React.FC<GamesViewProps> = ({
     }
   };
 
+  const launchGame = (nextMode: GameMode) => {
+    resetQuiz(nextMode);
+    setActiveGameOpen(true);
+  };
+
+  const closeGameScreen = () => {
+    playSfx('pop');
+    setActiveGameOpen(false);
+  };
+
   const activeDeck = mode === 'exam' ? examDeck : deck;
   const currentQ = activeDeck[quizIndex];
   const currentTypingWord = typingDeck[quizIndex];
   const currentScramble = scrambleDeck[quizIndex];
 
   const mascotFeedbackText = useMemo(() => {
+    if (mode === 'writing') {
+      return uiLang === 'fa'
+        ? 'با توجه به سطح و واژگان و گرامرِ تیک‌خورده‌ات متن بنویس تا تمام خطاها را دقیق تصحیح کنم.'
+        : 'Write a short Spanish paragraph using the target words & grammar for detailed coaching.';
+    }
+    if (mode === 'sudoku') {
+      if (sudokuSolved) {
+        return uiLang === 'fa'
+          ? 'عالی! سودوکوی گرامر را بدون خطا حل کردی و +۹۰ امتیاز گرفتی.'
+          : 'Sudoku solved cleanly! +90 XP.';
+      }
+      return uiLang === 'fa'
+        ? 'در هر سطر، ستون و مربع ۲×۲، هر ۴ واژه اسپانیایی باید دقیقاً یک بار قرار بگیرد.'
+        : 'Place each Spanish word once per row, column, and 2×2 box.';
+    }
+    if (mode === 'crossword') {
+      if (cwSolved) {
+        return uiLang === 'fa'
+          ? 'تبریک! جدول کلمات گرامر و واژگان را کامل حل کردی (+۱۰۰ امتیاز).'
+          : 'Crossword completed! +100 XP.';
+      }
+      return uiLang === 'fa'
+        ? 'روی هر سرنخ یا خانه جدول کلیک کن و حروف اسپانیایی را وارد کن (نیازی به علامت آکسان نیست، اما Ñ پشتیبانی می‌شود).'
+        : 'Tap any clue or square and type the Spanish word.';
+    }
     if (mode === 'exam' && !examStarted) {
       return uiLang === 'fa'
         ? 'سطح یا درس گرامر مورد نظرت رو انتخاب کن و امتحان رسمی رو شروع کن!'
@@ -213,7 +517,18 @@ export const GamesView: React.FC<GamesViewProps> = ({
             : 'No worries — check the helpful note below.';
     }
     return undefined;
-  }, [mode, examStarted, scrambleState, typingResult, selectedOption, currentQ, streak, uiLang]);
+  }, [
+    mode,
+    sudokuSolved,
+    cwSolved,
+    examStarted,
+    scrambleState,
+    typingResult,
+    selectedOption,
+    currentQ,
+    streak,
+    uiLang,
+  ]);
 
   const handleAnswer = (optIdx: number) => {
     if (!currentQ || selectedOption !== null) return;
@@ -302,12 +617,12 @@ export const GamesView: React.FC<GamesViewProps> = ({
 
   const handleStartExam = () => {
     const built = buildExamDeck({
-      vocab,
-      grammar,
-      verbs,
+      vocab: effectiveVocab,
+      grammar: effectiveGrammar,
+      verbs: effectiveVerbs,
       scopeType: examScope,
       level: examLevel,
-      grammarLessonId: examGrammarId || grammar[0]?.id,
+      grammarLessonId: examGrammarId || effectiveGrammar[0]?.id,
       questionCount: examQuestionCount,
       seed: roundSeed + 1,
     });
@@ -347,8 +662,455 @@ export const GamesView: React.FC<GamesViewProps> = ({
     }
   };
 
+  // Word Sudoku handlers
+  const handlePlaceSudokuToken = (tokenIdx: number | null) => {
+    if (!selectedSudokuCell || sudokuSolved) return;
+    const [r, c] = selectedSudokuCell;
+    if (sudokuPuzzle.givens[r]?.[c] !== null) return;
+
+    const nextBoard = sudokuBoard.map((row, ri) =>
+      row.map((val, ci) => (ri === r && ci === c ? tokenIdx : val))
+    );
+    setSudokuBoard(nextBoard);
+    setSudokuStatusMsg(null);
+
+    const conflictsAfter = getSudokuConflicts(nextBoard);
+    if (tokenIdx !== null && conflictsAfter[r]?.[c]) {
+      playSfx('wrong');
+    } else {
+      playSfx('pop');
+    }
+
+    const allFilled = nextBoard.every((row) => row.every((v) => v !== null));
+    const hasConflict = conflictsAfter.some((row) => row.some(Boolean));
+    if (allFilled && !hasConflict) {
+      setSudokuSolved(true);
+      setStreak((s) => s + 1);
+      onEarnXp(90);
+      playSfx('fanfare');
+      return;
+    }
+
+    // Advance focus to next empty cell automatically
+    if (tokenIdx !== null) {
+      for (let step = 1; step <= 16; step++) {
+        const idx = (r * 4 + c + step) % 16;
+        const nr = Math.floor(idx / 4);
+        const nc = idx % 4;
+        if (sudokuPuzzle.givens[nr]?.[nc] === null && nextBoard[nr]?.[nc] === null) {
+          setSelectedSudokuCell([nr, nc]);
+          break;
+        }
+      }
+    }
+  };
+
+  const handleSudokuHint = () => {
+    if (sudokuSolved) return;
+    const targetCell =
+      selectedSudokuCell && sudokuBoard[selectedSudokuCell[0]]?.[selectedSudokuCell[1]] === null
+        ? selectedSudokuCell
+        : (() => {
+            for (let r = 0; r < 4; r++) {
+              for (let c = 0; c < 4; c++) {
+                if (sudokuBoard[r]?.[c] === null) return [r, c] as [number, number];
+              }
+            }
+            return null;
+          })();
+    if (!targetCell) return;
+    const [r, c] = targetCell;
+    setSelectedSudokuCell([r, c]);
+    const correctToken = sudokuPuzzle.solution[r]?.[c] ?? null;
+    if (correctToken === null) return;
+    const nextBoard = sudokuBoard.map((row, ri) =>
+      row.map((val, ci) => (ri === r && ci === c ? correctToken : val))
+    );
+    setSudokuBoard(nextBoard);
+    playSfx('correct');
+    const conflictsAfter = getSudokuConflicts(nextBoard);
+    const allFilled = nextBoard.every((row) => row.every((v) => v !== null));
+    if (allFilled && !conflictsAfter.some((row) => row.some(Boolean))) {
+      setSudokuSolved(true);
+      onEarnXp(90);
+      playSfx('fanfare');
+    }
+  };
+
+  // Crossword active entry & helpers
+  const activeCwEntry = useMemo(() => {
+    if (
+      !selectedCwCell ||
+      selectedCwCell[0] >= crosswordPuzzle.rows ||
+      selectedCwCell[1] >= crosswordPuzzle.cols
+    ) {
+      return crosswordPuzzle.entries[0] || null;
+    }
+    const [sr, sc] = selectedCwCell;
+    const matchesCell = (entry: (typeof crosswordPuzzle.entries)[number]) => {
+      const dr = entry.direction === 'down' ? 1 : 0;
+      const dc = entry.direction === 'across' ? 1 : 0;
+      for (let i = 0; i < entry.answer.length; i++) {
+        if (entry.row + dr * i === sr && entry.col + dc * i === sc) return true;
+      }
+      return false;
+    };
+    return (
+      crosswordPuzzle.entries.find((e) => e.direction === cwDir && matchesCell(e)) ||
+      crosswordPuzzle.entries.find((e) => matchesCell(e)) ||
+      crosswordPuzzle.entries[0] ||
+      null
+    );
+  }, [crosswordPuzzle.entries, crosswordPuzzle.rows, crosswordPuzzle.cols, selectedCwCell, cwDir]);
+
+  const isCellInActiveCwEntry = (r: number, c: number): boolean => {
+    if (!activeCwEntry) return false;
+    const dr = activeCwEntry.direction === 'down' ? 1 : 0;
+    const dc = activeCwEntry.direction === 'across' ? 1 : 0;
+    for (let i = 0; i < activeCwEntry.answer.length; i++) {
+      if (activeCwEntry.row + dr * i === r && activeCwEntry.col + dc * i === c) return true;
+    }
+    return false;
+  };
+
+  const applyCrosswordChar = (rawChar: string) => {
+    if (!selectedCwCell || cwSolved) return;
+    const char = normalizeSpanishCrosswordLetter(rawChar);
+    if (!/^[A-ZÑ]$/.test(char)) return;
+    const [r, c] = selectedCwCell;
+    if (
+      r < 0 ||
+      c < 0 ||
+      r >= crosswordPuzzle.rows ||
+      c >= crosswordPuzzle.cols ||
+      crosswordPuzzle.solutionGrid[r]?.[c] == null
+    ) {
+      return;
+    }
+
+    playSfx('pop');
+    setCwChecked(false);
+    const nextGrid = cwGrid.map((row, ri) =>
+      row.map((val, ci) => (ri === r && ci === c ? char : val))
+    );
+    setCwGrid(nextGrid);
+
+    // Move along active direction within word bounds
+    const dr = cwDir === 'down' ? 1 : 0;
+    const dc = cwDir === 'across' ? 1 : 0;
+    const nr = r + dr;
+    const nc = c + dc;
+    if (
+      nr >= 0 &&
+      nc >= 0 &&
+      nr < crosswordPuzzle.rows &&
+      nc < crosswordPuzzle.cols &&
+      crosswordPuzzle.solutionGrid[nr]?.[nc] != null
+    ) {
+      setSelectedCwCell([nr, nc]);
+    }
+
+    // Check auto completion
+    const completelySolved = crosswordPuzzle.solutionGrid.every((row, ri) =>
+      row.every((sol, ci) => sol === null || nextGrid[ri]?.[ci] === sol)
+    );
+    if (completelySolved) {
+      setCwSolved(true);
+      setStreak((s) => s + 1);
+      onEarnXp(100);
+      playSfx('fanfare');
+    }
+  };
+
+  const handleCrosswordBackspace = () => {
+    if (!selectedCwCell || cwSolved) return;
+    const [r, c] = selectedCwCell;
+    if (r < 0 || c < 0 || r >= crosswordPuzzle.rows || c >= crosswordPuzzle.cols) return;
+    playSfx('pop');
+    setCwChecked(false);
+    if (cwGrid[r]?.[c]) {
+      setCwGrid((prev) =>
+        prev.map((row, ri) => row.map((val, ci) => (ri === r && ci === c ? '' : val)))
+      );
+      return;
+    }
+    const dr = cwDir === 'down' ? 1 : 0;
+    const dc = cwDir === 'across' ? 1 : 0;
+    const pr = r - dr;
+    const pc = c - dc;
+    if (
+      pr >= 0 &&
+      pc >= 0 &&
+      pr < crosswordPuzzle.rows &&
+      pc < crosswordPuzzle.cols &&
+      crosswordPuzzle.solutionGrid[pr]?.[pc] != null
+    ) {
+      setSelectedCwCell([pr, pc]);
+      setCwGrid((prev) =>
+        prev.map((row, ri) => row.map((val, ci) => (ri === pr && ci === pc ? '' : val)))
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (!activeGameOpen || mode !== 'crossword') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleCrosswordBackspace();
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCwDir('across');
+        setSelectedCwCell((curr) => {
+          if (!curr) return curr;
+          const nc = curr[1] + 1;
+          return nc < crosswordPuzzle.cols && crosswordPuzzle.solutionGrid[curr[0]]?.[nc] != null
+            ? [curr[0], nc]
+            : curr;
+        });
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCwDir('across');
+        setSelectedCwCell((curr) => {
+          if (!curr) return curr;
+          const nc = curr[1] - 1;
+          return nc >= 0 && crosswordPuzzle.solutionGrid[curr[0]]?.[nc] != null
+            ? [curr[0], nc]
+            : curr;
+        });
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setCwDir('down');
+        setSelectedCwCell((curr) => {
+          if (!curr) return curr;
+          const nr = curr[0] + 1;
+          return nr < crosswordPuzzle.rows && crosswordPuzzle.solutionGrid[nr]?.[curr[1]] != null
+            ? [nr, curr[1]]
+            : curr;
+        });
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setCwDir('down');
+        setSelectedCwCell((curr) => {
+          if (!curr) return curr;
+          const nr = curr[0] - 1;
+          return nr >= 0 && crosswordPuzzle.solutionGrid[nr]?.[curr[1]] != null
+            ? [nr, curr[1]]
+            : curr;
+        });
+        return;
+      }
+      if (e.key.length === 1 && /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]$/.test(e.key)) {
+        e.preventDefault();
+        applyCrosswordChar(e.key);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const handleCrosswordCheck = () => {
+    setCwChecked(true);
+    let wrongCount = 0;
+    let emptyCount = 0;
+    crosswordPuzzle.solutionGrid.forEach((row, r) => {
+      row.forEach((sol, c) => {
+        if (!sol) return;
+        const val = cwGrid[r]?.[c] ?? '';
+        if (!val) emptyCount++;
+        else if (val !== sol) wrongCount++;
+      });
+    });
+
+    if (wrongCount === 0 && emptyCount === 0) {
+      if (!cwSolved) {
+        setCwSolved(true);
+        onEarnXp(100);
+        playSfx('fanfare');
+      }
+    } else {
+      setCwMistakes((m) => m + wrongCount);
+      playSfx('wrong');
+    }
+  };
+
+  const handleCrosswordRevealCell = () => {
+    if (!selectedCwCell || cwSolved) return;
+    const [r, c] = selectedCwCell;
+    const sol = crosswordPuzzle.solutionGrid[r]?.[c];
+    if (!sol) return;
+    applyCrosswordChar(sol);
+  };
+
   const totalRoundLen = getCurrentDeckLen();
   const roundScore = scoreGameRound(correctCount, totalRoundLen, bestStreak);
+
+  const gameCatalog: Array<{
+    id: GameMode;
+    title: string;
+    subtitle: string;
+    meta: string;
+    icon: React.ReactNode;
+    accentBg: string;
+  }> = [
+    {
+      id: 'writing',
+      title: t.tabs.games.writing,
+      subtitle:
+        uiLang === 'fa'
+          ? 'تولید موضوع براساس سطح، تعداد جمله، واژگان و گرامر شما همراه با تصحیح دقیق خطاها'
+          : 'Level & learned-vocab guided Spanish writing with full AI error feedback',
+      meta: uiLang === 'fa' ? 'مربی هوشمند · +80 XP' : 'AI Coach · +80 XP',
+      icon: <PenLine className="h-5 w-5 text-fuchsia-700 dark:text-amber-300" />,
+      accentBg: 'bg-fuchsia-100/80 dark:bg-fuchsia-950/60',
+    },
+    {
+      id: 'sudoku',
+      title: t.tabs.games.sudoku,
+      subtitle:
+        uiLang === 'fa'
+          ? 'چیدن صیغه افعال، حروف تعریف و واژگان در جدول منطقی ۴×۴'
+          : '4×4 Spanish grammar & verb conjugation logic puzzle',
+      meta: uiLang === 'fa' ? 'منطق و گرامر · +90 XP' : 'Logic · +90 XP',
+      icon: <Grid2x2 className="h-5 w-5 text-purple-700 dark:text-amber-300" />,
+      accentBg: 'bg-purple-100/80 dark:bg-purple-900/50',
+    },
+    {
+      id: 'crossword',
+      title: t.tabs.games.crossword,
+      subtitle:
+        uiLang === 'fa'
+          ? 'جدول کلمات متقاطع اسپانیایی با سرنخ‌های گرامری و واژگان'
+          : 'Interactive Spanish grammar & vocabulary crossword',
+      meta: uiLang === 'fa' ? 'جدول کلمات · +100 XP' : 'Crossword · +100 XP',
+      icon: <Grid3x3 className="h-5 w-5 text-amber-700 dark:text-amber-300" />,
+      accentBg: 'bg-amber-100/80 dark:bg-amber-900/40',
+    },
+    {
+      id: 'exam',
+      title: t.tabs.games.exam,
+      subtitle:
+        uiLang === 'fa'
+          ? 'آزمون استاندارد براساس سطح CEFR یا یک درس گرامر خاص همراه با کارنامه'
+          : 'Structured level or grammar exam with full answer key',
+      meta: uiLang === 'fa' ? 'کارنامه کامل' : 'Full Report',
+      icon: <ClipboardCheck className="h-5 w-5 text-amber-700 dark:text-amber-300" />,
+      accentBg: 'bg-amber-100/90 dark:bg-amber-950/60',
+    },
+    {
+      id: 'mixed',
+      title: t.tabs.games.mixed,
+      subtitle:
+        uiLang === 'fa'
+          ? 'چالش ترکیبی واژگان، گرامر، افعال و درک مطلب در یک دور'
+          : 'Balanced mix of vocab, grammar, verbs, and listening',
+      meta: uiLang === 'fa' ? '۸ سؤال' : '8 Questions',
+      icon: <Sparkles className="h-5 w-5 text-fuchsia-700 dark:text-fuchsia-300" />,
+      accentBg: 'bg-fuchsia-100/80 dark:bg-fuchsia-950/50',
+    },
+    {
+      id: 'scramble',
+      title: t.tabs.games.scramble,
+      subtitle:
+        uiLang === 'fa'
+          ? 'مرتب کردن کاشی‌های کلمه برای ساخت جمله صحیح اسپانیایی'
+          : 'Arrange scrambled word tiles into natural Spanish sentences',
+      meta: uiLang === 'fa' ? '۶ جمله' : '6 Sentences',
+      icon: <Puzzle className="h-5 w-5 text-violet-700 dark:text-violet-300" />,
+      accentBg: 'bg-violet-100/80 dark:bg-violet-950/50',
+    },
+    {
+      id: 'typing',
+      title: t.tabs.games.typing,
+      subtitle:
+        uiLang === 'fa'
+          ? 'تقویت املای اسپانیایی با کیبورد حروف آکسان‌دار (á, ñ, ü)'
+          : 'Practice Spanish spelling with accented character helpers',
+      meta: uiLang === 'fa' ? 'املای اسپانیایی' : 'Spelling',
+      icon: <Keyboard className="h-5 w-5 text-indigo-700 dark:text-indigo-300" />,
+      accentBg: 'bg-indigo-100/80 dark:bg-indigo-950/50',
+    },
+    {
+      id: 'listening',
+      title: t.tabs.games.listening,
+      subtitle:
+        uiLang === 'fa'
+          ? 'گوش دادن به تلفظ اسپانیایی و انتخاب معنی دقیق فارسی'
+          : 'Listen to Spain pronunciation and pick the right meaning',
+      meta: uiLang === 'fa' ? 'لهجه es-ES' : 'es-ES Audio',
+      icon: <Headphones className="h-5 w-5 text-purple-700 dark:text-purple-300" />,
+      accentBg: 'bg-purple-100/80 dark:bg-purple-950/50',
+    },
+    {
+      id: 'vocab',
+      title: t.tabs.games.vocab,
+      subtitle:
+        uiLang === 'fa'
+          ? 'تست سرعتی معنی واژگان کاربردی اسپانیایی همراه با تلفظ'
+          : 'Fast meaning checks for practical Spanish words',
+      meta: uiLang === 'fa' ? 'واژگان' : 'Vocabulary',
+      icon: <BookOpen className="h-5 w-5 text-amber-700 dark:text-amber-300" />,
+      accentBg: 'bg-amber-100/80 dark:bg-amber-950/50',
+    },
+    {
+      id: 'cloze',
+      title: t.tabs.games.cloze,
+      subtitle:
+        uiLang === 'fa'
+          ? 'حدس زدن کلمه مناسب در دل جمله‌های واقعی اسپانیایی'
+          : 'Fill missing words inside real Spanish sentences',
+      meta: uiLang === 'fa' ? 'درون‌جمله' : 'Context Cloze',
+      icon: <Layers className="h-5 w-5 text-violet-700 dark:text-violet-300" />,
+      accentBg: 'bg-violet-100/80 dark:bg-violet-950/50',
+    },
+    {
+      id: 'grammar',
+      title: t.tabs.games.grammar,
+      subtitle:
+        uiLang === 'fa'
+          ? 'سؤالات چهارگزینه‌ای از نکات گرامری A1 تا B2 با توضیح فارسی'
+          : 'Multiple-choice A1–B2 grammar rules with explanations',
+      meta: uiLang === 'fa' ? 'قواعد A1–B2' : 'A1–B2 Rules',
+      icon: <Award className="h-5 w-5 text-purple-700 dark:text-purple-300" />,
+      accentBg: 'bg-purple-100/80 dark:bg-purple-950/50',
+    },
+    {
+      id: 'verb',
+      title: t.tabs.games.verb,
+      subtitle:
+        uiLang === 'fa'
+          ? 'آزمون صرف افعال منظم و بی‌قاعده اسپانیایی در زمان‌های مختلف'
+          : 'Drill regular and irregular Spanish verb conjugations',
+      meta: uiLang === 'fa' ? 'صرف افعال' : 'Conjugations',
+      icon: <Gamepad2 className="h-5 w-5 text-fuchsia-700 dark:text-fuchsia-300" />,
+      accentBg: 'bg-fuchsia-100/80 dark:bg-fuchsia-950/50',
+    },
+    {
+      id: 'match',
+      title: t.tabs.games.match,
+      subtitle:
+        uiLang === 'fa'
+          ? 'اتصال کارت‌های اسپانیایی به معادل فارسی آن‌ها با کمترین خطا'
+          : 'Pair Spanish cards with Persian meanings cleanly',
+      meta: uiLang === 'fa' ? '۶ جفت · +80 XP' : '6 Pairs · +80 XP',
+      icon: <Sparkles className="h-5 w-5 text-indigo-700 dark:text-indigo-300" />,
+      accentBg: 'bg-indigo-100/80 dark:bg-indigo-950/50',
+    },
+  ];
+
+  const activeGameMeta = gameCatalog.find((g) => g.id === mode) || gameCatalog[0];
 
   return (
     <div className="space-y-4">
@@ -380,12 +1142,47 @@ export const GamesView: React.FC<GamesViewProps> = ({
                 {t.sections.gamesTitle}
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
-                {mascotFeedbackText || t.sections.gamesSub}
+                {uiLang === 'fa'
+                  ? 'روی هر بازی یا پازل کلیک کنید تا در صفحه اختصاصی خودش باز شود.'
+                  : 'Select any game or puzzle below to open it in its dedicated screen.'}
               </p>
             </div>
           </div>
 
-          <div className="shrink-0 flex items-center justify-end gap-2">
+          <div className="shrink-0 flex flex-wrap items-center justify-end gap-2">
+            {hasLearnedItems ? (
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setOnlyLearnedMode((v) => !v);
+                  setRoundSeed((s) => s + 1);
+                }}
+                aria-pressed={effectiveOnlyLearned}
+                className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                  effectiveOnlyLearned
+                    ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+                    : 'bg-white/90 dark:bg-purple-950/80 border-emerald-300 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                }`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {effectiveOnlyLearned
+                    ? uiLang === 'fa'
+                      ? `فقط موارد یادگرفته‌شده (${totalLearnedCount})`
+                      : `Learned Only (${totalLearnedCount})`
+                    : uiLang === 'fa'
+                      ? `تمرکز روی یادگرفته‌شده‌ها (${totalLearnedCount})`
+                      : `Prioritize Learned (${totalLearnedCount})`}
+                </span>
+              </button>
+            ) : (
+              <span className="text-[11px] font-semibold text-purple-800/85 dark:text-purple-200/80 bg-white/80 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 rounded-xl px-3 py-1.5">
+                {uiLang === 'fa'
+                  ? 'نکته: در واژگان و گرامر تیک «یاد گرفتم» بزنید تا بازی‌ها از همان‌ها ساخته شوند'
+                  : 'Tick learned items in Vocab & Grammar to focus games on them'}
+              </span>
+            )}
             <div
               dir="ltr"
               className="text-xs font-bold text-amber-800 dark:text-amber-300 tabular-nums bg-white/90 dark:bg-purple-950/80 border border-amber-300/80 dark:border-amber-600/50 rounded-xl px-3.5 py-1.5 shadow-2xs whitespace-nowrap"
@@ -396,849 +1193,1368 @@ export const GamesView: React.FC<GamesViewProps> = ({
         </div>
       </section>
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        {(
-          [
-            { id: 'mixed', label: t.tabs.games.mixed },
-            { id: 'exam', label: `🎓 ${t.tabs.games.exam}` },
-            { id: 'scramble', label: t.tabs.games.scramble },
-            { id: 'listening', label: t.tabs.games.listening },
-            { id: 'vocab', label: t.tabs.games.vocab },
-            { id: 'cloze', label: t.tabs.games.cloze },
-            { id: 'typing', label: t.tabs.games.typing },
-            { id: 'grammar', label: t.tabs.games.grammar },
-            { id: 'verb', label: t.tabs.games.verb },
-            { id: 'match', label: t.tabs.games.match },
-          ] as const
-        ).map((item) => (
+      {/* Games Hub Card Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {gameCatalog.map((item) => (
           <button
             key={item.id}
             type="button"
-            onClick={() => resetQuiz(item.id)}
-            className={`min-h-[42px] px-2 sm:px-3 py-2 rounded-xl border text-xs font-semibold transition-all text-center flex items-center justify-center whitespace-nowrap ${
-              mode === item.id
-                ? item.id === 'exam'
-                  ? 'bg-gradient-to-r from-amber-500 to-purple-700 text-white border-amber-500 shadow-xs'
-                  : 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white border-purple-700 shadow-xs'
-                : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100 hover:border-purple-500 hover:bg-purple-50/70 dark:hover:bg-[#1E1638]'
+            onClick={() => launchGame(item.id)}
+            className={`group rounded-2xl border border-purple-200/90 dark:border-purple-800/70 bg-white dark:bg-[#17112E] hover:border-purple-600 dark:hover:border-amber-400/80 p-4 flex flex-col justify-between gap-3 transition-all hover:shadow-sm min-h-[120px] ${
+              t.dir === 'rtl' ? 'text-right' : 'text-left'
             }`}
           >
-            <span className="truncate">{item.label}</span>
+            <div className="flex items-start justify-between gap-3 w-full">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`h-11 w-11 rounded-xl ${item.accentBg} flex items-center justify-center shrink-0`}
+                >
+                  {item.icon}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white group-hover:text-purple-700 dark:group-hover:text-amber-300 transition-colors">
+                    {item.title}
+                  </h2>
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80 tabular-nums">
+                    {item.meta}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight
+                className={`h-4 w-4 text-purple-400 group-hover:text-purple-700 dark:group-hover:text-amber-300 shrink-0 mt-1 transition-transform ${
+                  t.dir === 'rtl' ? 'rotate-180 group-hover:-translate-x-0.5' : 'group-hover:translate-x-0.5'
+                }`}
+              />
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-purple-200/80 leading-relaxed">
+              {item.subtitle}
+            </p>
           </button>
         ))}
       </div>
 
-      {mode === 'exam' && !examStarted ? (
-        <div className="rounded-3xl border border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-[#17112E] p-5 sm:p-6 space-y-5 shadow-xs">
-          <div className="flex items-start gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center shrink-0">
-              <ClipboardCheck className="h-5 w-5 text-amber-700 dark:text-amber-300" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
-                {uiLang === 'fa'
-                  ? 'آزمون‌ساز هوشمند اسپانیایی (سطح یا گرامر دلخواه)'
-                  : uiLang === 'es'
-                    ? 'Constructor de Examen (por Nivel o Gramática)'
-                    : 'Spanish Exam Builder (By Level or Grammar)'}
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80">
-                {uiLang === 'fa'
-                  ? 'انتخاب کنید امتحان از یک سطح CEFR گرفته شود یا از یک درس گرامر مشخص، سپس کارنامه کامل دریافت کنید.'
-                  : 'Test yourself on a CEFR level or focus on one specific grammar lesson with a full score report.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-4 space-y-3">
-              <p className="text-xs font-bold text-purple-900 dark:text-amber-300">
-                {uiLang === 'fa' ? '۱. نوع امتحان را انتخاب کنید:' : '1. Choose exam scope:'}
-              </p>
-              <div className="grid grid-cols-2 gap-2">
+      {/* Dedicated Full-Screen Game Workspace */}
+      {activeGameOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeGameMeta.title}
+          className="fixed inset-0 z-[65] flex flex-col bg-[#FBF9FF] dark:bg-[#0D081D] overflow-y-auto"
+        >
+          {/* Sticky Top Bar */}
+          <header className="sticky top-0 z-20 shrink-0 border-b border-purple-200/80 dark:border-purple-800/70 bg-white/95 dark:bg-[#140E29]/95 backdrop-blur-md px-3.5 sm:px-6 py-3">
+            <div className="max-w-4xl mx-auto flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => {
-                    playSfx('pop');
-                    setExamScope('level');
-                  }}
-                  className={`min-h-[42px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
-                    examScope === 'level'
-                      ? 'bg-purple-700 text-white border-purple-700'
-                      : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100'
-                  }`}
+                  onClick={closeGameScreen}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#1E1638] hover:bg-purple-100 dark:hover:bg-purple-900/50 px-3 text-xs font-bold text-purple-900 dark:text-white shrink-0"
                 >
-                  {uiLang === 'fa' ? 'براساس سطح (A1–B2)' : 'By CEFR Level'}
+                  <ArrowRight className={`h-4 w-4 ${t.dir === 'rtl' ? '' : 'rotate-180'}`} />
+                  <span>{uiLang === 'fa' ? 'بازگشت به بازی‌ها' : 'Back to Games'}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSfx('pop');
-                    setExamScope('grammar');
-                  }}
-                  className={`min-h-[42px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
-                    examScope === 'grammar'
-                      ? 'bg-purple-700 text-white border-purple-700'
-                      : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100'
-                  }`}
-                >
-                  {uiLang === 'fa' ? 'براساس گرامر خاص' : 'By Grammar Topic'}
-                </button>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-purple-950 dark:text-white truncate">
+                    {activeGameMeta.title}
+                  </h2>
+                  <p className="text-[11px] text-slate-500 dark:text-purple-300/80 truncate">
+                    {activeGameMeta.meta} · Streak: {streak}
+                  </p>
+                </div>
               </div>
 
-              {examScope === 'level' ? (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => {
-                        playSfx('pop');
-                        setExamLevel(lvl);
-                      }}
-                      className={`min-h-[38px] px-3.5 rounded-xl text-xs font-bold border transition-colors ${
-                        examLevel === lvl
-                          ? 'bg-amber-600 text-white border-amber-600'
-                          : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100'
-                      }`}
-                    >
-                      {lvl === 'ALL' ? t.common.allLevels : lvl}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="pt-1">
-                  <label className="block text-[11px] text-slate-500 dark:text-purple-300/80 mb-1">
-                    {uiLang === 'fa' ? 'درس گرامر هدف:' : 'Target grammar lesson:'}
-                  </label>
-                  <select
-                    value={examGrammarId}
-                    onChange={(e) => setExamGrammarId(e.target.value)}
-                    className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-purple-950 dark:text-white"
-                  >
-                    {grammar.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.level} · {g.titleFa} ({g.titleEs})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => resetQuiz(mode)}
+                  aria-label={t.common.startOver}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1638] px-3 text-xs font-semibold text-purple-900 dark:text-purple-100 hover:border-purple-500"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{t.common.startOver}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={closeGameScreen}
+                  aria-label={t.controls.closeError}
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1638] text-slate-600 dark:text-purple-200 hover:text-red-600"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
+          </header>
 
-            <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-4 flex flex-col justify-between gap-4">
-              <div className="space-y-2">
-                <p className="text-xs font-bold text-purple-900 dark:text-amber-300">
-                  {uiLang === 'fa' ? '۲. تعداد سؤالات امتحان:' : '2. Question count:'}
+          <div className="flex-1 max-w-4xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-4">
+            {/* Compact Fox Coach Strip */}
+            {mascotFeedbackText && (
+              <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-r from-purple-50 to-amber-50/70 dark:from-[#1A1235] dark:to-[#24163D] px-4 py-3 flex items-center gap-3">
+                <img
+                  src="/mascots/fox.png"
+                  alt="Swift Fox"
+                  className="h-9 w-9 rounded-xl object-cover shrink-0 border border-amber-300/80"
+                />
+                <p className="text-xs sm:text-sm font-medium text-purple-950 dark:text-purple-100 leading-relaxed">
+                  {mascotFeedbackText}
                 </p>
-                <div className="flex items-center gap-2">
-                  {[6, 8, 12].map((cnt) => (
+              </div>
+            )}
+
+            {/* WRITING STUDIO VIEW */}
+            {mode === 'writing' ? (
+              <GamesWritingWorkspace
+                uiLang={uiLang}
+                learnedWords={writingLearnedWords}
+                learnedGrammar={writingLearnedGrammar}
+                hasUserLearnedItems={hasLearnedItems}
+                onEarnXp={onEarnXp}
+                onTapWord={onTapWord}
+                onAudioError={onAudioError}
+              />
+            ) : mode === 'sudoku' ? (
+              /* WORD SUDOKU VIEW */
+              <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold text-purple-700 dark:text-amber-300">
+                      {sudokuPuzzle.categoryLabelFa} · {sudokuPuzzle.themeTitleEs}
+                    </p>
+                    <h3 className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
+                      {sudokuPuzzle.themeTitleFa}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
-                      key={cnt}
                       type="button"
-                      onClick={() => {
-                        playSfx('pop');
-                        setExamQuestionCount(cnt);
-                      }}
-                      className={`flex-1 min-h-[40px] rounded-xl border text-xs font-bold tabular-nums transition-colors ${
-                        examQuestionCount === cnt
-                          ? 'bg-purple-700 text-white border-purple-700'
-                          : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100'
-                      }`}
+                      onClick={handleSudokuHint}
+                      disabled={sudokuSolved}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/40 px-3 text-xs font-bold text-amber-800 dark:text-amber-200 disabled:opacity-40"
                     >
-                      {cnt} {uiLang === 'fa' ? 'سؤال' : 'Q'}
+                      <Lightbulb className="h-3.5 w-3.5" />
+                      <span>{uiLang === 'fa' ? 'راهنمای ۱ خانه' : 'Hint'}</span>
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => resetQuiz('sudoku')}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-3.5 text-xs font-semibold"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{uiLang === 'fa' ? 'سودوکوی جدید' : 'New Puzzle'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {sudokuSolved && (
+                  <div className="rounded-2xl bg-gradient-to-br from-purple-50 to-amber-50 dark:from-purple-950/60 dark:to-amber-950/35 border border-purple-300 dark:border-amber-500/60 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <Trophy className="h-8 w-8 text-amber-500 shrink-0" />
+                      <div>
+                        <p className="text-sm font-bold text-purple-950 dark:text-white">
+                          {uiLang === 'fa'
+                            ? 'آفرین! جدول سودوکو کامل و صحیح حل شد (+90 XP)'
+                            : 'Sudoku Solved! (+90 XP)'}
+                        </p>
+                        <p className="text-xs text-slate-600 dark:text-purple-200/80">
+                          {uiLang === 'fa'
+                            ? 'می‌توانید سودوکوی گرامر یا واژگان بعدی را امتحان کنید.'
+                            : 'Try another grammar or vocab Sudoku puzzle.'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => resetQuiz('sudoku')}
+                      className="min-h-[44px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 text-xs sm:text-sm font-bold shrink-0"
+                    >
+                      {uiLang === 'fa' ? 'پازل بعدی' : 'Next Sudoku'}
+                    </button>
+                  </div>
+                )}
+
+                {sudokuStatusMsg && (
+                  <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 px-3.5 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                    {sudokuStatusMsg}
+                  </div>
+                )}
+
+                {/* 4x4 2x2 Box Word Sudoku Grid */}
+                <div dir="ltr" className="max-w-md mx-auto">
+                  <div className="grid grid-cols-4 rounded-2xl overflow-hidden border-2 border-purple-700 dark:border-amber-400/70 bg-purple-100/40 dark:bg-[#120D24]">
+                    {sudokuBoard.map((row, r) =>
+                      row.map((cellVal, c) => {
+                        const isGiven = sudokuPuzzle.givens[r][c] !== null;
+                        const isSelected =
+                          selectedSudokuCell?.[0] === r && selectedSudokuCell?.[1] === c;
+                        const hasConflict = sudokuConflicts[r][c];
+                        const boxShade =
+                          (Math.floor(r / 2) + Math.floor(c / 2)) % 2 === 0
+                            ? 'bg-white dark:bg-[#1A1334]'
+                            : 'bg-purple-50/75 dark:bg-[#221942]';
+
+                        return (
+                          <button
+                            key={`${r}-${c}`}
+                            type="button"
+                            onClick={() => {
+                              playSfx('pop');
+                              setSelectedSudokuCell([r, c]);
+                            }}
+                            className={`relative min-h-[62px] sm:min-h-[72px] p-1 flex flex-col items-center justify-center transition-colors border-purple-200 dark:border-purple-800/70 ${
+                              c === 1
+                                ? 'border-r-2 border-r-purple-600 dark:border-r-amber-400/60'
+                                : c < 3
+                                  ? 'border-r'
+                                  : ''
+                            } ${
+                              r === 1
+                                ? 'border-b-2 border-b-purple-600 dark:border-b-amber-400/60'
+                                : r < 3
+                                  ? 'border-b'
+                                  : ''
+                            } ${
+                              hasConflict
+                                ? 'bg-red-100/90 dark:bg-red-950/60 text-red-800 dark:text-red-200'
+                                : isSelected
+                                  ? 'bg-amber-100/90 dark:bg-amber-900/40 ring-2 ring-inset ring-amber-500'
+                                  : boxShade
+                            }`}
+                          >
+                            {hasConflict && (
+                              <AlertCircle className="h-3 w-3 text-red-600 dark:text-red-300 absolute top-1 right-1" />
+                            )}
+                            {cellVal !== null ? (
+                              <span
+                                className={`font-es text-xs sm:text-sm font-bold break-words text-center ${
+                                  hasConflict
+                                    ? 'text-red-800 dark:text-red-200'
+                                    : isGiven
+                                      ? 'text-purple-950 dark:text-amber-300'
+                                      : 'text-purple-700 dark:text-white'
+                                }`}
+                              >
+                                {sudokuPuzzle.tokens[cellVal]?.es}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-slate-300 dark:text-purple-700 font-bold">
+                                ?
+                              </span>
+                            )}
+                            {isGiven && (
+                              <span className="text-[9px] font-bold text-slate-400 dark:text-purple-300/60 mt-0.5">
+                                {uiLang === 'fa' ? 'ثابت' : '•'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* Token Selector Deck */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-purple-900 dark:text-amber-200">
+                      {uiLang === 'fa'
+                        ? 'ابتدا یک خانه خالی جدول را لمس کنید، سپس کلمه درست را انتخاب کنید:'
+                        : 'Select a grid cell, then tap the matching Spanish word:'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handlePlaceSudokuToken(null)}
+                      disabled={
+                        !selectedSudokuCell ||
+                        sudokuSolved ||
+                        sudokuPuzzle.givens[selectedSudokuCell[0]]?.[selectedSudokuCell[1]] !== null
+                      }
+                      className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-purple-200 dark:border-purple-800 px-2.5 text-xs font-semibold text-slate-600 dark:text-purple-200 disabled:opacity-40"
+                    >
+                      <Eraser className="h-3.5 w-3.5" />
+                      <span>{uiLang === 'fa' ? 'پاک کردن خانه' : 'Clear Cell'}</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {sudokuPuzzle.tokens.map((tok, idx) => (
+                      <div
+                        key={tok.es}
+                        className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-[#1E1638] p-2 flex items-center gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          disabled={!selectedSudokuCell || sudokuSolved}
+                          onClick={() => handlePlaceSudokuToken(idx)}
+                          className="flex-1 min-h-[48px] text-center rounded-xl hover:bg-purple-100/80 dark:hover:bg-purple-900/50 px-2 py-1 transition-colors disabled:opacity-50"
+                        >
+                          <div dir="ltr" className="font-es text-sm sm:text-base font-extrabold text-purple-950 dark:text-white">
+                            {tok.es}
+                          </div>
+                          <div className="text-[11px] font-medium text-slate-600 dark:text-purple-300/85 truncate">
+                            {tok.fa}
+                          </div>
+                        </button>
+                        <SpeakButton text={tok.es} compact onError={onAudioError} />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
+            ) : mode === 'crossword' ? (
+              /* SPANISH CROSSWORD VIEW */
+              <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
+                      {crosswordPuzzle.titleFa}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-purple-300/80">
+                      {crosswordPuzzle.entries.length}{' '}
+                      {uiLang === 'fa'
+                        ? 'کلمه متقاطع از گرامر، افعال و واژگان'
+                        : 'words from grammar, verbs & vocabulary'}
+                      {cwMistakes > 0 ? ` · ${uiLang === 'fa' ? `خطا: ${cwMistakes}` : `Errors: ${cwMistakes}`}` : ''}
+                    </p>
+                  </div>
 
-              <button
-                type="button"
-                onClick={handleStartExam}
-                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-violet-600 to-amber-600 hover:opacity-95 text-white px-5 py-2.5 text-sm font-bold shadow-sm"
-              >
-                <Award className="h-4 w-4" />
-                <span>
-                  {uiLang === 'fa'
-                    ? 'شروع امتحان رسمی'
-                    : uiLang === 'es'
-                      ? 'Comenzar Examen'
-                      : 'Start Exam'}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : mode === 'match' ? (
-        <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div>
-              <h2 className="text-base font-bold text-purple-950 dark:text-white">
-                {t.tabs.games.match}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-purple-300/80">
-                {uiLang === 'fa'
-                  ? 'ابتدا یک کارت اسپانیایی را لمس کنید و سپس معنی فارسی آن را انتخاب کنید.'
-                  : uiLang === 'es'
-                    ? 'Toca una tarjeta española y luego su significado.'
-                    : 'Tap a Spanish card first, then match its Persian translation.'}
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-xs font-semibold tabular-nums">
-              <span className="text-purple-700 dark:text-amber-300">
-                {matchedIds.length} / {matchPairs.length}
-              </span>
-              <span className="text-slate-500 dark:text-purple-300/80">
-                {uiLang === 'fa' ? `خطا: ${matchMistakes}` : `Errors: ${matchMistakes}`}
-              </span>
-              <button
-                type="button"
-                onClick={() => resetQuiz('match')}
-                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-1.5 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/60"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>{t.common.startOver}</span>
-              </button>
-            </div>
-          </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleCrosswordRevealCell}
+                      disabled={cwSolved || !selectedCwCell}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/40 px-3 text-xs font-bold text-amber-800 dark:text-amber-200 disabled:opacity-40"
+                    >
+                      <Lightbulb className="h-3.5 w-3.5" />
+                      <span>{uiLang === 'fa' ? 'نمایش ۱ حرف' : 'Reveal Letter'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCrosswordCheck}
+                      disabled={cwSolved}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 text-xs font-bold disabled:opacity-40"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>{uiLang === 'fa' ? 'بررسی جدول' : 'Check Grid'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resetQuiz('crossword')}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-3.5 text-xs font-semibold"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{uiLang === 'fa' ? 'جدول جدید' : 'New Grid'}</span>
+                    </button>
+                  </div>
+                </div>
 
-          {matchedIds.length === matchPairs.length ? (
-            <div className="rounded-2xl bg-gradient-to-br from-purple-50 to-amber-50 dark:from-purple-950/50 dark:to-amber-950/30 border border-purple-300 dark:border-amber-600/60 p-6 text-center space-y-3">
-              <Trophy className="h-9 w-9 text-amber-500 mx-auto" />
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {uiLang === 'fa'
-                  ? 'آفرین! همه کارت‌ها را جفت کردید (+80 XP)'
-                  : uiLang === 'es'
-                    ? '¡Bravo! Emparejaste todas las tarjetas (+80 XP)'
-                    : 'Awesome! All cards matched (+80 XP)'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => resetQuiz('match')}
-                className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold"
-              >
-                {t.common.startOver}
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                {matchPairs.map((pair) => {
-                  const isMatched = matchedIds.includes(pair.id);
-                  const isSelected = selectedEsId === pair.id;
-                  return (
-                    <div key={pair.id} className="flex items-center gap-2">
+                {cwSolved && (
+                  <div className="rounded-2xl bg-gradient-to-br from-purple-50 to-amber-50 dark:from-purple-950/60 dark:to-amber-950/35 border border-purple-300 dark:border-amber-500/60 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <Trophy className="h-8 w-8 text-amber-500 shrink-0" />
+                      <div>
+                        <p className="text-sm font-bold text-purple-950 dark:text-white">
+                          {uiLang === 'fa'
+                            ? 'عالی! جدول کلمات متقاطع کامل حل شد (+100 XP)'
+                            : 'Crossword Complete! (+100 XP)'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => resetQuiz('crossword')}
+                      className="min-h-[44px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 text-xs sm:text-sm font-bold shrink-0"
+                    >
+                      {uiLang === 'fa' ? 'جدول بعدی' : 'Next Crossword'}
+                    </button>
+                  </div>
+                )}
+
+                {/* Active Clue Banner */}
+                {activeCwEntry && (
+                  <div className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-purple-50/75 dark:bg-[#1E1638] px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="text-[11px] font-bold text-purple-700 dark:text-amber-300">
+                        #{activeCwEntry.number} ·{' '}
+                        {activeCwEntry.direction === 'across'
+                          ? uiLang === 'fa'
+                            ? 'افقی (Across)'
+                            : 'Across'
+                          : uiLang === 'fa'
+                            ? 'عمودی (Down)'
+                            : 'Down'}{' '}
+                        · {activeCwEntry.categoryFa} · {activeCwEntry.answer.length}{' '}
+                        {uiLang === 'fa' ? 'حرف' : 'letters'}
+                      </p>
+                      <p className="text-sm font-bold text-purple-950 dark:text-white">
+                        {activeCwEntry.clueFa}
+                      </p>
+                    </div>
+                    {cwSolved && (
+                      <SpeakButton text={activeCwEntry.displayEs} compact onError={onAudioError} />
+                    )}
+                  </div>
+                )}
+
+                {/* Crossword Interactive Grid */}
+                <div dir="ltr" className="overflow-x-auto pb-1">
+                  <div
+                    className="mx-auto grid gap-1 w-fit p-2 rounded-2xl bg-purple-950/10 dark:bg-[#0B0617]"
+                    style={{
+                      gridTemplateColumns: `repeat(${crosswordPuzzle.cols}, minmax(34px, 44px))`,
+                    }}
+                  >
+                    {crosswordPuzzle.solutionGrid.map((row, r) =>
+                      row.map((sol, c) => {
+                        if (sol === null) {
+                          return (
+                            <div
+                              key={`${r}-${c}`}
+                              className="w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-md bg-purple-950/15 dark:bg-[#120B26]"
+                            />
+                          );
+                        }
+                        const num = crosswordPuzzle.numberGrid[r]?.[c] ?? null;
+                        const val = cwGrid[r]?.[c] ?? '';
+                        const isSelected = selectedCwCell?.[0] === r && selectedCwCell?.[1] === c;
+                        const inActive = isCellInActiveCwEntry(r, c);
+                        const isWrong = cwChecked && val !== '' && val !== sol;
+                        const isRight = cwChecked && val !== '' && val === sol;
+
+                        return (
+                          <button
+                            key={`${r}-${c}`}
+                            type="button"
+                            onClick={() => {
+                              playSfx('pop');
+                              if (selectedCwCell?.[0] === r && selectedCwCell?.[1] === c) {
+                                setCwDir((d) => (d === 'across' ? 'down' : 'across'));
+                              } else {
+                                setSelectedCwCell([r, c]);
+                              }
+                            }}
+                            className={`relative w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-lg border font-es text-sm sm:text-base font-extrabold flex items-center justify-center transition-all ${
+                              isSelected
+                                ? 'bg-amber-100 dark:bg-amber-900/60 border-2 border-amber-500 text-purple-950 dark:text-white shadow-xs'
+                                : isWrong
+                                  ? 'bg-red-50 dark:bg-red-950/60 border-red-500 text-red-700 dark:text-red-200'
+                                  : isRight || cwSolved
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-200'
+                                    : inActive
+                                      ? 'bg-purple-100/90 dark:bg-purple-900/50 border-purple-400 dark:border-purple-600 text-purple-950 dark:text-white'
+                                      : 'bg-white dark:bg-[#1E1638] border-purple-300 dark:border-purple-700 text-purple-950 dark:text-white'
+                            }`}
+                          >
+                            {num !== null && (
+                              <span className="absolute top-0.5 left-1 text-[9px] font-bold text-slate-500 dark:text-purple-300 leading-none">
+                                {num}
+                              </span>
+                            )}
+                            <span>{val}</span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* On-Screen Spanish Keyboard for Seamless Mobile & Touch Entry */}
+                {!cwSolved && (
+                  <div dir="ltr" className="space-y-1.5 bg-purple-50/70 dark:bg-[#120C26] rounded-2xl p-2.5 sm:p-3 border border-purple-200/80 dark:border-purple-800/60">
+                    {CROSSWORD_KEY_ROWS.map((keyRow, rIdx) => (
+                      <div key={rIdx} className="flex items-center justify-center gap-1">
+                        {keyRow.map((ch) => (
+                          <button
+                            key={ch}
+                            type="button"
+                            onClick={() => applyCrosswordChar(ch)}
+                            className="min-h-[38px] min-w-[28px] sm:min-w-[34px] flex-1 max-w-[40px] rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] font-es text-xs sm:text-sm font-bold text-purple-950 dark:text-white hover:bg-purple-100 dark:hover:bg-purple-900/50 active:scale-95"
+                          >
+                            {ch}
+                          </button>
+                        ))}
+                        {rIdx === 2 && (
+                          <button
+                            type="button"
+                            onClick={handleCrosswordBackspace}
+                            aria-label="Backspace"
+                            className="min-h-[38px] px-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-xs font-bold text-red-700 dark:text-red-200"
+                          >
+                            ⌫
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Across & Down Clue Lists */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {(['across', 'down'] as const).map((dir) => {
+                    const list = crosswordPuzzle.entries.filter((e) => e.direction === dir);
+                    if (list.length === 0) return null;
+                    return (
+                      <div
+                        key={dir}
+                        className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638]/70 p-3.5 space-y-2"
+                      >
+                        <h4 className="text-xs font-extrabold text-purple-900 dark:text-amber-300">
+                          {dir === 'across'
+                            ? uiLang === 'fa'
+                              ? 'سرنخ‌های افقی (Across)'
+                              : 'Across Clues'
+                            : uiLang === 'fa'
+                              ? 'سرنخ‌های عمودی (Down)'
+                              : 'Down Clues'}
+                        </h4>
+                        <div className="space-y-1.5">
+                          {list.map((entry) => {
+                            const isActive =
+                              activeCwEntry?.number === entry.number &&
+                              activeCwEntry?.direction === entry.direction;
+                            return (
+                              <button
+                                key={`${entry.direction}-${entry.number}`}
+                                type="button"
+                                onClick={() => {
+                                  playSfx('pop');
+                                  setCwDir(entry.direction);
+                                  setSelectedCwCell([entry.row, entry.col]);
+                                }}
+                                className={`w-full rounded-xl px-3 py-2 text-xs transition-colors flex items-start justify-between gap-2 ${
+                                  t.dir === 'rtl' ? 'text-right' : 'text-left'
+                                } ${
+                                  isActive
+                                    ? 'bg-purple-700 text-white shadow-2xs'
+                                    : 'bg-white dark:bg-[#17112E] text-slate-700 dark:text-purple-100 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
+                                }`}
+                              >
+                                <span className="leading-relaxed">
+                                  <strong className="font-bold me-1.5">{entry.number}.</strong>
+                                  {entry.clueFa}
+                                </span>
+                                <span dir="ltr" className="text-[10px] opacity-80 shrink-0 tabular-nums mt-0.5">
+                                  ({entry.answer.length})
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : mode === 'exam' && !examStarted ? (
+              <div className="rounded-3xl border border-amber-300/80 dark:border-amber-700/60 bg-white dark:bg-[#17112E] p-5 sm:p-6 space-y-5 shadow-xs">
+                <div className="flex items-start gap-3">
+                  <div className="h-11 w-11 rounded-2xl bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center shrink-0">
+                    <ClipboardCheck className="h-5 w-5 text-amber-700 dark:text-amber-300" />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
+                      {uiLang === 'fa'
+                        ? 'آزمون‌ساز هوشمند اسپانیایی (سطح یا گرامر دلخواه)'
+                        : uiLang === 'es'
+                          ? 'Constructor de Examen (por Nivel o Gramática)'
+                          : 'Spanish Exam Builder (By Level or Grammar)'}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80">
+                      {uiLang === 'fa'
+                        ? 'انتخاب کنید امتحان از یک سطح CEFR گرفته شود یا از یک درس گرامر مشخص، سپس کارنامه کامل دریافت کنید.'
+                        : 'Test yourself on a CEFR level or focus on one specific grammar lesson with a full score report.'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-4 space-y-3">
+                    <p className="text-xs font-bold text-purple-900 dark:text-amber-300">
+                      {uiLang === 'fa' ? '۱. نوع امتحان را انتخاب کنید:' : '1. Choose exam scope:'}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        dir="ltr"
-                        disabled={isMatched}
                         onClick={() => {
                           playSfx('pop');
-                          setSelectedEsId(pair.id);
+                          setExamScope('level');
                         }}
-                        className={`flex-1 min-h-[46px] rounded-xl px-4 py-2 text-left font-es text-sm sm:text-base font-semibold transition-all border ${
-                          isMatched
-                            ? 'bg-gradient-to-r from-purple-100 to-amber-100 dark:from-purple-900/50 dark:to-amber-900/40 border-purple-400 dark:border-amber-500/60 text-purple-900 dark:text-amber-200 opacity-75 scale-[0.98]'
-                            : isSelected
-                              ? 'bg-purple-700 text-white border-purple-700 shadow-xs'
-                              : 'bg-purple-50/50 dark:bg-[#1E1638] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-white hover:border-purple-500'
+                        className={`min-h-[42px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                          examScope === 'level'
+                            ? 'bg-purple-700 text-white border-purple-700'
+                            : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100'
                         }`}
                       >
-                        {pair.es}
+                        {uiLang === 'fa' ? 'براساس سطح (A1–B2)' : 'By CEFR Level'}
                       </button>
-                      <SpeakButton text={pair.es} compact onError={onAudioError} />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSfx('pop');
+                          setExamScope('grammar');
+                        }}
+                        className={`min-h-[42px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                          examScope === 'grammar'
+                            ? 'bg-purple-700 text-white border-purple-700'
+                            : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100'
+                        }`}
+                      >
+                        {uiLang === 'fa' ? 'براساس گرامر خاص' : 'By Grammar Topic'}
+                      </button>
                     </div>
-                  );
-                })}
-              </div>
 
-              <div className="space-y-2">
-                {shuffledFa.map((pair) => {
-                  const isMatched = matchedIds.includes(pair.id);
-                  const isWrong = matchErrorPair === pair.id;
-                  return (
-                    <button
-                      key={pair.id}
-                      type="button"
-                      disabled={isMatched}
-                      onClick={() => handleMatchFaTap(pair.id)}
-                      className={`w-full min-h-[46px] rounded-xl px-4 py-2 text-sm font-semibold transition-all border ${
-                        t.dir === 'rtl' ? 'text-right' : 'text-left'
-                      } ${
-                        isMatched
-                          ? 'bg-gradient-to-r from-purple-100 to-amber-100 dark:from-purple-900/50 dark:to-amber-900/40 border-purple-400 dark:border-amber-500/60 text-purple-900 dark:text-amber-200 opacity-75 scale-[0.98]'
-                          : isWrong
-                            ? 'bg-red-50 dark:bg-red-950/50 border-red-400 text-red-700 dark:text-red-300'
-                            : 'bg-purple-50/50 dark:bg-[#1E1638] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-white hover:border-amber-500'
-                      }`}
-                    >
-                      {pair.fa}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      ) : finished ? (
-        <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-6 sm:p-8 space-y-6">
-          <div className="text-center space-y-3">
-            <Trophy className="h-11 w-11 text-amber-500 mx-auto" />
-            <h2 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
-              {mode === 'exam'
-                ? uiLang === 'fa'
-                  ? roundScore.accuracy >= 70
-                    ? 'تبریک! در امتحان قبول شدید'
-                    : 'نیاز به مرور بیشتر'
-                  : roundScore.accuracy >= 70
-                    ? 'Exam Passed!'
-                    : 'Review Recommended'
-                : uiLang === 'fa'
-                  ? roundScore.badgeFa
-                  : roundScore.accuracy >= 90
-                    ? uiLang === 'es'
-                      ? '¡Maestro del español!'
-                      : 'Spanish Master!'
-                    : roundScore.accuracy >= 70
-                      ? uiLang === 'es'
-                        ? '¡Excelente progreso!'
-                        : 'Great Progress!'
-                      : uiLang === 'es'
-                        ? '¡Buen intento!'
-                        : 'Good Effort!'}
-            </h2>
-            <div className="flex items-center justify-center gap-5 text-xs sm:text-sm font-semibold tabular-nums">
-              <span>
-                {correctCount} / {totalRoundLen} ({roundScore.accuracy}%)
-              </span>
-              <span dir="ltr" className="text-purple-700 dark:text-amber-300">
-                +{mode === 'exam' ? roundScore.xpEarned + 30 : roundScore.xpEarned} XP
-              </span>
-            </div>
-            <div className="pt-1 flex items-center justify-center gap-2.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => (mode === 'exam' ? setExamStarted(false) : resetQuiz(mode))}
-                className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>
-                  {mode === 'exam'
-                    ? uiLang === 'fa'
-                      ? 'تنظیم امتحان جدید'
-                      : 'New Exam'
-                    : t.common.startOver}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {mode === 'exam' && examDeck.length > 0 && (
-            <div className="space-y-3 pt-4 border-t border-purple-200/70 dark:border-purple-800/60">
-              <h3 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
-                {uiLang === 'fa' ? 'پاسخ‌نامه تشریحی امتحان' : 'Exam Answer Key'}
-              </h3>
-              <div className="space-y-2.5">
-                {examDeck.map((q, idx) => {
-                  const chosen = examAnswers[q.id];
-                  const isOk = chosen === q.correctIndex;
-                  return (
-                    <div
-                      key={q.id}
-                      className={`rounded-2xl border p-3.5 space-y-1.5 ${
-                        isOk
-                          ? 'border-purple-400 dark:border-amber-500/60 bg-purple-50/70 dark:bg-purple-950/35'
-                          : 'border-red-300 dark:border-red-800 bg-red-50/50 dark:bg-red-950/25'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-0.5">
-                          <span className="text-[11px] font-bold text-slate-500 dark:text-purple-300/80">
-                            #{idx + 1} · {q.promptFa}
-                          </span>
-                          <p dir="ltr" className="font-es text-sm font-bold text-purple-950 dark:text-white">
-                            <ClickableSpanishText
-                              text={q.promptEs}
-                              onTapWord={onTapWord}
-                              sourceLabel={t.tabs.games.exam}
-                            />
-                          </p>
-                        </div>
-                        <SpeakButton text={q.speakText} compact onError={onAudioError} />
+                    {examScope === 'level' ? (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
+                          <button
+                            key={lvl}
+                            type="button"
+                            onClick={() => {
+                              playSfx('pop');
+                              setExamLevel(lvl);
+                            }}
+                            className={`min-h-[38px] px-3.5 rounded-xl text-xs font-bold border transition-colors ${
+                              examLevel === lvl
+                                ? 'bg-amber-600 text-white border-amber-600'
+                                : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100'
+                            }`}
+                          >
+                            {lvl === 'ALL' ? t.common.allLevels : lvl}
+                          </button>
+                        ))}
                       </div>
-                      <p className="text-xs font-semibold text-purple-800 dark:text-amber-300">
-                        {uiLang === 'fa' ? 'پاسخ درست: ' : 'Correct: '}
-                        {q.options[q.correctIndex]}
+                    ) : (
+                      <div className="pt-1">
+                        <label className="block text-[11px] text-slate-500 dark:text-purple-300/80 mb-1">
+                          {uiLang === 'fa' ? 'درس گرامر هدف:' : 'Target grammar lesson:'}
+                        </label>
+                        <select
+                          value={examGrammarId}
+                          onChange={(e) => setExamGrammarId(e.target.value)}
+                          className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-purple-950 dark:text-white"
+                        >
+                          {grammar.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.level} · {g.titleFa} ({g.titleEs})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-4 flex flex-col justify-between gap-4">
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-purple-900 dark:text-amber-300">
+                        {uiLang === 'fa' ? '۲. تعداد سؤالات امتحان:' : '2. Question count:'}
                       </p>
-                      {!isOk && chosen !== undefined && (
-                        <p className="text-xs text-red-700 dark:text-red-300">
-                          {uiLang === 'fa' ? 'انتخاب شما: ' : 'Your choice: '}
-                          {q.options[chosen]}
-                        </p>
-                      )}
-                      <p className="text-xs text-slate-600 dark:text-purple-200/85">
-                        {q.explanationFa}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        {[6, 8, 12].map((cnt) => (
+                          <button
+                            key={cnt}
+                            type="button"
+                            onClick={() => {
+                              playSfx('pop');
+                              setExamQuestionCount(cnt);
+                            }}
+                            className={`flex-1 min-h-[40px] rounded-xl border text-xs font-bold tabular-nums transition-colors ${
+                              examQuestionCount === cnt
+                                ? 'bg-purple-700 text-white border-purple-700'
+                                : 'bg-white dark:bg-[#17112E] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-purple-100'
+                            }`}
+                          >
+                            {cnt} {uiLang === 'fa' ? 'سؤال' : 'Q'}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      ) : mode === 'scramble' && currentScramble ? (
-        <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between gap-4 text-xs font-medium text-slate-500 dark:text-purple-300/80 tabular-nums">
-            <span>
-              {quizIndex + 1} / {scrambleDeck.length}
-            </span>
-            <span>
-              {correctCount} · Streak: {streak}
-            </span>
-          </div>
 
-          <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-[#221942] overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-purple-600 to-amber-500 transition-all"
-              style={{ width: `${Math.round(((quizIndex + 1) / scrambleDeck.length) * 100)}%` }}
-            />
-          </div>
-
-          <div className="rounded-2xl bg-purple-50/60 dark:bg-[#1E1638] p-4 border border-purple-200 dark:border-purple-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 dark:text-amber-300">
-                <Puzzle className="h-3.5 w-3.5" />
-                <span>
-                  {uiLang === 'fa'
-                    ? 'کلمات را به ترتیب درست کنار هم بچینید تا این جمله اسپانیایی ساخته شود:'
-                    : 'Tap the tiles in order to build the Spanish sentence:'}
-                </span>
-              </p>
-              <p className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
-                {currentScramble.faTranslation}
-              </p>
-            </div>
-            <div className="flex justify-end shrink-0">
-              <SpeakButton
-                text={currentScramble.esSentence}
-                label={t.common.pronounce}
-                compact
-                onError={onAudioError}
-              />
-            </div>
-          </div>
-
-          {/* Assembled Sentence Drop Zone */}
-          <div
-            dir="ltr"
-            className="min-h-[68px] rounded-2xl border-2 border-dashed border-purple-300 dark:border-purple-700 bg-purple-50/40 dark:bg-[#130D28] p-3 flex flex-wrap items-center gap-2"
-          >
-            {chosenTileIndices.length === 0 ? (
-              <span className="text-xs text-slate-400 dark:text-purple-300/60 mx-auto">
-                {uiLang === 'fa'
-                  ? 'روی کلمات پایین کلیک کنید...'
-                  : 'Tap words below to place them here...'}
-              </span>
-            ) : (
-              chosenTileIndices.map((tileIdx, orderPos) => (
-                <button
-                  key={`${tileIdx}-${orderPos}`}
-                  type="button"
-                  disabled={scrambleState !== 'idle'}
-                  onClick={() => {
-                    playSfx('pop');
-                    setChosenTileIndices((prev) => prev.filter((_, i) => i !== orderPos));
-                  }}
-                  className="min-h-[38px] rounded-xl bg-purple-700 text-white px-3 py-1 font-es text-sm font-semibold shadow-2xs hover:bg-purple-800"
-                >
-                  {currentScramble.scrambledTokens[tileIdx]}
-                </button>
-              ))
-            )}
-          </div>
-
-          {/* Scrambled Word Tile Bank */}
-          <div dir="ltr" className="flex flex-wrap items-center justify-center gap-2">
-            {currentScramble.scrambledTokens.map((tok, tileIdx) => {
-              const used = chosenTileIndices.includes(tileIdx);
-              return (
-                <button
-                  key={tileIdx}
-                  type="button"
-                  disabled={used || scrambleState !== 'idle'}
-                  onClick={() => {
-                    playSfx('pop');
-                    setChosenTileIndices((prev) => [...prev, tileIdx]);
-                  }}
-                  className={`min-h-[42px] rounded-xl border px-3.5 py-1.5 font-es text-sm font-semibold transition-all ${
-                    used
-                      ? 'opacity-30 border-purple-200 dark:border-purple-900 bg-purple-50 dark:bg-[#1E1638]'
-                      : 'border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1E1638] text-purple-950 dark:text-white hover:border-purple-600 hover:-translate-y-0.5 shadow-2xs'
-                  }`}
-                >
-                  {tok}
-                </button>
-              );
-            })}
-          </div>
-
-          {scrambleState === 'idle' ? (
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('pop');
-                  setChosenTileIndices([]);
-                }}
-                disabled={chosenTileIndices.length === 0}
-                className="min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 px-3.5 py-2 text-xs font-semibold text-slate-600 dark:text-purple-200 disabled:opacity-40"
-              >
-                {uiLang === 'fa' ? 'پاک کردن' : 'Clear'}
-              </button>
-              <button
-                type="button"
-                onClick={handleCheckScramble}
-                disabled={chosenTileIndices.length < currentScramble.tokens.length}
-                className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white px-5 py-2 text-xs sm:text-sm font-semibold"
-              >
-                <Sparkles className="h-4 w-4" />
-                <span>{uiLang === 'fa' ? 'بررسی جمله' : 'Check Sentence'}</span>
-              </button>
-            </div>
-          ) : (
-            <div
-              className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                scrambleState === 'wrong'
-                  ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800'
-                  : 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-amber-600/60'
-              }`}
-            >
-              <div className="space-y-1">
-                <p
-                  className={`text-sm font-bold flex items-center gap-1.5 ${
-                    scrambleState === 'wrong'
-                      ? 'text-red-800 dark:text-red-200'
-                      : 'text-purple-800 dark:text-amber-200'
-                  }`}
-                >
-                  {scrambleState === 'wrong' ? (
-                    <XCircle className="h-4 w-4 shrink-0" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  )}
-                  <ClickableSpanishText
-                    text={currentScramble.esSentence}
-                    onTapWord={onTapWord}
-                    sourceLabel={t.tabs.games.scramble}
-                  />
-                </p>
-                <p className="text-xs text-slate-600 dark:text-purple-200/85">
-                  {currentScramble.faTranslation}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleNextQuestion}
-                className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
-              >
-                {quizIndex + 1 >= scrambleDeck.length ? t.common.seeResults : t.common.nextQuestion}
-              </button>
-            </div>
-          )}
-        </div>
-      ) : mode === 'typing' && currentTypingWord ? (
-        <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between gap-4 text-xs font-medium text-slate-500 dark:text-purple-300/80 tabular-nums">
-            <span>
-              {quizIndex + 1} / {typingDeck.length}
-            </span>
-            <span>
-              {correctCount} · Streak: {streak}
-            </span>
-          </div>
-
-          <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-[#221942] overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-purple-600 to-amber-500 transition-all"
-              style={{
-                width: `${Math.round(((quizIndex + 1) / typingDeck.length) * 100)}%`,
-              }}
-            />
-          </div>
-
-          <div className="rounded-2xl bg-purple-50/60 dark:bg-[#1E1638] p-4 border border-purple-200 dark:border-purple-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-purple-700 dark:text-amber-300">
-                {uiLang === 'fa'
-                  ? 'معادل اسپانیایی این واژه را بنویسید:'
-                  : uiLang === 'es'
-                    ? 'Escribe la palabra española correspondiente:'
-                    : 'Type the Spanish word for:'}
-              </p>
-              <p className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
-                {currentTypingWord.fa}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-purple-300/80">
-                {currentTypingWord.category} · {currentTypingWord.level}
-              </p>
-            </div>
-            <div className="flex justify-end shrink-0">
-              <SpeakButton
-                text={currentTypingWord.es}
-                label={t.common.pronounce}
-                onError={onAudioError}
-              />
-            </div>
-          </div>
-
-          <form onSubmit={handleCheckTyping} className="space-y-3">
-            <input
-              type="text"
-              dir="ltr"
-              value={typedInput}
-              disabled={typingResult !== 'idle'}
-              onChange={(e) => setTypedInput(e.target.value)}
-              placeholder="Escribe la palabra en español..."
-              aria-label="Spanish spelling input"
-              className="w-full min-h-[46px] rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#120D24] px-4 font-es text-base font-semibold text-purple-950 dark:text-white focus:outline-2 focus:outline-purple-600"
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
-                {ACCENT_CHARS.map((ch) => (
-                  <button
-                    key={ch}
-                    type="button"
-                    disabled={typingResult !== 'idle'}
-                    onClick={() => {
-                      playSfx('pop');
-                      setTypedInput((prev) => prev + ch);
-                    }}
-                    className="min-h-[38px] min-w-[38px] rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#1E1638] font-es text-sm font-bold text-purple-900 dark:text-purple-100 hover:border-purple-500"
-                  >
-                    {ch}
-                  </button>
-                ))}
-              </div>
-
-              {typingResult === 'idle' && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSfx('wrong');
-                      setTypingResult('wrong');
-                      setStreak(0);
-                    }}
-                    className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-purple-200"
-                  >
-                    <HelpCircle className="h-4 w-4" />
-                    <span>{t.common.showTranslation}</span>
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!typedInput.trim()}
-                    className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white px-4 py-2 text-xs sm:text-sm font-semibold"
-                  >
-                    {t.common.correct}?
-                  </button>
-                </div>
-              )}
-            </div>
-          </form>
-
-          {typingResult !== 'idle' && (
-            <div
-              className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                typingResult === 'wrong'
-                  ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800'
-                  : 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-amber-600/60'
-              }`}
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-sm font-bold">
-                  {typingResult === 'wrong' ? (
-                    <>
-                      <XCircle className="h-4 w-4 text-red-700 dark:text-red-300 shrink-0" />
-                      <span className="text-red-800 dark:text-red-200">
-                        <ClickableSpanishText
-                          text={currentTypingWord.es}
-                          onTapWord={onTapWord}
-                          sourceLabel={t.tabs.games.typing}
-                        />
+                    <button
+                      type="button"
+                      onClick={handleStartExam}
+                      className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-violet-600 to-amber-600 hover:opacity-95 text-white px-5 py-2.5 text-sm font-bold shadow-sm"
+                    >
+                      <Award className="h-4 w-4" />
+                      <span>
+                        {uiLang === 'fa'
+                          ? 'شروع امتحان رسمی'
+                          : uiLang === 'es'
+                            ? 'Comenzar Examen'
+                            : 'Start Exam'}
                       </span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-4 w-4 text-purple-700 dark:text-amber-300 shrink-0" />
-                      <span className="text-purple-900 dark:text-amber-200">
-                        <ClickableSpanishText
-                          text={currentTypingWord.es}
-                          onTapWord={onTapWord}
-                          sourceLabel={t.tabs.games.typing}
-                        />
-                      </span>
-                    </>
-                  )}
+                    </button>
+                  </div>
                 </div>
-                <p dir="ltr" className="font-es text-xs text-slate-700 dark:text-slate-300">
-                  <ClickableSpanishText
-                    text={currentTypingWord.exampleEs}
-                    onTapWord={onTapWord}
-                    sourceLabel={t.tabs.games.typing}
-                  />
-                </p>
-                <p className="text-xs text-slate-500 dark:text-purple-300/80">
-                  {currentTypingWord.exampleFa}
-                </p>
               </div>
-              <button
-                type="button"
-                onClick={handleNextQuestion}
-                className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
-              >
-                {quizIndex + 1 >= typingDeck.length ? t.common.seeResults : t.common.nextQuestion}
-              </button>
-            </div>
-          )}
-        </div>
-      ) : currentQ ? (
-        <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between gap-4 text-xs font-medium text-slate-500 dark:text-purple-300/80 tabular-nums">
-            <span>
-              {mode === 'exam' && (
-                <span className="text-amber-700 dark:text-amber-300 font-bold me-1.5">
-                  [{t.tabs.games.exam}]
-                </span>
-              )}
-              {quizIndex + 1} / {activeDeck.length}
-            </span>
-            <span>
-              {correctCount} · Streak: {streak}
-            </span>
-          </div>
-
-          <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-[#221942] overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-purple-600 to-amber-500 transition-all"
-              style={{ width: `${Math.round(((quizIndex + 1) / activeDeck.length) * 100)}%` }}
-            />
-          </div>
-
-          <div className="space-y-3">
-            <p className="text-xs sm:text-sm font-semibold text-purple-800 dark:text-amber-300">
-              {currentQ.promptFa}
-            </p>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-purple-50/60 dark:bg-[#1E1638] p-4 border border-purple-200/80 dark:border-purple-800/70">
-              <div className="space-y-1">
-                {currentQ.kind === 'listening' ? (
-                  <div className="flex items-center gap-2 text-purple-900 dark:text-white font-semibold text-sm sm:text-base">
-                    <Headphones className="h-5 w-5 text-purple-700 dark:text-amber-300" />
-                    <span>
-                      {selectedOption !== null
-                        ? currentQ.translationFa
-                        : uiLang === 'fa'
-                          ? 'دکمه تلفظ را بزنید و گوش دهید'
-                          : 'Press Listen & pick the meaning'}
+            ) : mode === 'match' ? (
+              <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div>
+                    <h2 className="text-base font-bold text-purple-950 dark:text-white">
+                      {t.tabs.games.match}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-purple-300/80">
+                      {uiLang === 'fa'
+                        ? 'ابتدا یک کارت اسپانیایی را لمس کنید و سپس معنی فارسی آن را انتخاب کنید.'
+                        : uiLang === 'es'
+                          ? 'Toca una tarjeta española y luego su significado.'
+                          : 'Tap a Spanish card first, then match its Persian translation.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs font-semibold tabular-nums">
+                    <span className="text-purple-700 dark:text-amber-300">
+                      {matchedIds.length} / {matchPairs.length}
+                    </span>
+                    <span className="text-slate-500 dark:text-purple-300/80">
+                      {uiLang === 'fa' ? `خطا: ${matchMistakes}` : `Errors: ${matchMistakes}`}
                     </span>
                   </div>
+                </div>
+
+                {matchedIds.length === matchPairs.length ? (
+                  <div className="rounded-2xl bg-gradient-to-br from-purple-50 to-amber-50 dark:from-purple-950/50 dark:to-amber-950/30 border border-purple-300 dark:border-amber-600/60 p-6 text-center space-y-3">
+                    <Trophy className="h-9 w-9 text-amber-500 mx-auto" />
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      {uiLang === 'fa'
+                        ? 'آفرین! همه کارت‌ها را جفت کردید (+80 XP)'
+                        : uiLang === 'es'
+                          ? '¡Bravo! Emparejaste todas las tarjetas (+80 XP)'
+                          : 'Awesome! All cards matched (+80 XP)'}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => resetQuiz('match')}
+                      className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold"
+                    >
+                      {t.common.startOver}
+                    </button>
+                  </div>
                 ) : (
-                  <p
-                    dir="ltr"
-                    className="font-es text-base sm:text-lg font-bold text-purple-950 dark:text-white"
-                  >
-                    <ClickableSpanishText
-                      text={currentQ.promptEs}
-                      onTapWord={onTapWord}
-                      sourceLabel={t.sections.gamesTitle}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      {matchPairs.map((pair) => {
+                        const isMatched = matchedIds.includes(pair.id);
+                        const isSelected = selectedEsId === pair.id;
+                        return (
+                          <div key={pair.id} className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              dir="ltr"
+                              disabled={isMatched}
+                              onClick={() => {
+                                playSfx('pop');
+                                setSelectedEsId(pair.id);
+                              }}
+                              className={`flex-1 min-h-[46px] rounded-xl px-4 py-2 text-left font-es text-sm sm:text-base font-semibold transition-all border ${
+                                isMatched
+                                  ? 'bg-gradient-to-r from-purple-100 to-amber-100 dark:from-purple-900/50 dark:to-amber-900/40 border-purple-400 dark:border-amber-500/60 text-purple-900 dark:text-amber-200 opacity-75 scale-[0.98]'
+                                  : isSelected
+                                    ? 'bg-purple-700 text-white border-purple-700 shadow-xs'
+                                    : 'bg-purple-50/50 dark:bg-[#1E1638] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-white hover:border-purple-500'
+                              }`}
+                            >
+                              {pair.es}
+                            </button>
+                            <SpeakButton text={pair.es} compact onError={onAudioError} />
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="space-y-2">
+                      {shuffledFa.map((pair) => {
+                        const isMatched = matchedIds.includes(pair.id);
+                        const isWrong = matchErrorPair === pair.id;
+                        return (
+                          <button
+                            key={pair.id}
+                            type="button"
+                            disabled={isMatched}
+                            onClick={() => handleMatchFaTap(pair.id)}
+                            className={`w-full min-h-[46px] rounded-xl px-4 py-2 text-sm font-semibold transition-all border ${
+                              t.dir === 'rtl' ? 'text-right' : 'text-left'
+                            } ${
+                              isMatched
+                                ? 'bg-gradient-to-r from-purple-100 to-amber-100 dark:from-purple-900/50 dark:to-amber-900/40 border-purple-400 dark:border-amber-500/60 text-purple-900 dark:text-amber-200 opacity-75 scale-[0.98]'
+                                : isWrong
+                                  ? 'bg-red-50 dark:bg-red-950/50 border-red-400 text-red-700 dark:text-red-300'
+                                  : 'bg-purple-50/50 dark:bg-[#1E1638] border-purple-200 dark:border-purple-800 text-purple-950 dark:text-white hover:border-amber-500'
+                            }`}
+                          >
+                            {pair.fa}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : finished ? (
+              <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-6 sm:p-8 space-y-6">
+                <div className="text-center space-y-3">
+                  <Trophy className="h-11 w-11 text-amber-500 mx-auto" />
+                  <h2 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
+                    {mode === 'exam'
+                      ? uiLang === 'fa'
+                        ? roundScore.accuracy >= 70
+                          ? 'تبریک! در امتحان قبول شدید'
+                          : 'نیاز به مرور بیشتر'
+                        : roundScore.accuracy >= 70
+                          ? 'Exam Passed!'
+                          : 'Review Recommended'
+                      : uiLang === 'fa'
+                        ? roundScore.badgeFa
+                        : roundScore.accuracy >= 90
+                          ? uiLang === 'es'
+                            ? '¡Maestro del español!'
+                            : 'Spanish Master!'
+                          : roundScore.accuracy >= 70
+                            ? uiLang === 'es'
+                              ? '¡Excelente progreso!'
+                              : 'Great Progress!'
+                            : uiLang === 'es'
+                              ? '¡Buen intento!'
+                              : 'Good Effort!'}
+                  </h2>
+                  <div className="flex items-center justify-center gap-5 text-xs sm:text-sm font-semibold tabular-nums">
+                    <span>
+                      {correctCount} / {totalRoundLen} ({roundScore.accuracy}%)
+                    </span>
+                    <span dir="ltr" className="text-purple-700 dark:text-amber-300">
+                      +{mode === 'exam' ? roundScore.xpEarned + 30 : roundScore.xpEarned} XP
+                    </span>
+                  </div>
+                  <div className="pt-1 flex items-center justify-center gap-2.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => (mode === 'exam' ? setExamStarted(false) : resetQuiz(mode))}
+                      className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>
+                        {mode === 'exam'
+                          ? uiLang === 'fa'
+                            ? 'تنظیم امتحان جدید'
+                            : 'New Exam'
+                          : t.common.startOver}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeGameScreen}
+                      className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-purple-200 dark:border-purple-800 px-5 py-2 text-xs sm:text-sm font-semibold text-purple-900 dark:text-purple-100"
+                    >
+                      {uiLang === 'fa' ? 'بازگشت به لیست بازی‌ها' : 'Back to Games'}
+                    </button>
+                  </div>
+                </div>
+
+                {mode === 'exam' && examDeck.length > 0 && (
+                  <div className="space-y-3 pt-4 border-t border-purple-200/70 dark:border-purple-800/60">
+                    <h3 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+                      {uiLang === 'fa' ? 'پاسخ‌نامه تشریحی امتحان' : 'Exam Answer Key'}
+                    </h3>
+                    <div className="space-y-2.5">
+                      {examDeck.map((q, idx) => {
+                        const chosen = examAnswers[q.id];
+                        const isOk = chosen === q.correctIndex;
+                        return (
+                          <div
+                            key={q.id}
+                            className={`rounded-2xl border p-3.5 space-y-1.5 ${
+                              isOk
+                                ? 'border-purple-400 dark:border-amber-500/60 bg-purple-50/70 dark:bg-purple-950/35'
+                                : 'border-red-300 dark:border-red-800 bg-red-50/50 dark:bg-red-950/25'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-0.5">
+                                <span className="text-[11px] font-bold text-slate-500 dark:text-purple-300/80">
+                                  #{idx + 1} · {q.promptFa}
+                                </span>
+                                <p dir="ltr" className="font-es text-sm font-bold text-purple-950 dark:text-white">
+                                  <ClickableSpanishText
+                                    text={q.promptEs}
+                                    onTapWord={onTapWord}
+                                    sourceLabel={t.tabs.games.exam}
+                                  />
+                                </p>
+                              </div>
+                              <SpeakButton text={q.speakText} compact onError={onAudioError} />
+                            </div>
+                            <p className="text-xs font-semibold text-purple-800 dark:text-amber-300">
+                              {uiLang === 'fa' ? 'پاسخ درست: ' : 'Correct: '}
+                              {q.options[q.correctIndex]}
+                            </p>
+                            {!isOk && chosen !== undefined && (
+                              <p className="text-xs text-red-700 dark:text-red-300">
+                                {uiLang === 'fa' ? 'انتخاب شما: ' : 'Your choice: '}
+                                {q.options[chosen]}
+                              </p>
+                            )}
+                            <p className="text-xs text-slate-600 dark:text-purple-200/85">
+                              {q.explanationFa}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : mode === 'scramble' && currentScramble ? (
+              <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
+                <div className="flex items-center justify-between gap-4 text-xs font-medium text-slate-500 dark:text-purple-300/80 tabular-nums">
+                  <span>
+                    {quizIndex + 1} / {scrambleDeck.length}
+                  </span>
+                  <span>
+                    {correctCount} · Streak: {streak}
+                  </span>
+                </div>
+
+                <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-[#221942] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-purple-600 to-amber-500 transition-all"
+                    style={{ width: `${Math.round(((quizIndex + 1) / scrambleDeck.length) * 100)}%` }}
+                  />
+                </div>
+
+                <div className="rounded-2xl bg-purple-50/60 dark:bg-[#1E1638] p-4 border border-purple-200 dark:border-purple-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 dark:text-amber-300">
+                      <Puzzle className="h-3.5 w-3.5" />
+                      <span>
+                        {uiLang === 'fa'
+                          ? 'کلمات را به ترتیب درست کنار هم بچینید تا این جمله اسپانیایی ساخته شود:'
+                          : 'Tap the tiles in order to build the Spanish sentence:'}
+                      </span>
+                    </p>
+                    <p className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+                      {currentScramble.faTranslation}
+                    </p>
+                  </div>
+                  <div className="flex justify-end shrink-0">
+                    <SpeakButton
+                      text={currentScramble.esSentence}
+                      label={t.common.pronounce}
+                      compact
+                      onError={onAudioError}
                     />
-                  </p>
-                )}
-                {showTranslation && currentQ.kind !== 'listening' && (
-                  <p className="text-xs sm:text-sm text-amber-700 dark:text-amber-300 font-medium">
-                    {currentQ.translationFa}
-                  </p>
-                )}
-              </div>
-              <div className="w-full sm:w-auto flex flex-wrap items-center justify-end gap-2 shrink-0">
-                <SpeakButton
-                  text={currentQ.speakText}
-                  label={t.common.pronounce}
-                  onError={onAudioError}
-                />
-                {currentQ.kind !== 'listening' && mode !== 'exam' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSfx('pop');
-                      setShowTranslation((s) => !s);
-                    }}
-                    className="min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-1.5 text-xs font-medium text-purple-900 dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40 whitespace-nowrap"
-                  >
-                    {showTranslation ? t.common.hideTranslation : t.common.showTranslation}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+                  </div>
+                </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {currentQ.options.map((opt, idx) => {
-              const isSelected = selectedOption === idx;
-              const isCorrect = idx === currentQ.correctIndex;
-              const answered = selectedOption !== null;
-              return (
-                <button
-                  key={`${currentQ.id}-${idx}`}
-                  type="button"
-                  disabled={answered}
-                  onClick={() => handleAnswer(idx)}
-                  className={`min-h-[48px] rounded-2xl border px-4 py-2.5 text-sm font-semibold flex items-center justify-between gap-3 transition-colors ${
-                    t.dir === 'rtl' ? 'text-right' : 'text-left'
-                  } ${
-                    !answered
-                      ? 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1C1436] hover:border-purple-600 text-purple-950 dark:text-purple-50'
-                      : isCorrect
-                        ? 'border-purple-600 bg-gradient-to-r from-purple-100 to-amber-50 dark:from-purple-950/70 dark:to-amber-950/40 text-purple-950 dark:text-amber-200'
-                        : isSelected
-                          ? 'border-red-500 bg-red-50 dark:bg-red-950/50 text-red-900 dark:text-red-200'
-                          : 'border-purple-200/60 dark:border-purple-900 opacity-60 text-slate-500'
-                  }`}
+                <div
+                  dir="ltr"
+                  className="min-h-[68px] rounded-2xl border-2 border-dashed border-purple-300 dark:border-purple-700 bg-purple-50/40 dark:bg-[#130D28] p-3 flex flex-wrap items-center gap-2"
                 >
-                  <span>{opt}</span>
-                  {answered && isCorrect && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-purple-800 dark:text-amber-300">
-                      <CheckCircle2 className="h-4 w-4" />
-                      {t.common.correct}
+                  {chosenTileIndices.length === 0 ? (
+                    <span className="text-xs text-slate-400 dark:text-purple-300/60 mx-auto">
+                      {uiLang === 'fa'
+                        ? 'روی کلمات پایین کلیک کنید...'
+                        : 'Tap words below to place them here...'}
                     </span>
+                  ) : (
+                    chosenTileIndices.map((tileIdx, orderPos) => (
+                      <button
+                        key={`${tileIdx}-${orderPos}`}
+                        type="button"
+                        disabled={scrambleState !== 'idle'}
+                        onClick={() => {
+                          playSfx('pop');
+                          setChosenTileIndices((prev) => prev.filter((_, i) => i !== orderPos));
+                        }}
+                        className="min-h-[38px] rounded-xl bg-purple-700 text-white px-3 py-1 font-es text-sm font-semibold shadow-2xs hover:bg-purple-800"
+                      >
+                        {currentScramble.scrambledTokens[tileIdx]}
+                      </button>
+                    ))
                   )}
-                  {answered && isSelected && !isCorrect && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 dark:text-red-300">
-                      <XCircle className="h-4 w-4" />
-                      {t.common.incorrect}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                </div>
 
-          {selectedOption !== null && (
-            <div className="rounded-2xl bg-purple-50/70 dark:bg-[#1E1638] border border-purple-200 dark:border-purple-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <p className="text-xs sm:text-sm text-slate-700 dark:text-purple-100 leading-relaxed">
-                {currentQ.explanationFa}
-              </p>
-              <button
-                type="button"
-                onClick={handleNextQuestion}
-                className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
-              >
-                {quizIndex + 1 >= activeDeck.length ? t.common.seeResults : t.common.nextQuestion}
-              </button>
-            </div>
-          )}
+                <div dir="ltr" className="flex flex-wrap items-center justify-center gap-2">
+                  {currentScramble.scrambledTokens.map((tok, tileIdx) => {
+                    const used = chosenTileIndices.includes(tileIdx);
+                    return (
+                      <button
+                        key={tileIdx}
+                        type="button"
+                        disabled={used || scrambleState !== 'idle'}
+                        onClick={() => {
+                          playSfx('pop');
+                          setChosenTileIndices((prev) => [...prev, tileIdx]);
+                        }}
+                        className={`min-h-[42px] rounded-xl border px-3.5 py-1.5 font-es text-sm font-semibold transition-all ${
+                          used
+                            ? 'opacity-30 border-purple-200 dark:border-purple-900 bg-purple-50 dark:bg-[#1E1638]'
+                            : 'border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1E1638] text-purple-950 dark:text-white hover:border-purple-600 hover:-translate-y-0.5 shadow-2xs'
+                        }`}
+                      >
+                        {tok}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {scrambleState === 'idle' ? (
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSfx('pop');
+                        setChosenTileIndices([]);
+                      }}
+                      disabled={chosenTileIndices.length === 0}
+                      className="min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 px-3.5 py-2 text-xs font-semibold text-slate-600 dark:text-purple-200 disabled:opacity-40"
+                    >
+                      {uiLang === 'fa' ? 'پاک کردن' : 'Clear'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCheckScramble}
+                      disabled={chosenTileIndices.length < currentScramble.tokens.length}
+                      className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white px-5 py-2 text-xs sm:text-sm font-semibold"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                      <span>{uiLang === 'fa' ? 'بررسی جمله' : 'Check Sentence'}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                      scrambleState === 'wrong'
+                        ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800'
+                        : 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-amber-600/60'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <p
+                        className={`text-sm font-bold flex items-center gap-1.5 ${
+                          scrambleState === 'wrong'
+                            ? 'text-red-800 dark:text-red-200'
+                            : 'text-purple-800 dark:text-amber-200'
+                        }`}
+                      >
+                        {scrambleState === 'wrong' ? (
+                          <XCircle className="h-4 w-4 shrink-0" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        )}
+                        <ClickableSpanishText
+                          text={currentScramble.esSentence}
+                          onTapWord={onTapWord}
+                          sourceLabel={t.tabs.games.scramble}
+                        />
+                      </p>
+                      <p className="text-xs text-slate-600 dark:text-purple-200/85">
+                        {currentScramble.faTranslation}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleNextQuestion}
+                      className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+                    >
+                      {quizIndex + 1 >= scrambleDeck.length ? t.common.seeResults : t.common.nextQuestion}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : mode === 'typing' && currentTypingWord ? (
+              <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
+                <div className="flex items-center justify-between gap-4 text-xs font-medium text-slate-500 dark:text-purple-300/80 tabular-nums">
+                  <span>
+                    {quizIndex + 1} / {typingDeck.length}
+                  </span>
+                  <span>
+                    {correctCount} · Streak: {streak}
+                  </span>
+                </div>
+
+                <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-[#221942] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-purple-600 to-amber-500 transition-all"
+                    style={{
+                      width: `${Math.round(((quizIndex + 1) / typingDeck.length) * 100)}%`,
+                    }}
+                  />
+                </div>
+
+                <div className="rounded-2xl bg-purple-50/60 dark:bg-[#1E1638] p-4 border border-purple-200 dark:border-purple-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-purple-700 dark:text-amber-300">
+                      {uiLang === 'fa'
+                        ? 'معادل اسپانیایی این واژه را بنویسید:'
+                        : uiLang === 'es'
+                          ? 'Escribe la palabra española correspondiente:'
+                          : 'Type the Spanish word for:'}
+                    </p>
+                    <p className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
+                      {currentTypingWord.fa}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-purple-300/80">
+                      {currentTypingWord.category} · {currentTypingWord.level}
+                    </p>
+                  </div>
+                  <div className="flex justify-end shrink-0">
+                    <SpeakButton
+                      text={currentTypingWord.es}
+                      label={t.common.pronounce}
+                      onError={onAudioError}
+                    />
+                  </div>
+                </div>
+
+                <form onSubmit={handleCheckTyping} className="space-y-3">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={typedInput}
+                    disabled={typingResult !== 'idle'}
+                    onChange={(e) => setTypedInput(e.target.value)}
+                    placeholder="Escribe la palabra en español..."
+                    aria-label="Spanish spelling input"
+                    className="w-full min-h-[46px] rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#120D24] px-4 font-es text-base font-semibold text-purple-950 dark:text-white focus:outline-2 focus:outline-purple-600"
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
+                      {ACCENT_CHARS.map((ch) => (
+                        <button
+                          key={ch}
+                          type="button"
+                          disabled={typingResult !== 'idle'}
+                          onClick={() => {
+                            playSfx('pop');
+                            setTypedInput((prev) => prev + ch);
+                          }}
+                          className="min-h-[38px] min-w-[38px] rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#1E1638] font-es text-sm font-bold text-purple-900 dark:text-purple-100 hover:border-purple-500"
+                        >
+                          {ch}
+                        </button>
+                      ))}
+                    </div>
+
+                    {typingResult === 'idle' && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSfx('wrong');
+                            setTypingResult('wrong');
+                            setStreak(0);
+                          }}
+                          className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-purple-200"
+                        >
+                          <HelpCircle className="h-4 w-4" />
+                          <span>{t.common.showTranslation}</span>
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={!typedInput.trim()}
+                          className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white px-4 py-2 text-xs sm:text-sm font-semibold"
+                        >
+                          {t.common.correct}?
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </form>
+
+                {typingResult !== 'idle' && (
+                  <div
+                    className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                      typingResult === 'wrong'
+                        ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800'
+                        : 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-amber-600/60'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 text-sm font-bold">
+                        {typingResult === 'wrong' ? (
+                          <>
+                            <XCircle className="h-4 w-4 text-red-700 dark:text-red-300 shrink-0" />
+                            <span className="text-red-800 dark:text-red-200">
+                              <ClickableSpanishText
+                                text={currentTypingWord.es}
+                                onTapWord={onTapWord}
+                                sourceLabel={t.tabs.games.typing}
+                              />
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="h-4 w-4 text-purple-700 dark:text-amber-300 shrink-0" />
+                            <span className="text-purple-900 dark:text-amber-200">
+                              <ClickableSpanishText
+                                text={currentTypingWord.es}
+                                onTapWord={onTapWord}
+                                sourceLabel={t.tabs.games.typing}
+                              />
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <p dir="ltr" className="font-es text-xs text-slate-700 dark:text-slate-300">
+                        <ClickableSpanishText
+                          text={currentTypingWord.exampleEs}
+                          onTapWord={onTapWord}
+                          sourceLabel={t.tabs.games.typing}
+                        />
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-purple-300/80">
+                        {currentTypingWord.exampleFa}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleNextQuestion}
+                      className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+                    >
+                      {quizIndex + 1 >= typingDeck.length ? t.common.seeResults : t.common.nextQuestion}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : currentQ ? (
+              <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
+                <div className="flex items-center justify-between gap-4 text-xs font-medium text-slate-500 dark:text-purple-300/80 tabular-nums">
+                  <span>
+                    {mode === 'exam' && (
+                      <span className="text-amber-700 dark:text-amber-300 font-bold me-1.5">
+                        [{t.tabs.games.exam}]
+                      </span>
+                    )}
+                    {quizIndex + 1} / {activeDeck.length}
+                  </span>
+                  <span>
+                    {correctCount} · Streak: {streak}
+                  </span>
+                </div>
+
+                <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-[#221942] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-purple-600 to-amber-500 transition-all"
+                    style={{ width: `${Math.round(((quizIndex + 1) / activeDeck.length) * 100)}%` }}
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <p className="text-xs sm:text-sm font-semibold text-purple-800 dark:text-amber-300">
+                    {currentQ.promptFa}
+                  </p>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-purple-50/60 dark:bg-[#1E1638] p-4 border border-purple-200/80 dark:border-purple-800/70">
+                    <div className="space-y-1">
+                      {currentQ.kind === 'listening' ? (
+                        <div className="flex items-center gap-2 text-purple-900 dark:text-white font-semibold text-sm sm:text-base">
+                          <Headphones className="h-5 w-5 text-purple-700 dark:text-amber-300" />
+                          <span>
+                            {selectedOption !== null
+                              ? currentQ.translationFa
+                              : uiLang === 'fa'
+                                ? 'دکمه تلفظ را بزنید و گوش دهید'
+                                : 'Press Listen & pick the meaning'}
+                          </span>
+                        </div>
+                      ) : (
+                        <p
+                          dir="ltr"
+                          className="font-es text-base sm:text-lg font-bold text-purple-950 dark:text-white"
+                        >
+                          <ClickableSpanishText
+                            text={currentQ.promptEs}
+                            onTapWord={onTapWord}
+                            sourceLabel={t.sections.gamesTitle}
+                          />
+                        </p>
+                      )}
+                      {showTranslation && currentQ.kind !== 'listening' && (
+                        <p className="text-xs sm:text-sm text-amber-700 dark:text-amber-300 font-medium">
+                          {currentQ.translationFa}
+                        </p>
+                      )}
+                    </div>
+                    <div className="w-full sm:w-auto flex flex-wrap items-center justify-end gap-2 shrink-0">
+                      <SpeakButton
+                        text={currentQ.speakText}
+                        label={t.common.pronounce}
+                        onError={onAudioError}
+                      />
+                      {currentQ.kind !== 'listening' && mode !== 'exam' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSfx('pop');
+                            setShowTranslation((s) => !s);
+                          }}
+                          className="min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-1.5 text-xs font-medium text-purple-900 dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40 whitespace-nowrap"
+                        >
+                          {showTranslation ? t.common.hideTranslation : t.common.showTranslation}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {currentQ.options.map((opt, idx) => {
+                    const isSelected = selectedOption === idx;
+                    const isCorrect = idx === currentQ.correctIndex;
+                    const answered = selectedOption !== null;
+                    return (
+                      <button
+                        key={`${currentQ.id}-${idx}`}
+                        type="button"
+                        disabled={answered}
+                        onClick={() => handleAnswer(idx)}
+                        className={`min-h-[48px] rounded-2xl border px-4 py-2.5 text-sm font-semibold flex items-center justify-between gap-3 transition-colors ${
+                          t.dir === 'rtl' ? 'text-right' : 'text-left'
+                        } ${
+                          !answered
+                            ? 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1C1436] hover:border-purple-600 text-purple-950 dark:text-purple-50'
+                            : isCorrect
+                              ? 'border-purple-600 bg-gradient-to-r from-purple-100 to-amber-50 dark:from-purple-950/70 dark:to-amber-950/40 text-purple-950 dark:text-amber-200'
+                              : isSelected
+                                ? 'border-red-500 bg-red-50 dark:bg-red-950/50 text-red-900 dark:text-red-200'
+                                : 'border-purple-200/60 dark:border-purple-900 opacity-60 text-slate-500'
+                        }`}
+                      >
+                        <span>{opt}</span>
+                        {answered && isCorrect && (
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-purple-800 dark:text-amber-300">
+                            <CheckCircle2 className="h-4 w-4" />
+                            {t.common.correct}
+                          </span>
+                        )}
+                        {answered && isSelected && !isCorrect && (
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 dark:text-red-300">
+                            <XCircle className="h-4 w-4" />
+                            {t.common.incorrect}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {selectedOption !== null && (
+                  <div className="rounded-2xl bg-purple-50/70 dark:bg-[#1E1638] border border-purple-200 dark:border-purple-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <p className="text-xs sm:text-sm text-slate-700 dark:text-purple-100 leading-relaxed">
+                      {currentQ.explanationFa}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleNextQuestion}
+                      className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+                    >
+                      {quizIndex + 1 >= activeDeck.length ? t.common.seeResults : t.common.nextQuestion}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
-      ) : null}
+      )}
     </div>
   );
 };

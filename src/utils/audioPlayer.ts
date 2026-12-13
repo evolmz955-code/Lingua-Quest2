@@ -9,6 +9,7 @@ import {
   pickGenderedSpeechVoice,
   resolveVoiceGender,
   synthesizeOfflineNeuralWav,
+  synthesizeOfflinePersianWav,
   type VoiceGender,
 } from './offlineVoices';
 
@@ -48,6 +49,7 @@ function setCachedTts(key: string, entry: CachedClientAudio): void {
   }
 }
 let activeAudio: HTMLAudioElement | null = null;
+let activeRateMultiplier = 1;
 let activeObjectUrl: string | null = null;
 let activeStopCallback: (() => void) | null = null;
 let nativePocketSpeechActive = false;
@@ -55,6 +57,7 @@ let nativePocketToken = 0;
 let sequenceCancelled = false;
 let currentState: AudioPlaybackState = { status: 'idle' };
 const stateListeners = new Set<(state: AudioPlaybackState) => void>();
+const rateListeners = new Set<(rate: number) => void>();
 
 let globalPlaybackRate: number =
   typeof window !== 'undefined'
@@ -178,6 +181,14 @@ export function getPlaybackRate(): number {
   return globalPlaybackRate;
 }
 
+export function subscribePlaybackRate(listener: (rate: number) => void): () => void {
+  rateListeners.add(listener);
+  listener(globalPlaybackRate);
+  return () => {
+    rateListeners.delete(listener);
+  };
+}
+
 export function setPlaybackRate(rate: number): number {
   const clamped = Math.min(1.5, Math.max(0.5, Math.round(rate * 100) / 100));
   globalPlaybackRate = clamped;
@@ -185,8 +196,17 @@ export function setPlaybackRate(rate: number): number {
     saveStorage(STORAGE_KEYS.playbackRate, clamped);
   }
   if (activeAudio) {
-    activeAudio.playbackRate = clamped;
+    const target = Math.min(1.5, Math.max(0.5, clamped * activeRateMultiplier));
+    activeAudio.defaultPlaybackRate = target;
+    activeAudio.playbackRate = target;
   }
+  rateListeners.forEach((fn) => {
+    try {
+      fn(clamped);
+    } catch {
+      // ignore listener errors
+    }
+  });
   return clamped;
 }
 
@@ -422,11 +442,15 @@ function playSingleAudioInternal(params: {
       activeObjectUrl = url;
 
       const audio = new Audio(url);
-      const rate = Math.min(
-        1.5,
-        Math.max(0.5, globalPlaybackRate * (params.rateMultiplier ?? 1))
-      );
-      audio.playbackRate = rate;
+      const mult = params.rateMultiplier ?? 1;
+      activeRateMultiplier = mult;
+      const resolveRate = () => Math.min(1.5, Math.max(0.5, globalPlaybackRate * mult));
+      const applyCurrentRate = () => {
+        const target = resolveRate();
+        audio.defaultPlaybackRate = target;
+        audio.playbackRate = target;
+      };
+      applyCurrentRate();
       if (params.preservePitch === false) {
         const anyAudio = audio as HTMLAudioElement & {
           preservesPitch?: boolean;
@@ -451,6 +475,7 @@ function playSingleAudioInternal(params: {
         finished = true;
         if (activeAudio === audio) {
           activeAudio = null;
+          activeRateMultiplier = 1;
         }
         revokeActiveUrl();
         if (params.notifyOnEnd !== false) {
@@ -485,6 +510,10 @@ function playSingleAudioInternal(params: {
           params.onWordBoundary?.(nextIndex + (params.wordOffset || 0));
         }
       };
+      // Mobile WebViews reset playbackRate to 1.0 on metadata/canplay/playing unless re-applied.
+      audio.addEventListener('loadedmetadata', applyCurrentRate);
+      audio.addEventListener('canplay', applyCurrentRate);
+      audio.addEventListener('playing', applyCurrentRate);
       audio.addEventListener('timeupdate', updateWordHighlight);
       audio.addEventListener('ended', finish, { once: true });
       audio.addEventListener('error', finish, { once: true });
@@ -743,7 +772,7 @@ async function tryPlayOfflineSingle(params: {
   if (strictNeural) {
     return {
       ok: false,
-      error: 'بستهٔ صدای آفلاین انتخاب‌شده آماده نیست. از استودیو صدا وضعیت دانلود را بررسی کن.',
+      error: 'بستهٔ صدای آفلاین انتخاب‌شده آماده نیست. از بخش تنظیمات وضعیت دانلود را بررسی کن.',
     };
   }
 
@@ -848,7 +877,7 @@ export async function playNaturalTts(params: {
     if (offlineResult.ok) return offlineResult;
     return {
       ok: false,
-      error: offlineResult.error || 'برای پخش آفلاین با صدای طبیعی مرد و زن، بسته صداهای آفلاین را از استودیو صدا دانلود کنید.',
+      error: offlineResult.error || 'برای پخش آفلاین با صدای طبیعی مرد و زن، بسته صداهای آفلاین را از بخش تنظیمات دانلود کنید.',
     };
   }
 
@@ -905,6 +934,127 @@ export async function playNaturalTts(params: {
       ok: false,
       error: normalizeClientErrorMessage(err, 'ارتباط با سرور صدا برقرار نشد.'),
     };
+  }
+}
+
+export async function playPersianTts(params: {
+  text: string;
+  activeKey?: string;
+  onEnded?: () => void;
+  onError?: (message: string) => void;
+}): Promise<{ ok: boolean; error?: string }> {
+  const trimmed = params.text.replace(/\s+/g, ' ').trim();
+  if (!trimmed) return { ok: false, error: 'متنی برای پخش وجود ندارد.' };
+  const activeKey = params.activeKey || `fa::${trimmed.slice(0, 48)}`;
+  const cacheKey = `fa-IR-v2::${trimmed}`;
+
+  const cached = ttsCache.get(cacheKey) || (await getPersistedAudioClip(cacheKey));
+  if (cached) {
+    setCachedTts(cacheKey, cached);
+    playAudioBase64(cached.audioBase64, cached.mimeType, params.onEnded, {
+      activeText: trimmed,
+      activeKey,
+    });
+    return { ok: true };
+  }
+
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (!isOffline) {
+    try {
+      const data = await safeFetchJson<{ audioBase64?: string; mimeType?: string; error?: string }>(
+        '/api/tts-fa',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: trimmed }),
+        },
+        'خطا در تولید صدای فارسی'
+      );
+      if (data.audioBase64) {
+        const entry: CachedClientAudio = {
+          audioBase64: data.audioBase64,
+          mimeType: data.mimeType || 'audio/wav',
+        };
+        setCachedTts(cacheKey, entry);
+        void persistAudioClip({
+          cacheKey,
+          text: trimmed,
+          gender: 'female',
+          audioBase64: entry.audioBase64,
+          mimeType: entry.mimeType,
+        });
+        playAudioBase64(entry.audioBase64, entry.mimeType, params.onEnded, {
+          activeText: trimmed,
+          activeKey,
+        });
+        return { ok: true };
+      }
+    } catch {
+      // Fall through to local or neural Persian voice
+    }
+  }
+
+  const voices = await getAvailableVoicesAsync();
+  const persianVoice = voices.find((v) => v.lang.toLowerCase().startsWith('fa'));
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window && persianVoice) {
+    const spokeLocal = await new Promise<boolean>((resolve) => {
+      try {
+        stopActiveAudio();
+        sequenceCancelled = false;
+        const utter = new SpeechSynthesisUtterance(trimmed);
+        utter.voice = persianVoice;
+        utter.lang = persianVoice.lang || 'fa-IR';
+        utter.rate = globalPlaybackRate;
+        activeStopCallback = params.onEnded || null;
+        notifyState({ status: 'playing', activeText: trimmed, activeKey });
+
+        let settled = false;
+        const done = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          if (activeStopCallback === (params.onEnded || null)) activeStopCallback = null;
+          notifyState({ status: 'idle' });
+          if (ok) params.onEnded?.();
+          resolve(ok);
+        };
+        utter.onend = () => done(true);
+        utter.onerror = () => done(false);
+        window.speechSynthesis.speak(utter);
+      } catch {
+        resolve(false);
+      }
+    });
+    if (spokeLocal) return { ok: true };
+  }
+
+  try {
+    const neuralFa = await synthesizeOfflinePersianWav(trimmed);
+    const entry: CachedClientAudio = {
+      audioBase64: neuralFa.audioBase64,
+      mimeType: neuralFa.mimeType,
+    };
+    setCachedTts(cacheKey, entry);
+    void persistAudioClip({
+      cacheKey,
+      text: trimmed,
+      gender: 'male',
+      audioBase64: entry.audioBase64,
+      mimeType: entry.mimeType,
+    });
+    playAudioBase64(entry.audioBase64, entry.mimeType, params.onEnded, {
+      activeText: trimmed,
+      activeKey,
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = normalizeClientErrorMessage(
+      err,
+      isOffline
+        ? 'در حالت آفلاین موتور صدای فارسی هنوز دانلود نشده است؛ برای بار اول اتصال اینترنت لازم است.'
+        : 'پخش صدای فارسی با خطا مواجه شد.'
+    );
+    params.onError?.(msg);
+    return { ok: false, error: msg };
   }
 }
 
@@ -1048,7 +1198,7 @@ export async function playDialogueTts(params: {
     return {
       ok: false,
       error:
-        'برای پخش آفلاین گفت‌وگوی دوصدا، بسته صداهای آفلاین را از استودیو صدا دانلود کنید.',
+        'برای پخش آفلاین گفت‌وگوی دوصدا، بسته صداهای آفلاین را از بخش تنظیمات دانلود کنید.',
     };
   }
 
@@ -1135,17 +1285,44 @@ export async function playDialogueTts(params: {
   }
 }
 
-export function fileToBase64(file: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      const commaIdx = result.indexOf(',');
-      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
-    };
-    reader.onerror = () => reject(new Error('خواندن فایل با خطا مواجه شد.'));
-    reader.readAsDataURL(file);
-  });
+function bytesToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
+}
+
+export async function fileToBase64(file: Blob): Promise<string> {
+  try {
+    const viaReader = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        const commaIdx = result.indexOf(',');
+        const b64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
+        if (b64) resolve(b64);
+        else reject(new Error('empty'));
+      };
+      reader.onerror = () => reject(new Error('خواندن فایل با خطا مواجه شد.'));
+      reader.readAsDataURL(file);
+    });
+    if (viaReader) return viaReader;
+  } catch {
+    // Fallback to direct ArrayBuffer conversion (more reliable for some Android content:// URIs)
+  }
+  try {
+    const buf = await file.arrayBuffer();
+    if (!buf || buf.byteLength === 0) {
+      throw new Error('فایل انتخاب‌شده خالی است.');
+    }
+    return bytesToBase64(buf);
+  } catch {
+    throw new Error('خواندن فایل با خطا مواجه شد.');
+  }
 }
 
 function resampleFloat32To16k(input: Float32Array, sourceRate: number): Float32Array {
@@ -1221,70 +1398,138 @@ export async function createWavRecorder(): Promise<WavMicRecorder> {
     },
   });
 
+  // Backup MediaRecorder in parallel for WebViews where ScriptProcessorNode receives 0 frames
+  let mediaRecorder: MediaRecorder | null = null;
+  const mediaChunks: BlobPart[] = [];
+  let mediaStopResolver: (() => void) | null = null;
+  if (typeof MediaRecorder !== 'undefined') {
+    try {
+      const recMime = pickSupportedRecorderMime();
+      mediaRecorder = recMime
+        ? new MediaRecorder(stream, { mimeType: recMime })
+        : new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) mediaChunks.push(ev.data);
+      };
+      mediaRecorder.onstop = () => {
+        mediaStopResolver?.();
+        mediaStopResolver = null;
+      };
+      mediaRecorder.start(250);
+    } catch {
+      mediaRecorder = null;
+    }
+  }
+
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 
-  if (!AudioCtx) {
+  if (!AudioCtx && !mediaRecorder) {
     stream.getTracks().forEach((t) => t.stop());
     throw new Error('مرورگر از پردازش صوتی وب پشتیبانی نمی‌کند.');
   }
 
-  const ctx = new AudioCtx();
-  if (ctx.state === 'suspended') {
-    await ctx.resume().catch(() => {});
-  }
-
-  const source = ctx.createMediaStreamSource(stream);
-  const processor = ctx.createScriptProcessor(4096, 1, 1);
-  const muteGain = ctx.createGain();
-  muteGain.gain.value = 0;
-
+  let ctx: AudioContext | null = null;
+  let source: MediaStreamAudioSourceNode | null = null;
+  let processor: ScriptProcessorNode | null = null;
+  let muteGain: GainNode | null = null;
   const chunks: Float32Array[] = [];
   let totalSamples = 0;
   let stopped = false;
 
-  processor.onaudioprocess = (ev) => {
-    if (stopped) return;
-    const channelData = ev.inputBuffer.getChannelData(0);
-    const copy = new Float32Array(channelData.length);
-    copy.set(channelData);
-    chunks.push(copy);
-    totalSamples += copy.length;
-  };
+  if (AudioCtx) {
+    try {
+      ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        await ctx.resume().catch(() => {});
+      }
+      source = ctx.createMediaStreamSource(stream);
+      processor = ctx.createScriptProcessor(4096, 1, 1);
+      muteGain = ctx.createGain();
+      muteGain.gain.value = 0;
 
-  source.connect(processor);
-  processor.connect(muteGain);
-  muteGain.connect(ctx.destination);
+      processor.onaudioprocess = (ev) => {
+        if (stopped) return;
+        const channelData = ev.inputBuffer.getChannelData(0);
+        const copy = new Float32Array(channelData.length);
+        copy.set(channelData);
+        chunks.push(copy);
+        totalSamples += copy.length;
+      };
+
+      source.connect(processor);
+      processor.connect(muteGain);
+      muteGain.connect(ctx.destination);
+    } catch {
+      // Rely on backup MediaRecorder if AudioContext setup fails
+    }
+  }
+
+  const stopMediaRecorder = async (): Promise<Blob | null> => {
+    if (!mediaRecorder) return null;
+    try {
+      if (mediaRecorder.state !== 'inactive') {
+        await new Promise<void>((resolve) => {
+          mediaStopResolver = resolve;
+          try {
+            mediaRecorder?.stop();
+          } catch {
+            resolve();
+          }
+          setTimeout(resolve, 600);
+        });
+      }
+      if (mediaChunks.length > 0) {
+        const mime = mediaRecorder.mimeType || 'audio/webm';
+        return new Blob(mediaChunks, { type: mime });
+      }
+    } catch {
+      // ignore backup recorder error
+    }
+    return null;
+  };
 
   const cleanup = () => {
     stopped = true;
     try {
-      processor.disconnect();
-      source.disconnect();
-      muteGain.disconnect();
+      processor?.disconnect();
+      source?.disconnect();
+      muteGain?.disconnect();
     } catch {
       // ignore disconnect errors
     }
+    try {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    } catch {
+      // ignore
+    }
     stream.getTracks().forEach((t) => t.stop());
-    void ctx.close().catch(() => {});
+    void ctx?.close().catch(() => {});
   };
 
   return {
     stop: async () => {
-      const sampleRate = ctx.sampleRate || 44100;
+      const sampleRate = ctx?.sampleRate || 44100;
+      stopped = true;
+      const backupBlob = await stopMediaRecorder();
       cleanup();
-      if (totalSamples < sampleRate * 0.25) {
-        throw new Error('زمان ضبط خیلی کوتاه بود. لطفاً چند ثانیه واضح صحبت کنید.');
+      if (totalSamples >= sampleRate * 0.2) {
+        const merged = new Float32Array(totalSamples);
+        let cursor = 0;
+        for (const ch of chunks) {
+          merged.set(ch, cursor);
+          cursor += ch.length;
+        }
+        const resampled = resampleFloat32To16k(merged, sampleRate);
+        return encodePcm16ToWavBlob(resampled, 16000);
       }
-      const merged = new Float32Array(totalSamples);
-      let cursor = 0;
-      for (const ch of chunks) {
-        merged.set(ch, cursor);
-        cursor += ch.length;
+      if (backupBlob && backupBlob.size >= 512) {
+        return backupBlob;
       }
-      const resampled = resampleFloat32To16k(merged, sampleRate);
-      return encodePcm16ToWavBlob(resampled, 16000);
+      throw new Error('زمان ضبط خیلی کوتاه بود. لطفاً چند ثانیه واضح صحبت کنید.');
     },
     cancel: cleanup,
   };

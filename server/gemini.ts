@@ -183,6 +183,115 @@ async function synthesizeFreeSpainMp3(text: string): Promise<CachedAudioEntry> {
   };
 }
 
+function wrapPcm16ToWavBase64(pcmBase64: string, sampleRate = 24000): string {
+  const pcmBuf = Buffer.from(pcmBase64, 'base64');
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcmBuf.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(pcmBuf.length, 40);
+  return Buffer.concat([header, pcmBuf]).toString('base64');
+}
+
+export async function generatePersianTts(text: string): Promise<CachedAudioEntry> {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) {
+    throw new Error('متن فارسی برای پخش خالی است.');
+  }
+  const capped = cleaned.slice(0, 4500);
+  const cacheKey = `fa-IR-v2::${capped}`;
+  const cached = getCachedTts(cacheKey);
+  if (cached) return cached;
+
+  const ttsAi = getTtsAiClient();
+  const attempts: Array<() => ReturnType<typeof ttsAi.models.generateContent>> = [
+    () =>
+      ttsAi.models.generateContent({
+        model: 'gemini-3.8-flash-lite-tts',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: capped,
+                speechMetadata: {
+                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher narrating a grammar lesson.',
+                },
+              },
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+        },
+      }),
+    () =>
+      ttsAi.models.generateContent({
+        model: 'gemini-3.8-flash-tts',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: capped,
+                speechMetadata: {
+                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher narrating a grammar lesson.',
+                },
+              },
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+        },
+      }),
+    () =>
+      ttsAi.models.generateContent({
+        model: 'gemini-2.5-flash-preview-tts',
+        contents: [{ role: 'user', parts: [{ text: capped }] }],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+        },
+      }),
+  ];
+
+  let lastErr: unknown = null;
+  for (const run of attempts) {
+    try {
+      const response = await run();
+      const inline = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      if (inline?.data) {
+        const mime = (inline.mimeType || '').toLowerCase();
+        let audioBase64 = inline.data;
+        if (mime.includes('pcm') || mime.includes('l16')) {
+          const rateMatch = mime.match(/rate=(\d+)/);
+          const rate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
+          audioBase64 = wrapPcm16ToWavBase64(inline.data, rate);
+        }
+        const entry: CachedAudioEntry = { audioBase64, mimeType: 'audio/wav' };
+        setCachedTts(cacheKey, entry);
+        return entry;
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('سرویس صوتی فارسی موقتاً در دسترس نیست.');
+}
+
 function getErrorStatus(err: unknown): number {
   if (!err || typeof err !== 'object') return 500;
   const anyErr = err as { status?: number; code?: number; message?: string };
@@ -192,7 +301,8 @@ function getErrorStatus(err: unknown): number {
   if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED') || msg.toUpperCase().includes('QUOTA')) {
     return 429;
   }
-  if (msg.includes('503') || msg.includes('UNAVAILABLE')) return 503;
+  if (msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('HIGH DEMAND')) return 503;
+  if (msg.includes('404') || msg.includes('NOT_FOUND')) return 404;
   if (msg.includes('403') || msg.includes('PERMISSION_DENIED')) return 403;
   if (msg.includes('400') || msg.includes('INVALID_ARGUMENT')) return 400;
   return 500;
@@ -214,6 +324,153 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
     }
   }
   throw lastErr;
+}
+
+const TEXT_MODEL_FALLBACKS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
+const STT_MODEL_FALLBACKS = ['gemini-3.5-transcribe', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
+const modelCooldownUntil = new Map<string, number>();
+
+function getOrderedModels(candidates: readonly string[]): string[] {
+  const now = Date.now();
+  const active = candidates.filter((m) => (modelCooldownUntil.get(m) ?? 0) <= now);
+  return active.length > 0 ? active : [...candidates];
+}
+
+async function callModelsWithFallback<T>(
+  candidates: readonly string[],
+  invoke: (model: string) => Promise<T>,
+  allowFallbackStatuses: number[] = [429, 503, 404]
+): Promise<T> {
+  const models = getOrderedModels(candidates);
+  let lastErr: unknown;
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    try {
+      return await withRetry(() => invoke(model), 1);
+    } catch (err) {
+      lastErr = err;
+      const status = getErrorStatus(err);
+      if (status === 429) {
+        modelCooldownUntil.set(model, Date.now() + 90 * 1000);
+      }
+      if (!allowFallbackStatuses.includes(status) || i === models.length - 1) {
+        throw err;
+      }
+    }
+  }
+  throw lastErr;
+}
+
+const MAX_RESPONSE_CACHE = 400;
+function setLruCache<V>(cache: Map<string, V>, key: string, value: V): void {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > MAX_RESPONSE_CACHE) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
+
+const translateResultCache = new Map<
+  string,
+  { translation: string; pronunciationGuide: string; notes: string }
+>();
+const translateBatchCache = new Map<string, string[]>();
+const wordLookupCache = new Map<
+  string,
+  {
+    word: string;
+    lemma: string;
+    partOfSpeech: string;
+    persianMeaning: string;
+    pronunciation: string;
+    exampleEs: string;
+    exampleFa: string;
+  }
+>();
+const conjugationCache = new Map<
+  string,
+  {
+    infinitive: string;
+    translationFa: string;
+    tenseLabelFa: string;
+    forms: Array<{ pronoun: string; form: string; translationFa: string }>;
+    exampleEs: string;
+    exampleFa: string;
+  }
+>();
+
+function toBasicCastilianPronunciation(spanishText: string): string {
+  const cleaned = spanishText.trim().slice(0, 140);
+  if (!cleaned) return '';
+  return cleaned
+    .toLowerCase()
+    .replace(/qu([ei])/g, 'ک$1')
+    .replace(/gu([ei])/g, 'گ$1')
+    .replace(/c([eéií])/g, 'ث$1')
+    .replace(/z/g, 'ث')
+    .replace(/j|g([eéií])/g, 'خ$1')
+    .replace(/ñ/g, 'نی')
+    .replace(/ll/g, 'ی')
+    .replace(/ch/g, 'چ')
+    .replace(/v|b/g, 'ب')
+    .replace(/h/g, '')
+    .replace(/c/g, 'ک')
+    .replace(/g/g, 'گ')
+    .replace(/d/g, 'د')
+    .replace(/f/g, 'ف')
+    .replace(/k/g, 'ک')
+    .replace(/l/g, 'ل')
+    .replace(/m/g, 'م')
+    .replace(/n/g, 'ن')
+    .replace(/p/g, 'پ')
+    .replace(/r+/g, 'ر')
+    .replace(/s/g, 'س')
+    .replace(/t/g, 'ت')
+    .replace(/y/g, 'ی')
+    .replace(/[aá]/g, 'آ')
+    .replace(/[eé]/g, 'اِ')
+    .replace(/[ií]/g, 'ای')
+    .replace(/[oó]/g, 'اُ')
+    .replace(/[uúü]/g, 'او')
+    .replace(/[^آابپتثچخدذرزژسشصضطظعغفقکگلمنوهیُِ\s-]/g, '');
+}
+
+async function translateViaGoogleFree(
+  text: string,
+  targetLang: 'fa' | 'es'
+): Promise<string> {
+  const sl = targetLang === 'fa' ? 'es' : 'fa';
+  const tl = targetLang;
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+
+  // Keep each GET query compact and chunk very long texts cleanly
+  const chunks = chunkSpanishForTts(trimmed, 1200);
+  const translatedChunks: string[] = [];
+
+  for (const chunk of chunks) {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(
+      chunk
+    )}`;
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      },
+    });
+    if (!res.ok) {
+      throw new Error(`Translation fallback error (${res.status})`);
+    }
+    const payload = (await res.json()) as unknown;
+    const segments = Array.isArray(payload) && Array.isArray(payload[0]) ? payload[0] : [];
+    const combined = segments
+      .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+      .join('');
+    translatedChunks.push(combined.trim());
+  }
+
+  return translatedChunks.join(' ').trim();
 }
 
 function parseModelJson<T>(rawText: string | undefined, fallbackMsg: string): T {
@@ -436,7 +693,26 @@ export async function generateDialogueTts(params: {
   return { segments };
 }
 
-function normalizeAudioMime(rawMime: string | undefined, fileName?: string): string {
+function normalizeAudioMime(rawMime: string | undefined, fileName?: string, bytes?: Buffer): string {
+  if (bytes && bytes.length >= 12) {
+    const ascii4 = bytes.subarray(0, 4).toString('ascii');
+    const ascii8 = bytes.subarray(4, 8).toString('ascii');
+    if (ascii4 === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WAVE') return 'audio/wav';
+    if (ascii4 === 'OggS') return 'audio/ogg';
+    if (ascii4 === 'fLaC') return 'audio/flac';
+    if (bytes.subarray(0, 5).toString('ascii') === '#!AMR') return 'audio/amr';
+    if (ascii8 === 'ftyp') return 'audio/mp4';
+    if (
+      bytes.subarray(0, 3).toString('ascii') === 'ID3' ||
+      (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)
+    ) {
+      return 'audio/mpeg';
+    }
+    if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+      return 'audio/webm';
+    }
+  }
+
   const clean = (rawMime || '').split(';')[0].trim().toLowerCase();
   const ext = (fileName || '').split('.').pop()?.toLowerCase() || '';
 
@@ -454,7 +730,11 @@ function normalizeAudioMime(rawMime: string | undefined, fileName?: string): str
   if (clean === 'audio/x-aac' || ext === 'aac') return 'audio/aac';
   if (clean === 'video/webm' || ext === 'webm') return 'audio/webm';
   if (clean === 'audio/x-flac' || ext === 'flac') return 'audio/flac';
-  if (ext === 'ogg' || ext === 'oga') return 'audio/ogg';
+  if (clean === 'audio/opus' || ext === 'ogg' || ext === 'oga' || ext === 'opus') return 'audio/ogg';
+  if (clean === 'audio/amr-wb' || ext === 'amr') return 'audio/amr';
+  if (clean === 'audio/3gpp' || clean === 'video/3gpp' || ext === '3gp' || ext === '3gpp') {
+    return 'audio/3gpp';
+  }
   if (!clean || clean === 'application/octet-stream') return 'audio/wav';
   return clean;
 }
@@ -465,36 +745,41 @@ export async function transcribeAudioAndMaybeTranslate(params: {
   fileName?: string;
   translateToPersian?: boolean;
 }): Promise<{ transcript: string; persianTranslation?: string }> {
-  const cleanB64 = params.audioBase64.replace(/^data:[^;]+;base64,/, '').trim();
-  if (!cleanB64 || cleanB64.length < 32) {
+  const cleanB64 = params.audioBase64
+    .trim()
+    .replace(/^data:[^;]*;base64,/i, '')
+    .replace(/\s+/g, '');
+  if (!cleanB64 || cleanB64.length < 16) {
     throw new Error('داده صوتی معتبر یا کافی دریافت نشد. لطفاً دوباره ضبط یا انتخاب کنید.');
   }
 
   const ai = getAiClient();
-  const safeMime = normalizeAudioMime(params.mimeType, params.fileName);
-  const response = await withRetry(() =>
-    ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              inlineData: {
-                mimeType: safeMime,
-                data: cleanB64,
+  const headBytes = Buffer.from(cleanB64.slice(0, 64), 'base64');
+  const safeMime = normalizeAudioMime(params.mimeType, params.fileName, headBytes);
+
+  const response = await callModelsWithFallback(
+    STT_MODEL_FALLBACKS,
+    (model) =>
+      ai.models.generateContent({
+        model,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType: safeMime,
+                  data: cleanB64,
+                },
               },
-            },
-            {
-              text: 'Transcribe the spoken audio accurately verbatim in its original language (usually Peninsular Spanish or Persian). Output ONLY the clean transcription text without quotes or extra commentary.',
-            },
-          ],
-        },
-      ],
-      config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    })
+              {
+                text: 'Transcribe the spoken audio accurately verbatim in its original language (usually Peninsular Spanish or Persian). Output ONLY the clean transcription text without quotes or extra commentary.',
+              },
+            ],
+          },
+        ],
+      }),
+    [429, 503, 404, 400]
   );
 
   const transcript = (response.text ?? '').trim();
@@ -526,46 +811,82 @@ export async function translateText(params: {
   text: string;
   targetLang: 'fa' | 'es';
 }): Promise<{ translation: string; pronunciationGuide: string; notes: string }> {
-  const ai = getAiClient();
+  const trimmed = params.text.trim();
+  if (!trimmed) {
+    throw new Error('متن برای ترجمه خالی است.');
+  }
+  const cacheKey = `${params.targetLang}::${trimmed}`;
+  const cached = translateResultCache.get(cacheKey);
+  if (cached) return cached;
+
   const directionNote =
     params.targetLang === 'fa'
       ? 'Translate the Peninsular Spanish (Spain, es-ES) text into natural, fluent Persian (فارسی).'
       : 'Translate the Persian text into natural, everyday Peninsular Castilian Spanish from Spain (es-ES, using Spain vocabulary like vosotros/vale/ordenador where appropriate).';
 
-  const response = await withRetry(() =>
-    ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: `${directionNote}\n\nText:\n${params.text}`,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            translation: { type: Type.STRING },
-            pronunciationGuide: {
-              type: Type.STRING,
-              description: 'Persian phonetic pronunciation guide in Castilian Spanish from Spain (using ث for z/ce/ci distinción).',
-            },
-            notes: {
-              type: Type.STRING,
-              description: 'Brief helpful Spain-Spanish grammar or usage note in Persian.',
+  try {
+    const ai = getAiClient();
+    const response = await callModelsWithFallback(
+      TEXT_MODEL_FALLBACKS,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: `${directionNote}\n\nText:\n${trimmed}`,
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                translation: { type: Type.STRING },
+                pronunciationGuide: {
+                  type: Type.STRING,
+                  description:
+                    'Persian phonetic pronunciation guide in Castilian Spanish from Spain (using ث for z/ce/ci distinción).',
+                },
+                notes: {
+                  type: Type.STRING,
+                  description: 'Brief helpful Spain-Spanish grammar or usage note in Persian.',
+                },
+              },
+              required: ['translation', 'pronunciationGuide', 'notes'],
             },
           },
-          required: ['translation', 'pronunciationGuide', 'notes'],
-        },
-      },
-    })
-  );
+        }),
+      [429, 503, 404, 400]
+    );
 
-  const parsed = parseModelJson<{ translation?: string; pronunciationGuide?: string; notes?: string }>(
-    response.text,
-    'پاسخ ترجمه معتبر نبود. لطفاً دوباره امتحان کنید.'
-  );
-  return {
-    translation: parsed.translation || '',
-    pronunciationGuide: parsed.pronunciationGuide || '',
-    notes: parsed.notes || '',
-  };
+    const parsed = parseModelJson<{
+      translation?: string;
+      pronunciationGuide?: string;
+      notes?: string;
+    }>(response.text, 'پاسخ ترجمه معتبر نبود. لطفاً دوباره امتحان کنید.');
+
+    const result = {
+      translation: (parsed.translation || '').trim(),
+      pronunciationGuide: (parsed.pronunciationGuide || '').trim(),
+      notes: (parsed.notes || '').trim(),
+    };
+    if (result.translation) setLruCache(translateResultCache, cacheKey, result);
+    return result;
+  } catch (err) {
+    try {
+      const translated = await translateViaGoogleFree(trimmed, params.targetLang);
+      if (translated) {
+        const esSample = params.targetLang === 'es' ? translated : trimmed;
+        const result = {
+          translation: translated,
+          pronunciationGuide: toBasicCastilianPronunciation(esSample),
+          notes: 'ترجمه از طریق موتور پشتیبان انجام شد.',
+        };
+        setLruCache(translateResultCache, cacheKey, result);
+        return result;
+      }
+    } catch {
+      // Fall through to original error if backup also failed
+    }
+    throw err;
+  }
 }
 
 export async function lookupSpanishWord(params: {
@@ -580,41 +901,94 @@ export async function lookupSpanishWord(params: {
   exampleEs: string;
   exampleFa: string;
 }> {
-  const ai = getAiClient();
-  const response = await withRetry(() =>
-    ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: `Analyze the Castilian Spanish word "${params.word}" (Spain es-ES standard)${
-        params.contextSentence ? ` in context: "${params.contextSentence}"` : ''
-      }. Provide its base dictionary form (lemma), part of speech in Persian, clear Persian meaning, Persian phonetic pronunciation following Castilian Spanish from Spain (use ث for z and ce/ci), and a short natural Spain Spanish example sentence with its Persian translation.`,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            word: { type: Type.STRING },
-            lemma: { type: Type.STRING },
-            partOfSpeech: { type: Type.STRING },
-            persianMeaning: { type: Type.STRING },
-            pronunciation: { type: Type.STRING },
-            exampleEs: { type: Type.STRING },
-            exampleFa: { type: Type.STRING },
-          },
-          required: [
-            'word',
-            'lemma',
-            'partOfSpeech',
-            'persianMeaning',
-            'pronunciation',
-            'exampleEs',
-            'exampleFa',
-          ],
-        },
-      },
-    })
-  );
+  const cleanWord = params.word.trim();
+  const cleanCtx = params.contextSentence?.trim() || '';
+  if (!cleanWord) {
+    throw new Error('کلمه‌ای برای جستجو مشخص نشده است.');
+  }
+  const cacheKey = `${cleanWord.toLowerCase()}::${cleanCtx}`;
+  const cached = wordLookupCache.get(cacheKey);
+  if (cached) return cached;
 
-  return parseModelJson(response.text, 'دریافت معنی کلمه ناموفق بود.');
+  try {
+    const ai = getAiClient();
+    const response = await callModelsWithFallback(
+      TEXT_MODEL_FALLBACKS,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: `Analyze the Castilian Spanish word "${cleanWord}" (Spain es-ES standard)${
+            cleanCtx ? ` in context: "${cleanCtx}"` : ''
+          }. Provide its base dictionary form (lemma), part of speech in Persian, clear Persian meaning, Persian phonetic pronunciation following Castilian Spanish from Spain (use ث for z and ce/ci), and a short natural Spain Spanish example sentence with its Persian translation.`,
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                word: { type: Type.STRING },
+                lemma: { type: Type.STRING },
+                partOfSpeech: { type: Type.STRING },
+                persianMeaning: { type: Type.STRING },
+                pronunciation: { type: Type.STRING },
+                exampleEs: { type: Type.STRING },
+                exampleFa: { type: Type.STRING },
+              },
+              required: [
+                'word',
+                'lemma',
+                'partOfSpeech',
+                'persianMeaning',
+                'pronunciation',
+                'exampleEs',
+                'exampleFa',
+              ],
+            },
+          },
+        }),
+      [429, 503, 404, 400]
+    );
+
+    const result = parseModelJson<{
+      word: string;
+      lemma: string;
+      partOfSpeech: string;
+      persianMeaning: string;
+      pronunciation: string;
+      exampleEs: string;
+      exampleFa: string;
+    }>(response.text, 'دریافت معنی کلمه ناموفق بود.');
+    if (result.exampleEs?.trim() && !result.exampleFa?.trim()) {
+      const exTr = await translateText({ text: result.exampleEs.trim(), targetLang: 'fa' }).catch(() => null);
+      result.exampleFa = exTr?.translation?.trim() || result.persianMeaning;
+    }
+    setLruCache(wordLookupCache, cacheKey, result);
+    return result;
+  } catch (err) {
+    try {
+      const meaning = await translateViaGoogleFree(cleanWord, 'fa');
+      if (meaning) {
+        const ctxEs = cleanCtx || cleanWord;
+        const ctxFa = cleanCtx
+          ? await translateViaGoogleFree(cleanCtx, 'fa').catch(() => meaning)
+          : meaning;
+        const result = {
+          word: cleanWord,
+          lemma: cleanWord.toLowerCase(),
+          partOfSpeech: 'واژه اسپانیایی',
+          persianMeaning: meaning,
+          pronunciation: toBasicCastilianPronunciation(cleanWord),
+          exampleEs: ctxEs,
+          exampleFa: ctxFa || meaning,
+        };
+        setLruCache(wordLookupCache, cacheKey, result);
+        return result;
+      }
+    } catch {
+      // If free fallback also failed, rethrow original error
+    }
+    throw err;
+  }
 }
 
 export async function conjugateSpanishVerb(params: {
@@ -628,39 +1002,56 @@ export async function conjugateSpanishVerb(params: {
   exampleEs: string;
   exampleFa: string;
 }> {
-  const ai = getAiClient();
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: `Conjugate the Castilian Spanish verb "${params.verb}" (Peninsular Spain standard, es-ES) in the tense "${params.tense}". Provide all 6 standard Spain Spanish pronouns (yo, tú, él/ella/usted, nosotros/as, vosotros/as, ellos/ellas/ustedes) with natural Persian translations for each conjugated form, PLUS exactly ONE short natural Peninsular Castilian Spanish example sentence using this verb in the "${params.tense}" tense (exampleEs) and its Persian translation (exampleFa).`,
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          infinitive: { type: Type.STRING },
-          translationFa: { type: Type.STRING },
-          tenseLabelFa: { type: Type.STRING },
-          forms: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                pronoun: { type: Type.STRING },
-                form: { type: Type.STRING },
-                translationFa: { type: Type.STRING },
-              },
-              required: ['pronoun', 'form', 'translationFa'],
-            },
-          },
-          exampleEs: { type: Type.STRING },
-          exampleFa: { type: Type.STRING },
-        },
-        required: ['infinitive', 'translationFa', 'tenseLabelFa', 'forms', 'exampleEs', 'exampleFa'],
-      },
-    },
-  });
+  const cleanVerb = params.verb.trim().toLowerCase();
+  const cacheKey = `${cleanVerb}::${params.tense}`;
+  const cached = conjugationCache.get(cacheKey);
+  if (cached) return cached;
 
-  return JSON.parse((response.text ?? '{}').trim());
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `Conjugate the Castilian Spanish verb "${cleanVerb}" (Peninsular Spain standard, es-ES) in the tense "${params.tense}". Provide all 6 standard Spain Spanish pronouns (yo, tú, él/ella/usted, nosotros/as, vosotros/as, ellos/ellas/ustedes) with natural Persian translations for each conjugated form, PLUS exactly ONE short natural Peninsular Castilian Spanish example sentence using this verb in the "${params.tense}" tense (exampleEs) and its Persian translation (exampleFa).`,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            infinitive: { type: Type.STRING },
+            translationFa: { type: Type.STRING },
+            tenseLabelFa: { type: Type.STRING },
+            forms: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  pronoun: { type: Type.STRING },
+                  form: { type: Type.STRING },
+                  translationFa: { type: Type.STRING },
+                },
+                required: ['pronoun', 'form', 'translationFa'],
+              },
+            },
+            exampleEs: { type: Type.STRING },
+            exampleFa: { type: Type.STRING },
+          },
+          required: ['infinitive', 'translationFa', 'tenseLabelFa', 'forms', 'exampleEs', 'exampleFa'],
+        },
+      },
+    })
+  );
+
+  const parsed = parseModelJson<{
+    infinitive: string;
+    translationFa: string;
+    tenseLabelFa: string;
+    forms: Array<{ pronoun: string; form: string; translationFa: string }>;
+    exampleEs: string;
+    exampleFa: string;
+  }>(response.text, 'صرف فعل با خطا مواجه شد.');
+  setLruCache(conjugationCache, cacheKey, parsed);
+  return parsed;
 }
 
 export async function translateDialogueBatch(params: {
@@ -668,36 +1059,63 @@ export async function translateDialogueBatch(params: {
 }): Promise<string[]> {
   const cleanLines = params.lines.map((l) => l.trim()).filter(Boolean).slice(0, 40);
   if (cleanLines.length === 0) return [];
+  const cacheKey = JSON.stringify(cleanLines);
+  const cached = translateBatchCache.get(cacheKey);
+  if (cached) return cached;
+
   const ai = getAiClient();
   const numbered = cleanLines.map((l, idx) => `${idx + 1}. ${l}`).join('\n');
 
-  const response = await withRetry(() =>
-    ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: `Translate each numbered Castilian Spanish (Spain es-ES) dialogue line below into natural, fluent Persian (فارسی). Return an array with the EXACT same count (${cleanLines.length}) in the exact same order.\n\nLines:\n${numbered}`,
-      config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            translations: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
+  try {
+    const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
+      ai.models.generateContent({
+        model,
+        contents: `Translate each numbered Castilian Spanish (Spain es-ES) dialogue line below into natural, fluent Persian (فارسی). Return an array with the EXACT same count (${cleanLines.length}) in the exact same order.\n\nLines:\n${numbered}`,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              translations: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
             },
+            required: ['translations'],
           },
-          required: ['translations'],
         },
-      },
-    })
-  );
+      })
+    );
 
-  const parsed = parseModelJson<{ translations?: string[] }>(
-    response.text,
-    'ترجمه گروهی خط‌ها با خطا مواجه شد.'
-  );
-  const arr = Array.isArray(parsed.translations) ? parsed.translations : [];
-  return cleanLines.map((_, idx) => (typeof arr[idx] === 'string' ? arr[idx].trim() : ''));
+    const parsed = parseModelJson<{ translations?: string[] }>(
+      response.text,
+      'ترجمه گروهی خط‌ها با خطا مواجه شد.'
+    );
+    const arr = Array.isArray(parsed.translations) ? parsed.translations : [];
+    const mapped = cleanLines.map((_, idx) => (typeof arr[idx] === 'string' ? arr[idx].trim() : ''));
+    setLruCache(translateBatchCache, cacheKey, mapped);
+    return mapped;
+  } catch (err) {
+    const status = getErrorStatus(err);
+    if (status === 429 || status === 503 || status === 404) {
+      const joined = cleanLines.join('\n');
+      const translatedBlock = await translateViaGoogleFree(joined, 'fa');
+      const parts = translatedBlock.split(/\n+/).map((s) => s.trim());
+      if (parts.length === cleanLines.length) {
+        setLruCache(translateBatchCache, cacheKey, parts);
+        return parts;
+      }
+      const individual = await Promise.all(
+        cleanLines.map((line) => translateViaGoogleFree(line, 'fa').catch(() => ''))
+      );
+      if (individual.some(Boolean)) {
+        setLruCache(translateBatchCache, cacheKey, individual);
+        return individual;
+      }
+    }
+    throw err;
+  }
 }
 
 export async function runTutorChatTurn(params: {
@@ -733,9 +1151,9 @@ export async function runTutorChatTurn(params: {
     ? `Open Free Conversation (talk naturally about whatever topic the learner brings up — daily life, travel, culture, dreams, hobbies, or custom user topic: "${params.scenario}").`
     : `Roleplay Scenario: ${params.scenario}`;
 
-  const response = await withRetry(() =>
+  const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model,
       contents: `${scenarioDirective}\nTarget CEFR Level: ${params.level}\n\nConversation so far:\n${transcriptText}\nLearner: ${params.userMessage}\n\nRespond naturally as Sofía, a friendly native Spaniard from Madrid (Castilian Spanish es-ES, using Spain expressions and vosotros where natural) at level ${params.level}. Keep your reply engaging (1-3 sentences) and ask a follow-up question in Spain Spanish. Provide a natural Persian translation and a brief encouraging tip in Persian.`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -832,9 +1250,9 @@ export async function reviewConversationMistakes(params: {
     .map((m) => `${m.role === 'user' ? 'Learner' : 'Tutor'}: ${m.text.trim()}`)
     .join('\n');
 
-  const response = await withRetry(() =>
+  const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model,
       contents: `Review this Castilian Spanish (Spain es-ES) practice conversation (Scenario: ${params.scenario}, Level: ${params.level}). Examine ONLY the Learner messages for grammar, verb conjugation, gender/number agreement, spelling, or Spain-Spanish phrasing improvements (using Madrid es-ES standard). Explain everything clearly in Persian. If the learner wrote well without errors, return an empty mistakes array and praise them.\n\nTranscript:\n${transcript}`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -925,6 +1343,102 @@ export async function reviewConversationMistakes(params: {
   };
 }
 
+async function importPlainTextFallback(params: {
+  targetModule: 'vocab' | 'slang' | 'grammar' | 'library';
+  text: string;
+  fileName: string;
+}): Promise<unknown> {
+  const lines = params.text
+    .split(/\r?\n+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  if (lines.length === 0) {
+    throw new Error('فایل متنی انتخاب‌شده خالی است.');
+  }
+
+  if (params.targetModule === 'vocab' || params.targetModule === 'slang') {
+    const picked = lines.slice(0, 15);
+    const translations = await translateDialogueBatch({ lines: picked });
+    return {
+      items: picked.map((es, idx) => {
+        const fa = translations[idx] || es;
+        return params.targetModule === 'slang'
+          ? {
+              es,
+              fa,
+              pronunciation: toBasicCastilianPronunciation(es),
+              region: 'اسپانیا / مادرید',
+              exampleEs: es,
+              exampleFa: fa,
+            }
+          : {
+              es,
+              fa,
+              pronunciation: toBasicCastilianPronunciation(es),
+              level: 'A2',
+              category: 'واژه واردشده',
+              exampleEs: es,
+              exampleFa: fa,
+            };
+      }),
+    };
+  }
+
+  const rawParagraphs = params.text
+    .split(/\r?\n\s*\r?\n+/)
+    .map((p) => p.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  const paras = (rawParagraphs.length > 0 ? rawParagraphs : lines).slice(0, 6);
+  const translatedParas = await translateDialogueBatch({ lines: paras });
+
+  if (params.targetModule === 'grammar') {
+    const cleanTitle = params.fileName.replace(/\.[^.]+$/, '') || 'نکته گرامری واردشده';
+    return {
+      level: 'A2',
+      titleFa: cleanTitle,
+      titleEs: cleanTitle,
+      summaryFa: translatedParas[0] || 'درس گرامری ساخته‌شده از فایل متنی.',
+      explanationFa: translatedParas.join('\n\n'),
+      rules: paras.slice(0, 4).map((p, idx) => ({
+        label: `الگو ${idx + 1}`,
+        formulaEs: p.slice(0, 120),
+        meaningFa: translatedParas[idx] || '',
+      })),
+      examples: paras.slice(0, 5).map((p, idx) => ({
+        es: p,
+        fa: translatedParas[idx] || '',
+        noteFa: 'استخراج‌شده از متن فایل',
+      })),
+      quiz: [
+        {
+          questionFa: 'ترجمه درست جمله زیر چیست؟',
+          promptEs: paras[0],
+          options: [
+            translatedParas[0] || 'گزینه اول',
+            translatedParas[1] || 'عبارت متضاد',
+            'هیچ‌کدام',
+          ],
+          correctIndex: 0,
+          explanationFa: translatedParas[0] || '',
+        },
+      ],
+    };
+  }
+
+  const title = params.fileName.replace(/\.[^.]+$/, '') || 'داستان واردشده';
+  return {
+    level: 'A2',
+    titleEs: title,
+    titleFa: (await translateViaGoogleFree(title, 'fa').catch(() => title)) || title,
+    summaryFa: translatedParas[0] || '',
+    paragraphs: paras.map((es, idx) => ({
+      es,
+      fa: translatedParas[idx] || '',
+    })),
+    glossary: [],
+  };
+}
+
 export async function importPdfToModule(params: {
   targetModule: 'vocab' | 'slang' | 'grammar' | 'library';
   fileBase64: string;
@@ -932,116 +1446,195 @@ export async function importPdfToModule(params: {
   fileName: string;
 }): Promise<unknown> {
   const ai = getAiClient();
+  const cleanB64 = params.fileBase64
+    .trim()
+    .replace(/^data:[^;]*;base64,/i, '')
+    .replace(/\s+/g, '');
+  const headAscii = Buffer.from(cleanB64.slice(0, 24), 'base64').toString('ascii');
+  const isPdfMagic = headAscii.startsWith('%PDF-');
   const isTextFile =
-    params.mimeType.startsWith('text/') || params.fileName.toLowerCase().endsWith('.txt');
+    !isPdfMagic &&
+    (params.mimeType.startsWith('text/') ||
+      params.fileName.toLowerCase().endsWith('.txt') ||
+      params.fileName.toLowerCase().endsWith('.md'));
+
+  const plainTextContent = isTextFile
+    ? Buffer.from(cleanB64, 'base64').toString('utf8').slice(0, 45000)
+    : '';
+
   const docPart = isTextFile
     ? {
-        text: `Uploaded text document (${params.fileName}):\n\n${Buffer.from(
-          params.fileBase64,
-          'base64'
-        )
-          .toString('utf8')
-          .slice(0, 45000)}`,
+        text: `Uploaded text document (${params.fileName}):\n\n${plainTextContent}`,
       }
     : {
         inlineData: {
-          mimeType: params.mimeType || 'application/pdf',
-          data: params.fileBase64,
+          mimeType: isPdfMagic ? 'application/pdf' : params.mimeType || 'application/pdf',
+          data: cleanB64,
         },
       };
 
-  if (params.targetModule === 'slang') {
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: {
-          parts: [
-            docPart,
-            {
-              text: `Extract up to 15 conversational Peninsular Castilian Spanish (Spain, Madrid / es-ES) slang expressions, idioms, or colloquial phrases from this uploaded file ("${params.fileName}"). Use Persian phonetic pronunciation with ث for z/ce/ci. For each item, provide the Spanish phrase, natural Persian meaning, Castilian Persian phonetic pronunciation, region/context in Persian (e.g. "اسپانیا / مادرید"), a natural Spanish example sentence, and its Persian translation.`,
-            },
-          ],
-        },
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              items: {
-                type: Type.ARRAY,
+  try {
+    if (params.targetModule === 'slang') {
+      const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
+        ai.models.generateContent({
+          model,
+          contents: {
+            parts: [
+              docPart,
+              {
+                text: `Extract up to 15 conversational Peninsular Castilian Spanish (Spain, Madrid / es-ES) slang expressions, idioms, or colloquial phrases from this uploaded file ("${params.fileName}"). Use Persian phonetic pronunciation with ث for z/ce/ci. For each item, provide the Spanish phrase, natural Persian meaning, Castilian Persian phonetic pronunciation, region/context in Persian (e.g. "اسپانیا / مادرید"), a natural Spanish example sentence, and its Persian translation.`,
+              },
+            ],
+          },
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
                 items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    es: { type: Type.STRING },
-                    fa: { type: Type.STRING },
-                    pronunciation: { type: Type.STRING },
-                    region: { type: Type.STRING },
-                    exampleEs: { type: Type.STRING },
-                    exampleFa: { type: Type.STRING },
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      es: { type: Type.STRING },
+                      fa: { type: Type.STRING },
+                      pronunciation: { type: Type.STRING },
+                      region: { type: Type.STRING },
+                      exampleEs: { type: Type.STRING },
+                      exampleFa: { type: Type.STRING },
+                    },
+                    required: ['es', 'fa', 'pronunciation', 'region', 'exampleEs', 'exampleFa'],
                   },
-                  required: ['es', 'fa', 'pronunciation', 'region', 'exampleEs', 'exampleFa'],
                 },
               },
+              required: ['items'],
             },
-            required: ['items'],
           },
-        },
-      })
-    );
-    return parseModelJson(response.text, 'استخراج اصطلاحات و اسلنگ از فایل با خطا مواجه شد.');
-  }
+        })
+      );
+      return parseModelJson(response.text, 'استخراج اصطلاحات و اسلنگ از فایل با خطا مواجه شد.');
+    }
 
-  if (params.targetModule === 'vocab') {
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: {
-          parts: [
-            docPart,
-            {
-              text: `Extract up to 15 useful Spanish vocabulary items from this uploaded file ("${params.fileName}"). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide Spanish word, Persian translation, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), part of speech in Persian, a natural Spain Spanish example sentence, and its Persian translation.`,
-            },
-          ],
-        },
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              items: {
-                type: Type.ARRAY,
+    if (params.targetModule === 'vocab') {
+      const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
+        ai.models.generateContent({
+          model,
+          contents: {
+            parts: [
+              docPart,
+              {
+                text: `Extract up to 15 useful Spanish vocabulary items from this uploaded file ("${params.fileName}"). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide Spanish word, Persian translation, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), part of speech in Persian, a natural Spain Spanish example sentence, and its Persian translation.`,
+              },
+            ],
+          },
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
                 items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    es: { type: Type.STRING },
-                    fa: { type: Type.STRING },
-                    pronunciation: { type: Type.STRING },
-                    level: { type: Type.STRING },
-                    category: { type: Type.STRING },
-                    exampleEs: { type: Type.STRING },
-                    exampleFa: { type: Type.STRING },
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      es: { type: Type.STRING },
+                      fa: { type: Type.STRING },
+                      pronunciation: { type: Type.STRING },
+                      level: { type: Type.STRING },
+                      category: { type: Type.STRING },
+                      exampleEs: { type: Type.STRING },
+                      exampleFa: { type: Type.STRING },
+                    },
+                    required: ['es', 'fa', 'pronunciation', 'level', 'category', 'exampleEs', 'exampleFa'],
                   },
-                  required: ['es', 'fa', 'pronunciation', 'level', 'category', 'exampleEs', 'exampleFa'],
                 },
               },
+              required: ['items'],
             },
-            required: ['items'],
           },
-        },
-      })
-    );
-    return parseModelJson(response.text, 'استخراج واژگان از فایل با خطا مواجه شد.');
-  }
+        })
+      );
+      return parseModelJson(response.text, 'استخراج واژگان از فایل با خطا مواجه شد.');
+    }
 
-  if (params.targetModule === 'grammar') {
-    const response = await withRetry(() =>
+    if (params.targetModule === 'grammar') {
+      const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
+        ai.models.generateContent({
+          model,
+          contents: {
+            parts: [
+              docPart,
+              {
+                text: `Transform the uploaded Spanish grammar document ("${params.fileName}") into a structured interactive Peninsular Castilian Spanish (Spain, es-ES, including vosotros) grammar lesson for a Persian speaker. Include CEFR level (A1, A2, B1, or B2), title in Persian and Spanish, clear Persian summary and detailed rules, 4-6 bilingual Spanish/Persian examples, key pattern rows, and 3 multiple-choice quiz questions.`,
+              },
+            ],
+          },
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                level: { type: Type.STRING },
+                titleFa: { type: Type.STRING },
+                titleEs: { type: Type.STRING },
+                summaryFa: { type: Type.STRING },
+                explanationFa: { type: Type.STRING },
+                rules: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      label: { type: Type.STRING },
+                      formulaEs: { type: Type.STRING },
+                      meaningFa: { type: Type.STRING },
+                    },
+                    required: ['label', 'formulaEs', 'meaningFa'],
+                  },
+                },
+                examples: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      es: { type: Type.STRING },
+                      fa: { type: Type.STRING },
+                      noteFa: { type: Type.STRING },
+                    },
+                    required: ['es', 'fa', 'noteFa'],
+                  },
+                },
+                quiz: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      questionFa: { type: Type.STRING },
+                      promptEs: { type: Type.STRING },
+                      options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      correctIndex: { type: Type.INTEGER },
+                      explanationFa: { type: Type.STRING },
+                    },
+                    required: ['questionFa', 'promptEs', 'options', 'correctIndex', 'explanationFa'],
+                  },
+                },
+              },
+              required: ['level', 'titleFa', 'titleEs', 'summaryFa', 'explanationFa', 'rules', 'examples', 'quiz'],
+            },
+          },
+        })
+      );
+      return parseModelJson(response.text, 'ساخت درس گرامر از فایل با خطا مواجه شد.');
+    }
+
+    // library story
+    const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
       ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model,
         contents: {
           parts: [
             docPart,
             {
-              text: `Transform the uploaded Spanish grammar document ("${params.fileName}") into a structured interactive Peninsular Castilian Spanish (Spain, es-ES, including vosotros) grammar lesson for a Persian speaker. Include CEFR level (A1, A2, B1, or B2), title in Persian and Spanish, clear Persian summary and detailed rules, 4-6 bilingual Spanish/Persian examples, key pattern rows, and 3 multiple-choice quiz questions.`,
+              text: `Convert this uploaded Spanish document ("${params.fileName}") into a leveled Spanish reading story for our Library. Preserve or adapt the text into 3-6 readable Spanish paragraphs with accurate Persian translations for each paragraph, CEFR level (A1/A2/B1/B2), title in Spanish & Persian, and 4-8 key vocabulary words from the story.`,
             },
           ],
         },
@@ -1051,108 +1644,50 @@ export async function importPdfToModule(params: {
             type: Type.OBJECT,
             properties: {
               level: { type: Type.STRING },
-              titleFa: { type: Type.STRING },
               titleEs: { type: Type.STRING },
+              titleFa: { type: Type.STRING },
               summaryFa: { type: Type.STRING },
-              explanationFa: { type: Type.STRING },
-              rules: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    label: { type: Type.STRING },
-                    formulaEs: { type: Type.STRING },
-                    meaningFa: { type: Type.STRING },
-                  },
-                  required: ['label', 'formulaEs', 'meaningFa'],
-                },
-              },
-              examples: {
+              paragraphs: {
                 type: Type.ARRAY,
                 items: {
                   type: Type.OBJECT,
                   properties: {
                     es: { type: Type.STRING },
                     fa: { type: Type.STRING },
-                    noteFa: { type: Type.STRING },
+                    speaker: { type: Type.STRING },
                   },
-                  required: ['es', 'fa', 'noteFa'],
+                  required: ['es', 'fa'],
                 },
               },
-              quiz: {
+              glossary: {
                 type: Type.ARRAY,
                 items: {
                   type: Type.OBJECT,
                   properties: {
-                    questionFa: { type: Type.STRING },
-                    promptEs: { type: Type.STRING },
-                    options: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    correctIndex: { type: Type.INTEGER },
-                    explanationFa: { type: Type.STRING },
+                    word: { type: Type.STRING },
+                    meaningFa: { type: Type.STRING },
                   },
-                  required: ['questionFa', 'promptEs', 'options', 'correctIndex', 'explanationFa'],
+                  required: ['word', 'meaningFa'],
                 },
               },
             },
-            required: ['level', 'titleFa', 'titleEs', 'summaryFa', 'explanationFa', 'rules', 'examples', 'quiz'],
+            required: ['level', 'titleEs', 'titleFa', 'summaryFa', 'paragraphs', 'glossary'],
           },
         },
       })
     );
-    return parseModelJson(response.text, 'ساخت درس گرامر از فایل با خطا مواجه شد.');
+    return parseModelJson(response.text, 'ساخت داستان از فایل با خطا مواجه شد.');
+  } catch (err) {
+    const status = getErrorStatus(err);
+    if (isTextFile && plainTextContent && (status === 429 || status === 503 || status === 404)) {
+      return importPlainTextFallback({
+        targetModule: params.targetModule,
+        text: plainTextContent,
+        fileName: params.fileName,
+      });
+    }
+    throw err;
   }
-
-  // library story
-  const response = await withRetry(() =>
-    ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: {
-        parts: [
-          docPart,
-          {
-            text: `Convert this uploaded Spanish document ("${params.fileName}") into a leveled Spanish reading story for our Library. Preserve or adapt the text into 3-6 readable Spanish paragraphs with accurate Persian translations for each paragraph, CEFR level (A1/A2/B1/B2), title in Spanish & Persian, and 4-8 key vocabulary words from the story.`,
-          },
-        ],
-      },
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            level: { type: Type.STRING },
-            titleEs: { type: Type.STRING },
-            titleFa: { type: Type.STRING },
-            summaryFa: { type: Type.STRING },
-            paragraphs: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  es: { type: Type.STRING },
-                  fa: { type: Type.STRING },
-                  speaker: { type: Type.STRING },
-                },
-                required: ['es', 'fa'],
-              },
-            },
-            glossary: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  word: { type: Type.STRING },
-                  meaningFa: { type: Type.STRING },
-                },
-                required: ['word', 'meaningFa'],
-              },
-            },
-          },
-          required: ['level', 'titleEs', 'titleFa', 'summaryFa', 'paragraphs', 'glossary'],
-        },
-      },
-    })
-  );
-  return parseModelJson(response.text, 'ساخت داستان از فایل با خطا مواجه شد.');
 }
 
 
@@ -1218,3 +1753,359 @@ export async function generateStoryCover(params: {
     mimeType: imagePart.inlineData.mimeType || 'image/png',
   };
 }
+
+export interface WritingPromptPayload {
+  level: string;
+  topicTitleFa: string;
+  topicTitleEs: string;
+  instructionsFa: string;
+  minSentences: number;
+  maxSentences: number;
+  targetWords: Array<{ es: string; fa: string }>;
+  targetGrammar: {
+    titleFa: string;
+    titleEs: string;
+    tipFa: string;
+  };
+  starterHintEs: string;
+}
+
+export interface WritingEvaluationPayload {
+  score: number;
+  sentenceCount: number;
+  overallFeedbackFa: string;
+  usedTargetWords: string[];
+  grammarApplied: boolean;
+  grammarFeedbackFa: string;
+  mistakes: Array<{
+    original: string;
+    corrected: string;
+    explanationFa: string;
+    typeFa: string;
+  }>;
+  correctedVersionEs: string;
+  correctedTranslationFa: string;
+  xpEarned: number;
+}
+
+function buildFallbackWritingPrompt(params: {
+  level: string;
+  learnedWords: Array<{ es: string; fa: string }>;
+  learnedGrammar: Array<{ titleFa: string; titleEs: string; summaryFa?: string }>;
+  seed?: number;
+}): WritingPromptPayload {
+  const level = params.level || 'A2';
+  const seed = Math.abs(params.seed || 0);
+  const topicsByLevel: Record<string, Array<{ fa: string; es: string; instr: string; starter: string; min: number; max: number }>> = {
+    A1: [
+      {
+        fa: 'معرفی خود و برنامه امروز در مادرید',
+        es: 'Mi presentación y mis planes de hoy',
+        instr: 'خودتان را به زبان اسپانیایی معرفی کنید و بنویسید امروز قصد دارید چه کارهایی انجام دهید.',
+        starter: 'Hola, me llamo ... Hoy estoy en Madrid y ...',
+        min: 3,
+        max: 5,
+      },
+      {
+        fa: 'سفارش صبحانه و نوشیدنی در کافه اسپانیایی',
+        es: 'En una cafetería de Madrid',
+        instr: 'بنویسید وارد یک کافه در اسپانیا می‌شوید، با گارسون احوالپرسی می‌کنید و صبحانه سفارش می‌دهید.',
+        starter: '¡Buenos días! Quiero pedir un café con leche y ...',
+        min: 3,
+        max: 5,
+      },
+    ],
+    A2: [
+      {
+        fa: 'تعریف کردن خاطره آخر هفته گذشته',
+        es: 'Lo que hice el fin de semana pasado',
+        instr: 'توضیح دهید آخر هفته گذشته کجا رفتید، با چه کسی بودید و چه چیزی بیشتر خوش گذشت.',
+        starter: 'El sábado pasado fui con mis amigos a ...',
+        min: 4,
+        max: 6,
+      },
+      {
+        fa: 'توصیف محله و خانه ایده‌آل شما',
+        es: 'Mi barrio y mi casa ideal',
+        instr: 'درباره محله، امکانات اطراف خانه و دلیل علاقه یا تغییر مورد نظرتان بنویسید.',
+        starter: 'Vivo en un barrio tranquilo donde hay ...',
+        min: 4,
+        max: 6,
+      },
+    ],
+    B1: [
+      {
+        fa: 'تجربه سفر به یک شهر جدید یا برنامه تعطیلات آینده',
+        es: 'Un viaje inolvidable por España',
+        instr: 'درباره یک سفر واقعی یا خیالی به اسپانیا بنویسید و تجربه‌ها و برنامه‌های آینده خود را مقایسه کنید.',
+        starter: 'Cuando visité Sevilla por primera vez, me encantó ...',
+        min: 5,
+        max: 7,
+      },
+    ],
+    B2: [
+      {
+        fa: 'نظر شما درباره زندگی در شهر بزرگ در برابر زندگی آرام‌تر',
+        es: '¿Vivir en una gran ciudad o en un pueblo tranquilo?',
+        instr: 'دیدگاه خود را با ذکر مزایا، معایب و مثال‌های ملموس به اسپانیایی استدلالی بیان کنید.',
+        starter: 'Aunque las grandes ciudades ofrecen muchas oportunidades, creo que ...',
+        min: 6,
+        max: 8,
+      },
+    ],
+  };
+
+  const levelPool = topicsByLevel[level] || topicsByLevel.A2;
+  const chosenTopic = levelPool[seed % levelPool.length];
+  const fallbackWords = [
+    { es: 'aprovechar', fa: 'بهره بردن / غنیمت شمردن' },
+    { es: 'quedar', fa: 'قرار گذاشتن / ماندن' },
+    { es: 'disfrutar', fa: 'لذت بردن' },
+    { es: 'además', fa: 'علاوه بر این' },
+    { es: 'todavía', fa: 'هنوز' },
+  ];
+  const pickedWords = (
+    params.learnedWords.length >= 3 ? params.learnedWords : [...params.learnedWords, ...fallbackWords]
+  ).slice(0, 5);
+
+  const pickedGrammar = params.learnedGrammar[seed % Math.max(1, params.learnedGrammar.length)] || {
+    titleFa: level === 'A1' ? 'تمایز افعال Ser و Estar و زمان حال' : 'ساختار جمله با گذشته یا برنامه‌ریزی آینده',
+    titleEs: level === 'A1' ? 'Ser vs Estar y Presente' : 'Tiempos del pasado y conectores',
+    summaryFa: 'سعی کنید صرف افعال را متناسب با فاعل (به‌ویژه ضمایر اسپانیا مثل yo و vosotros) دقیق رعایت کنید.',
+  };
+
+  return {
+    level,
+    topicTitleFa: chosenTopic.fa,
+    topicTitleEs: chosenTopic.es,
+    instructionsFa: chosenTopic.instr,
+    minSentences: chosenTopic.min,
+    maxSentences: chosenTopic.max,
+    targetWords: pickedWords,
+    targetGrammar: {
+      titleFa: pickedGrammar.titleFa,
+      titleEs: pickedGrammar.titleEs,
+      tipFa:
+        pickedGrammar.summaryFa ||
+        'این ساختار گرامری را حداقل در یک یا دو جمله از متن خود به شکل طبیعی به کار ببرید.',
+    },
+    starterHintEs: chosenTopic.starter,
+  };
+}
+
+export async function generateWritingPrompt(params: {
+  level: string;
+  learnedWords: Array<{ es: string; fa: string }>;
+  learnedGrammar: Array<{ titleFa: string; titleEs: string; summaryFa?: string }>;
+  seed?: number;
+}): Promise<WritingPromptPayload> {
+  const level = ['A1', 'A2', 'B1', 'B2'].includes(params.level) ? params.level : 'A2';
+  const wordsSample = params.learnedWords.slice(0, 14);
+  const grammarSample = params.learnedGrammar.slice(0, 8);
+
+  try {
+    const ai = getAiClient();
+    const minSentences = level === 'A1' ? 3 : level === 'A2' ? 4 : level === 'B1' ? 5 : 6;
+    const maxSentences = minSentences + 2;
+
+    const promptText = `Design an engaging Peninsular Castilian Spanish (Spain es-ES) writing exercise for a Persian-speaking learner at CEFR level ${level}.
+Variation seed: ${params.seed || 0}.
+${
+  wordsSample.length > 0
+    ? `The learner has already studied these words/phrases/verbs — prioritize picking 4 or 5 from this list as required targetWords (and give their Persian meanings): ${wordsSample
+        .map((w) => `${w.es} (${w.fa})`)
+        .join(', ')}.`
+    : `Choose 4 or 5 practical CEFR ${level} Spain Spanish target words/verbs for targetWords.`
+}
+${
+  grammarSample.length > 0
+    ? `The learner has ticked these grammar lessons — pick 1 grammar rule from this list to practice: ${grammarSample
+        .map((g) => `${g.titleEs} — ${g.titleFa}`)
+        .join(' | ')}.`
+    : `Pick 1 clear CEFR ${level} grammar structure to practice.`
+}
+Require between ${minSentences} and ${maxSentences} sentences. All explanations and instructions for the learner must be clear natural Persian (فارسی), while topicTitleEs, starterHintEs, and targetWords[].es must be Castilian Spanish.`;
+
+    const response = await callModelsWithFallback(
+      TEXT_MODEL_FALLBACKS,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: promptText,
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                topicTitleFa: { type: Type.STRING },
+                topicTitleEs: { type: Type.STRING },
+                instructionsFa: { type: Type.STRING },
+                minSentences: { type: Type.INTEGER },
+                maxSentences: { type: Type.INTEGER },
+                targetWords: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      es: { type: Type.STRING },
+                      fa: { type: Type.STRING },
+                    },
+                    required: ['es', 'fa'],
+                  },
+                },
+                targetGrammar: {
+                  type: Type.OBJECT,
+                  properties: {
+                    titleFa: { type: Type.STRING },
+                    titleEs: { type: Type.STRING },
+                    tipFa: { type: Type.STRING },
+                  },
+                  required: ['titleFa', 'titleEs', 'tipFa'],
+                },
+                starterHintEs: { type: Type.STRING },
+              },
+              required: [
+                'topicTitleFa',
+                'topicTitleEs',
+                'instructionsFa',
+                'minSentences',
+                'maxSentences',
+                'targetWords',
+                'targetGrammar',
+                'starterHintEs',
+              ],
+            },
+          },
+        }),
+      [429, 503, 404, 400]
+    );
+
+    const parsed = parseModelJson<Omit<WritingPromptPayload, 'level'>>(
+      response.text,
+      'ساخت موضوع رایتینگ با خطا مواجه شد.'
+    );
+    return {
+      level,
+      topicTitleFa: parsed.topicTitleFa,
+      topicTitleEs: parsed.topicTitleEs,
+      instructionsFa: parsed.instructionsFa,
+      minSentences: Math.max(2, Math.min(10, Number(parsed.minSentences) || minSentences)),
+      maxSentences: Math.max(3, Math.min(12, Number(parsed.maxSentences) || maxSentences)),
+      targetWords: Array.isArray(parsed.targetWords) ? parsed.targetWords.slice(0, 6) : wordsSample.slice(0, 5),
+      targetGrammar: parsed.targetGrammar,
+      starterHintEs: parsed.starterHintEs || '',
+    };
+  } catch {
+    return buildFallbackWritingPrompt({
+      level,
+      learnedWords: params.learnedWords,
+      learnedGrammar: params.learnedGrammar,
+      seed: params.seed,
+    });
+  }
+}
+
+export async function evaluateWritingResponse(params: {
+  userText: string;
+  level: string;
+  topicTitleFa: string;
+  minSentences: number;
+  maxSentences: number;
+  targetWords: string[];
+  targetGrammarTitle: string;
+}): Promise<WritingEvaluationPayload> {
+  const cleanedText = params.userText.trim();
+  if (cleanedText.length < 6) {
+    throw new Error('لطفاً متن اسپانیایی خود را کامل‌تر بنویسید تا بررسی شود.');
+  }
+
+  const ai = getAiClient();
+  const prompt = `You are a supportive native Castilian Spanish teacher from Madrid, Spain (es-ES) evaluating a Persian learner's writing task at CEFR level ${params.level}.
+Topic assigned: "${params.topicTitleFa}"
+Required sentence count: ${params.minSentences} to ${params.maxSentences} sentences.
+Target words to include: ${params.targetWords.join(', ') || 'None specified'}
+Target grammar focus: ${params.targetGrammarTitle}
+
+Learner's Spanish submission:
+"""
+${cleanedText}
+"""
+
+Carefully check:
+1) Grammar, verb conjugation, gender/number agreement, prepositions, spelling & Spanish accents (á, é, í, ó, ú, ñ, ¿, ¡).
+2) Whether the learner used the target words naturally (check conjugated forms too!) and applied the target grammar focus.
+3) Give a fair score (0-100), count the sentences written, list EVERY mistake cleanly with the exact wrong fragment, the corrected Castilian Spanish fragment, mistake category in Persian (e.g. گرامر، املا، صرف فعل، کاربرد واژه), and clear Persian explanation.
+4) Provide a complete polished Castilian Spanish (es-ES) version of the learner's text (` + '`correctedVersionEs`' + `) preserving their personal ideas, plus its fluent Persian translation (` + '`correctedTranslationFa`' + `).`;
+
+  const response = await callModelsWithFallback(
+    TEXT_MODEL_FALLBACKS,
+    (model) =>
+      ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              score: { type: Type.INTEGER },
+              sentenceCount: { type: Type.INTEGER },
+              overallFeedbackFa: { type: Type.STRING },
+              usedTargetWords: { type: Type.ARRAY, items: { type: Type.STRING } },
+              grammarApplied: { type: Type.BOOLEAN },
+              grammarFeedbackFa: { type: Type.STRING },
+              mistakes: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    original: { type: Type.STRING },
+                    corrected: { type: Type.STRING },
+                    typeFa: { type: Type.STRING },
+                    explanationFa: { type: Type.STRING },
+                  },
+                  required: ['original', 'corrected', 'typeFa', 'explanationFa'],
+                },
+              },
+              correctedVersionEs: { type: Type.STRING },
+              correctedTranslationFa: { type: Type.STRING },
+            },
+            required: [
+              'score',
+              'sentenceCount',
+              'overallFeedbackFa',
+              'usedTargetWords',
+              'grammarApplied',
+              'grammarFeedbackFa',
+              'mistakes',
+              'correctedVersionEs',
+              'correctedTranslationFa',
+            ],
+          },
+        },
+      }),
+    [429, 503, 404, 400]
+  );
+
+  const parsed = parseModelJson<Omit<WritingEvaluationPayload, 'xpEarned'>>(
+    response.text,
+    'تحلیل متن رایتینگ با خطا مواجه شد.'
+  );
+  const safeScore = Math.max(0, Math.min(100, Number(parsed.score) || 0));
+  const xpEarned = Math.max(30, 35 + Math.round(safeScore * 0.55));
+  return {
+    score: safeScore,
+    sentenceCount: Math.max(0, Number(parsed.sentenceCount) || 0),
+    overallFeedbackFa: parsed.overallFeedbackFa || '',
+    usedTargetWords: Array.isArray(parsed.usedTargetWords) ? parsed.usedTargetWords : [],
+    grammarApplied: Boolean(parsed.grammarApplied),
+    grammarFeedbackFa: parsed.grammarFeedbackFa || '',
+    mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
+    correctedVersionEs: parsed.correctedVersionEs || cleanedText,
+    correctedTranslationFa: parsed.correctedTranslationFa || '',
+    xpEarned,
+  };
+}
+

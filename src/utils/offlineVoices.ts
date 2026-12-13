@@ -7,7 +7,8 @@ export const OFFLINE_MALE_VOICE_ID = 'offline-male';
 export const OFFLINE_FEMALE_VOICE_ID = 'offline-female';
 
 export const OFFLINE_PIPER_MALE_MODEL = 'es_ES-davefx-medium' as const;
-export const OFFLINE_PIPER_FEMALE_MODEL = 'es_ES-mls_10246-low' as const;
+export const OFFLINE_PIPER_FEMALE_MODEL = 'es_ES-sharvard-medium' as const;
+export const OFFLINE_PIPER_PERSIAN_MODEL = 'fa_IR-amir-medium' as const;
 
 const OFFLINE_DB_NAME = 'lq_offline_voices_v1';
 const OFFLINE_DB_VERSION = 1;
@@ -21,6 +22,8 @@ const ASSET_KEYS = {
   maleConfig: `${OFFLINE_PIPER_MALE_MODEL}.onnx.json`,
   femaleOnnx: `${OFFLINE_PIPER_FEMALE_MODEL}.onnx`,
   femaleConfig: `${OFFLINE_PIPER_FEMALE_MODEL}.onnx.json`,
+  faOnnx: `${OFFLINE_PIPER_PERSIAN_MODEL}.onnx`,
+  faConfig: `${OFFLINE_PIPER_PERSIAN_MODEL}.onnx.json`,
   phonemizeWasm: 'piper_phonemize.wasm',
   phonemizeData: 'piper_phonemize.data',
   ortSimdWasm: 'ort-wasm-simd.wasm',
@@ -63,6 +66,7 @@ interface PiperVoiceConfig {
     noise_w: number;
   };
   speaker_id_map?: Record<string, number>;
+  phoneme_id_map?: Record<string, number[]>;
 }
 
 const initialStatus: OfflineVoicePackStatus = {
@@ -244,6 +248,30 @@ async function idbClearAssets(): Promise<void> {
   });
 }
 
+async function idbClearFemaleClips(): Promise<void> {
+  const db = await openOfflineDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(CLIPS_STORE, 'readwrite');
+      const store = tx.objectStore(CLIPS_STORE);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const all = (req.result as StoredClipRecord[]) || [];
+        for (const item of all) {
+          if (item.gender === 'female' && item.key.startsWith('es-ES-offline::female::')) {
+            store.delete(item.key);
+          }
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
 async function idbCountClips(): Promise<number> {
   const db = await openOfflineDb();
   if (!db) return 0;
@@ -416,12 +444,16 @@ export async function refreshOfflineVoiceStatus(): Promise<OfflineVoicePackStatu
   const maleReady = maleOnnx && maleCfg && runtimeReady;
   const femaleReady = femaleOnnx && femaleCfg && runtimeReady;
 
+  if (!femaleReady) {
+    await idbClearFemaleClips();
+  }
+
   return emitStatus({
     maleReady,
     femaleReady,
     runtimeReady,
     ready: maleReady && femaleReady,
-    cachedClipsCount,
+    cachedClipsCount: femaleReady ? cachedClipsCount : await idbCountClips(),
   });
 }
 
@@ -452,6 +484,10 @@ function getAssetUrl(key: string): string {
       return `${HF_BASE}/${PATH_MAP[OFFLINE_PIPER_FEMALE_MODEL]}`;
     case ASSET_KEYS.femaleConfig:
       return `${HF_BASE}/${PATH_MAP[OFFLINE_PIPER_FEMALE_MODEL]}.json`;
+    case ASSET_KEYS.faOnnx:
+      return `${HF_BASE}/fa/fa_IR/amir/medium/fa_IR-amir-medium.onnx`;
+    case ASSET_KEYS.faConfig:
+      return `${HF_BASE}/fa/fa_IR/amir/medium/fa_IR-amir-medium.onnx.json`;
     case ASSET_KEYS.phonemizeWasm:
       return `${WASM_BASE}.wasm`;
     case ASSET_KEYS.phonemizeData:
@@ -624,6 +660,7 @@ export async function downloadOfflineVoicePack(): Promise<OfflineVoicePackStatus
         emitStatus({ progress: step.weightEnd });
       }
 
+      await idbClearFemaleClips();
       const refreshed = await refreshOfflineVoiceStatus();
       if (!refreshed.maleReady || !refreshed.femaleReady) {
         throw new Error('فایل‌های صدا دانلود شدند، اما بسته در حافظهٔ دستگاه کامل ذخیره نشده است. دانلود را دوباره انجام بده.');
@@ -737,16 +774,17 @@ async function getSessionForGender(
   const cached = loadedSessions.get(gender);
   if (cached) return cached;
 
-  // Keep only one ONNX model session in memory at a time on mobile WebViews.
-  const otherGender = gender === 'male' ? 'female' : 'male';
-  const otherSession = loadedSessions.get(otherGender);
-  if (otherSession) {
-    try {
-      await (otherSession.session as unknown as { release?: () => Promise<void> }).release?.();
-    } catch {
-      // Continue; the new voice can still be initialized.
+  const otherKeys = Array.from(loadedSessions.keys()).filter((k) => k !== gender);
+  for (const otherKey of otherKeys) {
+    const otherSession = loadedSessions.get(otherKey);
+    if (otherSession) {
+      try {
+        await (otherSession.session as unknown as { release?: () => Promise<void> }).release?.();
+      } catch {
+        // Continue
+      }
+      loadedSessions.delete(otherKey);
     }
-    loadedSessions.delete(otherGender);
   }
 
   const modelKey = gender === 'male' ? ASSET_KEYS.maleOnnx : ASSET_KEYS.femaleOnnx;
@@ -812,15 +850,33 @@ export async function synthesizeOfflineNeuralWav(
   const payload = JSON.stringify(lines.length > 0 ? lines : [{ text: cleaned }]);
 
   const phonemeIds: number[] = [];
+  const phonemeMap = config.phoneme_id_map;
+  const bosId = phonemeMap?.['^']?.[0] ?? 1;
+  const eosId = phonemeMap?.['$']?.[0] ?? 2;
+  const padId = phonemeMap?.['_']?.[0] ?? 0;
+
   const mod = await createPiperPhonemize({
     print: (line: string) => {
       try {
-        const parsed = JSON.parse(line) as { phoneme_ids?: number[] };
-        if (Array.isArray(parsed.phoneme_ids) && parsed.phoneme_ids.length > 0) {
-          if (phonemeIds.length > 0) {
-            phonemeIds.push(0, 0);
+        const parsed = JSON.parse(line) as { phoneme_ids?: number[]; phonemes?: string[] };
+        let ids: number[] = [];
+        if (phonemeMap && Array.isArray(parsed.phonemes) && parsed.phonemes.length > 0) {
+          ids.push(bosId);
+          for (const sym of parsed.phonemes) {
+            const mapped = phonemeMap[sym];
+            if (Array.isArray(mapped) && mapped.length > 0) {
+              ids.push(...mapped, padId);
+            }
           }
-          phonemeIds.push(...parsed.phoneme_ids);
+          ids.push(eosId);
+        } else if (Array.isArray(parsed.phoneme_ids) && parsed.phoneme_ids.length > 0) {
+          ids = parsed.phoneme_ids;
+        }
+        if (ids.length > 0) {
+          if (phonemeIds.length > 0) {
+            phonemeIds.push(padId, padId);
+          }
+          phonemeIds.push(...ids);
         }
       } catch {
         // ignore non-json stdout
@@ -864,7 +920,13 @@ export async function synthesizeOfflineNeuralWav(
   };
 
   if (config.speaker_id_map && Object.keys(config.speaker_id_map).length > 0) {
-    feeds.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(0)]));
+    const sidValue =
+      gender === 'female' && typeof config.speaker_id_map.F === 'number'
+        ? config.speaker_id_map.F
+        : gender === 'male' && typeof config.speaker_id_map.M === 'number'
+          ? config.speaker_id_map.M
+          : (Object.values(config.speaker_id_map)[0] ?? 0);
+    feeds.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(sidValue)]));
   }
 
   const result = await session.run(feeds);
@@ -875,6 +937,162 @@ export async function synthesizeOfflineNeuralWav(
 
   return {
     audioBase64,
+    mimeType: 'audio/wav',
+  };
+}
+
+export async function synthesizeOfflinePersianWav(
+  text: string
+): Promise<{ audioBase64: string; mimeType: string }> {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) {
+    throw new Error('متن فارسی خالی است.');
+  }
+
+  let entry = loadedSessions.get('fa-amir');
+  if (!entry) {
+    for (const k of Array.from(loadedSessions.keys())) {
+      const old = loadedSessions.get(k);
+      try {
+        await (old?.session as unknown as { release?: () => Promise<void> })?.release?.();
+      } catch {
+        // ignore
+      }
+      loadedSessions.delete(k);
+    }
+
+    const [ort, ortSimdUrl, ortFallbackUrl, configBlob, modelBlob] = await Promise.all([
+      import('onnxruntime-web'),
+      getLocalBlobUrl(ASSET_KEYS.ortSimdWasm, 'application/wasm', true),
+      getLocalBlobUrl(ASSET_KEYS.ortFallbackWasm, 'application/wasm', true).catch(
+        async () => getLocalBlobUrl(ASSET_KEYS.ortSimdWasm, 'application/wasm', true)
+      ),
+      ensureAsset(ASSET_KEYS.faConfig, 'application/json', true),
+      ensureAsset(ASSET_KEYS.faOnnx, 'application/octet-stream', true),
+    ]);
+
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.proxy = false;
+    ort.env.wasm.wasmPaths = {
+      'ort-wasm.wasm': ortFallbackUrl,
+      'ort-wasm-simd.wasm': ortSimdUrl,
+    };
+
+    const config = JSON.parse(await configBlob.text()) as PiperVoiceConfig;
+    const modelBuffer = await modelBlob.arrayBuffer();
+    const session = await ort.InferenceSession.create(modelBuffer);
+    entry = { ort, session, config };
+    loadedSessions.set('fa-amir', entry);
+  }
+
+  const { ort, session, config } = entry;
+  const [phWasmUrl, phDataUrl] = await Promise.all([
+    getLocalBlobUrl(ASSET_KEYS.phonemizeWasm, 'application/wasm', true),
+    getLocalBlobUrl(ASSET_KEYS.phonemizeData, 'application/octet-stream', true),
+  ]);
+
+  const capped = cleaned.slice(0, 1800);
+  const rawSentences = capped.match(/[^.!?؟؛\n]+[.!?؟؛\n]*/gu) || [capped];
+  const segments: string[] = [];
+  let cur = '';
+  for (const s of rawSentences) {
+    const trimmed = s.trim();
+    if (!trimmed) continue;
+    if (cur && cur.length + trimmed.length + 1 > 160) {
+      segments.push(cur);
+      cur = trimmed;
+    } else {
+      cur = cur ? `${cur} ${trimmed}` : trimmed;
+    }
+  }
+  if (cur) segments.push(cur);
+
+  const sampleParts: Float32Array[] = [];
+  const sampleRate = config.audio?.sample_rate || 22050;
+  const phonemeMap = config.phoneme_id_map;
+  const bosId = phonemeMap?.['^']?.[0] ?? 1;
+  const eosId = phonemeMap?.['$']?.[0] ?? 2;
+  const padId = phonemeMap?.['_']?.[0] ?? 0;
+
+  for (const seg of segments) {
+    const phonemeIds: number[] = [];
+    const mod = await createPiperPhonemize({
+      print: (line: string) => {
+        try {
+          const parsed = JSON.parse(line) as { phoneme_ids?: number[]; phonemes?: string[] };
+          let ids: number[] = [];
+          if (phonemeMap && Array.isArray(parsed.phonemes) && parsed.phonemes.length > 0) {
+            ids.push(bosId);
+            for (const sym of parsed.phonemes) {
+              const mapped = phonemeMap[sym];
+              if (Array.isArray(mapped) && mapped.length > 0) {
+                ids.push(...mapped, padId);
+              }
+            }
+            ids.push(eosId);
+          } else if (Array.isArray(parsed.phoneme_ids) && parsed.phoneme_ids.length > 0) {
+            ids = parsed.phoneme_ids;
+          }
+          if (ids.length > 0) {
+            if (phonemeIds.length > 0) phonemeIds.push(padId, padId);
+            phonemeIds.push(...ids);
+          }
+        } catch {
+          // ignore
+        }
+      },
+      printErr: () => {},
+      locateFile: (file: string) => {
+        if (file.endsWith('.wasm')) return phWasmUrl;
+        if (file.endsWith('.data')) return phDataUrl;
+        return file;
+      },
+    });
+
+    mod.callMain([
+      '-l',
+      config.espeak?.voice || 'fa',
+      '--input',
+      JSON.stringify([{ text: seg }]),
+      '--espeak_data',
+      '/espeak-ng-data',
+    ]);
+
+    if (phonemeIds.length === 0) continue;
+
+    const bigIds = BigInt64Array.from(phonemeIds.map((id) => BigInt(id)));
+    const feeds: Record<string, import('onnxruntime-web').Tensor> = {
+      input: new ort.Tensor('int64', bigIds, [1, bigIds.length]),
+      input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(bigIds.length)])),
+      scales: new ort.Tensor(
+        'float32',
+        new Float32Array([
+          config.inference?.noise_scale ?? 0.667,
+          config.inference?.length_scale ?? 1.0,
+          config.inference?.noise_w ?? 0.8,
+        ])
+      ),
+    };
+    const res = await session.run(feeds);
+    const out = res.output.data as Float32Array;
+    sampleParts.push(new Float32Array(out));
+  }
+
+  if (sampleParts.length === 0) {
+    throw new Error('تبدیل آوایی فارسی انجام نشد.');
+  }
+
+  const totalLen = sampleParts.reduce((sum, p) => sum + p.length, 0);
+  const merged = new Float32Array(totalLen);
+  let offset = 0;
+  for (const p of sampleParts) {
+    merged.set(p, offset);
+    offset += p.length;
+  }
+
+  const wavBuffer = encodeWavArrayBuffer(merged, sampleRate);
+  return {
+    audioBase64: arrayBufferToBase64(wavBuffer),
     mimeType: 'audio/wav',
   };
 }

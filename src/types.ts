@@ -143,20 +143,6 @@ export interface SavedAudioClip {
   createdAt: string;
 }
 
-export interface VaultWord {
-  id: string;
-  es: string;
-  lemma?: string;
-  fa: string;
-  pronunciation: string;
-  partOfSpeech?: string;
-  exampleEs?: string;
-  exampleFa?: string;
-  source: string;
-  mastered: boolean;
-  savedAt: string;
-}
-
 export interface ChatTurn {
   id: string;
   role: 'user' | 'model';
@@ -227,9 +213,47 @@ export interface WordLookupResult {
   exampleFa: string;
 }
 
+export interface WritingPromptData {
+  level: CefrLevel;
+  topicTitleFa: string;
+  topicTitleEs: string;
+  instructionsFa: string;
+  minSentences: number;
+  maxSentences: number;
+  targetWords: Array<{ es: string; fa: string }>;
+  targetGrammar: {
+    titleFa: string;
+    titleEs: string;
+    tipFa: string;
+  };
+  starterHintEs: string;
+}
+
+export interface WritingMistakeItem {
+  original: string;
+  corrected: string;
+  typeFa: string;
+  explanationFa: string;
+}
+
+export interface WritingEvaluationResult {
+  score: number;
+  sentenceCount: number;
+  overallFeedbackFa: string;
+  usedTargetWords: string[];
+  grammarApplied: boolean;
+  grammarFeedbackFa: string;
+  mistakes: WritingMistakeItem[];
+  correctedVersionEs: string;
+  correctedTranslationFa: string;
+  xpEarned: number;
+}
+
 export interface UserStats {
   xp: number;
   streakDays: number;
   gamesCompleted: number;
   completedLessons: string[];
+  awardedGrammarIds?: string[];
+  currentLevel?: CefrLevel;
 }

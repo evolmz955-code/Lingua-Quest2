@@ -1,23 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
-  Bookmark,
-  BookmarkCheck,
   Check,
   Flame,
   GraduationCap,
   Loader2,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import type {
   SlangItem,
   UiLanguage,
-  VaultWord,
   VerbEntry,
   VocabItem,
   WordLookupResult,
 } from '../types';
-import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
 import { buildOfflineVerbEntry, conjugateSpanishOffline } from '../utils/spanishConjugator';
 import { safeFetchJson } from '../utils/audioPlayer';
@@ -26,39 +23,38 @@ import { SpeakButton } from './SpeakButton';
 interface WordLookupModalProps {
   uiLang: UiLanguage;
   loading: boolean;
+  exampleLoading?: boolean;
   error: string | null;
   wordInfo: WordLookupResult | null;
   sourceLabel: string;
-  vault: VaultWord[];
   vocab: VocabItem[];
   slangs: SlangItem[];
   verbs: VerbEntry[];
   onClose: () => void;
-  onSaveToVault: (entry: Omit<VaultWord, 'id' | 'mastered' | 'savedAt'>) => void;
   onAddToVocab: (item: VocabItem) => void;
   onAddToSlang: (item: SlangItem) => void;
   onAddToVerbs: (entry: VerbEntry) => void;
+  onRetry?: () => void;
   onAudioError: (msg: string) => void;
 }
 
 export const WordLookupModal: React.FC<WordLookupModalProps> = ({
   uiLang,
   loading,
+  exampleLoading = false,
   error,
   wordInfo,
   sourceLabel,
-  vault,
   vocab,
   slangs,
   verbs,
   onClose,
-  onSaveToVault,
   onAddToVocab,
   onAddToSlang,
   onAddToVerbs,
+  onRetry,
   onAudioError,
 }) => {
-  const t = getUiStrings(uiLang);
   const [addingVerb, setAddingVerb] = useState(false);
   const [verbHintInput, setVerbHintInput] = useState('');
   const [verbInlineMsg, setVerbInlineMsg] = useState<string | null>(null);
@@ -90,9 +86,6 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
   const targetEsLower = wordInfo.word.trim().toLowerCase();
   const targetLemmaLower = (wordInfo.lemma || wordInfo.word).trim().toLowerCase();
 
-  const inVault = vault.some(
-    (v) => v.es.toLowerCase() === targetEsLower || v.es.toLowerCase() === targetLemmaLower
-  );
   const inVocab = vocab.some(
     (v) => v.es.toLowerCase() === targetEsLower || v.es.toLowerCase() === targetLemmaLower
   );
@@ -171,7 +164,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
     <div
       role="dialog"
       aria-label="Word Lookup"
-      className="fixed bottom-20 lg:bottom-6 left-3 right-3 sm:left-auto sm:right-6 sm:w-[420px] max-h-[75vh] overflow-y-auto z-[70] rounded-3xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-2xl p-4 sm:p-5 space-y-3"
+      className="fixed bottom-20 lg:bottom-6 left-3 right-3 sm:left-auto sm:right-6 sm:w-[420px] max-h-[75vh] overflow-y-auto z-[85] rounded-3xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-2xl p-4 sm:p-5 space-y-3"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -206,7 +199,19 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
           <span>{uiLang === 'fa' ? 'در حال دریافت ترجمه...' : 'Translating...'}</span>
         </div>
       ) : error ? (
-        <p className="text-xs sm:text-sm text-red-600 dark:text-red-400">{error}</p>
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-red-50/80 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 px-3 py-2">
+          <p className="text-xs sm:text-sm text-red-700 dark:text-red-300">{error}</p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="min-h-[34px] shrink-0 inline-flex items-center gap-1 rounded-lg bg-white dark:bg-[#1E1638] border border-red-200 dark:border-red-700 px-2.5 text-xs font-semibold text-red-700 dark:text-red-200 hover:bg-red-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>{uiLang === 'fa' ? 'تلاش مجدد' : 'Retry'}</span>
+            </button>
+          )}
+        </div>
       ) : (
         <p className="text-sm sm:text-base font-bold text-purple-800 dark:text-amber-300">
           {wordInfo.persianMeaning}
@@ -218,44 +223,24 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
           <p dir="ltr" className="font-es text-xs text-slate-700 dark:text-purple-100 leading-relaxed">
             {wordInfo.exampleEs}
           </p>
-          {wordInfo.exampleFa && (
+          {wordInfo.exampleFa ? (
             <p className="text-xs text-slate-600 dark:text-purple-300/85">
               {wordInfo.exampleFa}
             </p>
-          )}
+          ) : exampleLoading ? (
+            <div className="flex items-center gap-1.5 text-[11px] text-purple-600 dark:text-amber-300/90">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              <span>{uiLang === 'fa' ? 'در حال ترجمه جمله مثال...' : 'Translating example...'}</span>
+            </div>
+          ) : null}
         </div>
       )}
 
-      {/* Save / Categorize Action Grid */}
-      <div className="grid grid-cols-2 gap-2 pt-1">
+      {/* Categorize Action Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
         <button
           type="button"
-          disabled={inVault || !ready}
-          onClick={() =>
-            onSaveToVault({
-              es: wordInfo.word,
-              lemma: wordInfo.lemma,
-              fa: wordInfo.persianMeaning,
-              pronunciation: wordInfo.pronunciation,
-              partOfSpeech: wordInfo.partOfSpeech,
-              exampleEs: wordInfo.exampleEs,
-              exampleFa: wordInfo.exampleFa,
-              source: sourceLabel || 'Lingua Quest',
-            })
-          }
-          className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
-            inVault
-              ? 'bg-purple-100 text-purple-800 border border-purple-300 dark:bg-purple-900/60 dark:text-amber-300 dark:border-amber-500/50'
-              : 'bg-gradient-to-r from-purple-700 to-amber-600 hover:opacity-95 text-white shadow-2xs disabled:opacity-45'
-          }`}
-        >
-          {inVault ? <BookmarkCheck className="h-4 w-4 shrink-0" /> : <Bookmark className="h-4 w-4 shrink-0" />}
-          <span className="truncate">{inVault ? t.common.savedInVault : t.common.saveInVault}</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={inVocab || !ready}
+          disabled={inVocab || !ready || exampleLoading}
           onClick={() => {
             playSfx('save');
             onAddToVocab({
@@ -290,7 +275,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
 
         <button
           type="button"
-          disabled={inSlang || !ready}
+          disabled={inSlang || !ready || exampleLoading}
           onClick={() => {
             playSfx('save');
             onAddToSlang({

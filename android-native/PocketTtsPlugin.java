@@ -206,7 +206,7 @@ public class PocketTtsPlugin extends Plugin {
             return;
         }
         Double requestedRate = call.getDouble("rate");
-        float rate = requestedRate == null ? 1.0f : Math.max(0.65f, Math.min(1.15f, requestedRate.floatValue()));
+        float rate = requestedRate == null ? 1.0f : Math.max(0.5f, Math.min(1.5f, requestedRate.floatValue()));
         String voiceId = call.getString("voiceId", "lola");
         if (!"lola".equals(voiceId)) {
             call.reject("در حال حاضر صدای آفلاین اسپانیایی Lola پشتیبانی می‌شود.");

@@ -43,6 +43,7 @@ export const OfflineVoicePackPanel: React.FC<OfflineVoicePackPanelProps> = ({
       text: sampleText,
       voiceName: gender === 'female' ? OFFLINE_FEMALE_VOICE_ID : OFFLINE_MALE_VOICE_ID,
       activeKey: `offline-preview-${gender}`,
+      bypassPocketTts: true,
     });
     setTestingVoice(null);
     if (!res.ok && res.error && onAudioError) {

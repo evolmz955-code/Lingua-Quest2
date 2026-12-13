@@ -7,9 +7,12 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { LiveServerMessage, Modality } from '@google/genai';
 import {
   conjugateSpanishVerb,
+  evaluateWritingResponse,
   generateDialogueTts,
+  generatePersianTts,
   generateSingleVoiceTts,
   generateStoryCover,
+  generateWritingPrompt,
   getLiveAiClient,
   importPdfToModule,
   lookupSpanishWord,
@@ -192,6 +195,21 @@ async function startServer() {
     }
   });
 
+  app.post('/api/tts-fa', async (req, res) => {
+    try {
+      const { text } = req.body ?? {};
+      if (!text || typeof text !== 'string' || !text.trim()) {
+        res.status(400).json({ error: 'متن فارسی برای پخش الزامی است.' });
+        return;
+      }
+      const result = await generatePersianTts(text);
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در تولید صدای فارسی');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
   app.post('/api/transcribe', async (req, res) => {
     try {
       const { audioBase64, mimeType, fileName, translateToPersian } = req.body ?? {};
@@ -199,12 +217,21 @@ async function startServer() {
         res.status(400).json({ error: 'داده صوتی ارسال نشده است.' });
         return;
       }
+      const cleanAudioB64 = audioBase64
+        .trim()
+        .replace(/^data:[^;]*;base64,/i, '')
+        .replace(/\s+/g, '');
+      const decodedAudioBytes = Math.floor((cleanAudioB64.length * 3) / 4);
+      if (cleanAudioB64.length < 16 || decodedAudioBytes > 20 * 1024 * 1024) {
+        res.status(400).json({ error: 'فایل یا صدای ضبط‌شده معتبر نیست یا حجم آن بیش از ۲۰ مگابایت است.' });
+        return;
+      }
       const cleanMime =
         typeof mimeType === 'string' && mimeType
           ? mimeType.split(';')[0].trim()
           : 'audio/wav';
       const result = await transcribeAudioAndMaybeTranslate({
-        audioBase64,
+        audioBase64: cleanAudioB64,
         mimeType: cleanMime,
         fileName: typeof fileName === 'string' ? fileName : undefined,
         translateToPersian: Boolean(translateToPersian),
@@ -351,19 +378,26 @@ async function startServer() {
     try {
       const { targetModule, fileBase64, mimeType, fileName } = req.body ?? {};
       const maxUploadBytes = 15 * 1024 * 1024;
-      const isBase64 =
-        typeof fileBase64 === 'string' &&
-        fileBase64.length >= 32 &&
-        fileBase64.length % 4 === 0 &&
-        /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(fileBase64);
-      const paddingBytes =
+      const cleanFileB64 =
         typeof fileBase64 === 'string'
-          ? (fileBase64.endsWith('==') ? 2 : fileBase64.endsWith('=') ? 1 : 0)
+          ? fileBase64
+              .trim()
+              .replace(/^data:[^;]*;base64,/i, '')
+              .replace(/\s+/g, '')
+          : '';
+      const isBase64 =
+        cleanFileB64.length >= 4 &&
+        cleanFileB64.length % 4 === 0 &&
+        /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(cleanFileB64);
+      const paddingBytes = cleanFileB64.endsWith('==')
+        ? 2
+        : cleanFileB64.endsWith('=')
+          ? 1
           : 0;
       const decodedBytes = isBase64
-        ? Math.floor(fileBase64.length * 3 / 4) - paddingBytes
+        ? Math.floor((cleanFileB64.length * 3) / 4) - paddingBytes
         : Number.MAX_SAFE_INTEGER;
-      if (!isBase64 || decodedBytes > maxUploadBytes) {
+      if (!isBase64 || decodedBytes <= 0 || decodedBytes > maxUploadBytes) {
         res.status(400).json({ error: 'فایل باید Base64 معتبر و حداکثر ۱۵ مگابایت باشد.' });
         return;
       }
@@ -373,7 +407,7 @@ async function startServer() {
           : 'vocab';
       const result = await importPdfToModule({
         targetModule: moduleKey,
-        fileBase64,
+        fileBase64: cleanFileB64,
         mimeType: typeof mimeType === 'string' ? mimeType : 'application/pdf',
         fileName: typeof fileName === 'string' ? fileName : 'document.pdf',
       });
@@ -384,6 +418,70 @@ async function startServer() {
     }
   });
 
+  app.post('/api/writing/prompt', async (req, res) => {
+    try {
+      const { level, learnedWords, learnedGrammar, seed } = req.body ?? {};
+      const cleanWords = Array.isArray(learnedWords)
+        ? learnedWords
+            .filter(
+              (w): w is { es: string; fa: string } =>
+                Boolean(w && typeof w.es === 'string' && typeof w.fa === 'string')
+            )
+            .slice(0, 20)
+        : [];
+      const cleanGrammar = Array.isArray(learnedGrammar)
+        ? learnedGrammar
+            .filter(
+              (g): g is { titleFa: string; titleEs: string; summaryFa?: string } =>
+                Boolean(g && typeof g.titleFa === 'string' && typeof g.titleEs === 'string')
+            )
+            .slice(0, 12)
+        : [];
+      const result = await generateWritingPrompt({
+        level: typeof level === 'string' ? level : 'A2',
+        learnedWords: cleanWords,
+        learnedGrammar: cleanGrammar,
+        seed: typeof seed === 'number' ? seed : 0,
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در ساخت موضوع رایتینگ');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/writing/evaluate', async (req, res) => {
+    try {
+      const {
+        userText,
+        level,
+        topicTitleFa,
+        minSentences,
+        maxSentences,
+        targetWords,
+        targetGrammarTitle,
+      } = req.body ?? {};
+      if (!userText || typeof userText !== 'string' || userText.trim().length < 6) {
+        res.status(400).json({ error: 'لطفاً چند جمله اسپانیایی بنویسید تا مربی بررسی کند.' });
+        return;
+      }
+      const result = await evaluateWritingResponse({
+        userText,
+        level: typeof level === 'string' ? level : 'A2',
+        topicTitleFa: typeof topicTitleFa === 'string' ? topicTitleFa : 'تمرین آزاد اسپانیایی',
+        minSentences: typeof minSentences === 'number' ? minSentences : 3,
+        maxSentences: typeof maxSentences === 'number' ? maxSentences : 6,
+        targetWords: Array.isArray(targetWords)
+          ? targetWords.filter((w): w is string => typeof w === 'string').slice(0, 12)
+          : [],
+        targetGrammarTitle: typeof targetGrammarTitle === 'string' ? targetGrammarTitle : 'کاربرد افعال و ساختار درست جمله',
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در بررسی متن رایتینگ');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
 
   const storyCoverUsage = new Map<string, { day: string; count: number }>();
 

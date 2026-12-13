@@ -11,16 +11,13 @@ import {
   Library,
   MessageSquare,
   Mic,
-  Moon,
-  SlidersHorizontal,
+  Settings,
   Sparkles,
-  Sun,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import type {
   AppTab,
+  CefrLevel,
   GrammarLesson,
   MascotId,
   SavedAiConversation,
@@ -30,7 +27,6 @@ import type {
   StoryItem,
   UiLanguage,
   UserStats,
-  VaultWord,
   VerbEntry,
   VocabItem,
   WordLookupResult,
@@ -44,10 +40,27 @@ import {
   INITIAL_VOCAB,
   INSTANT_SPANISH_DICT,
 } from './data/curriculum';
-import { normalizeClientErrorMessage, safeFetchJson, setPlaybackRate } from './utils/audioPlayer';
+import {
+  normalizeClientErrorMessage,
+  safeFetchJson,
+  setPlaybackRate,
+  subscribePlaybackRate,
+} from './utils/audioPlayer';
+import {
+  getSavedWidgetDeckSource,
+  getSavedWidgetTheme,
+  requestPinFlashcardWidget,
+  setSavedWidgetDeckSource,
+  syncFlashcardWidgetCards,
+  syncFlashcardWidgetTheme,
+  type WidgetDeckSource,
+  type WidgetThemeId,
+} from './utils/flashcardWidget';
 import { getUiStrings } from './utils/i18n';
+import { resolveUserLevel } from './utils/linguaLogic';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
+import { SettingsModal } from './components/SettingsModal';
 import { WordLookupModal } from './components/WordLookupModal';
 import { HomeView } from './views/HomeView';
 import { GamesView } from './views/GamesView';
@@ -56,12 +69,6 @@ import { GrammarView } from './views/GrammarView';
 import { ConversationView } from './views/ConversationView';
 import { AudioStudioView } from './views/AudioStudioView';
 import { LibraryView } from './views/LibraryView';
-
-const UI_LANG_OPTIONS: Array<{ id: UiLanguage; label: string }> = [
-  { id: 'fa', label: 'فا' },
-  { id: 'en', label: 'EN' },
-  { id: 'es', label: 'ES' },
-];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
@@ -78,22 +85,12 @@ export default function App() {
   const [playbackRate, setPlaybackRateState] = useState<number>(() =>
     loadStorage<number>(STORAGE_KEYS.playbackRate, 0.95)
   );
-
-  const [vault, setVault] = useState<VaultWord[]>(() =>
-    loadStorage<VaultWord[]>(STORAGE_KEYS.vault, [
-      {
-        id: 'vault-seed-1',
-        es: 'aprovechar',
-        fa: 'بهره بردن / غنیمت شمردن',
-        pronunciation: 'آپرووِچار',
-        exampleEs: 'Quiero aprovechar el buen tiempo para caminar.',
-        exampleFa: 'می‌خواهم از هوای خوب برای پیاده‌روی استفاده کنم.',
-        source: 'واژگان پایه',
-        mastered: false,
-        savedAt: '2026-12-01',
-      },
-    ])
+  const [widgetTheme, setWidgetTheme] = useState<WidgetThemeId>(() => getSavedWidgetTheme());
+  const [widgetSource, setWidgetSource] = useState<WidgetDeckSource>(() =>
+    getSavedWidgetDeckSource()
   );
+  const [widgetNotice, setWidgetNotice] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() =>
     loadStorage<VocabItem[]>(STORAGE_KEYS.customVocab, [])
@@ -122,6 +119,15 @@ export default function App() {
   const [hiddenStoryIds, setHiddenStoryIds] = useState<string[]>(() =>
     loadStorage<string[]>(STORAGE_KEYS.hiddenStoryIds, [])
   );
+  const [learnedVocabIds, setLearnedVocabIds] = useState<string[]>(() =>
+    loadStorage<string[]>(STORAGE_KEYS.learnedVocabIds, [])
+  );
+  const [learnedSlangIds, setLearnedSlangIds] = useState<string[]>(() =>
+    loadStorage<string[]>(STORAGE_KEYS.learnedSlangIds, [])
+  );
+  const [learnedVerbInfinitives, setLearnedVerbInfinitives] = useState<string[]>(() =>
+    loadStorage<string[]>(STORAGE_KEYS.learnedVerbInfinitives, [])
+  );
   const [savedDialogues, setSavedDialogues] = useState<SavedDialogue[]>(() =>
     loadStorage<SavedDialogue[]>(STORAGE_KEYS.savedDialogues, INITIAL_DIALOGUES)
   );
@@ -136,34 +142,29 @@ export default function App() {
   );
 
   const [toastError, setToastError] = useState<string | null>(null);
-  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
-  const headerMenuRef = useRef<HTMLDivElement | null>(null);
-  const [desktopSpeedOpen, setDesktopSpeedOpen] = useState(false);
-  const desktopSpeedRef = useRef<HTMLDivElement | null>(null);
+  const [speedPopoverOpen, setSpeedPopoverOpen] = useState(false);
+  const speedPopoverRef = useRef<HTMLDivElement | null>(null);
 
   // Global Word Lookup Modal State
   const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupExampleLoading, setLookupExampleLoading] = useState(false);
   const [selectedWordInfo, setSelectedWordInfo] = useState<WordLookupResult | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupSource, setLookupSource] = useState<string>('Lingua Quest');
+  const lastTapRef = useRef<{ cleanWord: string; contextSentence: string; sourceLabel?: string } | null>(null);
 
   const t = getUiStrings(uiLang);
+  const userLevel = resolveUserLevel(stats.currentLevel, stats.xp);
 
   useEffect(() => {
-    if (!headerMenuOpen && !desktopSpeedOpen) return;
+    if (!speedPopoverOpen) return;
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
-        setHeaderMenuOpen(false);
-      }
-      if (desktopSpeedRef.current && !desktopSpeedRef.current.contains(e.target as Node)) {
-        setDesktopSpeedOpen(false);
+      if (speedPopoverRef.current && !speedPopoverRef.current.contains(e.target as Node)) {
+        setSpeedPopoverOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setHeaderMenuOpen(false);
-        setDesktopSpeedOpen(false);
-      }
+      if (e.key === 'Escape') setSpeedPopoverOpen(false);
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('touchstart', onPointerDown);
@@ -173,7 +174,7 @@ export default function App() {
       document.removeEventListener('touchstart', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [headerMenuOpen, desktopSpeedOpen]);
+  }, [speedPopoverOpen]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -198,7 +199,41 @@ export default function App() {
     const clamped = setPlaybackRate(playbackRate);
     saveStorage(STORAGE_KEYS.playbackRate, clamped);
   }, [playbackRate]);
-  useEffect(() => saveStorage(STORAGE_KEYS.vault, vault), [vault]);
+  useEffect(() => {
+    return subscribePlaybackRate((nextRate) => {
+      setPlaybackRateState((prev) => (Math.abs(prev - nextRate) > 0.001 ? nextRate : prev));
+    });
+  }, []);
+  useEffect(() => {
+    const currentAllVocab = [
+      ...customVocab,
+      ...INITIAL_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
+    ];
+    const currentAllGrammar = [
+      ...customGrammar,
+      ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
+      ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
+    ];
+    void syncFlashcardWidgetCards({
+      vocab: currentAllVocab,
+      grammar: currentAllGrammar,
+      userLevel,
+      learnedVocabIds,
+      completedLessons: stats.completedLessons,
+      source: widgetSource,
+      theme: widgetTheme,
+    });
+  }, [
+    customVocab,
+    hiddenVocabIds,
+    customGrammar,
+    hiddenGrammarIds,
+    userLevel,
+    learnedVocabIds,
+    stats.completedLessons,
+    widgetSource,
+    widgetTheme,
+  ]);
   useEffect(() => saveStorage(STORAGE_KEYS.customVocab, customVocab), [customVocab]);
   useEffect(() => saveStorage(STORAGE_KEYS.customSlangs, customSlangs), [customSlangs]);
   useEffect(() => saveStorage(STORAGE_KEYS.customVerbs, customVerbs), [customVerbs]);
@@ -208,6 +243,12 @@ export default function App() {
   useEffect(() => saveStorage(STORAGE_KEYS.hiddenSlangIds, hiddenSlangIds), [hiddenSlangIds]);
   useEffect(() => saveStorage(STORAGE_KEYS.hiddenGrammarIds, hiddenGrammarIds), [hiddenGrammarIds]);
   useEffect(() => saveStorage(STORAGE_KEYS.hiddenStoryIds, hiddenStoryIds), [hiddenStoryIds]);
+  useEffect(() => saveStorage(STORAGE_KEYS.learnedVocabIds, learnedVocabIds), [learnedVocabIds]);
+  useEffect(() => saveStorage(STORAGE_KEYS.learnedSlangIds, learnedSlangIds), [learnedSlangIds]);
+  useEffect(
+    () => saveStorage(STORAGE_KEYS.learnedVerbInfinitives, learnedVerbInfinitives),
+    [learnedVerbInfinitives]
+  );
   useEffect(() => saveStorage(STORAGE_KEYS.savedDialogues, savedDialogues), [savedDialogues]);
   useEffect(() => saveStorage(STORAGE_KEYS.savedAiChats, savedAiChats), [savedAiChats]);
   useEffect(() => saveStorage(STORAGE_KEYS.savedClips, savedClips), [savedClips]);
@@ -261,55 +302,213 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const handleSaveToVault = (entry: Omit<VaultWord, 'id' | 'mastered' | 'savedAt'>) => {
-    setVault((prev) => {
-      if (prev.some((w) => w.es.toLowerCase() === entry.es.toLowerCase())) return prev;
-      playSfx('save');
-      const next: VaultWord = {
-        ...entry,
-        id: `vw-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        mastered: false,
-        savedAt: new Date().toISOString().slice(0, 10),
-      };
-      return [next, ...prev];
-    });
+  const handleChangeUserLevel = (nextLevel: CefrLevel) => {
+    setStats((prev) => ({ ...prev, currentLevel: nextLevel }));
   };
+
+  const handleSelectWidgetTheme = async (nextTheme: WidgetThemeId) => {
+    playSfx('pop');
+    setWidgetTheme(nextTheme);
+    await syncFlashcardWidgetTheme(nextTheme);
+  };
+
+  const handleSelectWidgetSource = async (nextSource: WidgetDeckSource) => {
+    playSfx('pop');
+    setWidgetSource(nextSource);
+    setSavedWidgetDeckSource(nextSource);
+    const count = await syncFlashcardWidgetCards({
+      vocab: allVocab,
+      grammar: allGrammar,
+      userLevel,
+      learnedVocabIds,
+      completedLessons: stats.completedLessons,
+      source: nextSource,
+      theme: widgetTheme,
+    });
+    setWidgetNotice(
+      uiLang === 'fa'
+        ? `${count} فلش‌کارت روزانه برای سطح ${userLevel} همگام‌سازی شد.`
+        : `${count} daily flashcards synced for level ${userLevel}.`
+    );
+  };
+
+  const handlePinWidget = async () => {
+    playSfx('pop');
+    const result = await requestPinFlashcardWidget({
+      vocab: allVocab,
+      grammar: allGrammar,
+      userLevel,
+      learnedVocabIds,
+      completedLessons: stats.completedLessons,
+      source: widgetSource,
+      theme: widgetTheme,
+    });
+    if (result === 'pinned') {
+      setWidgetNotice(
+        uiLang === 'fa'
+          ? 'پنجره افزودن ویجت باز شد؛ در صفحه سیستم گزینه Add را تأیید کنید تا کارت‌های روزانه روی صفحه گوشی قرار بگیرند.'
+          : 'System widget pin prompt opened! Confirm to place daily flashcards on your home screen.'
+      );
+    } else if (result === 'unsupported') {
+      setWidgetNotice(
+        uiLang === 'fa'
+          ? 'لانچر گوشی شما پین خودکار را نپذیرفت: انگشت را روی فضای خالی صفحه اصلی گوشی نگه دارید، بخش Widgets را باز کنید و ویجت «Lingua Quest» را روی صفحه بکشید.'
+          : 'Long-press an empty space on your Android home screen → Widgets → drag Lingua Quest Flashcards onto your screen.'
+      );
+    } else {
+      setWidgetNotice(
+        uiLang === 'fa'
+          ? 'ویجت واقعی صفحه اصلی در اپلیکیشن اندروید فعال است و هر روز براساس سطح شما به‌روز می‌شود.'
+          : 'Android home-screen widget sync is ready in the installed Android app.'
+      );
+    }
+  };
+
+  const findLocalSentenceTranslation = useCallback(
+    (sentenceEs: string): string => {
+      const cleanTarget = sentenceEs.trim().toLowerCase();
+      if (!cleanTarget) return '';
+      for (const story of allStories) {
+        for (const para of story.paragraphs) {
+          const pEs = para.es.trim().toLowerCase();
+          if (pEs === cleanTarget || (cleanTarget.length >= 12 && pEs.includes(cleanTarget))) {
+            return para.fa.trim();
+          }
+        }
+      }
+      for (const lesson of allGrammar) {
+        for (const ex of lesson.examples) {
+          if (ex.es.trim().toLowerCase() === cleanTarget && ex.fa.trim()) {
+            return ex.fa.trim();
+          }
+        }
+      }
+      for (const v of allVocab) {
+        if (v.exampleEs?.trim().toLowerCase() === cleanTarget && v.exampleFa?.trim()) {
+          return v.exampleFa.trim();
+        }
+      }
+      for (const s of allSlangs) {
+        if (s.exampleEs?.trim().toLowerCase() === cleanTarget && s.exampleFa?.trim()) {
+          return s.exampleFa.trim();
+        }
+      }
+      return '';
+    },
+    [allStories, allGrammar, allVocab, allSlangs]
+  );
+
+  const ensureExampleTranslation = useCallback(
+    async (wordKey: string, result: WordLookupResult) => {
+      const exampleEs = (result.exampleEs || '').trim();
+      if (!exampleEs || (result.exampleFa && result.exampleFa.trim())) {
+        setLookupExampleLoading(false);
+        return;
+      }
+
+      const localFa = findLocalSentenceTranslation(exampleEs);
+      if (localFa) {
+        setSelectedWordInfo((curr) =>
+          curr && curr.word === wordKey && !curr.exampleFa?.trim()
+            ? { ...curr, exampleFa: localFa }
+            : curr
+        );
+        setLookupExampleLoading(false);
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setLookupExampleLoading(false);
+        return;
+      }
+
+      setLookupExampleLoading(true);
+      try {
+        const tr = await safeFetchJson<{ translation?: string }>(
+          '/api/translate',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: exampleEs, targetLang: 'fa' }),
+          },
+          ''
+        );
+        const translated = (tr.translation || '').trim();
+        if (translated) {
+          setSelectedWordInfo((curr) =>
+            curr && curr.word === wordKey && !curr.exampleFa?.trim()
+              ? { ...curr, exampleFa: translated }
+              : curr
+          );
+        }
+      } catch {
+        // Non-fatal fallback
+      } finally {
+        setLookupExampleLoading(false);
+      }
+    },
+    [findLocalSentenceTranslation]
+  );
 
   const handleTapWord = useCallback(
     async (cleanWord: string, contextSentence: string, sourceLabel?: string) => {
       const normalized = cleanWord.trim();
       if (!normalized) return;
+      lastTapRef.current = { cleanWord: normalized, contextSentence, sourceLabel };
       playSfx('pop');
       setLookupError(null);
+      setLookupExampleLoading(false);
       setLookupSource(sourceLabel || 'Lingua Quest');
 
       const lower = normalized.toLowerCase();
-      const dictMatch = INSTANT_SPANISH_DICT[lower];
+      const candidateForms = Array.from(
+        new Set([
+          lower,
+          ...(lower.endsWith('es') && lower.length > 4 ? [lower.slice(0, -2)] : []),
+          ...(lower.endsWith('s') && lower.length > 3 ? [lower.slice(0, -1)] : []),
+        ])
+      );
+      const ctxTrim = contextSentence.trim();
+      const localCtxFa = ctxTrim ? findLocalSentenceTranslation(ctxTrim) : '';
+
+      const dictMatch = candidateForms
+        .map((c) => INSTANT_SPANISH_DICT[c])
+        .find(Boolean);
       if (dictMatch) {
         setLookupLoading(false);
-        setSelectedWordInfo(dictMatch);
+        const info: WordLookupResult =
+          ctxTrim && localCtxFa
+            ? { ...dictMatch, word: normalized, exampleEs: ctxTrim, exampleFa: localCtxFa }
+            : { ...dictMatch, word: normalized };
+        setSelectedWordInfo(info);
+        void ensureExampleTranslation(info.word, info);
         return;
       }
 
-      const vocabMatch = allVocab.find((v) => v.es.toLowerCase() === lower);
+      const vocabMatch = allVocab.find((v) =>
+        candidateForms.includes(v.es.toLowerCase())
+      );
       if (vocabMatch) {
         setLookupLoading(false);
-        setSelectedWordInfo({
-          word: vocabMatch.es,
+        const useCtx = Boolean(ctxTrim && ctxTrim.toLowerCase() !== normalized.toLowerCase());
+        const info: WordLookupResult = {
+          word: normalized,
           lemma: vocabMatch.es,
           partOfSpeech: vocabMatch.category,
           persianMeaning: vocabMatch.fa,
           pronunciation: vocabMatch.pronunciation,
-          exampleEs: vocabMatch.exampleEs,
-          exampleFa: vocabMatch.exampleFa,
-        });
+          exampleEs: useCtx ? ctxTrim : vocabMatch.exampleEs,
+          exampleFa: useCtx ? localCtxFa : vocabMatch.exampleFa,
+        };
+        setSelectedWordInfo(info);
+        void ensureExampleTranslation(info.word, info);
         return;
       }
 
-      const slangMatch = allSlangs.find((s) => s.es.toLowerCase() === lower);
+      const slangMatch = allSlangs.find((s) => candidateForms.includes(s.es.toLowerCase()));
       if (slangMatch) {
         setLookupLoading(false);
-        setSelectedWordInfo({
+        const info: WordLookupResult = {
           word: slangMatch.es,
           lemma: slangMatch.es,
           partOfSpeech: 'اصطلاح اسپانیا',
@@ -317,24 +516,72 @@ export default function App() {
           pronunciation: slangMatch.pronunciation,
           exampleEs: slangMatch.exampleEs,
           exampleFa: slangMatch.exampleFa,
-        });
+        };
+        setSelectedWordInfo(info);
+        void ensureExampleTranslation(info.word, info);
         return;
+      }
+
+      // Match against verb infinitives and conjugated tense tables
+      for (const verb of allVerbs) {
+        if (verb.infinitive.toLowerCase() === lower) {
+          setLookupLoading(false);
+          const presentEx = verb.exampleSentences?.Presente;
+          const info: WordLookupResult = {
+            word: normalized,
+            lemma: verb.infinitive,
+            partOfSpeech: `فعل (${verb.type})`,
+            persianMeaning: verb.translationFa,
+            pronunciation: '',
+            exampleEs: ctxTrim || presentEx?.es || verb.infinitive,
+            exampleFa: localCtxFa || presentEx?.fa || '',
+          };
+          setSelectedWordInfo(info);
+          void ensureExampleTranslation(info.word, info);
+          return;
+        }
+        for (const [tenseKey, forms] of Object.entries(verb.tenses)) {
+          const matchedForm = forms?.find((f) =>
+            f.form
+              .toLowerCase()
+              .split('/')
+              .some((part) => part.trim() === lower)
+          );
+          if (matchedForm) {
+            setLookupLoading(false);
+            const tenseEx = verb.exampleSentences?.[tenseKey as keyof typeof verb.exampleSentences];
+            const info: WordLookupResult = {
+              word: normalized,
+              lemma: verb.infinitive,
+              partOfSpeech: `صرف فعل · ${tenseKey}`,
+              persianMeaning: `${matchedForm.translationFa} (${verb.infinitive} = ${verb.translationFa})`,
+              pronunciation: '',
+              exampleEs: ctxTrim || tenseEx?.es || `${matchedForm.pronoun} ${matchedForm.form}`,
+              exampleFa: localCtxFa || tenseEx?.fa || matchedForm.translationFa,
+            };
+            setSelectedWordInfo(info);
+            void ensureExampleTranslation(info.word, info);
+            return;
+          }
+        }
       }
 
       const storyGlossaryMatch = allStories
         .flatMap((st) => st.glossary)
-        .find((g) => g.word.toLowerCase() === lower);
+        .find((g) => candidateForms.includes(g.word.toLowerCase()));
       if (storyGlossaryMatch) {
         setLookupLoading(false);
-        setSelectedWordInfo({
+        const info: WordLookupResult = {
           word: normalized,
           lemma: storyGlossaryMatch.word,
           partOfSpeech: 'واژه داستان',
           persianMeaning: storyGlossaryMatch.meaningFa,
           pronunciation: storyGlossaryMatch.pronunciation || '',
-          exampleEs: contextSentence,
-          exampleFa: '',
-        });
+          exampleEs: ctxTrim || storyGlossaryMatch.word,
+          exampleFa: localCtxFa,
+        };
+        setSelectedWordInfo(info);
+        void ensureExampleTranslation(info.word, info);
         return;
       }
 
@@ -345,8 +592,8 @@ export default function App() {
         partOfSpeech: '...',
         persianMeaning: '...',
         pronunciation: '',
-        exampleEs: contextSentence,
-        exampleFa: '',
+        exampleEs: ctxTrim,
+        exampleFa: localCtxFa,
       });
 
       try {
@@ -355,28 +602,77 @@ export default function App() {
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ word: normalized, contextSentence }),
+            body: JSON.stringify({ word: normalized, contextSentence: ctxTrim }),
           },
           'معنی کلمه دریافت نشد.'
         );
-        setSelectedWordInfo(data);
+        const resolved: WordLookupResult = {
+          ...data,
+          exampleEs: (data.exampleEs || ctxTrim || normalized).trim(),
+          exampleFa: (data.exampleFa || localCtxFa || '').trim(),
+        };
+        setSelectedWordInfo(resolved);
+        void ensureExampleTranslation(resolved.word, resolved);
       } catch (err) {
+        // Fallback to quick translation endpoint before showing lookup error
+        try {
+          const tr = await safeFetchJson<{ translation?: string }>(
+            '/api/translate',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ text: normalized, targetLang: 'fa' }),
+            },
+            ''
+          );
+          const meaningFa = (tr.translation || '').trim();
+          if (meaningFa) {
+            const resolved: WordLookupResult = {
+              word: normalized,
+              lemma: normalized,
+              partOfSpeech: 'واژه اسپانیایی',
+              persianMeaning: meaningFa,
+              pronunciation: '',
+              exampleEs: ctxTrim || normalized,
+              exampleFa: localCtxFa,
+            };
+            setSelectedWordInfo(resolved);
+            void ensureExampleTranslation(resolved.word, resolved);
+            return;
+          }
+        } catch {
+          // continue to error display
+        }
         setLookupError(normalizeClientErrorMessage(err, 'معنی کلمه دریافت نشد.'));
       } finally {
         setLookupLoading(false);
       }
     },
-    [allVocab, allSlangs, allStories]
+    [allVocab, allSlangs, allVerbs, allStories, findLocalSentenceTranslation, ensureExampleTranslation]
   );
 
-  const handleToggleMastered = (id: string) => {
+  const handleToggleLearnedVocab = (id: string) => {
     playSfx('correct');
-    setVault((prev) => prev.map((w) => (w.id === id ? { ...w, mastered: !w.mastered } : w)));
+    setLearnedVocabIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
-  const handleDeleteVaultWord = (id: string) => {
-    playSfx('pop');
-    setVault((prev) => prev.filter((w) => w.id !== id));
+  const handleToggleLearnedSlang = (id: string) => {
+    playSfx('correct');
+    setLearnedSlangIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleToggleLearnedVerb = (infinitive: string) => {
+    const key = infinitive.trim().toLowerCase();
+    playSfx('correct');
+    setLearnedVerbInfinitives((prev) =>
+      prev.some((v) => v.trim().toLowerCase() === key)
+        ? prev.filter((v) => v.trim().toLowerCase() !== key)
+        : [...prev, key]
+    );
   };
 
   const handleEarnXp = (xp: number) => {
@@ -390,11 +686,38 @@ export default function App() {
   const handleCompleteLesson = (lessonId: string) => {
     setStats((prev) => {
       if (prev.completedLessons.includes(lessonId)) return prev;
-      playSfx('fanfare');
+      const awarded = prev.awardedGrammarIds ?? prev.completedLessons;
+      const alreadyAwarded = awarded.includes(lessonId);
+      playSfx(alreadyAwarded ? 'correct' : 'fanfare');
       return {
         ...prev,
-        xp: prev.xp + 40,
+        xp: alreadyAwarded ? prev.xp : prev.xp + 40,
         completedLessons: [...prev.completedLessons, lessonId],
+        awardedGrammarIds: alreadyAwarded ? awarded : [...awarded, lessonId],
+      };
+    });
+  };
+
+  const handleToggleLessonLearned = (lessonId: string) => {
+    setStats((prev) => {
+      const isLearned = prev.completedLessons.includes(lessonId);
+      if (isLearned) {
+        playSfx('pop');
+        const awarded = prev.awardedGrammarIds ?? prev.completedLessons;
+        return {
+          ...prev,
+          completedLessons: prev.completedLessons.filter((id) => id !== lessonId),
+          awardedGrammarIds: awarded,
+        };
+      }
+      const awarded = prev.awardedGrammarIds ?? prev.completedLessons;
+      const alreadyAwarded = awarded.includes(lessonId);
+      playSfx(alreadyAwarded ? 'correct' : 'fanfare');
+      return {
+        ...prev,
+        xp: alreadyAwarded ? prev.xp : prev.xp + 40,
+        completedLessons: [...prev.completedLessons, lessonId],
+        awardedGrammarIds: alreadyAwarded ? awarded : [...awarded, lessonId],
       };
     });
   };
@@ -521,95 +844,37 @@ export default function App() {
             ))}
           </nav>
 
-          {/* Desktop full utility controls */}
-          <div className="hidden lg:flex items-center gap-1.5 shrink-0">
-            {/* Trilingual Switcher (fa / en / es) */}
-            <div
-              role="group"
-              aria-label={t.controls.languageLabel}
-              className="inline-flex items-center rounded-xl border border-purple-200 dark:border-purple-800/80 bg-white/90 dark:bg-[#17112E] p-0.5"
-            >
-              {UI_LANG_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    playSfx('pop');
-                    setUiLang(opt.id);
-                  }}
-                  aria-pressed={uiLang === opt.id}
-                  className={`min-h-[34px] min-w-[32px] px-2 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap ${
-                    uiLang === opt.id
-                      ? 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white dark:text-white'
-                      : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            {/* In-App Sound Effects Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                const next = !sfxOn;
-                setSfxEnabled(next);
-                setSfxOn(next);
-                if (next) playSfx('pop');
-              }}
-              aria-label={sfxOn ? t.controls.soundOn : t.controls.soundOff}
-              aria-pressed={sfxOn}
-              className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border transition-colors ${
-                sfxOn
-                  ? 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-purple-700 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60'
-                  : 'border-purple-200 dark:border-purple-800 bg-purple-100/60 dark:bg-[#17112E] text-slate-400 dark:text-slate-500'
-              }`}
-            >
-              {sfxOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </button>
-
-            {/* Light / Dark Theme Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                playSfx('pop');
-                setTheme((curr) => (curr === 'dark' ? 'light' : 'dark'));
-              }}
-              aria-label={theme === 'dark' ? t.controls.themeLight : t.controls.themeDark}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 transition-colors"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-
-            {/* Playback Speed Slider Popover for Desktop */}
-            <div ref={desktopSpeedRef} className="relative">
+          {/* Right Header Utilities: Speed Popover + Icon-only Settings Trigger */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div ref={speedPopoverRef} className="relative">
               <button
                 type="button"
                 onClick={() => {
                   playSfx('pop');
-                  setDesktopSpeedOpen((o) => !o);
+                  setSpeedPopoverOpen((o) => !o);
                 }}
-                title={uiLang === 'fa' ? 'تنظیم سرعت پخش تلفظ' : 'Playback speed'}
-                aria-label={uiLang === 'fa' ? 'تنظیم سرعت پخش تلفظ' : 'Playback speed'}
-                aria-expanded={desktopSpeedOpen}
-                className="min-h-[40px] px-2.5 inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 transition-colors text-xs font-bold"
+                title={t.home.speedTitle}
+                aria-label={t.home.speedTitle}
+                aria-expanded={speedPopoverOpen}
+                className="min-h-[40px] px-2.5 inline-flex items-center gap-1.5 rounded-xl border border-purple-300/80 dark:border-purple-700/80 bg-white/95 dark:bg-[#17112E] text-purple-900 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 shadow-2xs transition-colors text-xs font-bold"
               >
                 <FastForward className="h-3.5 w-3.5 shrink-0" />
-                <span dir="ltr">{playbackRate.toFixed(2)}×</span>
+                <span dir="ltr" className="tabular-nums">
+                  {playbackRate.toFixed(2)}×
+                </span>
               </button>
 
-              {desktopSpeedOpen && (
+              {speedPopoverOpen && (
                 <div
                   className={`absolute top-12 ${
                     t.dir === 'rtl' ? 'left-0' : 'right-0'
-                  } z-50 w-64 rounded-2xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-xl p-3 space-y-2`}
+                  } z-50 w-64 rounded-2xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-xl p-3.5 space-y-2.5`}
                 >
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-purple-300/80">
-                    <span>{uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}</span>
+                  <div className="flex items-center justify-between text-xs font-bold text-purple-950 dark:text-purple-100">
+                    <span>{t.home.speedTitle}</span>
                     <span
                       dir="ltr"
-                      className="text-xs font-bold text-purple-700 dark:text-amber-300 tabular-nums px-2 py-0.5 rounded-md bg-purple-100/70 dark:bg-purple-950/60"
+                      className="text-xs font-extrabold text-purple-700 dark:text-amber-300 tabular-nums px-2 py-0.5 rounded-md bg-purple-100/70 dark:bg-purple-950/60"
                     >
                       {playbackRate.toFixed(2)}×
                     </span>
@@ -621,152 +886,39 @@ export default function App() {
                     step={0.05}
                     value={playbackRate}
                     onChange={(e) => setPlaybackRateState(Number(e.target.value))}
+                    aria-label={t.home.speedTitle}
                     className="w-full accent-purple-700 dark:accent-amber-400 cursor-pointer h-2 bg-purple-100 dark:bg-[#221942] rounded-lg"
-                    aria-label={uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
                   />
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-purple-400/80 font-medium">
-                    <span>{uiLang === 'fa' ? 'آهسته (0.5×)' : '0.5×'}</span>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-purple-300/80 font-medium">
+                    <span>{t.home.speedSlow} (0.5×)</span>
                     <button
                       type="button"
-                      onClick={() => setPlaybackRateState(1.0)}
-                      className="text-[10px] text-purple-600 dark:text-amber-300/80 hover:underline"
+                      onClick={() => {
+                        playSfx('pop');
+                        setPlaybackRateState(1.0);
+                      }}
+                      className="text-purple-700 dark:text-amber-300 font-bold hover:underline"
                     >
-                      {uiLang === 'fa' ? 'عادی (1.0×)' : '1.0×'}
+                      1.0×
                     </button>
-                    <span>{uiLang === 'fa' ? 'سریع (1.5×)' : '1.5×'}</span>
+                    <span>{t.home.speedFast} (1.5×)</span>
                   </div>
                 </div>
               )}
             </div>
-          </div>
 
-          {/* Mobile / Tablet compact settings dropdown button */}
-          <div ref={headerMenuRef} className="relative lg:hidden shrink-0">
             <button
               type="button"
               onClick={() => {
                 playSfx('pop');
-                setHeaderMenuOpen((open) => !open);
+                setSettingsOpen(true);
               }}
-              aria-expanded={headerMenuOpen}
-              aria-label={
-                uiLang === 'fa'
-                  ? 'تنظیمات زبان، صدا و پوسته'
-                  : uiLang === 'es'
-                    ? 'Ajustes de idioma, sonido y tema'
-                    : 'Language, sound & theme settings'
-              }
-              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/95 dark:bg-[#17112E] px-2.5 text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 shadow-2xs transition-colors"
+              aria-label={t.controls.settingsLabel}
+              title={t.controls.settingsLabel}
+              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-purple-300/80 dark:border-purple-700/80 bg-white/95 dark:bg-[#17112E] text-purple-900 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 shadow-2xs transition-colors shrink-0"
             >
-              <SlidersHorizontal className="h-4 w-4" />
-              <span className="text-[11px] font-bold">
-                {UI_LANG_OPTIONS.find((o) => o.id === uiLang)?.label}
-              </span>
+              <Settings className="h-4.5 w-4.5 shrink-0" />
             </button>
-
-            {headerMenuOpen && (
-              <div
-                className={`absolute top-12 ${
-                  t.dir === 'rtl' ? 'left-0' : 'right-0'
-                } z-50 w-64 rounded-2xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-xl p-3 space-y-3`}
-              >
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80">
-                    {t.controls.languageLabel}
-                  </div>
-                  <div
-                    role="group"
-                    aria-label={t.controls.languageLabel}
-                    className="grid grid-cols-3 gap-1 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50/70 dark:bg-[#221942] p-0.5"
-                  >
-                    {UI_LANG_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          playSfx('pop');
-                          setUiLang(opt.id);
-                        }}
-                        aria-pressed={uiLang === opt.id}
-                        className={`min-h-[34px] rounded-lg text-[11px] font-bold transition-colors ${
-                          uiLang === opt.id
-                            ? 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white'
-                            : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-2 border-t border-purple-100 dark:border-purple-800/60">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-purple-300/80">
-                    <span>{uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}</span>
-                    <span
-                      dir="ltr"
-                      className="text-xs font-bold text-purple-700 dark:text-amber-300 tabular-nums px-2 py-0.5 rounded-md bg-purple-100/70 dark:bg-purple-950/60"
-                    >
-                      {playbackRate.toFixed(2)}×
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.5}
-                    max={1.5}
-                    step={0.05}
-                    value={playbackRate}
-                    onChange={(e) => setPlaybackRateState(Number(e.target.value))}
-                    className="w-full accent-purple-700 dark:accent-amber-400 cursor-pointer h-2 bg-purple-100 dark:bg-[#221942] rounded-lg"
-                    aria-label={uiLang === 'fa' ? 'سرعت پخش تلفظ' : 'Playback speed'}
-                  />
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-purple-400/80 font-medium">
-                    <span>{uiLang === 'fa' ? 'آهسته (0.5×)' : '0.5×'}</span>
-                    <button
-                      type="button"
-                      onClick={() => setPlaybackRateState(1.0)}
-                      className="text-[10px] text-purple-600 dark:text-amber-300/80 hover:underline"
-                    >
-                      {uiLang === 'fa' ? 'عادی (1.0×)' : '1.0×'}
-                    </button>
-                    <span>{uiLang === 'fa' ? 'سریع (1.5×)' : '1.5×'}</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-purple-100 dark:border-purple-800/60">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !sfxOn;
-                      setSfxEnabled(next);
-                      setSfxOn(next);
-                      if (next) playSfx('pop');
-                    }}
-                    aria-pressed={sfxOn}
-                    className={`min-h-[38px] px-2 inline-flex items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                      sfxOn
-                        ? 'border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#221942] text-purple-800 dark:text-amber-300'
-                        : 'border-purple-200 dark:border-purple-800 bg-slate-100/70 dark:bg-[#1E1638] text-slate-500'
-                    }`}
-                  >
-                    {sfxOn ? <Volume2 className="h-3.5 w-3.5 shrink-0" /> : <VolumeX className="h-3.5 w-3.5 shrink-0" />}
-                    <span>{sfxOn ? t.controls.soundOn : t.controls.soundOff}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSfx('pop');
-                      setTheme((curr) => (curr === 'dark' ? 'light' : 'dark'));
-                    }}
-                    className="min-h-[38px] px-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#221942] text-purple-800 dark:text-amber-300 text-[11px] font-semibold whitespace-nowrap transition-colors"
-                  >
-                    {theme === 'dark' ? <Sun className="h-3.5 w-3.5 shrink-0" /> : <Moon className="h-3.5 w-3.5 shrink-0" />}
-                    <span>{theme === 'dark' ? t.controls.themeLight : t.controls.themeDark}</span>
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </header>
@@ -798,17 +950,20 @@ export default function App() {
           <HomeView
             uiLang={uiLang}
             stats={stats}
-            vault={vault}
-            playbackRate={playbackRate}
+            userLevel={userLevel}
+            vocab={allVocab}
+            grammar={allGrammar}
+            learnedVocabIds={learnedVocabIds}
             customCounts={{
               vocab: customVocab.length,
               grammar: customGrammar.length,
               stories: customStories.length,
             }}
-            onChangePlaybackRate={setPlaybackRateState}
+            widgetTheme={widgetTheme}
+            widgetSource={widgetSource}
             onNavigate={handleSelectTab}
-            onToggleMastered={handleToggleMastered}
-            onDeleteVaultWord={handleDeleteVaultWord}
+            onToggleLearnedVocab={handleToggleLearnedVocab}
+            onOpenSettings={() => setSettingsOpen(true)}
             onTapWord={handleTapWord}
             onAudioError={setToastError}
           />
@@ -818,8 +973,13 @@ export default function App() {
           <GamesView
             uiLang={uiLang}
             vocab={allVocab}
+            slangs={allSlangs}
             grammar={allGrammar}
             verbs={allVerbs}
+            learnedVocabIds={learnedVocabIds}
+            learnedSlangIds={learnedSlangIds}
+            learnedVerbInfinitives={learnedVerbInfinitives}
+            completedLessons={stats.completedLessons}
             mascot={mascot}
             onEarnXp={handleEarnXp}
             onTapWord={handleTapWord}
@@ -833,9 +993,13 @@ export default function App() {
             vocab={allVocab}
             slangs={allSlangs}
             verbs={allVerbs}
-            vault={vault}
+            learnedVocabIds={learnedVocabIds}
+            learnedSlangIds={learnedSlangIds}
+            learnedVerbInfinitives={learnedVerbInfinitives}
             hiddenCount={hiddenVocabIds.length + hiddenSlangIds.length}
-            onSaveToVault={handleSaveToVault}
+            onToggleLearnedVocab={handleToggleLearnedVocab}
+            onToggleLearnedSlang={handleToggleLearnedSlang}
+            onToggleLearnedVerb={handleToggleLearnedVerb}
             onImportVocabItems={(items) => setCustomVocab((prev) => [...items, ...prev])}
             onAddSlangItem={(item) => setCustomSlangs((prev) => [item, ...prev])}
             onAddVerbEntry={handleAddVerbEntry}
@@ -859,6 +1023,7 @@ export default function App() {
             completedLessons={stats.completedLessons}
             hiddenCount={hiddenGrammarIds.length}
             onCompleteLesson={handleCompleteLesson}
+            onToggleLessonLearned={handleToggleLessonLearned}
             onAddGrammarLesson={(lesson) => setCustomGrammar((prev) => [lesson, ...prev])}
             onDeleteLesson={handleDeleteGrammarLesson}
             onRestoreDefaults={() => {
@@ -891,7 +1056,6 @@ export default function App() {
               playSfx('pop');
               setSavedAiChats((prev) => prev.filter((item) => item.id !== id));
             }}
-            onSaveToVault={handleSaveToVault}
             onTapWord={handleTapWord}
             onAudioError={setToastError}
           />
@@ -935,15 +1099,20 @@ export default function App() {
       <WordLookupModal
         uiLang={uiLang}
         loading={lookupLoading}
+        exampleLoading={lookupExampleLoading}
         error={lookupError}
         wordInfo={selectedWordInfo}
         sourceLabel={lookupSource}
-        vault={vault}
         vocab={allVocab}
         slangs={allSlangs}
         verbs={allVerbs}
         onClose={() => setSelectedWordInfo(null)}
-        onSaveToVault={handleSaveToVault}
+        onRetry={() => {
+          const last = lastTapRef.current;
+          if (last) {
+            void handleTapWord(last.cleanWord, last.contextSentence, last.sourceLabel);
+          }
+        }}
         onAddToVocab={(item) => {
           if (!allVocab.some((v) => v.es.toLowerCase() === item.es.toLowerCase())) {
             setCustomVocab((prev) => [item, ...prev]);
@@ -955,6 +1124,31 @@ export default function App() {
           }
         }}
         onAddToVerbs={handleAddVerbEntry}
+        onAudioError={setToastError}
+      />
+
+      <SettingsModal
+        isOpen={settingsOpen}
+        uiLang={uiLang}
+        theme={theme}
+        sfxOn={sfxOn}
+        userLevel={userLevel}
+        widgetTheme={widgetTheme}
+        widgetSource={widgetSource}
+        widgetNotice={widgetNotice}
+        onClose={() => setSettingsOpen(false)}
+        onChangeUiLang={setUiLang}
+        onToggleTheme={() => setTheme((curr) => (curr === 'dark' ? 'light' : 'dark'))}
+        onToggleSfx={() => {
+          const next = !sfxOn;
+          setSfxEnabled(next);
+          setSfxOn(next);
+          if (next) playSfx('pop');
+        }}
+        onChangeUserLevel={handleChangeUserLevel}
+        onSelectWidgetTheme={(nextTheme) => void handleSelectWidgetTheme(nextTheme)}
+        onSelectWidgetSource={(nextSource) => void handleSelectWidgetSource(nextSource)}
+        onPinWidget={() => void handlePinWidget()}
         onAudioError={setToastError}
       />
 

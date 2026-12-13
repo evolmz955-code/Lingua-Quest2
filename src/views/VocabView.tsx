@@ -3,6 +3,8 @@ import rabbitImage from '../assets/images/mascot_rabbit_vocab_1796706762220.jpg'
 import {
   Bookmark,
   BookmarkCheck,
+  Check,
+  CheckCircle2,
   Loader2,
   Plus,
   RotateCcw,
@@ -15,7 +17,6 @@ import type {
   CefrLevel,
   SlangItem,
   UiLanguage,
-  VaultWord,
   VerbEntry,
   VerbTenseKey,
   VocabItem,
@@ -40,9 +41,13 @@ interface VocabViewProps {
   vocab: VocabItem[];
   slangs: SlangItem[];
   verbs: VerbEntry[];
-  vault: VaultWord[];
+  learnedVocabIds: string[];
+  learnedSlangIds: string[];
+  learnedVerbInfinitives: string[];
   hiddenCount: number;
-  onSaveToVault: (entry: Omit<VaultWord, 'id' | 'mastered' | 'savedAt'>) => void;
+  onToggleLearnedVocab: (id: string) => void;
+  onToggleLearnedSlang: (id: string) => void;
+  onToggleLearnedVerb: (infinitive: string) => void;
   onImportVocabItems: (items: VocabItem[]) => void;
   onAddSlangItem: (item: SlangItem) => void;
   onAddVerbEntry: (entry: VerbEntry) => void;
@@ -94,9 +99,13 @@ export const VocabView: React.FC<VocabViewProps> = ({
   vocab,
   slangs,
   verbs,
-  vault,
+  learnedVocabIds,
+  learnedSlangIds,
+  learnedVerbInfinitives,
   hiddenCount,
-  onSaveToVault,
+  onToggleLearnedVocab,
+  onToggleLearnedSlang,
+  onToggleLearnedVerb,
   onImportVocabItems,
   onAddSlangItem,
   onAddVerbEntry,
@@ -110,6 +119,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const t = getUiStrings(uiLang);
   const [subTab, setSubTab] = useState<'words' | 'slang' | 'verbs'>('words');
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
+  const [learnedFilter, setLearnedFilter] = useState<'all' | 'learned' | 'unlearned'>('all');
   const [query, setQuery] = useState('');
 
   // Manual Add Word / Slang Form
@@ -134,13 +144,20 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const [rabbitHop, setRabbitHop] = useState(false);
   const verbBoxRef = useRef<HTMLDivElement | null>(null);
 
-  const isSavedInVault = (esWord: string) =>
-    vault.some((v) => v.es.toLowerCase() === esWord.toLowerCase());
+  const isVocabLearned = (id: string) => learnedVocabIds.includes(id);
+  const isSlangLearned = (id: string) => learnedSlangIds.includes(id);
+  const isVerbLearned = (infinitive: string) => {
+    const key = infinitive.trim().toLowerCase();
+    return learnedVerbInfinitives.some((v) => v.trim().toLowerCase() === key);
+  };
 
   const filteredVocab = useMemo(() => {
     const q = query.trim().toLowerCase();
     return vocab.filter((item) => {
       if (levelFilter !== 'ALL' && item.level !== levelFilter) return false;
+      const learned = learnedVocabIds.includes(item.id);
+      if (learnedFilter === 'learned' && !learned) return false;
+      if (learnedFilter === 'unlearned' && learned) return false;
       if (!q) return true;
       return (
         item.es.toLowerCase().includes(q) ||
@@ -148,29 +165,38 @@ export const VocabView: React.FC<VocabViewProps> = ({
         item.category.toLowerCase().includes(q)
       );
     });
-  }, [vocab, levelFilter, query]);
+  }, [vocab, levelFilter, learnedFilter, learnedVocabIds, query]);
 
   const filteredSlangs = useMemo(() => {
     const q = slangQuery.trim().toLowerCase();
-    if (!q) return slangs;
-    return slangs.filter(
-      (s: SlangItem) =>
+    return slangs.filter((s: SlangItem) => {
+      const learned = learnedSlangIds.includes(s.id);
+      if (learnedFilter === 'learned' && !learned) return false;
+      if (learnedFilter === 'unlearned' && learned) return false;
+      if (!q) return true;
+      return (
         s.es.toLowerCase().includes(q) ||
         s.fa.toLowerCase().includes(q) ||
         s.region.toLowerCase().includes(q)
-    );
-  }, [slangs, slangQuery]);
+      );
+    });
+  }, [slangs, slangQuery, learnedFilter, learnedSlangIds]);
 
   const filteredVerbs = useMemo(() => {
     const q = verbQuery.trim().toLowerCase();
-    if (!q) return verbs;
-    return verbs.filter(
-      (v) =>
+    return verbs.filter((v) => {
+      const key = v.infinitive.trim().toLowerCase();
+      const learned = learnedVerbInfinitives.some((item) => item.trim().toLowerCase() === key);
+      if (learnedFilter === 'learned' && !learned) return false;
+      if (learnedFilter === 'unlearned' && learned) return false;
+      if (!q) return true;
+      return (
         v.infinitive.toLowerCase().includes(q) ||
         v.translationFa.toLowerCase().includes(q) ||
         v.type.toLowerCase().includes(q)
-    );
-  }, [verbs, verbQuery]);
+      );
+    });
+  }, [verbs, verbQuery, learnedFilter, learnedVerbInfinitives]);
 
   const safeVerbIdx = selectedVerbIdx < verbs.length ? selectedVerbIdx : 0;
   const activeVerb = customVerbEntry || verbs[safeVerbIdx] || verbs[0];
@@ -471,6 +497,49 @@ export const VocabView: React.FC<VocabViewProps> = ({
             ))}
           </div>
         </div>
+
+        {/* Learned status filter bar shared across Words, Slang & Verbs */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-emerald-50/90 dark:bg-[#191F33] border border-emerald-200/70 dark:border-emerald-800/50">
+            {(
+              [
+                { id: 'all', label: uiLang === 'fa' ? 'همه موارد' : 'All' },
+                { id: 'learned', label: uiLang === 'fa' ? '✓ یادگرفته‌شده' : '✓ Learned' },
+                { id: 'unlearned', label: uiLang === 'fa' ? 'جدید / باقی‌مانده' : 'Remaining' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setLearnedFilter(opt.id);
+                }}
+                className={`min-h-[30px] px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  learnedFilter === opt.id
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-emerald-900 dark:text-emerald-200/80 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+            {subTab === 'words'
+              ? uiLang === 'fa'
+                ? `یادگرفته‌شده: ${learnedVocabIds.length} از ${vocab.length}`
+                : `Learned: ${learnedVocabIds.length}/${vocab.length}`
+              : subTab === 'slang'
+                ? uiLang === 'fa'
+                  ? `یادگرفته‌شده: ${learnedSlangIds.length} از ${slangs.length}`
+                  : `Learned: ${learnedSlangIds.length}/${slangs.length}`
+                : uiLang === 'fa'
+                  ? `یادگرفته‌شده: ${learnedVerbInfinitives.length} از ${verbs.length}`
+                  : `Learned: ${learnedVerbInfinitives.length}/${verbs.length}`}
+          </span>
+        </div>
       </div>
 
       {showAddForm && (
@@ -608,11 +677,15 @@ export const VocabView: React.FC<VocabViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {filteredVocab.map((item) => {
-              const saved = isSavedInVault(item.es);
+              const learned = isVocabLearned(item.id);
               return (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 space-y-2.5"
+                  className={`rounded-2xl border p-4 space-y-2.5 transition-colors ${
+                    learned
+                      ? 'border-emerald-400/80 dark:border-emerald-600/70 bg-emerald-50/35 dark:bg-[#13242B]/70'
+                      : 'border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E]'
+                  }`}
                 >
                   <div className="space-y-1">
                     <p className="text-[11px] text-slate-500 dark:text-purple-300/80">
@@ -652,38 +725,30 @@ export const VocabView: React.FC<VocabViewProps> = ({
                     </p>
                   </div>
 
-                  <div className="pt-0.5 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      disabled={saved}
-                      onClick={() =>
-                        onSaveToVault({
-                          es: item.es,
-                          fa: item.fa,
-                          pronunciation: item.pronunciation,
-                          exampleEs: item.exampleEs,
-                          exampleFa: item.exampleFa,
-                          source: `${item.category} (${item.level})`,
-                        })
-                      }
-                      className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        saved
-                          ? 'bg-gradient-to-r from-purple-100 to-amber-100 text-purple-900 border border-purple-300 dark:from-purple-900/60 dark:to-amber-900/40 dark:text-amber-300 dark:border-amber-500/50'
-                          : 'bg-purple-100/70 hover:bg-purple-200/70 dark:bg-[#221942] dark:hover:bg-purple-900/60 text-purple-900 dark:text-purple-100'
-                      }`}
-                    >
-                      {saved ? (
-                        <>
-                          <BookmarkCheck className="h-4 w-4" />
-                          <span>{t.common.savedInVault}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Bookmark className="h-4 w-4" />
-                          <span>{t.common.saveInVault}</span>
-                        </>
-                      )}
-                    </button>
+                  <div className="pt-0.5 flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => onToggleLearnedVocab(item.id)}
+                        aria-pressed={learned}
+                        className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors ${
+                          learned
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                            : 'bg-white dark:bg-[#221942] border-emerald-300 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                        }`}
+                      >
+                        {learned ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Check className="h-4 w-4 shrink-0" />}
+                        <span>
+                          {learned
+                            ? uiLang === 'fa'
+                              ? 'یاد گرفتم ✓'
+                              : 'Learned ✓'
+                            : uiLang === 'fa'
+                              ? 'یاد گرفتم'
+                              : 'Mark Learned'}
+                        </span>
+                      </button>
+                    </div>
 
                     <button
                       type="button"
@@ -705,11 +770,15 @@ export const VocabView: React.FC<VocabViewProps> = ({
         <div className="space-y-2.5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {filteredSlangs.map((item) => {
-              const saved = isSavedInVault(item.es);
+              const learned = isSlangLearned(item.id);
               return (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 space-y-2.5"
+                  className={`rounded-2xl border p-4 space-y-2.5 transition-colors ${
+                    learned
+                      ? 'border-emerald-400/80 dark:border-emerald-600/70 bg-emerald-50/35 dark:bg-[#13242B]/70'
+                      : 'border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E]'
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm sm:text-base font-semibold text-purple-700 dark:text-amber-300 flex-1 min-w-0">
@@ -741,29 +810,30 @@ export const VocabView: React.FC<VocabViewProps> = ({
                     <p className="text-xs text-slate-600 dark:text-purple-300/80">{item.exampleFa}</p>
                   </div>
 
-                  <div className="pt-0.5 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      disabled={saved}
-                      onClick={() =>
-                        onSaveToVault({
-                          es: item.es,
-                          fa: item.fa,
-                          pronunciation: item.pronunciation,
-                          exampleEs: item.exampleEs,
-                          exampleFa: item.exampleFa,
-                          source: `Slang (${item.region})`,
-                        })
-                      }
-                      className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        saved
-                          ? 'bg-gradient-to-r from-purple-100 to-amber-100 text-purple-900 border border-purple-300 dark:from-purple-900/60 dark:to-amber-900/40 dark:text-amber-300 dark:border-amber-500/50'
-                          : 'bg-purple-100/70 hover:bg-purple-200/70 dark:bg-[#221942] dark:hover:bg-purple-900/60 text-purple-900 dark:text-purple-100'
-                      }`}
-                    >
-                      {saved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-                      <span>{saved ? t.common.savedInVault : t.common.saveInVault}</span>
-                    </button>
+                  <div className="pt-0.5 flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => onToggleLearnedSlang(item.id)}
+                        aria-pressed={learned}
+                        className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors ${
+                          learned
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                            : 'bg-white dark:bg-[#221942] border-emerald-300 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                        }`}
+                      >
+                        {learned ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Check className="h-4 w-4 shrink-0" />}
+                        <span>
+                          {learned
+                            ? uiLang === 'fa'
+                              ? 'یاد گرفتم ✓'
+                              : 'Learned ✓'
+                            : uiLang === 'fa'
+                              ? 'یاد گرفتم'
+                              : 'Mark Learned'}
+                        </span>
+                      </button>
+                    </div>
 
                     <button
                       type="button"
@@ -927,6 +997,32 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   </button>
                 ) : null}
 
+                <button
+                  type="button"
+                  onClick={() => onToggleLearnedVerb(activeVerb.infinitive)}
+                  aria-pressed={isVerbLearned(activeVerb.infinitive)}
+                  className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors ${
+                    isVerbLearned(activeVerb.infinitive)
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                      : 'bg-white dark:bg-[#221942] border-emerald-300 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                  }`}
+                >
+                  {isVerbLearned(activeVerb.infinitive) ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <Check className="h-4 w-4 shrink-0" />
+                  )}
+                  <span>
+                    {isVerbLearned(activeVerb.infinitive)
+                      ? uiLang === 'fa'
+                        ? 'یاد گرفتم ✓'
+                        : 'Learned ✓'
+                      : uiLang === 'fa'
+                        ? 'یاد گرفتم'
+                        : 'Mark Learned'}
+                  </span>
+                </button>
+
                 <SpeakButton
                   text={activeVerb.infinitive}
                   label={t.common.pronounce}
@@ -1027,7 +1123,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 const isSelected =
                   !customVerbEntry &&
                   activeVerb.infinitive.toLowerCase() === v.infinitive.toLowerCase();
-                const savedVault = isSavedInVault(v.infinitive);
+                const learnedVerb = isVerbLearned(v.infinitive);
 
                 const selectVerb = () => {
                   playSfx('pop');
@@ -1050,7 +1146,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
                     className={`rounded-2xl border p-2.5 flex flex-col justify-between gap-1.5 transition-all ${
                       isSelected
                         ? 'border-purple-600 dark:border-amber-400 bg-purple-50/70 dark:bg-[#221942] ring-2 ring-purple-500/20 shadow-sm'
-                        : 'border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] hover:border-purple-400 dark:hover:border-purple-600'
+                        : learnedVerb
+                          ? 'border-emerald-400/80 dark:border-emerald-600/70 bg-emerald-50/35 dark:bg-[#13242B]/70'
+                          : 'border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] hover:border-purple-400 dark:hover:border-purple-600'
                     }`}
                   >
                     <div className="space-y-1">
@@ -1101,29 +1199,17 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() =>
-                            onSaveToVault({
-                              es: v.infinitive,
-                              fa: v.translationFa,
-                              pronunciation: v.type,
-                              exampleEs: buildVerbTenseExample(v, selectedTense).es,
-                              exampleFa: buildVerbTenseExample(v, selectedTense).fa,
-                              source: t.tabs.vocab.verbs,
-                            })
-                          }
-                          aria-label={savedVault ? t.common.savedInVault : `${t.common.saveInVault} ${v.infinitive}`}
-                          className={`min-h-[28px] inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-                            savedVault
-                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
-                              : 'bg-purple-50 dark:bg-[#221942] text-purple-700 dark:text-purple-200 hover:bg-purple-100'
+                          onClick={() => onToggleLearnedVerb(v.infinitive)}
+                          aria-pressed={learnedVerb}
+                          aria-label={learnedVerb ? 'یاد گرفته‌شده' : `نشان‌گذاری یادگیری ${v.infinitive}`}
+                          className={`min-h-[28px] inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold border transition-colors ${
+                            learnedVerb
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white dark:bg-[#221942] border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50'
                           }`}
                         >
-                          {savedVault ? (
-                            <BookmarkCheck className="h-3 w-3" />
-                          ) : (
-                            <Bookmark className="h-3 w-3" />
-                          )}
-                          <span>{savedVault ? (uiLang === 'fa' ? 'گنجینه' : 'Saved') : (uiLang === 'fa' ? 'ذخیره' : 'Save')}</span>
+                          <Check className="h-3 w-3" />
+                          <span>{learnedVerb ? (uiLang === 'fa' ? 'یادگرفته ✓' : 'Done') : (uiLang === 'fa' ? 'یادگرفتم' : 'Learn')}</span>
                         </button>
 
                         {v.isCustom && onDeleteVerbEntry && (

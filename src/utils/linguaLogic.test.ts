@@ -314,3 +314,65 @@ test('offline voice gender mapping and strict es-ES male/female voice selection 
   assert.equal(pickGenderedSpeechVoice([{ name: 'Paulina', lang: 'es-MX' }], 'male'), null);
 });
 
+test('resolveUserLevel, pickDailyWord, and pickDailyGrammar adapt cleanly to CEFR level and learned items', async () => {
+  const { resolveUserLevel, pickDailyWord, pickDailyGrammar } = await import('./linguaLogic');
+
+  assert.equal(resolveUserLevel(undefined, 0), 'A1');
+  assert.equal(resolveUserLevel(undefined, 250), 'A2');
+  assert.equal(resolveUserLevel(undefined, 600), 'B1');
+  assert.equal(resolveUserLevel(undefined, 1100), 'B2');
+  assert.equal(resolveUserLevel('B2', 10), 'B2');
+
+  const wordA1 = pickDailyWord(INITIAL_VOCAB, 'A1', [], '2026-12-12');
+  assert.ok(wordA1);
+  assert.equal(wordA1.level, 'A1');
+
+  const grammarB1 = pickDailyGrammar(INITIAL_GRAMMAR_LESSONS, 'B1', [], '2026-12-12');
+  assert.ok(grammarB1);
+  assert.equal(grammarB1.level, 'B1');
+});
+
+test('buildWordSudokuPuzzle and buildSpanishCrosswordPuzzle produce structurally valid grids', async () => {
+  const { buildWordSudokuPuzzle, buildSpanishCrosswordPuzzle } = await import('./wordPuzzleLogic');
+
+  for (let seed = 0; seed < 4; seed++) {
+    const sudoku = buildWordSudokuPuzzle(INITIAL_VOCAB, INITIAL_VERBS, seed, seed % 2 === 1);
+    assert.equal(sudoku.tokens.length, 4);
+    assert.equal(sudoku.solution.length, 4);
+    assert.equal(sudoku.givens.length, 4);
+    for (let r = 0; r < 4; r++) {
+      assert.equal(sudoku.solution[r].length, 4);
+      assert.equal(new Set(sudoku.solution[r]).size, 4);
+    }
+
+    const cw = buildSpanishCrosswordPuzzle(
+      INITIAL_VOCAB,
+      INITIAL_VERBS,
+      INITIAL_GRAMMAR_LESSONS,
+      seed,
+      seed % 2 === 1
+    );
+    assert.ok(cw.entries.length >= 3);
+    assert.equal(cw.solutionGrid.length, cw.rows);
+    for (let r = 0; r < cw.rows; r++) {
+      assert.equal(cw.solutionGrid[r].length, cw.cols);
+    }
+  }
+});
+
+test('buildWidgetCards selects daily word & grammar cards matching the requested CEFR level', async () => {
+  const { buildWidgetCards } = await import('./flashcardWidget');
+
+  const mixed = buildWidgetCards({
+    vocab: INITIAL_VOCAB,
+    grammar: INITIAL_GRAMMAR_LESSONS,
+    userLevel: 'A2',
+    source: 'daily_mixed',
+    dateKey: '2026-12-12',
+  });
+  assert.ok(mixed.length >= 2);
+  assert.ok(mixed.some((c) => c.tag?.startsWith('کلمه امروز')));
+  assert.ok(mixed.some((c) => c.tag?.startsWith('گرامر امروز')));
+});
+
+

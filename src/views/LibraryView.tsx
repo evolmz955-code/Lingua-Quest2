@@ -81,37 +81,26 @@ function StoryCoverArt({ story }: { story: StoryItem }) {
   const titleAlign = composition === 1 ? 'items-start text-left' : composition === 2 ? 'items-end text-right' : 'items-center text-center';
   const titleWidth = composition === 0 ? 'max-w-[92%]' : 'max-w-[82%]';
   return (
-    <div className={`relative w-full h-full min-h-[245px] overflow-hidden bg-gradient-to-br ${theme.bg} text-white isolate`}>
+    <div className={`relative w-full h-full overflow-hidden bg-gradient-to-br ${theme.bg} text-white isolate`}>
       <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 18% 16%, rgba(255,255,255,.9), transparent 25%), radial-gradient(circle at 88% 78%, rgba(255,255,255,.65), transparent 28%)' }} />
-      <div className={`absolute -top-14 ${composition === 2 ? '-left-12' : '-right-12'} h-52 w-52 rounded-full border border-white/30`} />
-      <div className={`absolute top-8 ${composition === 1 ? 'right-5' : 'left-5'} h-28 w-28 rounded-full border border-white/20`} />
-      <div className="absolute inset-x-0 top-[39%] h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
-      <div className={`absolute top-[15%] ${composition === 1 ? 'right-[8%]' : composition === 2 ? 'left-[7%]' : 'left-1/2 -translate-x-1/2'} ${theme.glow} h-40 w-40 rounded-full blur-3xl opacity-30`} />
-      <div className="absolute inset-[10px] rounded-[18px] border border-white/45 pointer-events-none" />
-      <div className={`absolute top-[17%] ${composition === 1 ? 'left-[9%]' : composition === 2 ? 'right-[9%]' : 'left-1/2 -translate-x-1/2'} opacity-[0.13] ${theme.accent}`}>
-        <Icon className="h-44 w-44" strokeWidth={0.75} />
+      <div className={`absolute -top-10 ${composition === 2 ? '-left-10' : '-right-10'} h-32 w-32 rounded-full border border-white/25`} />
+      <div className="absolute inset-[7px] rounded-[14px] border border-white/35 pointer-events-none" />
+      <div className={`absolute top-[12%] ${composition === 1 ? 'left-[8%]' : composition === 2 ? 'right-[8%]' : 'left-1/2 -translate-x-1/2'} opacity-[0.14] ${theme.accent}`}>
+        <Icon className="h-24 w-24" strokeWidth={0.8} />
       </div>
-      <div className="absolute top-4 inset-x-5 flex items-center justify-between gap-2">
-        <span className="text-[8px] uppercase tracking-[0.28em] font-extrabold text-white/85">LINGUA QUEST</span>
-        <span className="rounded-full border border-white/35 bg-black/10 backdrop-blur-sm px-2.5 py-1 text-[9px] font-bold tracking-widest">{story.level}</span>
+      <div className="absolute top-2.5 inset-x-3 flex items-center justify-between gap-1.5">
+        <span className="text-[8px] uppercase tracking-[0.2em] font-extrabold text-white/85 truncate">{theme.title}</span>
+        <span className="rounded-md border border-white/35 bg-black/20 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-bold tracking-wider">{story.level}</span>
       </div>
-      <div className={`absolute inset-x-0 top-[25%] flex justify-center ${composition === 1 ? 'translate-x-[14%]' : composition === 2 ? '-translate-x-[14%]' : ''}`}>
-        <div className="relative h-28 w-28 sm:h-32 sm:w-32 rounded-full border border-white/65 bg-white/10 backdrop-blur-md shadow-[0_20px_55px_rgba(12,18,40,.28)] flex items-center justify-center">
-          <div className="absolute inset-2 rounded-full border border-white/35" />
-          <div className={`absolute -top-2 right-1 h-5 w-5 rounded-full ${theme.glow} shadow-lg opacity-90`} />
-          <Icon className={`relative h-14 w-14 sm:h-16 sm:w-16 ${theme.accent}`} strokeWidth={1.15} />
+      <div className="absolute inset-x-0 top-[23%] flex justify-center">
+        <div className="relative h-14 w-14 sm:h-16 sm:w-16 rounded-full border border-white/60 bg-white/15 backdrop-blur-md shadow-lg flex items-center justify-center">
+          <div className="absolute inset-1.5 rounded-full border border-white/30" />
+          <Icon className={`relative h-7 w-7 sm:h-8 sm:w-8 ${theme.accent}`} strokeWidth={1.3} />
         </div>
       </div>
-      <div className={`absolute bottom-0 inset-x-0 p-4 sm:p-5 bg-gradient-to-t from-black/60 via-black/15 to-transparent flex flex-col gap-1.5 ${titleAlign}`}>
-        <div className="flex items-center gap-2 text-[8px] uppercase tracking-[0.24em] font-bold text-white/75">
-          <span>{theme.title}</span><span className="h-px w-7 bg-white/55" />
-          <span>{story.readingMinutes} MIN</span>
-        </div>
-        <h3 dir="ltr" className={`font-display-es text-base sm:text-lg font-extrabold leading-tight drop-shadow-lg text-white line-clamp-3 ${titleWidth}`}>{story.titleEs}</h3>
-        <p className={`text-[11px] font-bold leading-relaxed text-white/90 line-clamp-2 ${titleWidth}`}>{story.titleFa}</p>
-        <p className={`text-[9px] leading-relaxed text-white/75 line-clamp-2 ${titleWidth}`}>{story.summaryFa}</p>
+      <div className={`absolute bottom-0 inset-x-0 p-2.5 sm:p-3 bg-gradient-to-t from-black/65 via-black/20 to-transparent flex flex-col gap-0.5 ${titleAlign}`}>
+        <h3 dir="ltr" className={`font-display-es text-xs sm:text-sm font-extrabold leading-tight drop-shadow text-white line-clamp-2 ${titleWidth}`}>{story.titleEs}</h3>
       </div>
-      <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-white/65 to-transparent opacity-70" />
     </div>
   );
 }
@@ -232,7 +221,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     excerpt: string;
   }): Promise<Blob> => {
     if (Capacitor.isNativePlatform() && !getApiBaseUrl()) {
-      throw new Error('برای ساخت کاور در نسخه اندروید، ابتدا آدرس سرور HTTPS را در استودیو صدا ← اتصال به سرور ذخیره کن.');
+      throw new Error('برای ساخت کاور در نسخه اندروید، ابتدا آدرس سرور HTTPS را در بخش تنظیمات (آیکون چرخ‌دنده بالای صفحه ← اتصال به سرور) ذخیره کن.');
     }
     const data = await safeFetchJson<{
       imageBase64?: string;
@@ -304,8 +293,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const handleCreateManualStory = async (e: React.FormEvent) => {
     e.preventDefault();
-    const esLines = newBodyEs.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
-    const faLines = newBodyFa.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const esLines = newBodyEs.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const faLines = newBodyFa.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     if (!newTitleEs.trim() || esLines.length === 0 || manualCoverLoading) return;
 
     const id = `manual-st-${Date.now()}`;
@@ -640,7 +629,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <p className="text-xs font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'جلد اختصاصی همین داستان' : 'A unique cover for this story'}</p>
-                <p className="text-[11px] leading-5 text-slate-500 dark:text-purple-300/80">{uiLang === 'fa' ? 'با زدن «ذخیره»، اگر پیش‌نمایش جلد نساخته باشی، یک جلد AI اختصاصی ۱K برای همین داستان ساخته می‌شود. قیمت استاندارد هر تصویر حدود ۰٫۰۳۳۶ دلار است و مدل تصویر سهمیهٔ رایگان ندارد؛ برای آن صورتحساب Gemini و سرور فعال لازم است. در اندروید باید آدرس سرور را در استودیو صدا متصل کنی. اگر ساخت تصویر شکست بخورد، داستان با جلد هنری جایگزین ذخیره می‌شود.' : 'The image is generated from this story’s own title and text. Image generation may incur API charges.'}</p>
+                <p className="text-[11px] leading-5 text-slate-500 dark:text-purple-300/80">{uiLang === 'fa' ? 'با زدن «ذخیره»، اگر پیش‌نمایش جلد نساخته باشی، یک جلد AI اختصاصی ۱K برای همین داستان ساخته می‌شود. قیمت استاندارد هر تصویر حدود ۰٫۰۳۳۶ دلار است و مدل تصویر سهمیهٔ رایگان ندارد؛ برای آن صورتحساب Gemini و سرور فعال لازم است. در اندروید باید آدرس سرور را در بخش تنظیمات متصل کنی. اگر ساخت تصویر شکست بخورد، داستان با جلد هنری جایگزین ذخیره می‌شود.' : 'The image is generated from this story’s own title and text. Image generation may incur API charges.'}</p>
               </div>
               <button type="button" disabled={manualCoverLoading || !newTitleEs.trim() || !newBodyEs.trim()} onClick={() => void handleGenerateManualCover()}
                 className="min-h-[38px] rounded-xl border border-purple-300 dark:border-purple-700 px-3 py-2 text-xs font-semibold text-purple-800 dark:text-amber-300 inline-flex items-center gap-1.5 disabled:opacity-50">
@@ -659,7 +648,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </form>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3">
         {filteredStories.map((story) => {
           const active = readerOpen && activeStory?.id === story.id;
           return (
@@ -683,7 +672,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   t.dir === 'rtl' ? 'text-right' : 'text-left'
                 }`}
               >
-                <div className="aspect-[3/4] w-full relative overflow-hidden">
+                <div className="h-36 sm:h-40 w-full relative overflow-hidden">
                   {coverUrls[story.id] || (story.coverImage && !story.coverImage.startsWith('idb://') ? story.coverImage : null) ? (
                     <>
                       <img
@@ -691,31 +680,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         alt={story.titleFa}
                         className="w-full h-full object-cover"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#160D2D]/95 via-[#160D2D]/15 to-transparent pointer-events-none" />
-                      <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 pointer-events-none">
-                        <div className="text-[9px] font-bold tracking-[0.24em] text-amber-200/90 mb-1">LINGUA QUEST · {story.level}</div>
-                        <p dir="ltr" className="font-display-es text-sm sm:text-base font-extrabold leading-snug text-white line-clamp-3 text-left drop-shadow-sm">{story.titleEs}</p>
-                        <p className="text-[10px] sm:text-xs font-semibold text-white/85 mt-1 line-clamp-2">{story.titleFa}</p>
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#160D2D]/90 via-[#160D2D]/15 to-transparent pointer-events-none" />
+                      <div className="absolute inset-x-0 bottom-0 p-2.5 pointer-events-none">
+                        <div className="text-[8px] font-bold tracking-[0.2em] text-amber-200/90 mb-0.5">{story.level}</div>
+                        <p dir="ltr" className="font-display-es text-xs sm:text-sm font-extrabold leading-snug text-white line-clamp-2 text-left drop-shadow-sm">{story.titleEs}</p>
                       </div>
                     </>
                   ) : (
                     <StoryCoverArt story={story} />
                   )}
                 </div>
-                <div className="p-3.5 pb-2 space-y-0.5 w-full">
-                  <p className="text-[11px] text-slate-500 dark:text-purple-300/80">
+                <div className="p-2.5 pb-1.5 space-y-0.5 w-full">
+                  <p className="text-[10px] text-slate-500 dark:text-purple-300/80">
                     {story.level} · {story.readingMinutes} min
                   </p>
-                  <h2 className="text-sm font-bold text-purple-950 dark:text-white line-clamp-1">
+                  <h2 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white line-clamp-1">
                     {story.titleFa}
                   </h2>
-                  <p dir="ltr" className="font-es text-xs text-purple-700 dark:text-amber-300 line-clamp-1 text-start">
+                  <p dir="ltr" className="font-es text-[11px] text-purple-700 dark:text-amber-300 line-clamp-1 text-start">
                     {story.titleEs}
                   </p>
                 </div>
               </button>
 
-              <div className="px-3.5 pb-3 pt-1 flex items-center justify-between gap-2 border-t border-purple-100/70 dark:border-purple-900/50">
+              <div className="px-2.5 pb-2.5 pt-1 flex items-center justify-between gap-1.5 border-t border-purple-100/70 dark:border-purple-900/50">
                 <button
                   type="button"
                   onClick={() => {
@@ -724,33 +712,35 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     setSelectedStoryId(story.id);
                     setReaderOpen(true);
                   }}
-                  className="text-xs font-semibold text-purple-700 dark:text-amber-300 hover:underline"
+                  className="text-[11px] font-semibold text-purple-700 dark:text-amber-300 hover:underline truncate"
                 >
-                  {uiLang === 'fa' ? 'باز کردن داستان ←' : uiLang === 'es' ? 'Leer cuento →' : 'Read story →'}
+                  {uiLang === 'fa' ? 'خواندن ←' : uiLang === 'es' ? 'Leer →' : 'Read →'}
                 </button>
-                {!coverUrls[story.id] && (!story.coverImage || story.coverImage.startsWith('idb://')) && (
-                  <button type="button" disabled={generatingCoverId === story.id}
-                    onClick={() => void handleGenerateCoverForStory(story)}
-                    className="min-h-[32px] inline-flex items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-purple-700 dark:text-amber-300 bg-purple-50 dark:bg-purple-950/40 disabled:opacity-50">
-                    {generatingCoverId === story.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />}
-                    {uiLang === 'fa' ? 'ساخت جلد' : 'Make cover'}
+                <div className="flex items-center gap-1 shrink-0">
+                  {!coverUrls[story.id] && (!story.coverImage || story.coverImage.startsWith('idb://')) && (
+                    <button type="button" disabled={generatingCoverId === story.id}
+                      onClick={() => void handleGenerateCoverForStory(story)}
+                      title={uiLang === 'fa' ? 'ساخت جلد' : 'Make cover'}
+                      className="min-h-[30px] inline-flex items-center gap-1 rounded-lg px-1.5 text-[10px] font-semibold text-purple-700 dark:text-amber-300 bg-purple-50 dark:bg-purple-950/40 disabled:opacity-50">
+                      {generatingCoverId === story.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedStoryId === story.id) {
+                        stopStoryPlayback();
+                        setReaderOpen(false);
+                      }
+                      void deleteStoryCoverBlob(story.id).catch(() => undefined);
+                      onDeleteStory(story.id);
+                    }}
+                    aria-label={`حذف ${story.titleFa}`}
+                    className="min-h-[30px] min-w-[30px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (selectedStoryId === story.id) {
-                      stopStoryPlayback();
-                      setReaderOpen(false);
-                    }
-                    void deleteStoryCoverBlob(story.id).catch(() => undefined);
-                    onDeleteStory(story.id);
-                  }}
-                  aria-label={`حذف ${story.titleFa}`}
-                  className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                </div>
               </div>
             </article>
           );

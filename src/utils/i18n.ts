@@ -28,6 +28,7 @@ export interface UiStrings {
     themeLight: string;
     closeError: string;
     languageLabel: string;
+    settingsLabel: string;
     speak: string;
     speaking: string;
   };
@@ -40,26 +41,16 @@ export interface UiStrings {
     statXp: string;
     statStreak: string;
     daysUnit: string;
-    statVault: string;
-    statMastered: string;
+    statLevel: string;
+    statLearned: string;
     companionLabel: string;
     speedTitle: string;
     speedSlow: string;
     speedFast: string;
     modulesHeading: string;
     modulesHint: string;
-    vaultHeading: string;
-    vaultSubtitle: string;
-    filterAll: string;
-    filterLearning: string;
-    filterMastered: string;
-    vaultSearchPlaceholder: string;
-    vaultEmpty: string;
-    vaultNoMatch: string;
-    vaultEmptyTip: string;
-    sourceLabel: string;
-    markMastered: string;
-    masteredDone: string;
+    dailyWordHeading: string;
+    dailyWordSubtitle: string;
     wordsCountUnit: string;
     cards: {
       gamesTitle: string;
@@ -99,8 +90,6 @@ export interface UiStrings {
   common: {
     allLevels: string;
     all: string;
-    saveInVault: string;
-    savedInVault: string;
     uploadPdfBtn: string;
     buildingFromPdf: string;
     pronounce: string;
@@ -125,6 +114,9 @@ export interface UiStrings {
       grammar: string;
       verb: string;
       match: string;
+      sudoku: string;
+      crossword: string;
+      writing: string;
       exam: string;
     };
     vocab: {
@@ -149,7 +141,7 @@ const FA_STRINGS: UiStrings = {
   brandTagline: 'اسپانیایی مادرید (es-ES)',
   accentBadge: 'تلفظ اسپانیایی اسپانیا (es-ES)',
   nav: {
-    home: 'پیشخوان و گنجینه',
+    home: 'پیشخوان و کلمه روز',
     homeShort: 'پیشخوان',
     games: 'بازی‌ها',
     gamesShort: 'بازی',
@@ -171,6 +163,7 @@ const FA_STRINGS: UiStrings = {
     themeLight: 'حالت روز',
     closeError: 'بستن پیام خطا',
     languageLabel: 'زبان رابط',
+    settingsLabel: 'تنظیمات',
     speak: 'شنیدن',
     speaking: 'در حال پخش...',
   },
@@ -184,32 +177,21 @@ const FA_STRINGS: UiStrings = {
     statXp: 'امتیاز کل',
     statStreak: 'زنجیره روزانه',
     daysUnit: 'روز',
-    statVault: 'واژگان گنجینه',
-    statMastered: 'تسلط‌یافته',
+    statLevel: 'سطح فعال',
+    statLearned: 'یادگرفته‌شده',
     companionLabel: 'همراه مطالعه شما',
     speedTitle: 'سرعت پخش تلفظ اسپانیایی',
     speedSlow: 'آهسته',
     speedFast: 'سریع',
     modulesHeading: 'بخش‌های آموزشی',
     modulesHint: 'انتخاب سریع ماژول',
-    vaultHeading: 'گنجینه واژگان من',
-    vaultSubtitle: 'کلمات ذخیره‌شده از کتابخانه، بخش واژگان و اسلنگ‌ها',
-    filterAll: 'همه',
-    filterLearning: 'در حال یادگیری',
-    filterMastered: 'یادگرفته‌شده',
-    vaultSearchPlaceholder: 'جستجو در گنجینه واژگان (اسپانیایی یا فارسی)...',
-    vaultEmpty: 'گنجینه واژگان شما هنوز خالی است.',
-    vaultNoMatch: 'واژه‌ای مطابق فیلتر شما پیدا نشد.',
-    vaultEmptyTip:
-      'در بخش کتابخانه روی هر کلمه اسپانیایی کلیک کنید یا از بخش واژگان کلمات جدید را ذخیره کنید.',
-    sourceLabel: 'منبع',
-    markMastered: 'علامت‌گذاری تسلط',
-    masteredDone: 'یادگرفته شد',
+    dailyWordHeading: 'کلمه روز',
+    dailyWordSubtitle: 'انتخاب خودکار روزانه براساس سطح یادگیری شما',
     wordsCountUnit: 'واژه',
     cards: {
       gamesTitle: 'بازی‌ها و آزمون‌ها',
-      gamesSub: 'تست واژگان، جای‌خالی، نوشتاری، جفت‌سازی کارت و صرف فعل با تلفظ اسپانیا',
-      gamesMeta: '۹ حالت + امتحان',
+      gamesSub: 'رایتینگ هوشمند، سودوکو و جدول گرامر، تست واژگان، جای‌خالی، نوشتاری و صرف فعل',
+      gamesMeta: '۱۲ بازی + امتحان',
       vocabTitle: 'واژگان، اسلنگ و افعال',
       vocabSub: 'لغات روزمره، ۲۲ اصطلاح اسلنگ اسپانیا، صرف ۸ زمان فعل و بارگذاری PDF',
       vocabMetaSuffix: 'واژه افزوده',
@@ -223,7 +205,7 @@ const FA_STRINGS: UiStrings = {
       audioSub: 'تبدیل متن به صدای طبیعی اسپانیا و تبدیل صدا به متن همراه با ترجمه',
       audioMeta: 'TTS و STT',
       libraryTitle: 'کتابخانه داستان‌ها',
-      librarySub: '۱۶ داستان سطح‌بندی‌شده با معنی لمسی هر کلمه و ذخیره در گنجینه',
+      librarySub: '۱۶ داستان سطح‌بندی‌شده با معنی لمسی تک‌تک کلمات و تلفظ مادرید',
       libraryMetaSuffix: 'داستان افزوده',
     },
   },
@@ -239,13 +221,11 @@ const FA_STRINGS: UiStrings = {
     audioTitle: 'استودیو صدای طبیعی (اسپانیا es-ES)',
     audioSub: 'تبدیل متن به صدای کاستیلی اسپانیا و تبدیل صدا به متن همراه با ترجمه و ذخیره',
     libraryTitle: 'کتابخانه داستان‌های سطح‌بندی‌شده',
-    librarySub: 'روی هر کلمه اسپانیایی کلیک کنید تا معنی و تلفظش باز شود و در گنجینه ذخیره کنید',
+    librarySub: 'روی هر کلمه اسپانیایی کلیک کنید تا معنی، مثال و تلفظش نمایش داده شود',
   },
   common: {
     allLevels: 'همه سطوح',
     all: 'همه',
-    saveInVault: 'ذخیره در گنجینه واژگان',
-    savedInVault: 'ذخیره‌شده در گنجینه',
     uploadPdfBtn: 'بارگذاری PDF / متن',
     buildingFromPdf: 'در حال ساخت محتوا...',
     pronounce: 'تلفظ',
@@ -270,6 +250,9 @@ const FA_STRINGS: UiStrings = {
       grammar: 'تست گرامر',
       verb: 'چالش افعال',
       match: 'جفت‌سازی کارت',
+      sudoku: 'سودوکوی گرامر',
+      crossword: 'جدول کلمات',
+      writing: 'رایتینگ هوشمند',
       exam: 'بخش امتحان',
     },
     vocab: {
@@ -294,7 +277,7 @@ const EN_STRINGS: UiStrings = {
   brandTagline: 'Spain Castilian (es-ES)',
   accentBadge: 'Spain Castilian Accent (es-ES)',
   nav: {
-    home: 'Dashboard & Vault',
+    home: 'Home & Daily Word',
     homeShort: 'Home',
     games: 'Games',
     gamesShort: 'Games',
@@ -316,6 +299,7 @@ const EN_STRINGS: UiStrings = {
     themeLight: 'Light mode',
     closeError: 'Dismiss error',
     languageLabel: 'Interface language',
+    settingsLabel: 'Settings',
     speak: 'Listen',
     speaking: 'Playing...',
   },
@@ -329,32 +313,21 @@ const EN_STRINGS: UiStrings = {
     statXp: 'Total XP',
     statStreak: 'Daily Streak',
     daysUnit: 'days',
-    statVault: 'Vault Words',
-    statMastered: 'Mastered',
+    statLevel: 'Active Level',
+    statLearned: 'Learned',
     companionLabel: 'Your study companion',
     speedTitle: 'Spanish audio playback speed',
     speedSlow: 'Slow',
     speedFast: 'Fast',
     modulesHeading: 'Learning Modules',
     modulesHint: 'Quick Jump',
-    vaultHeading: 'My Vocabulary Vault',
-    vaultSubtitle: 'Words saved from the Library, Vocabulary cards, and Conversation',
-    filterAll: 'All',
-    filterLearning: 'Learning',
-    filterMastered: 'Mastered',
-    vaultSearchPlaceholder: 'Search your vocabulary vault (Spanish or Persian)...',
-    vaultEmpty: 'Your vocabulary vault is still empty.',
-    vaultNoMatch: 'No saved words match this filter.',
-    vaultEmptyTip:
-      'Tap any Spanish word inside Library stories or click save in Vocabulary to build your personal deck.',
-    sourceLabel: 'Source',
-    markMastered: 'Mark mastered',
-    masteredDone: 'Mastered',
+    dailyWordHeading: 'Word of the Day',
+    dailyWordSubtitle: 'Automatically selected daily for your CEFR level',
     wordsCountUnit: 'words',
     cards: {
       gamesTitle: 'Games & Quizzes',
-      gamesSub: 'Vocab quizzes, smart cloze, Spanish spelling, matching cards & verb drills',
-      gamesMeta: '9 Modes + Exam',
+      gamesSub: 'AI Writing, Word Sudoku, Crosswords, vocab quizzes, cloze, spelling & verbs',
+      gamesMeta: '12 Games + Exam',
       vocabTitle: 'Vocab, Spain Slang & Verbs',
       vocabSub: 'Core words, 22 Spanish idioms, 8-tense verb conjugator & PDF import',
       vocabMetaSuffix: 'added words',
@@ -368,7 +341,7 @@ const EN_STRINGS: UiStrings = {
       audioSub: 'Natural Spain Spanish text-to-speech & speech-to-text with translation',
       audioMeta: 'TTS & STT',
       libraryTitle: 'Story Library',
-      librarySub: '16 leveled stories with instant tap-to-translate words & Vault saving',
+      librarySub: '16 leveled stories with instant tap-to-translate words & Madrid audio',
       libraryMetaSuffix: 'added stories',
     },
   },
@@ -384,13 +357,11 @@ const EN_STRINGS: UiStrings = {
     audioTitle: 'Natural Audio Studio (Spain es-ES)',
     audioSub: 'Natural Castilian Spanish speech synthesis & transcription with translation',
     libraryTitle: 'Leveled Story Library',
-    librarySub: 'Tap any Spanish word for meaning & Spain pronunciation, then save to your Vault',
+    librarySub: 'Tap any Spanish word for instant meaning, example & Spain pronunciation',
   },
   common: {
     allLevels: 'All Levels',
     all: 'All',
-    saveInVault: 'Save to Vault',
-    savedInVault: 'Saved in Vault',
     uploadPdfBtn: 'Upload PDF / Text',
     buildingFromPdf: 'Building content...',
     pronounce: 'Pronounce',
@@ -415,6 +386,9 @@ const EN_STRINGS: UiStrings = {
       grammar: 'Grammar Quiz',
       verb: 'Verb Drill',
       match: 'Card Match',
+      sudoku: 'Word Sudoku',
+      crossword: 'Crossword',
+      writing: 'AI Writing',
       exam: 'Exam Mode',
     },
     vocab: {
@@ -439,7 +413,7 @@ const ES_STRINGS: UiStrings = {
   brandTagline: 'Español de España (es-ES)',
   accentBadge: 'Acento de España (es-ES)',
   nav: {
-    home: 'Inicio y Tesoro',
+    home: 'Inicio y Palabra del Día',
     homeShort: 'Inicio',
     games: 'Juegos',
     gamesShort: 'Juegos',
@@ -461,6 +435,7 @@ const ES_STRINGS: UiStrings = {
     themeLight: 'Modo claro',
     closeError: 'Cerrar aviso',
     languageLabel: 'Idioma de la app',
+    settingsLabel: 'Ajustes',
     speak: 'Escuchar',
     speaking: 'Reproduciendo...',
   },
@@ -474,32 +449,21 @@ const ES_STRINGS: UiStrings = {
     statXp: 'Puntos XP',
     statStreak: 'Racha diaria',
     daysUnit: 'días',
-    statVault: 'En tu tesoro',
-    statMastered: 'Dominadas',
+    statLevel: 'Nivel activo',
+    statLearned: 'Aprendidas',
     companionLabel: 'Tu compañero de estudio',
     speedTitle: 'Velocidad de pronunciación',
     speedSlow: 'Lento',
     speedFast: 'Rápido',
     modulesHeading: 'Módulos de aprendizaje',
     modulesHint: 'Acceso rápido',
-    vaultHeading: 'Mi Tesoro de Vocabulario',
-    vaultSubtitle: 'Palabras guardadas desde la Biblioteca, Léxico y Conversación',
-    filterAll: 'Todas',
-    filterLearning: 'Aprendiendo',
-    filterMastered: 'Dominadas',
-    vaultSearchPlaceholder: 'Buscar en tu tesoro (español o persa)...',
-    vaultEmpty: 'Tu tesoro de vocabulario aún está vacío.',
-    vaultNoMatch: 'Ninguna palabra coincide con el filtro.',
-    vaultEmptyTip:
-      'Toca cualquier palabra en la Biblioteca o guárdala desde Vocabulario para crear tu mazo.',
-    sourceLabel: 'Origen',
-    markMastered: 'Marcar dominada',
-    masteredDone: 'Dominada',
+    dailyWordHeading: 'Palabra del día',
+    dailyWordSubtitle: 'Elegida cada día según tu nivel actual de español',
     wordsCountUnit: 'palabras',
     cards: {
       gamesTitle: 'Juegos y Retos',
-      gamesSub: 'Tests de léxico, huecos, ortografía, parejas y verbos con acento de España',
-      gamesMeta: '9 Modos + Examen',
+      gamesSub: 'Escritura IA, Sudoku gramatical, crucigramas, léxico, huecos y verbos',
+      gamesMeta: '12 Juegos + Examen',
       vocabTitle: 'Vocabulario, Argot y Verbos',
       vocabSub: 'Léxico diario, 22 expresiones de España, 8 tiempos verbales y carga PDF',
       vocabMetaSuffix: 'añadidas',
@@ -529,13 +493,11 @@ const ES_STRINGS: UiStrings = {
     audioTitle: 'Estudio de Audio Natural (España es-ES)',
     audioSub: 'Síntesis de voz castellana de España y transcripción inteligente',
     libraryTitle: 'Biblioteca de Historias por Nivel',
-    librarySub: 'Toca cualquier palabra para descubrir su sentido y guardarla en tu Tesoro',
+    librarySub: 'Toca cualquier palabra para descubrir su sentido y escuchar la pronunciación',
   },
   common: {
     allLevels: 'Todos',
     all: 'Todo',
-    saveInVault: 'Guardar en Tesoro',
-    savedInVault: 'Guardada en Tesoro',
     uploadPdfBtn: 'Subir PDF / Texto',
     buildingFromPdf: 'Creando contenido...',
     pronounce: 'Pronunciar',
@@ -560,6 +522,9 @@ const ES_STRINGS: UiStrings = {
       grammar: 'Gramática',
       verb: 'Verbos',
       match: 'Parejas',
+      sudoku: 'Sudoku Léxico',
+      crossword: 'Crucigrama',
+      writing: 'Escritura IA',
       exam: 'Examen',
     },
     vocab: {

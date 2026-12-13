@@ -36,6 +36,38 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const lowerName = file.name.toLowerCase();
+    let isPdf = lowerName.endsWith('.pdf') || file.type === 'application/pdf';
+    const isTxt =
+      lowerName.endsWith('.txt') ||
+      lowerName.endsWith('.md') ||
+      file.type.startsWith('text/');
+
+    if (!isPdf && !isTxt && (!file.type || file.type === 'application/octet-stream')) {
+      try {
+        const head = await file.slice(0, 8).text();
+        if (head.startsWith('%PDF-')) {
+          isPdf = true;
+        }
+      } catch {
+        // Ignore slice errors and fall back to extension/MIME validation
+      }
+    }
+
+    if (!isPdf && !isTxt) {
+      playSfx('wrong');
+      setMessage({
+        type: 'error',
+        text:
+          uiLang === 'fa'
+            ? 'لطفاً فقط فایل PDF یا متنی (TXT) انتخاب کنید.'
+            : uiLang === 'es'
+              ? 'Selecciona únicamente un archivo PDF o TXT.'
+              : 'Please select a PDF or TXT file.',
+      });
+      e.target.value = '';
+      return;
+    }
     if (file.size > 15 * 1024 * 1024) {
       playSfx('wrong');
       setMessage({
@@ -55,10 +87,10 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
       setMessage({
         type: 'error',
         text: uiLang === 'fa'
-          ? 'ابتدا آدرس سرور را در استودیو صدا ← اتصال به سرور هوش مصنوعی وارد و ذخیره کن.'
+          ? 'ابتدا آدرس سرور را در بخش تنظیمات (آیکون چرخ‌دنده بالا) ← اتصال به سرور هوش مصنوعی وارد و ذخیره کن.'
           : uiLang === 'es'
-            ? 'Configura primero la URL del servidor en Estudio de audio.'
-            : 'Set the API server URL in Audio Studio before importing a PDF.',
+            ? 'Configura primero la URL del servidor en Ajustes.'
+            : 'Set the API server URL in Settings before importing a PDF.',
       });
       e.target.value = '';
       return;
@@ -67,10 +99,9 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
     setMessage(null);
     try {
       const fileBase64 = await fileToBase64(file);
-      const lowerName = file.name.toLowerCase();
-      const resolvedMime = lowerName.endsWith('.txt')
+      const resolvedMime = isTxt
         ? 'text/plain'
-        : lowerName.endsWith('.pdf')
+        : isPdf
           ? 'application/pdf'
           : file.type || 'application/pdf';
       const data = await safeFetchJson(
@@ -141,7 +172,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
           <input
             ref={inputRef}
             type="file"
-            accept=".pdf,application/pdf,.txt,text/plain"
+            accept={Capacitor.isNativePlatform() ? '*/*' : '.pdf,application/pdf,.txt,text/plain'}
             onChange={handleFileChange}
             aria-hidden="true"
             tabIndex={-1}

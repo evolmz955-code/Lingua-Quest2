@@ -6,7 +6,6 @@ import type {
   SlangItem,
   StoryItem,
   UserStats,
-  VaultWord,
   VerbEntry,
   VocabItem,
 } from '../types';
@@ -35,7 +34,6 @@ export const STORAGE_KEYS = {
   sfxEnabled: 'lq_sfx_enabled_v1',
   mascot: 'lq_mascot_v1',
   playbackRate: 'lq_playback_rate_v1',
-  vault: 'lq_vault_v1',
   customVocab: 'lq_custom_vocab_v1',
   customSlangs: 'lq_custom_slangs_v1',
   customVerbs: 'lq_custom_verbs_v1',
@@ -48,6 +46,10 @@ export const STORAGE_KEYS = {
   savedDialogues: 'lq_saved_dialogues_v1',
   savedAiChats: 'lq_saved_ai_chats_v1',
   savedClips: 'lq_saved_clips_v1',
+  learnedVocabIds: 'lq_learned_vocab_v1',
+  learnedSlangIds: 'lq_learned_slang_v1',
+  learnedVerbInfinitives: 'lq_learned_verbs_v1',
+  widgetTheme: 'lq_widget_theme_v1',
   stats: 'lq_stats_v1',
 } as const;
 
@@ -56,12 +58,12 @@ export const DEFAULT_STATS: UserStats = {
   streakDays: 3,
   gamesCompleted: 2,
   completedLessons: [],
+  currentLevel: 'A1',
 };
 
 export type AppPersistenceSlice = {
   mascot: MascotId;
   playbackRate: number;
-  vault: VaultWord[];
   customVocab: VocabItem[];
   customSlangs: SlangItem[];
   customVerbs: VerbEntry[];

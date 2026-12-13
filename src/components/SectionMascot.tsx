@@ -23,9 +23,9 @@ const SECTION_MASCOT_MAP: Record<AppTab, SectionMascotMeta> = {
     image: owlHomeImg,
     name: { fa: 'جغد دانا', en: 'Wise Owl', es: 'Búho Sabio' },
     role: {
-      fa: 'نگهبان مسیر یادگیری و گنجینه',
-      en: 'Keeper of Progress & Vault',
-      es: 'Guardián del Tesoro',
+      fa: 'نگهبان مسیر یادگیری و کلمه روز',
+      en: 'Keeper of Progress & Daily Word',
+      es: 'Guardián del Progreso Diario',
     },
     tip: {
       fa: '«¡Hola! با ۵ دقیقه تمرین روزانه، اسپانیایی اسپانیا ملکه ذهنت می‌شه!»',

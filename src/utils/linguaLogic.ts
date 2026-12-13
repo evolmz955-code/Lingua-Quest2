@@ -169,7 +169,7 @@ export function buildGameDeck(params: {
         translationFa: word.fa,
         options: rotated,
         correctIndex,
-        explanationFa: `«${word.es}» (تلفظ: ${word.pronunciation}) یعنی «${word.fa}». مثال: ${word.exampleEs}`,
+        explanationFa: `«${word.es}» یعنی «${word.fa}». مثال: ${word.exampleEs}`,
       });
     }
     return out;
@@ -195,7 +195,7 @@ export function buildGameDeck(params: {
         translationFa: `${word.es} — ${word.fa}`,
         options: rotated,
         correctIndex: rotated.indexOf(word.fa),
-        explanationFa: `کلمه «${word.es}» (تلفظ: ${word.pronunciation}) به معنی «${word.fa}» است.`,
+        explanationFa: `کلمه «${word.es}» به معنی «${word.fa}» است.`,
       });
     }
     return out;
@@ -556,4 +556,65 @@ export function validateDialogueDraft(
     };
   }
   return { valid: true };
+}
+
+export function getLocalDateKey(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function hashDateLevelSeed(input: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+export function resolveUserLevel(currentLevel?: CefrLevel, xp = 0): CefrLevel {
+  if (
+    currentLevel === 'A1' ||
+    currentLevel === 'A2' ||
+    currentLevel === 'B1' ||
+    currentLevel === 'B2'
+  ) {
+    return currentLevel;
+  }
+  if (xp >= 900) return 'B2';
+  if (xp >= 500) return 'B1';
+  if (xp >= 220) return 'A2';
+  return 'A1';
+}
+
+export function pickDailyWord(
+  vocab: VocabItem[],
+  level: CefrLevel,
+  learnedVocabIds: string[] = [],
+  dateKey = getLocalDateKey()
+): VocabItem | null {
+  if (vocab.length === 0) return null;
+  const leveled = vocab.filter((v) => v.level === level);
+  const pool = leveled.length > 0 ? leveled : vocab;
+  const unlearned = pool.filter((v) => !learnedVocabIds.includes(v.id));
+  const candidates = unlearned.length > 0 ? unlearned : pool;
+  const idx = hashDateLevelSeed(`word-${dateKey}-${level}`) % candidates.length;
+  return candidates[idx] || candidates[0];
+}
+
+export function pickDailyGrammar(
+  grammar: GrammarLesson[],
+  level: CefrLevel,
+  completedLessons: string[] = [],
+  dateKey = getLocalDateKey()
+): GrammarLesson | null {
+  if (grammar.length === 0) return null;
+  const leveled = grammar.filter((g) => g.level === level);
+  const pool = leveled.length > 0 ? leveled : grammar;
+  const unlearned = pool.filter((g) => !completedLessons.includes(g.id));
+  const candidates = unlearned.length > 0 ? unlearned : pool;
+  const idx = hashDateLevelSeed(`grammar-${dateKey}-${level}`) % candidates.length;
+  return candidates[idx] || candidates[0];
 }

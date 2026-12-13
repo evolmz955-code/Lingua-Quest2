@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, RotateCcw, Sparkles, Trash2, X, XCircle, Volume2 } from 'lucide-react';
+import { Check, CheckCircle2, Loader2, RotateCcw, Sparkles, Trash2, Volume2, X, XCircle } from 'lucide-react';
 import type { CefrLevel, GrammarLesson, UiLanguage } from '../types';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
+import { playPersianTts, stopActiveAudio } from '../utils/audioPlayer';
 import {
   ClickableSpanishText,
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
-import { SpeakButton } from '../components/SpeakButton';
+import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
@@ -19,6 +20,7 @@ interface GrammarViewProps {
   completedLessons: string[];
   hiddenCount: number;
   onCompleteLesson: (lessonId: string) => void;
+  onToggleLessonLearned: (lessonId: string) => void;
   onAddGrammarLesson: (lesson: GrammarLesson) => void;
   onDeleteLesson: (id: string) => void;
   onRestoreDefaults: () => void;
@@ -32,6 +34,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   completedLessons,
   hiddenCount,
   onCompleteLesson,
+  onToggleLessonLearned,
   onAddGrammarLesson,
   onDeleteLesson,
   onRestoreDefaults,
@@ -45,6 +48,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
   const [revealedPractice, setRevealedPractice] = useState<Record<string, boolean>>({});
   const [hedgehogHop, setHedgehogHop] = useState(false);
+  const [persianAudioLoading, setPersianAudioLoading] = useState(false);
 
   const filteredLessons = useMemo(() => {
     if (levelFilter === 'ALL') return lessons;
@@ -66,7 +70,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   useEffect(() => {
     setQuizAnswers({});
     setRevealedPractice({});
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopActiveAudio();
   }, [activeLesson?.id]);
 
   useEffect(() => {
@@ -79,7 +83,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   }, [lessonOpen]);
 
   const closeLesson = () => {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopActiveAudio();
     setLessonOpen(false);
   };
 
@@ -253,14 +257,38 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     {lesson.summaryFa}
                   </p>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteLesson(lesson.id)}
-                  aria-label={`حذف ${lesson.titleFa}`}
-                  className="min-h-[34px] min-w-[34px] shrink-0 inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onToggleLessonLearned(lesson.id)}
+                    aria-pressed={done}
+                    aria-label={done ? `لغو تیک یادگیری ${lesson.titleFa}` : `تیک یادگیری ${lesson.titleFa}`}
+                    className={`min-h-[34px] min-w-[34px] px-2 inline-flex items-center justify-center gap-1 rounded-xl text-[11px] font-bold border transition-colors ${
+                      done
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                        : 'bg-white dark:bg-[#1E1638] border-emerald-300 dark:border-emerald-700/70 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                    }`}
+                  >
+                    {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+                    <span className="hidden sm:inline">
+                      {done
+                        ? uiLang === 'fa'
+                          ? 'یاد گرفتم'
+                          : 'Learned'
+                        : uiLang === 'fa'
+                          ? 'تیک'
+                          : 'Mark'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteLesson(lesson.id)}
+                    aria-label={`حذف ${lesson.titleFa}`}
+                    className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -286,32 +314,74 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
             <h2 className="text-base sm:text-xl font-extrabold text-purple-950 dark:text-white leading-snug">{activeLesson.titleFa}</h2>
             <p dir="ltr" className="font-es text-xs sm:text-sm text-purple-700 dark:text-amber-300">{activeLesson.titleEs}</p>
           </div>
-          <button type="button" onClick={closeLesson} aria-label={uiLang === 'fa' ? 'بستن درس' : 'Close lesson'}
-            className="min-h-[40px] min-w-[40px] shrink-0 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] inline-flex items-center justify-center text-purple-800 dark:text-purple-200">
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onToggleLessonLearned(activeLesson.id)}
+              aria-pressed={completedLessons.includes(activeLesson.id)}
+              className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-bold border transition-colors ${
+                completedLessons.includes(activeLesson.id)
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'bg-white dark:bg-[#1E1638] border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+              }`}
+            >
+              {completedLessons.includes(activeLesson.id) ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              ) : (
+                <Check className="h-4 w-4 shrink-0" />
+              )}
+              <span>
+                {completedLessons.includes(activeLesson.id)
+                  ? uiLang === 'fa'
+                    ? 'یاد گرفتم ✓'
+                    : 'Learned ✓'
+                  : uiLang === 'fa'
+                    ? 'تیک یادگیری'
+                    : 'Mark Learned'}
+              </span>
+            </button>
+            <button type="button" onClick={closeLesson} aria-label={uiLang === 'fa' ? 'بستن درس' : 'Close lesson'}
+              className="min-h-[40px] min-w-[40px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] inline-flex items-center justify-center text-purple-800 dark:text-purple-200">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => {
-            const explanation = [
-              activeLesson.explanationFa,
-              ...(activeDeepDive?.sections || []).map((section) => section.title + '. ' + section.body),
-            ].join('. ');
-            if (!('speechSynthesis' in window)) {
-              onAudioError(uiLang === 'fa' ? 'پخش گفتار فارسی روی این دستگاه در دسترس نیست.' : 'Speech synthesis is not available on this device.');
-              return;
-            }
-            window.speechSynthesis.cancel();
-            const utterance = new SpeechSynthesisUtterance(explanation);
-            utterance.lang = 'fa-IR';
-            utterance.rate = 0.88;
-            const persianVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('fa'));
-            if (persianVoice) utterance.voice = persianVoice;
-            utterance.onerror = () => onAudioError(uiLang === 'fa' ? 'صدای فارسی روی این دستگاه در دسترس نیست؛ می‌توانی متن درس را بخوانی.' : 'Persian voice is unavailable on this device.');
-            window.speechSynthesis.speak(utterance);
-          }} className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-3.5 py-2 text-xs font-semibold">
-            <Volume2 className="h-4 w-4" />{uiLang === 'fa' ? 'شنیدن توضیح فارسی درس' : 'Listen to Persian explanation'}
+          <button
+            type="button"
+            disabled={persianAudioLoading}
+            onClick={async () => {
+              playSfx('pop');
+              const explanation = [
+                activeLesson.explanationFa,
+                ...(activeDeepDive?.sections || []).map((section) => `${section.title}. ${section.body}`),
+              ].join('. ');
+              setPersianAudioLoading(true);
+              await playPersianTts({
+                text: explanation,
+                activeKey: `grammar-fa::${activeLesson.id}`,
+                onError: onAudioError,
+              });
+              setPersianAudioLoading(false);
+            }}
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-60 text-white px-3.5 py-2 text-xs font-semibold"
+          >
+            {persianAudioLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Volume2 className="h-4 w-4" />
+            )}
+            <span>
+              {persianAudioLoading
+                ? uiLang === 'fa'
+                  ? 'در حال آماده کردن صدا...'
+                  : 'Loading audio...'
+                : uiLang === 'fa'
+                  ? 'شنیدن توضیح فارسی درس'
+                  : 'Listen to Persian explanation'}
+            </span>
           </button>
+          <AudioPauseBar uiLang={uiLang} compact />
           <span className="text-[11px] text-slate-500 dark:text-purple-300/75">
             {uiLang === 'fa' ? 'اول مفهوم را یاد بگیر، بعد مثال‌ها و تمرین‌ها را انجام بده.' : 'Understand the concept first, then study examples and practise.'}
           </span>

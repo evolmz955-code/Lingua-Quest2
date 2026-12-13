@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  Bookmark,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -11,6 +11,7 @@ import {
   Loader2,
   Mic,
   MicOff,
+  PhoneOff,
   Play,
   Plus,
   Radio,
@@ -32,16 +33,19 @@ import type {
   SavedAiConversation,
   SavedDialogue,
   UiLanguage,
-  VaultWord,
 } from '../types';
 import {
   createWavRecorder,
+  decodeAudioBlobToWav,
   fileToBase64,
+  getPlaybackRate,
   normalizeClientErrorMessage,
   playAudioBase64,
   playDialogueTts,
   safeFetchJson,
   sanitizeBase64,
+  setPlaybackRate,
+  subscribePlaybackRate,
   type WavMicRecorder,
 } from '../utils/audioPlayer';
 import { getUiStrings } from '../utils/i18n';
@@ -52,7 +56,6 @@ import {
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
-import { OfflineVoicePackPanel } from '../components/OfflineVoicePackPanel';
 import { getApiWebSocketUrl } from '../utils/apiBase';
 
 interface ConversationViewProps {
@@ -63,7 +66,6 @@ interface ConversationViewProps {
   onDeleteDialogue: (id: string) => void;
   onSaveAiChat: (chat: SavedAiConversation) => void;
   onDeleteAiChat: (id: string) => void;
-  onSaveToVault: (entry: Omit<VaultWord, 'id' | 'mastered' | 'savedAt'>) => void;
   onTapWord: TapWordHandler;
   onAudioError: (msg: string) => void;
 }
@@ -184,7 +186,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   onDeleteDialogue,
   onSaveAiChat,
   onDeleteAiChat,
-  onSaveToVault,
   onTapWord,
   onAudioError,
 }) => {
@@ -217,12 +218,22 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [aiSaveMessage, setAiSaveMessage] = useState<string | null>(null);
 
   // Live WebSocket voice state
+  const [liveCallOpen, setLiveCallOpen] = useState(false);
   const [liveActive, setLiveActive] = useState(false);
+  const [liveMuted, setLiveMuted] = useState(false);
+  const liveMutedRef = useRef(false);
+  const [liveElapsedSec, setLiveElapsedSec] = useState(0);
+  const [liveDraftText, setLiveDraftText] = useState('');
   const [liveStatus, setLiveStatus] = useState<string>('');
+  const [livePlaybackRate, setLivePlaybackRate] = useState<number>(() => getPlaybackRate());
+  const playbackRateRef = useRef<number>(getPlaybackRate());
   const wsRef = useRef<WebSocket | null>(null);
   const inputCtxRef = useRef<AudioContext | null>(null);
   const outputCtxRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const activeAudioSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const nextPlayTimeRef = useRef<number>(0);
   const liveTurnIdsRef = useRef<{ user: string | null; model: string | null }>({
     user: null,
@@ -230,6 +241,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   });
   const sealedTurnIdsRef = useRef<Set<string>>(new Set());
   const liveTurnTextsRef = useRef<Record<string, string>>({});
+  const liveTranslateTimerRef = useRef<number | null>(null);
+  const liveTranslateSeqRef = useRef<Record<string, number>>({});
+  const lastTranslatedLenRef = useRef<Record<string, number>>({});
+  const liveTranscriptEndRef = useRef<HTMLDivElement | null>(null);
 
   // Voice note turn recorder (cross-platform 16kHz WAV)
   const [recordingTurn, setRecordingTurn] = useState(false);
@@ -268,6 +283,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const translateTurnToFa = async (turnId: string, spanishText: string, manual = false) => {
     const cleanEs = spanishText.trim();
     if (!cleanEs) return;
+    const mySeq = (liveTranslateSeqRef.current[turnId] || 0) + 1;
+    liveTranslateSeqRef.current[turnId] = mySeq;
     if (manual) setTranslatingTurnId(turnId);
     try {
       const data = await safeFetchJson<{ translation?: string }>(
@@ -279,7 +296,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         },
         'خطا در ترجمه جمله'
       );
-      if (data.translation) {
+      if (data.translation && liveTranslateSeqRef.current[turnId] === mySeq) {
         setTurns((prev) =>
           prev.map((turn) =>
             turn.id === turnId ? { ...turn, textFa: data.translation!.trim() } : turn
@@ -295,9 +312,34 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
   };
 
+  const scheduleStreamingTranslation = (turnId: string, fullText: string) => {
+    const clean = fullText.trim();
+    if (!clean || !/[a-záéíóúüñ]{2,}/i.test(clean)) return;
+    const prevLen = lastTranslatedLenRef.current[turnId] || 0;
+    const endsSentence = /[.!?؟]\s*$/.test(clean);
+    if (!endsSentence && clean.length - prevLen < 16) return;
+    lastTranslatedLenRef.current[turnId] = clean.length;
+
+    if (liveTranslateTimerRef.current !== null) {
+      window.clearTimeout(liveTranslateTimerRef.current);
+    }
+    const delay = endsSentence ? 120 : 420;
+    liveTranslateTimerRef.current = window.setTimeout(() => {
+      liveTranslateTimerRef.current = null;
+      const latestText = (liveTurnTextsRef.current[turnId] || clean).trim();
+      if (latestText) {
+        void translateTurnToFa(turnId, latestText, false);
+      }
+    }, delay);
+  };
+
   const sealAndTranslateActiveModelTurn = () => {
     const modelId = liveTurnIdsRef.current.model;
     if (!modelId) return;
+    if (liveTranslateTimerRef.current !== null) {
+      window.clearTimeout(liveTranslateTimerRef.current);
+      liveTranslateTimerRef.current = null;
+    }
     sealedTurnIdsRef.current.add(modelId);
     liveTurnIdsRef.current.model = null;
     const accumulated = (liveTurnTextsRef.current[modelId] || '').trim();
@@ -313,7 +355,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       return;
     }
 
-    const otherRole = role === 'user' ? 'model' : 'user';
     if (role === 'user' && liveTurnIdsRef.current.model) {
       // Only break AI speech bubble if real user words (at least 2 letters) arrive
       if (/[\p{L}]{2,}/u.test(chunk)) {
@@ -334,6 +375,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       setTurns((prev) =>
         prev.map((turn) => (turn.id === existingId ? { ...turn, textEs: merged } : turn))
       );
+      if (role === 'model') {
+        scheduleStreamingTranslation(existingId, merged);
+      }
       return;
     }
 
@@ -349,6 +393,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         textEs: initial,
       },
     ]);
+    if (role === 'model') {
+      scheduleStreamingTranslation(newId, initial);
+    }
   };
 
   const handleResetChat = (nextScenario?: string) => {
@@ -531,6 +578,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
   const startLiveVoiceSession = async () => {
     setChatError(null);
+    setLiveMuted(false);
+    setLiveElapsedSec(0);
+    setLiveCallOpen(true);
     liveTurnIdsRef.current = { user: null, model: null };
     try {
       const socketUrl = new URL(getApiWebSocketUrl('/ws/live-tutor'));
@@ -579,8 +629,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             setLiveActive(true);
             setLiveStatus(
               uiLang === 'fa'
-                ? 'مکالمه زنده فعال است — به اسپانیایی صحبت کنید'
-                : 'Live voice active — speak in Spanish'
+                ? 'تماس برقرار شد — به اسپانیایی صحبت کنید'
+                : 'Connected — speak in Spanish'
             );
             const source = inputCtx.createMediaStreamSource(stream);
             const processor = inputCtx.createScriptProcessor(4096, 1, 1);
@@ -589,8 +639,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             source.connect(processor);
             processor.connect(muteGain);
             muteGain.connect(inputCtx.destination);
+            micSourceRef.current = source;
+            processorRef.current = processor;
             processor.onaudioprocess = (e) => {
-              if (ws.readyState === WebSocket.OPEN) {
+              if (ws.readyState === WebSocket.OPEN && !liveMutedRef.current) {
                 const rawPcm = e.inputBuffer.getChannelData(0);
                 const resampled = resampleTo16k(rawPcm, inputCtx.sampleRate);
                 const b64 = floatTo16BitPcmBase64(resampled);
@@ -600,18 +652,34 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           } else if (msg.type === 'audio' && msg.data) {
             const buf = base64PcmToAudioBuffer(outputCtx, msg.data);
             if (buf) {
+              const rate = Math.min(1.5, Math.max(0.5, playbackRateRef.current || 1));
               const src = outputCtx.createBufferSource();
               src.buffer = buf;
+              src.playbackRate.value = rate;
               src.connect(outputCtx.destination);
+              activeAudioSourcesRef.current.add(src);
+              src.onended = () => {
+                activeAudioSourcesRef.current.delete(src);
+              };
               const startAt = Math.max(outputCtx.currentTime, nextPlayTimeRef.current);
               src.start(startAt);
-              nextPlayTimeRef.current = startAt + buf.duration;
+              nextPlayTimeRef.current = startAt + buf.duration / rate;
             }
           } else if (msg.type === 'inputTranscript' && msg.text) {
             appendLiveChunk('user', msg.text);
           } else if (msg.type === 'outputTranscript' && msg.text) {
             appendLiveChunk('model', msg.text);
           } else if (msg.type === 'interrupted') {
+            activeAudioSourcesRef.current.forEach((node) => {
+              try {
+                node.stop();
+                node.disconnect();
+              } catch {
+                // ignore already stopped
+              }
+            });
+            activeAudioSourcesRef.current.clear();
+            nextPlayTimeRef.current = outputCtx.currentTime;
             sealAndTranslateActiveModelTurn();
             if (liveTurnIdsRef.current.user) {
               sealedTurnIdsRef.current.add(liveTurnIdsRef.current.user);
@@ -645,9 +713,46 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
   };
 
+  const toggleLiveMute = () => {
+    const next = !liveMuted;
+    liveMutedRef.current = next;
+    setLiveMuted(next);
+    streamRef.current?.getAudioTracks().forEach((track) => {
+      track.enabled = !next;
+    });
+    playSfx('pop');
+  };
+
+  const handleSendLiveText = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = liveDraftText.trim();
+    if (!clean || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    playSfx('pop');
+    const userTurnId = `live-user-${Date.now()}`;
+    setTurns((prev) => [
+      ...prev,
+      {
+        id: userTurnId,
+        role: 'user',
+        textEs: clean,
+      },
+    ]);
+    wsRef.current.send(JSON.stringify({ type: 'text', text: clean }));
+    setLiveDraftText('');
+    void translateTurnToFa(userTurnId, clean, false);
+  };
+
   const stopLiveVoiceSession = () => {
     sealAndTranslateActiveModelTurn();
+    if (liveTranslateTimerRef.current !== null) {
+      window.clearTimeout(liveTranslateTimerRef.current);
+      liveTranslateTimerRef.current = null;
+    }
+    liveMutedRef.current = false;
     setLiveActive(false);
+    setLiveCallOpen(false);
+    setLiveMuted(false);
+    setLiveDraftText('');
     setLiveStatus('');
     liveTurnIdsRef.current = { user: null, model: null };
     try {
@@ -656,6 +761,27 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       // ignore
     }
     wsRef.current = null;
+    activeAudioSourcesRef.current.forEach((node) => {
+      try {
+        node.stop();
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    });
+    activeAudioSourcesRef.current.clear();
+    nextPlayTimeRef.current = 0;
+    try {
+      if (processorRef.current) {
+        processorRef.current.onaudioprocess = null;
+        processorRef.current.disconnect();
+      }
+      micSourceRef.current?.disconnect();
+    } catch {
+      // ignore
+    }
+    processorRef.current = null;
+    micSourceRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     void inputCtxRef.current?.close().catch(() => {});
@@ -663,6 +789,26 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     inputCtxRef.current = null;
     outputCtxRef.current = null;
   };
+
+  useEffect(() => {
+    return subscribePlaybackRate((rate) => {
+      playbackRateRef.current = rate;
+      setLivePlaybackRate(rate);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!liveActive) return;
+    const timer = window.setInterval(() => {
+      setLiveElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [liveActive]);
+
+  useEffect(() => {
+    if (!liveCallOpen) return;
+    liveTranscriptEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [liveCallOpen, turns]);
 
   useEffect(() => {
     return () => {
@@ -680,8 +826,23 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       if (!rec) return;
       setSendingTurn(true);
       try {
-        const wavBlob = await rec.stop();
-        const audioBase64 = await fileToBase64(wavBlob);
+        let recordedBlob = await rec.stop();
+        let cleanMime = (recordedBlob.type || '').split(';')[0].trim().toLowerCase();
+        if (cleanMime && cleanMime !== 'audio/wav') {
+          const decoded = await decodeAudioBlobToWav(recordedBlob);
+          if (decoded) {
+            recordedBlob = decoded;
+            cleanMime = 'audio/wav';
+          }
+        }
+        const recExt = cleanMime.includes('mp4')
+          ? 'mp4'
+          : cleanMime.includes('ogg')
+            ? 'ogg'
+            : cleanMime.includes('webm')
+              ? 'webm'
+              : 'wav';
+        const audioBase64 = await fileToBase64(recordedBlob);
         const trData = await safeFetchJson<{ transcript?: string; error?: string }>(
           '/api/transcribe',
           {
@@ -689,8 +850,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               audioBase64,
-              mimeType: 'audio/wav',
-              fileName: 'voice-note.wav',
+              mimeType: cleanMime || 'audio/wav',
+              fileName: `voice-note.${recExt}`,
               translateToPersian: false,
             }),
           },
@@ -1038,14 +1199,26 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     </span>
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={stopLiveVoiceSession}
-                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
-                  >
-                    <Square className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{uiLang === 'fa' ? 'قطع تماس' : 'End Call'}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {!liveCallOpen && (
+                      <button
+                        type="button"
+                        onClick={() => setLiveCallOpen(true)}
+                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-3 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                      >
+                        <Radio className="h-4 w-4 shrink-0" />
+                        <span>{uiLang === 'fa' ? 'صفحه تماس' : 'Call Screen'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={stopLiveVoiceSession}
+                      className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                    >
+                      <Square className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{uiLang === 'fa' ? 'قطع تماس' : 'End Call'}</span>
+                    </button>
+                  </div>
                 )}
 
                 <button
@@ -1300,17 +1473,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     <button
                       key={i}
                       type="button"
-                      onClick={() =>
-                        onSaveToVault({
-                          es: sv.es,
-                          fa: sv.fa,
-                          pronunciation: '',
-                          source: 'Conversation Review',
-                        })
-                      }
+                      onClick={() => onTapWord(sv.es, '', t.sections.conversationTitle)}
                       className="min-h-[38px] inline-flex items-center gap-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#1E1638] px-3 py-1.5 text-xs font-medium hover:border-purple-500"
                     >
-                      <Bookmark className="h-3.5 w-3.5 text-purple-600 dark:text-amber-300" />
+                      <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-amber-300" />
                       <span className="font-es font-bold">{sv.es}</span>
                       <span className="text-slate-500 dark:text-purple-300/80">· {sv.fa}</span>
                     </button>
@@ -1491,8 +1657,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 <AudioPauseBar uiLang={uiLang} showWhenIdle />
               </div>
             </div>
-
-            <OfflineVoicePackPanel uiLang={uiLang} compact onAudioError={onAudioError} />
 
             {dlgMessage && (
               <div
@@ -1755,6 +1919,280 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               </div>
             ))}
           </aside>
+        </div>
+      )}
+      {liveCallOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={uiLang === 'fa' ? 'تماس صوتی زنده با سوفیا' : 'Live Voice Call with Sofía'}
+          className="fixed inset-0 z-[75] flex flex-col bg-gradient-to-b from-[#130C27] via-[#1C123A] to-[#0D071B] text-white"
+        >
+          {/* Top Call Bar */}
+          <header className="shrink-0 border-b border-white/10 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={stopLiveVoiceSession}
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-2 text-xs font-semibold text-white shrink-0"
+              >
+                <ArrowRight className="h-4 w-4" />
+                <span>{uiLang === 'fa' ? 'بازگشت و قطع تماس' : 'Back & End'}</span>
+              </button>
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-white truncate">
+                  {uiLang === 'fa' ? 'تماس زنده با سوفیا (مادرید)' : 'Live Call · Sofía (Madrid)'}
+                </h2>
+                <p className="text-[11px] text-purple-200/80 truncate">
+                  {level} · {effectiveScenario}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span
+                dir="ltr"
+                className="font-mono text-xs sm:text-sm font-bold text-amber-300 tabular-nums px-2.5 py-1 rounded-lg bg-white/10"
+              >
+                {String(Math.floor(liveElapsedSec / 60)).padStart(2, '0')}:
+                {String(liveElapsedSec % 60).padStart(2, '0')}
+              </span>
+            </div>
+          </header>
+
+          {/* Simultaneous Live Translation Spotlight Stage */}
+          {(() => {
+            const liveSessionTurns = turns.filter((item) => item.id.startsWith('live-'));
+            const displayTurns = liveSessionTurns.length > 0 ? liveSessionTurns : turns.slice(-4);
+            const latestModelTurn = [...displayTurns].reverse().find((item) => item.role === 'model');
+
+            return (
+              <>
+                <section className="shrink-0 px-4 sm:px-6 py-4 border-b border-white/10 bg-white/[0.04]">
+                  <div className="max-w-4xl mx-auto space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="relative h-14 w-14 rounded-2xl border-2 border-amber-400/70 bg-[#26194B] p-1 shrink-0">
+                          <img
+                            src="/mascots/dragon.png"
+                            alt="Sofía"
+                            className={`h-full w-full rounded-xl object-cover ${
+                              liveActive ? 'animate-pulse' : ''
+                            }`}
+                          />
+                        </div>
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                            <Radio className={`h-3.5 w-3.5 ${liveActive ? 'animate-pulse text-emerald-400' : 'text-amber-300'}`} />
+                            <span>
+                              {liveStatus ||
+                                (liveActive
+                                  ? uiLang === 'fa'
+                                    ? 'تماس برقرار است — صحبت کنید'
+                                    : 'Live audio active'
+                                  : uiLang === 'fa'
+                                    ? 'در حال برقراری تماس...'
+                                    : 'Connecting...')}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-purple-200/75">
+                            {uiLang === 'fa'
+                              ? 'هر جمله‌ای که سوفیا بگوید همزمان زیرنویس و به فارسی ترجمه می‌شود'
+                              : 'Everything Sofía says is captioned and translated to Persian in real time'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Synced Global Speed Control inside Live Call */}
+                      <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-xl px-3 py-2 self-start sm:self-auto">
+                        <Volume2 className="h-4 w-4 text-amber-300 shrink-0" />
+                        <span className="text-[11px] font-semibold text-purple-100 whitespace-nowrap">
+                          {uiLang === 'fa' ? 'سرعت:' : 'Speed:'}
+                        </span>
+                        <input
+                          type="range"
+                          min={0.5}
+                          max={1.5}
+                          step={0.05}
+                          value={livePlaybackRate}
+                          aria-label={uiLang === 'fa' ? 'سرعت صدای تماس زنده' : 'Live call speed'}
+                          onChange={(e) => {
+                            const next = Number(e.target.value);
+                            setPlaybackRate(next);
+                          }}
+                          className="w-24 accent-amber-400 cursor-pointer"
+                        />
+                        <span dir="ltr" className="text-xs font-bold text-amber-300 tabular-nums w-11 text-right">
+                          {livePlaybackRate.toFixed(2)}×
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/15 bg-[#150E2D]/90 p-4 space-y-2.5 shadow-lg">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-purple-200/80">
+                        <span>
+                          {uiLang === 'fa' ? 'سخنان سوفیا (زیرنویس زنده):' : 'Sofía Live Subtitle:'}
+                        </span>
+                        <span>es-ES</span>
+                      </div>
+                      <p dir="ltr" className="font-es text-base sm:text-xl font-bold text-white leading-relaxed">
+                        {latestModelTurn ? (
+                          <ClickableSpanishText
+                            text={latestModelTurn.textEs}
+                            onTapWord={onTapWord}
+                            inverted
+                            sourceLabel={uiLang === 'fa' ? 'تماس زنده با سوفیا' : 'Live Call'}
+                          />
+                        ) : (
+                          <span className="text-purple-200/60 text-sm">
+                            {uiLang === 'fa'
+                              ? 'منتظر شروع صحبت شما یا سوفیا...'
+                              : 'Waiting for speech...'}
+                          </span>
+                        )}
+                      </p>
+
+                      <div className="rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-300 mb-1">
+                          <Languages className="h-3.5 w-3.5" />
+                          <span>
+                            {uiLang === 'fa' ? 'ترجمه همزمان فارسی' : 'Simultaneous Persian Translation'}
+                          </span>
+                        </div>
+                        {latestModelTurn?.textFa ? (
+                          <p className="text-sm sm:text-base font-semibold text-amber-50 leading-relaxed">
+                            {latestModelTurn.textFa}
+                          </p>
+                        ) : latestModelTurn ? (
+                          <p className="text-xs text-amber-200/85 inline-flex items-center gap-1.5">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>
+                              {uiLang === 'fa'
+                                ? 'در حال ترجمه همزمان...'
+                                : 'Translating live...'}
+                            </span>
+                          </p>
+                        ) : (
+                          <p className="text-xs text-purple-200/70">
+                            {uiLang === 'fa'
+                              ? 'به محض صحبت سوفیا، ترجمه فارسی اینجا نمایش داده می‌شود.'
+                              : 'Persian translation appears here as Sofía speaks.'}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Scrollable Full Bilingual Call Transcript */}
+                <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4">
+                  <div className="max-w-4xl mx-auto space-y-3">
+                    {displayTurns.map((turn) => (
+                      <div
+                        key={turn.id}
+                        className={`flex flex-col ${
+                          turn.role === 'user' ? 'items-start' : 'items-end'
+                        }`}
+                      >
+                        <div
+                          className={`max-w-[92%] sm:max-w-[80%] rounded-2xl p-3.5 space-y-1.5 ${
+                            turn.role === 'user'
+                              ? 'bg-purple-700/85 text-white border border-purple-400/30'
+                              : 'bg-white/10 text-white border border-white/15'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-amber-200/90">
+                            <span>
+                              {turn.role === 'user'
+                                ? uiLang === 'fa'
+                                  ? 'شما'
+                                  : 'You'
+                                : 'Sofía'}
+                            </span>
+                          </div>
+                          <p dir="ltr" className="font-es text-sm sm:text-base font-medium leading-relaxed">
+                            <ClickableSpanishText
+                              text={turn.textEs}
+                              onTapWord={onTapWord}
+                              inverted
+                              sourceLabel={uiLang === 'fa' ? 'تماس زنده' : 'Live Call'}
+                            />
+                          </p>
+                          {turn.textFa && (
+                            <p className="text-xs sm:text-sm text-amber-100/95 pt-1.5 border-t border-white/15 leading-relaxed">
+                              {turn.textFa}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    <div ref={liveTranscriptEndRef} />
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+
+          {/* Bottom Controls Dock */}
+          <footer className="shrink-0 border-t border-white/10 bg-[#0D071B]/95 px-4 sm:px-6 py-3.5">
+            <div className="max-w-4xl mx-auto space-y-3">
+              <form onSubmit={handleSendLiveText} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={liveDraftText}
+                  onChange={(e) => setLiveDraftText(e.target.value)}
+                  disabled={!liveActive}
+                  placeholder={
+                    uiLang === 'fa'
+                      ? 'یا پیام اسپانیایی بنویسید...'
+                      : 'Or type a Spanish message...'
+                  }
+                  className="flex-1 min-h-[44px] rounded-xl border border-white/15 bg-white/10 px-3.5 text-sm font-es text-white placeholder:text-purple-200/50 focus:outline-2 focus:outline-amber-400"
+                />
+                <button
+                  type="submit"
+                  disabled={!liveActive || !liveDraftText.trim()}
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-purple-950 font-bold px-4 text-xs sm:text-sm"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>{t.common.send}</span>
+                </button>
+              </form>
+
+              <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+                <button
+                  type="button"
+                  onClick={toggleLiveMute}
+                  className={`min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-xs sm:text-sm font-bold border transition-colors ${
+                    liveMuted
+                      ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                      : 'bg-white/10 hover:bg-white/15 border-white/20 text-white'
+                  }`}
+                >
+                  {liveMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                  <span>
+                    {liveMuted
+                      ? uiLang === 'fa'
+                        ? 'میکروفون بسته است'
+                        : 'Mic Muted'
+                      : uiLang === 'fa'
+                        ? 'میکروفون روشن است'
+                        : 'Mic Active'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={stopLiveVoiceSession}
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 text-xs sm:text-sm font-bold shadow-md"
+                >
+                  <PhoneOff className="h-5 w-5" />
+                  <span>{uiLang === 'fa' ? 'پایان تماس' : 'End Call'}</span>
+                </button>
+              </div>
+            </div>
+          </footer>
         </div>
       )}
     </div>

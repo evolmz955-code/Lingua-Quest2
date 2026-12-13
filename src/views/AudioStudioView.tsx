@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   AlertCircle,
   BookmarkPlus,
@@ -31,11 +32,9 @@ import {
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
-import { OfflineVoicePackPanel } from '../components/OfflineVoicePackPanel';
-import { ServerConnectionCard } from '../components/ServerConnectionCard';
-import { PocketTtsCard } from '../components/PocketTtsCard';
 import songbirdImage from '../assets/images/mascot_songbird_audio_1796706766381.jpg';
 import { OFFLINE_FEMALE_VOICE_ID, OFFLINE_MALE_VOICE_ID } from '../utils/offlineVoices';
+import { getApiBaseUrl } from '../utils/apiBase';
 
 interface AudioStudioViewProps {
   uiLang: UiLanguage;
@@ -218,15 +217,21 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
       setStudioError('فایل یا صدای ضبط‌شده خالی است. لطفاً دوباره امتحان کنید.');
       return;
     }
+    if (Capacitor.isNativePlatform() && !getApiBaseUrl()) {
+      playSfx('wrong');
+      setStudioError('ابتدا آدرس سرور را در بخش تنظیمات (آیکون چرخ‌دنده بالای صفحه ← اتصال به سرور هوش مصنوعی) وارد و ذخیره کن.');
+      return;
+    }
     setTranscribing(true);
     setStudioError(null);
     try {
       let targetBlob = blob;
       let cleanMime = (blob.type || '').split(';')[0].trim();
       let resolvedName = fileName;
+      const isAlreadyWav = cleanMime === 'audio/wav' || (!cleanMime && (fileName || '').toLowerCase().endsWith('.wav'));
 
-      // Normalize uploaded browser-decodable audio into standard 16kHz PCM WAV for reliable Gemini transcription
-      if (cleanMime !== 'audio/wav' && !(fileName || '').toLowerCase().endsWith('.wav')) {
+      // Normalize uploaded/recorded browser-decodable audio into standard 16kHz PCM WAV for reliable transcription
+      if (!isAlreadyWav) {
         const wavConverted = await decodeAudioBlobToWav(blob);
         if (wavConverted) {
           targetBlob = wavConverted;
@@ -278,8 +283,16 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
       setRecording(false);
       if (!rec) return;
       try {
-        const wavBlob = await rec.stop();
-        await runTranscribeBlob(wavBlob, 'mic-recording.wav');
+        const recordedBlob = await rec.stop();
+        const recMime = (recordedBlob.type || '').split(';')[0].toLowerCase();
+        const recExt = recMime.includes('mp4')
+          ? 'mp4'
+          : recMime.includes('ogg')
+            ? 'ogg'
+            : recMime.includes('webm')
+              ? 'webm'
+              : 'wav';
+        await runTranscribeBlob(recordedBlob, `mic-recording.${recExt}`);
       } catch (err) {
         playSfx('wrong');
         setStudioError(normalizeClientErrorMessage(err, 'ضبط صدا ناموفق بود.'));
@@ -530,10 +543,6 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
                   </>
                 )}
               </div>
-
-              <OfflineVoicePackPanel uiLang={uiLang} onAudioError={onAudioError} />
-              <PocketTtsCard uiLang={uiLang} />
-              <ServerConnectionCard uiLang={uiLang} />
             </>
           ) : (
             <div className="space-y-4">
@@ -571,7 +580,7 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="audio/*"
+                    accept={Capacitor.isNativePlatform() ? '*/*' : 'audio/*'}
                     aria-hidden="true"
                     tabIndex={-1}
                     className="sr-only"
