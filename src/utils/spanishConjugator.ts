@@ -27,6 +27,7 @@ const PRESENT_IRREGULAR: Record<string, string[]> = {
   saber: ['sé', 'sabes', 'sabe', 'sabemos', 'sabéis', 'saben'],
   ver: ['veo', 'ves', 've', 'vemos', 'veis', 'ven'],
   dar: ['doy', 'das', 'da', 'damos', 'dais', 'dan'],
+  haber: ['he', 'has', 'ha', 'hemos', 'habéis', 'han'],
 };
 
 const PRETERITE_IRREGULAR: Record<string, string[]> = {
@@ -44,6 +45,11 @@ const PRETERITE_IRREGULAR: Record<string, string[]> = {
   traer: ['traje', 'trajiste', 'trajo', 'trajimos', 'trajisteis', 'trajeron'],
   dar: ['di', 'diste', 'dio', 'dimos', 'disteis', 'dieron'],
   ver: ['vi', 'viste', 'vio', 'vimos', 'visteis', 'vieron'],
+  andar: ['anduve', 'anduviste', 'anduvo', 'anduvimos', 'anduvisteis', 'anduvieron'],
+  caber: ['cupe', 'cupiste', 'cupo', 'cupimos', 'cupisteis', 'cupieron'],
+  conducir: ['conduje', 'condujiste', 'condujo', 'condujimos', 'condujisteis', 'condujeron'],
+  producir: ['produje', 'produjiste', 'produjo', 'produjimos', 'produjisteis', 'produjeron'],
+  traducir: ['traduje', 'tradujiste', 'tradujo', 'tradujimos', 'tradujisteis', 'tradujeron'],
 };
 
 const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
@@ -84,10 +90,14 @@ const CONDITIONAL_ENDINGS = ['ía', 'ías', 'ía', 'íamos', 'íais', 'ían'];
 
 const IRREGULAR_PARTICIPLES: Record<string, string> = {
   abrir: 'abierto',
+  descubrir: 'descubierto',
+  devolver: 'devuelto',
   decir: 'dicho',
   escribir: 'escrito',
   hacer: 'hecho',
   morir: 'muerto',
+  resolver: 'resuelto',
+  satisfacer: 'satisfecho',
   poner: 'puesto',
   romper: 'roto',
   ver: 'visto',
@@ -100,6 +110,7 @@ const HABER_IMPERFECT = ['había', 'habías', 'había', 'habíamos', 'habíais',
 const HABER_FUTURE = ['habré', 'habrás', 'habrá', 'habremos', 'habréis', 'habrán'];
 const HABER_CONDITIONAL = ['habría', 'habrías', 'habría', 'habríamos', 'habríais', 'habrían'];
 const HABER_IMPERFECT_SUBJUNCTIVE = ['hubiera', 'hubieras', 'hubiera', 'hubiéramos', 'hubierais', 'hubieran'];
+const HABER_SUBJUNCTIVE = ['haya', 'hayas', 'haya', 'hayamos', 'hayáis', 'hayan'];
 
 function accentLastVowel(value: string): string {
   const accented: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
@@ -116,7 +127,17 @@ function accentLastVowel(value: string): string {
 function getParticiple(verb: string): string {
   const ending = verb.slice(-2);
   const stem = verb.slice(0, -2);
-  return IRREGULAR_PARTICIPLES[verb] || `${stem}${ending === 'ar' ? 'ado' : 'ido'}`;
+  const hiatusParticiples: Record<string, string> = {
+    caer: 'caído',
+    creer: 'creído',
+    leer: 'leído',
+    oír: 'oído',
+    poseer: 'poseído',
+    reír: 'reído',
+    sonreír: 'sonreído',
+    traer: 'traído',
+  };
+  return IRREGULAR_PARTICIPLES[verb] || hiatusParticiples[verb] || `${stem}${ending === 'ar' ? 'ado' : 'ido'}`;
 }
 
 const IMPERATIVE_OVERRIDES: Record<string, string[]> = {
@@ -170,7 +191,24 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
 
   if (tense === 'Pretérito Indefinido') {
     if (PRETERITE_IRREGULAR[verb]) return PRETERITE_IRREGULAR[verb];
-    return REGULAR_ENDINGS[`Pretérito Indefinido_${ending}`].map((s) => stem + s);
+    const forms = REGULAR_ENDINGS[`Pretérito Indefinido_${ending}`].map((suffix) => stem + suffix);
+    if (verb.endsWith('car')) forms[0] = stem.slice(0, -1) + 'qué';
+    else if (verb.endsWith('gar')) forms[0] = stem + 'ué';
+    else if (verb.endsWith('zar')) forms[0] = stem.slice(0, -1) + 'cé';
+
+    const stemChangeVerbs = new Set([
+      'dormir', 'morir', 'pedir', 'servir', 'repetir', 'vestir', 'sentir',
+      'preferir', 'seguir', 'competir', 'medir', 'elegir', 'divertir',
+    ]);
+    if (ending === 'ir' && stemChangeVerbs.has(verb)) {
+      const match = stem.match(/([eio])([^aeiouáéíóú]*)$/);
+      if (match) {
+        const changedStem = stem.slice(0, match.index) + (match[1] === 'o' ? 'u' : 'i') + match[2];
+        forms[2] = changedStem + 'ió';
+        forms[5] = changedStem + 'ieron';
+      }
+    }
+    return forms;
   }
 
   if (tense === 'Pretérito Imperfecto') {
@@ -186,8 +224,13 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
     return endings.map((s) => base + s);
   }
 
+  if (tense === 'Futuro Próximo (Ir a + infinitivo)') {
+    return PRESENT_IRREGULAR.ir.map((form) => `${form} a ${verb}`);
+  }
+
   if (
     tense === 'Pretérito Perfecto' ||
+    tense === 'Pretérito Perfecto de Subjuntivo' ||
     tense === 'Pretérito Pluscuamperfecto' ||
     tense === 'Futuro Perfecto' ||
     tense === 'Condicional Perfecto' ||
@@ -195,6 +238,7 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
   ) {
     const auxiliary =
       tense === 'Pretérito Perfecto' ? HABER_AUX :
+      tense === 'Pretérito Perfecto de Subjuntivo' ? HABER_SUBJUNCTIVE :
       tense === 'Pretérito Pluscuamperfecto' ? HABER_IMPERFECT :
       tense === 'Futuro Perfecto' ? HABER_FUTURE :
       tense === 'Condicional Perfecto' ? HABER_CONDITIONAL :
@@ -219,7 +263,16 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
 
   if (tense === 'Presente de Subjuntivo') {
     if (SUBJUNCTIVE_IRREGULAR[verb]) return SUBJUNCTIVE_IRREGULAR[verb];
-    return REGULAR_ENDINGS[`Presente de Subjuntivo_${ending}`].map((s) => stem + s);
+    const forms = REGULAR_ENDINGS[`Presente de Subjuntivo_${ending}`].map((suffix) => stem + suffix);
+    if (verb.endsWith('car')) return forms.map((form) => form.replace(/c(?=e)/g, 'qu'));
+    if (verb.endsWith('gar')) return forms.map((form) => form.replace(/g(?=e)/g, 'gu'));
+    if (verb.endsWith('zar')) return forms.map((form) => form.replace(/z(?=e)/g, 'c'));
+    return forms;
+  }
+
+  if (tense === 'Imperativo negativo') {
+    const subjunctive = conjugateSpanishOffline(verb, 'Presente de Subjuntivo');
+    return ['—', ...subjunctive.slice(1).map((form) => `no ${form}`)];
   }
 
   if (tense === 'Imperativo') {
@@ -244,7 +297,7 @@ export function buildPersianConjugationHint(
   pronounIdx: number
 ): string {
   const who = PRONOUN_PREFIX_FA[pronounIdx] || '';
-  if (tense === 'Imperativo') {
+  if (tense === 'Imperativo' || tense === 'Imperativo negativo') {
     if (pronounIdx === 0) return 'حالت اول‌شخص ندارد';
     if (pronounIdx === 1) return `امر (تو): ${translationFa}`;
     if (pronounIdx === 2) return `امر محترمانه: ${translationFa}`;
@@ -252,19 +305,22 @@ export function buildPersianConjugationHint(
     if (pronounIdx === 4) return `امر جمع (شما): ${translationFa}`;
     return `امر محترمانه جمع: ${translationFa}`;
   }
-  const tenseHint: Record<Exclude<VerbTenseKey, 'Imperativo'>, string> = {
+  const tenseHint: Record<Exclude<VerbTenseKey, 'Imperativo' | 'Imperativo negativo'>, string> = {
     Presente: 'حال',
     'Pretérito Indefinido': 'گذشته ساده',
     'Pretérito Imperfecto': 'گذشته استمراری',
     'Futuro Simple': 'آینده',
     'Condicional Simple': 'شرطی / مؤدبانه',
     'Pretérito Perfecto': 'ماضی نقلی',
+    'Pretérito Perfecto de Subjuntivo': 'ماضی نقلیِ التزامی',
+    'Futuro Próximo (Ir a + infinitivo)': 'آینده نزدیک (ir a + مصدر)',
     'Pretérito Pluscuamperfecto': 'ماضی بعید',
     'Futuro Perfecto': 'آینده کامل',
     'Condicional Perfecto': 'شرطی کامل',
     'Presente de Subjuntivo': 'التزامی حال',
     'Imperfecto de Subjuntivo': 'التزامی گذشته',
     'Pluscuamperfecto de Subjuntivo': 'التزامی ماضی بعید',
+    'Imperativo negativo': 'امر منفی',
   };
   return `${who} · ${translationFa} (${tenseHint[tense]})`;
 }
@@ -281,6 +337,8 @@ export function buildOfflineVerbEntry(
     'Futuro Simple',
     'Condicional Simple',
     'Pretérito Perfecto',
+    'Pretérito Perfecto de Subjuntivo',
+    'Futuro Próximo (Ir a + infinitivo)',
     'Pretérito Pluscuamperfecto',
     'Futuro Perfecto',
     'Condicional Perfecto',
@@ -288,6 +346,7 @@ export function buildOfflineVerbEntry(
     'Imperfecto de Subjuntivo',
     'Pluscuamperfecto de Subjuntivo',
     'Imperativo',
+    'Imperativo negativo',
   ];
 
   const tenses = {} as Record<VerbTenseKey, ConjugationForm[]>;
@@ -451,6 +510,16 @@ export function buildVerbTenseExample(
         es: `Esta semana ya ${formYo} dos veces.`,
         fa: `این هفته تا الان دو بار ${meaningfulFa} را انجام داده‌ام.`,
       };
+    case 'Pretérito Perfecto de Subjuntivo':
+      return {
+        es: `Espero que tú ${formTu} antes de salir.`,
+        fa: `امیدوارم پیش از بیرون رفتن ${meaningfulFa} را انجام داده باشی.`,
+      };
+    case 'Futuro Próximo (Ir a + infinitivo)':
+      return {
+        es: `Mañana ${formYo} en casa.`,
+        fa: `فردا قرار است در خانه ${meaningfulFa} را انجام بدهم.`,
+      };
     case 'Pretérito Pluscuamperfecto':
       return {
         es: `Cuando llegaste, yo ya ${formYo}.`,
@@ -485,6 +554,11 @@ export function buildVerbTenseExample(
       return {
         es: `¡${formTu.charAt(0).toUpperCase() + formTu.slice(1)} ahora mismo, por favor!`,
         fa: `لطفاً همین الان انجامش بده (${meaningfulFa})!`,
+      };
+    case 'Imperativo negativo':
+      return {
+        es: `¡${formTu.charAt(0).toUpperCase() + formTu.slice(1)} ahora mismo!`,
+        fa: `این کار را انجام نده (${meaningfulFa})!`,
       };
   }
 }
