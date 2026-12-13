@@ -90,6 +90,24 @@ test('conjugateSpanishOffline handles regular and irregular verbs across all 8 t
   assert.equal(conjugateSpanishOffline('ir', 'Imperativo')[1], 've');
 });
 
+test('the expanded conjugator covers compound indicative and past subjunctive forms', () => {
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Pluscuamperfecto'), [
+    'había hablado', 'habías hablado', 'había hablado', 'habíamos hablado', 'habíais hablado', 'habían hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('tener', 'Imperfecto de Subjuntivo'), [
+    'tuviera', 'tuvieras', 'tuviera', 'tuviéramos', 'tuvierais', 'tuvieran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('decir', 'Imperfecto de Subjuntivo'), [
+    'dijera', 'dijeras', 'dijera', 'dijéramos', 'dijerais', 'dijeran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('ir', 'Pluscuamperfecto de Subjuntivo'), [
+    'hubiera ido', 'hubieras ido', 'hubiera ido', 'hubiéramos ido', 'hubierais ido', 'hubieran ido',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('escribir', 'Futuro Perfecto'), [
+    'habré escrito', 'habrás escrito', 'habrá escrito', 'habremos escrito', 'habréis escrito', 'habrán escrito',
+  ]);
+});
+
 test('buildVerbTenseExample produces single Spanish and Persian example sentence per tense', async () => {
   const { buildOfflineVerbEntry, buildVerbTenseExample } = await import('./spanishConjugator');
   const hablar = INITIAL_VERBS.find((v) => v.infinitive === 'hablar')!;
