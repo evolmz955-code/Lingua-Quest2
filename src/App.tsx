@@ -49,6 +49,7 @@ import {
 import {
   getSavedWidgetDeckSource,
   getSavedWidgetTheme,
+  isAndroidWidgetNativeAvailable,
   requestPinFlashcardWidget,
   setSavedWidgetDeckSource,
   syncFlashcardWidgetCards,
@@ -325,11 +326,19 @@ export default function App() {
       source: nextSource,
       theme: widgetTheme,
     });
-    setWidgetNotice(
-      uiLang === 'fa'
-        ? `${count} فلش‌کارت روزانه برای سطح ${userLevel} همگام‌سازی شد.`
-        : `${count} daily flashcards synced for level ${userLevel}.`
-    );
+    if (isAndroidWidgetNativeAvailable()) {
+      setWidgetNotice(
+        uiLang === 'fa'
+          ? `${count} فلش‌کارت روزانه برای سطح ${userLevel} با ویجت اندروید همگام‌سازی شد.`
+          : `${count} daily flashcards synced with the Android widget for level ${userLevel}.`
+      );
+    } else {
+      setWidgetNotice(
+        uiLang === 'fa'
+          ? 'تنظیمات کارت‌های روزانه ذخیره شد؛ ویجت واقعی صفحهٔ اصلی فقط در نسخهٔ نصب‌شدهٔ اندروید فعال می‌شود.'
+          : 'Daily card settings saved. The real home-screen widget is available in the installed Android app only.'
+      );
+    }
   };
 
   const handlePinWidget = async () => {
@@ -358,8 +367,8 @@ export default function App() {
     } else {
       setWidgetNotice(
         uiLang === 'fa'
-          ? 'ویجت واقعی صفحه اصلی در اپلیکیشن اندروید فعال است و هر روز براساس سطح شما به‌روز می‌شود.'
-          : 'Android home-screen widget sync is ready in the installed Android app.'
+          ? 'ویجت صفحهٔ اصلی فقط در نسخهٔ نصب‌شدهٔ اندروید پشتیبانی می‌شود؛ در نسخهٔ وب یا iOS امکان افزودن ویجت واقعی وجود ندارد.'
+          : 'The real home-screen widget is supported only in the installed Android app. Web and iOS cannot pin this widget.'
       );
     }
   };
