@@ -85,12 +85,44 @@ const TENSES: Array<{ key: VerbTenseKey; label: Record<UiLanguage, string> }> = 
     label: { fa: 'ماضی نقلی (Perfecto)', en: 'Present Perfect (Perfecto)', es: 'Pretérito Perfecto' },
   },
   {
+    key: 'Pretérito Perfecto de Subjuntivo',
+    label: { fa: 'ماضی نقلی التزامی (haya + participio)', en: 'Present Perfect Subjunctive', es: 'Pretérito Perfecto de Subjuntivo' },
+  },
+  {
+    key: 'Futuro Próximo (Ir a + infinitivo)',
+    label: { fa: 'آینده نزدیک (ir a + مصدر)', en: 'Near Future (ir a + infinitive)', es: 'Futuro Próximo' },
+  },
+  {
+    key: 'Pretérito Pluscuamperfecto',
+    label: { fa: 'ماضی بعید (Pluscuamperfecto)', en: 'Past Perfect (Pluscuamperfecto)', es: 'Pretérito Pluscuamperfecto' },
+  },
+  {
+    key: 'Futuro Perfecto',
+    label: { fa: 'آینده کامل (Futuro Perfecto)', en: 'Future Perfect (Futuro Perfecto)', es: 'Futuro Perfecto' },
+  },
+  {
+    key: 'Condicional Perfecto',
+    label: { fa: 'شرطی کامل (Condicional Perfecto)', en: 'Conditional Perfect (Condicional Perfecto)', es: 'Condicional Perfecto' },
+  },
+  {
     key: 'Presente de Subjuntivo',
-    label: { fa: 'وجه‌التزامی (Subjuntivo)', en: 'Subjunctive (Subjuntivo)', es: 'Subjuntivo' },
+    label: { fa: 'وجه‌التزامی حال (Subjuntivo)', en: 'Present Subjunctive', es: 'Presente de Subjuntivo' },
+  },
+  {
+    key: 'Imperfecto de Subjuntivo',
+    label: { fa: 'وجه‌التزامی گذشته (Imperfecto)', en: 'Imperfect Subjunctive', es: 'Imperfecto de Subjuntivo' },
+  },
+  {
+    key: 'Pluscuamperfecto de Subjuntivo',
+    label: { fa: 'التزامی ماضی بعید', en: 'Past Perfect Subjunctive', es: 'Pluscuamperfecto de Subjuntivo' },
   },
   {
     key: 'Imperativo',
-    label: { fa: 'امری (Imperativo)', en: 'Imperative (Imperativo)', es: 'Imperativo' },
+    label: { fa: 'امری مثبت (Imperativo)', en: 'Affirmative imperative', es: 'Imperativo afirmativo' },
+  },
+  {
+    key: 'Imperativo negativo',
+    label: { fa: 'امری منفی (Imperativo negativo)', en: 'Negative imperative', es: 'Imperativo negativo' },
   },
 ];
 
@@ -380,33 +412,48 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 uiLang={uiLang}
                 flat={true}
                 onImported={(payload) => {
-                  if (subTab === 'slang') {
-                    const data = payload as { items?: Array<Omit<SlangItem, 'id'>> };
-                    if (Array.isArray(data.items) && data.items.length > 0) {
-                      data.items
-                        .slice()
-                        .reverse()
-                        .forEach((item, idx) => {
-                          onAddSlangItem({
-                            ...item,
-                            id: `custom-sl-${Date.now()}-${idx}`,
-                            region: item.region || 'اسپانیا (PDF)',
-                            isCustom: true,
-                          });
-                        });
-                    }
-                  } else {
-                    const data = payload as { items?: Array<Omit<VocabItem, 'id'>> };
-                    if (Array.isArray(data.items) && data.items.length > 0) {
-                      const mapped: VocabItem[] = data.items.map((item, idx) => ({
-                        ...item,
-                        level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
-                        id: `custom-v-${Date.now()}-${idx}`,
-                        isCustom: true,
-                      }));
-                      onImportVocabItems(mapped);
-                    }
+                  const data = payload as { items?: Array<Record<string, string>> };
+                  const validItems = Array.isArray(data.items)
+                    ? data.items.filter((item) =>
+                        Boolean(
+                          item &&
+                          typeof item.es === 'string' && item.es.trim() &&
+                          typeof item.fa === 'string' && item.fa.trim()
+                        )
+                      )
+                    : [];
+                  if (validItems.length === 0) {
+                    throw new Error('هیچ واژه یا اصطلاح معتبر و دارای معنی برای افزودن پیدا نشد.');
                   }
+                  const batchId = Date.now();
+                  if (subTab === 'slang') {
+                    validItems.slice().reverse().forEach((item, idx) => {
+                      onAddSlangItem({
+                        es: item.es.trim(),
+                        fa: item.fa.trim(),
+                        pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
+                        region: item.region?.trim() || 'اسپانیا (PDF)',
+                        exampleEs: item.exampleEs?.trim() || item.es.trim(),
+                        exampleFa: item.exampleFa?.trim() || item.fa.trim(),
+                        id: 'custom-sl-' + batchId + '-' + idx,
+                        isCustom: true,
+                      });
+                    });
+                  } else {
+                    const mapped: VocabItem[] = validItems.map((item, idx) => ({
+                      es: item.es.trim(),
+                      fa: item.fa.trim(),
+                      pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
+                      level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
+                      category: item.category?.trim() || 'واژه واردشده',
+                      exampleEs: item.exampleEs?.trim() || item.es.trim(),
+                      exampleFa: item.exampleFa?.trim() || item.fa.trim(),
+                      id: 'custom-v-' + batchId + '-' + idx,
+                      isCustom: true,
+                    }));
+                    onImportVocabItems(mapped);
+                  }
+                  return validItems.length;
                 }}
               />
 
@@ -1032,14 +1079,19 @@ export const VocabView: React.FC<VocabViewProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {activeForms.map((row) => (
+              {activeForms.map((row, rowIndex) => {
+                const isImperative = selectedTense === 'Imperativo' || selectedTense === 'Imperativo negativo';
+                const displayedPronoun = isImperative
+                  ? ['—', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes'][rowIndex]
+                  : row.pronoun;
+                return (
                 <div
                   key={`${row.pronoun}-${row.form}`}
                   className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/50 dark:bg-[#1E1638]/80 p-3.5 flex items-center justify-between gap-3"
                 >
                   <div className="space-y-0.5">
                     <span className="font-es text-xs text-slate-500 dark:text-purple-300/80 block">
-                      {row.pronoun}
+                      {displayedPronoun}
                     </span>
                     <p className="font-es text-base font-bold text-purple-950 dark:text-white">
                       {row.form !== '—' ? (
@@ -1059,7 +1111,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   {row.form !== '—' && (
                     <SpeakButton
                       text={
-                        selectedTense === 'Imperativo'
+                        isImperative
                           ? row.form
                           : `${row.pronoun.split('/')[0]} ${row.form}`
                       }
@@ -1068,7 +1120,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
                     />
                   )}
                 </div>
-              ))}
+              );
+              })}
             </div>
 
             {/* Single Example Sentence for Active Tense */}
