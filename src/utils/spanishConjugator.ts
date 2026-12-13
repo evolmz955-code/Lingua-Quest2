@@ -455,8 +455,14 @@ export function buildOfflineVerbEntry(
  */
 export function normalizeVerbEntry(entry: VerbEntry): VerbEntry {
   const generated = buildOfflineVerbEntry(entry.infinitive, entry.translationFa);
-  const savedTenses = entry.tenses && typeof entry.tenses === 'object' ? entry.tenses : {};
-  const tenses = { ...generated.tenses, ...savedTenses };
+  const savedTenses: Partial<Record<VerbTenseKey, ConjugationForm[]>> =
+    entry.tenses && typeof entry.tenses === 'object'
+      ? (entry.tenses as Partial<Record<VerbTenseKey, ConjugationForm[]>>)
+      : {};
+  const tenses: Record<VerbTenseKey, ConjugationForm[]> = {
+    ...generated.tenses,
+    ...savedTenses,
+  };
 
   for (const key of Object.keys(generated.tenses) as VerbTenseKey[]) {
     const rows = savedTenses[key];
