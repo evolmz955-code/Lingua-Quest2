@@ -68,7 +68,7 @@ test('curriculum, new readers and all conjugation tables have complete learning 
       const forms = verb.tenses[tense];
       assert.equal(forms.length, 6, `${verb.infinitive} / ${tense} must have six pronoun rows`);
       forms.forEach((form, index) => {
-        if (tense === 'Imperativo' && index === 0) {
+        if ((tense === 'Imperativo' || tense === 'Imperativo negativo') && index === 0) {
           assert.equal(form.form, '—');
         } else {
           assert.ok(form.form && form.form !== '—', `${verb.infinitive} / ${tense} / ${form.pronoun} is missing`);
