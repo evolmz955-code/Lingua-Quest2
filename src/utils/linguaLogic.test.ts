@@ -114,7 +114,7 @@ test('checkTypedAnswer handles exact and accent-tolerant Spanish matches', () =>
   assert.deepEqual(checkTypedAnswer('libro', 'mesa'), { exact: false, relaxedMatch: false });
 });
 
-test('conjugateSpanishOffline handles regular and irregular verbs across all 8 tenses', () => {
+test('conjugateSpanishOffline handles regular and irregular verbs across the core tenses', () => {
   assert.deepEqual(conjugateSpanishOffline('hablar', 'Presente'), [
     'hablo',
     'hablas',
@@ -148,6 +148,30 @@ test('conjugateSpanishOffline handles regular and irregular verbs across all 8 t
     'han escrito',
   ]);
   assert.equal(conjugateSpanishOffline('ir', 'Imperativo')[1], 've');
+});
+
+test('conjugator covers present perfect subjunctive, near future and negative commands', () => {
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Perfecto de Subjuntivo'), [
+    'haya hablado', 'hayas hablado', 'haya hablado', 'hayamos hablado', 'hayáis hablado', 'hayan hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Futuro Próximo (Ir a + infinitivo)'), [
+    'voy a hablar', 'vas a hablar', 'va a hablar', 'vamos a hablar', 'vais a hablar', 'van a hablar',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Imperativo negativo'), [
+    '—', 'no hables', 'no hable', 'no hablemos', 'no habléis', 'no hablen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('buscar', 'Pretérito Indefinido'), [
+    'busqué', 'buscaste', 'buscó', 'buscamos', 'buscasteis', 'buscaron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('llegar', 'Pretérito Indefinido'), [
+    'llegué', 'llegaste', 'llegó', 'llegamos', 'llegasteis', 'llegaron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('dormir', 'Pretérito Indefinido'), [
+    'dormí', 'dormiste', 'durmió', 'dormimos', 'dormisteis', 'durmieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('caer', 'Pretérito Perfecto'), [
+    'he caído', 'has caído', 'ha caído', 'hemos caído', 'habéis caído', 'han caído',
+  ]);
 });
 
 test('the expanded conjugator covers compound indicative and past subjunctive forms', () => {
