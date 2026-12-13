@@ -30,6 +30,10 @@ const PRESENT_IRREGULAR: Record<string, string[]> = {
   seguir: ['sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen'],
   dar: ['doy', 'das', 'da', 'damos', 'dais', 'dan'],
   haber: ['he', 'has', 'ha', 'hemos', 'habéis', 'han'],
+  seguir: ['sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen'],
+  conseguir: ['consigo', 'consigues', 'consigue', 'conseguimos', 'conseguís', 'consiguen'],
+  elegir: ['elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen'],
+  corregir: ['corrijo', 'corriges', 'corrige', 'corregimos', 'corregís', 'corrigen'],
 };
 
 const PRETERITE_IRREGULAR: Record<string, string[]> = {
@@ -262,7 +266,8 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
 
     const stemChangeVerbs = new Set([
       'dormir', 'morir', 'pedir', 'servir', 'repetir', 'vestir', 'sentir',
-      'preferir', 'seguir', 'competir', 'medir', 'elegir', 'divertir',
+      'preferir', 'seguir', 'conseguir', 'competir', 'medir', 'elegir',
+      'corregir', 'mentir', 'convertir', 'advertir', 'divertir',
     ]);
     if (ending === 'ir' && stemChangeVerbs.has(verb)) {
       const match = stem.match(/([eio])([^aeiouáéíóú]*)$/);
