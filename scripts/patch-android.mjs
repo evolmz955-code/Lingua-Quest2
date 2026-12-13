@@ -21,7 +21,7 @@ for (const gradlePath of [
   if (!fs.existsSync(gradlePath)) continue;
   let gradleText = fs.readFileSync(gradlePath, "utf8");
   if (gradleText.includes("mavenCentral()") && !gradleText.includes("maven-central.storage-download.googleapis.com")) {
-    gradleText = gradleText.replace(/mavenCentral\(\)/g, `${mavenCentralMirror}\\n        mavenCentral()`);
+    gradleText = gradleText.replace(/mavenCentral\(\)/g, `${mavenCentralMirror}\n        mavenCentral()`);
     fs.writeFileSync(gradlePath, gradleText);
   }
 }
