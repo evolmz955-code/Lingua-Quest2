@@ -64,44 +64,89 @@ function StoryCoverArt({ story }: { story: StoryItem }) {
     test?: RegExp;
   };
   const themes: CoverTheme[] = [
-    { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-[#722E53] via-[#C45A52] to-[#F0B66A]', accent: 'text-[#FFF1D6]', glow: 'bg-[#FFE0A4]', icon: Palette },
-    { test: /mar|faro|puerto|costa|olas|barcelona|barco|acantilado/, title: 'Mar & misterio', bg: 'from-[#062E48] via-[#176A8A] to-[#79C5CF]', accent: 'text-[#E9FCFF]', glow: 'bg-[#A4F0EC]', icon: Waves },
-    { test: /estrella|noche|luna|cielo|mapa|decisi|astr/, title: 'Viaje interior', bg: 'from-[#191B4B] via-[#4D4385] to-[#C17CB6]', accent: 'text-[#F7EFFF]', glow: 'bg-[#E8BCFF]', icon: Compass },
-    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua|verde/, title: 'Naturaleza', bg: 'from-[#123D36] via-[#397A60] to-[#C1A66D]', accent: 'text-[#F1FFE9]', glow: 'bg-[#D1F2AC]', icon: CloudRain },
-    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare/, title: 'Misterio', bg: 'from-[#11172B] via-[#3D456D] to-[#9A79A9]', accent: 'text-[#F1F1FF]', glow: 'bg-[#D6C8FF]', icon: MoonStar },
-    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón/, title: 'Fábula', bg: 'from-[#6F3C22] via-[#B77A42] to-[#E8C486]', accent: 'text-[#FFF6DF]', glow: 'bg-[#FFE6A5]', icon: Feather },
+    { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-[#351746] via-[#8E466B] to-[#E9A46F]', accent: 'text-[#FFF1D6]', glow: 'bg-[#FFE0A4]', icon: Palette },
+    { test: /mar|faro|puerto|costa|olas|barcelona|barco|acantilado/, title: 'Mar & misterio', bg: 'from-[#041C37] via-[#145D7C] to-[#79C5CF]', accent: 'text-[#E9FCFF]', glow: 'bg-[#A4F0EC]', icon: Waves },
+    { test: /estrella|noche|luna|cielo|mapa|decisi|astr/, title: 'Viaje interior', bg: 'from-[#111335] via-[#4D4385] to-[#BD78B9]', accent: 'text-[#F7EFFF]', glow: 'bg-[#E8BCFF]', icon: Compass },
+    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua|verde/, title: 'Naturaleza', bg: 'from-[#092B2B] via-[#286B59] to-[#C1A66D]', accent: 'text-[#F1FFE9]', glow: 'bg-[#D1F2AC]', icon: CloudRain },
+    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare/, title: 'Misterio', bg: 'from-[#0C1126] via-[#3D456D] to-[#9A79A9]', accent: 'text-[#F1F1FF]', glow: 'bg-[#D6C8FF]', icon: MoonStar },
+    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón/, title: 'Fábula', bg: 'from-[#40203D] via-[#9B5B6E] to-[#E8C486]', accent: 'text-[#FFF6DF]', glow: 'bg-[#FFE6A5]', icon: Feather },
   ];
-  const matchedTheme = themes.find((item) => item.test?.test(context));
   const fallback: CoverTheme[] = [
-    { title: 'Pequeños encuentros', bg: 'from-[#50304F] via-[#9A557A] to-[#E6A77D]', accent: 'text-[#FFF0F7]', glow: 'bg-[#FFD6E8]', icon: Sparkles },
-    { title: 'Nuevos caminos', bg: 'from-[#243B61] via-[#3F7792] to-[#A4BFA4]', accent: 'text-[#F1FBFF]', glow: 'bg-[#D0F4E8]', icon: Compass },
-    { title: 'Recuerdos', bg: 'from-[#653E32] via-[#B16F55] to-[#E9C18F]', accent: 'text-[#FFF6E9]', glow: 'bg-[#FFE1B8]', icon: Feather },
+    { title: 'Pequeños encuentros', bg: 'from-[#342044] via-[#895478] to-[#E6A77D]', accent: 'text-[#FFF0F7]', glow: 'bg-[#FFD6E8]', icon: Sparkles },
+    { title: 'Nuevos caminos', bg: 'from-[#182A4D] via-[#3F7792] to-[#A4BFA4]', accent: 'text-[#F1FBFF]', glow: 'bg-[#D0F4E8]', icon: Compass },
+    { title: 'Recuerdos', bg: 'from-[#422A37] via-[#A45F61] to-[#E9C18F]', accent: 'text-[#FFF6E9]', glow: 'bg-[#FFE1B8]', icon: Feather },
   ];
   const seed = story.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
-  const theme = matchedTheme || fallback[seed % fallback.length];
+  const theme = themes.find((item) => item.test?.test(context)) || fallback[seed % fallback.length];
   const Icon = theme.icon;
-  const composition = seed % 3;
+  const composition = seed % 4;
+  const uid = story.id.replace(/[^a-z0-9]/gi, '');
+  const orbX = composition === 1 ? 112 : composition === 2 ? 246 : 184;
+  const orbY = composition === 3 ? 82 : 70;
+  const stars = [
+    [30, 42, 1.7], [58, 76, 1.1], [92, 24, 1.4], [135, 43, 1.2],
+    [176, 21, 1.8], [218, 48, 1.1], [270, 25, 1.5], [322, 63, 1.4],
+    [42, 112, 1.1], [300, 112, 1.2], [245, 91, 1.2],
+  ];
+  const castleX = composition === 1 ? 230 : 26;
   const titleAlign = composition === 1 ? 'items-start text-left' : composition === 2 ? 'items-end text-right' : 'items-center text-center';
-  const titleWidth = composition === 0 ? 'max-w-[92%]' : 'max-w-[82%]';
+  const titleWidth = composition === 0 ? 'max-w-[94%]' : 'max-w-[84%]';
+
   return (
-    <div className={`relative w-full h-full overflow-hidden bg-gradient-to-br ${theme.bg} text-white isolate`}>
-      <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 18% 16%, rgba(255,255,255,.9), transparent 25%), radial-gradient(circle at 88% 78%, rgba(255,255,255,.65), transparent 28%)' }} />
-      <div className={`absolute -top-10 ${composition === 2 ? '-left-10' : '-right-10'} h-32 w-32 rounded-full border border-white/25`} />
-      <div className="absolute inset-[7px] rounded-[14px] border border-white/35 pointer-events-none" />
-      <div className={`absolute top-[12%] ${composition === 1 ? 'left-[8%]' : composition === 2 ? 'right-[8%]' : 'left-1/2 -translate-x-1/2'} opacity-[0.14] ${theme.accent}`}>
-        <Icon className="h-24 w-24" strokeWidth={0.8} />
-      </div>
-      <div className="absolute top-2.5 inset-x-3 flex items-center justify-between gap-1.5">
+    <div className={`relative isolate w-full h-full overflow-hidden bg-gradient-to-br ${theme.bg} text-white`}>
+      <div className="absolute inset-0 opacity-35" style={{ backgroundImage: 'radial-gradient(circle at 16% 12%, rgba(255,255,255,.55), transparent 28%), radial-gradient(circle at 86% 22%, rgba(255,215,166,.38), transparent 31%), linear-gradient(145deg, transparent 30%, rgba(4,8,25,.35))' }} />
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <radialGradient id={`orb-${uid}`}>
+            <stop offset="0%" stopColor="#FFF6CF" stopOpacity=".95" />
+            <stop offset="45%" stopColor="#F4C8FF" stopOpacity=".34" />
+            <stop offset="100%" stopColor="#F4C8FF" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={`far-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#C5C6FF" stopOpacity=".40" />
+            <stop offset="100%" stopColor="#17213E" stopOpacity=".26" />
+          </linearGradient>
+          <linearGradient id={`near-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#11142F" stopOpacity=".45" />
+            <stop offset="100%" stopColor="#090B1D" stopOpacity=".95" />
+          </linearGradient>
+        </defs>
+        <circle cx={orbX} cy={orbY} r="96" fill={`url(#orb-${uid})`} />
+        <circle cx={orbX} cy={orbY} r="32" fill="#FFF2D0" fillOpacity=".12" stroke="#FFF5D9" strokeOpacity=".38" />
+        <circle cx={orbX + 8} cy={orbY - 5} r="24" fill="#FFF5D9" fillOpacity=".10" />
+        {stars.map(([x, y, radius], index) => (
+          <g key={index} opacity={index % 3 === 0 ? '.95' : '.58'}>
+            <circle cx={x} cy={y} r={radius} fill="#FFF8DF" />
+            {index % 3 === 0 && <path d={`M${x - 4} ${y}h8 M${x} ${y - 4}v8`} stroke="#FFF8DF" strokeOpacity=".55" strokeWidth=".7" />}
+          </g>
+        ))}
+        <path d="M0 151 C48 111 78 132 112 112 C144 92 174 125 202 108 C242 83 280 127 360 92 L360 220 L0 220Z" fill={`url(#far-${uid})`} />
+        <path d="M0 171 C55 146 82 164 129 143 C178 120 208 157 248 136 C291 113 326 139 360 127 L360 220 L0 220Z" fill="#172747" fillOpacity=".62" />
+        <path d="M0 183 C52 160 91 179 132 160 C177 139 209 180 251 158 C291 140 332 163 360 148 L360 220 L0 220Z" fill={`url(#near-${uid})`} />
+        <path d="M0 205 C57 188 101 200 151 186 C206 171 250 198 308 180 C330 174 344 176 360 171 L360 220 L0 220Z" fill="#070A18" fillOpacity=".72" />
+        <g transform={`translate(${castleX} 0)`} fill="#0B1026" fillOpacity=".76">
+          <path d="M8 172V126H20V112H30V126H42V172Z" />
+          <path d="M4 126H46V132H4Z M15 112H35V118H15Z" />
+          <path d="M19 150a6 6 0 0 1 12 0v22H19Z" fill="#F5C985" fillOpacity=".68" />
+          <path d="M0 172h54v5H0Z" />
+        </g>
+        <path d="M0 190 C45 181 77 191 110 181 C142 170 183 190 218 181 C267 169 313 184 360 169" fill="none" stroke="#F4D6BA" strokeOpacity=".28" strokeWidth="1.2" />
+      </svg>
+
+      <div className="absolute inset-0 bg-gradient-to-t from-[#080919]/95 via-[#080919]/10 to-[#100B29]/15 pointer-events-none" />
+      <div className="absolute inset-[7px] rounded-[15px] border border-white/35 pointer-events-none" />
+      <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-1.5">
         <span className="text-[8px] uppercase tracking-[0.2em] font-extrabold text-white/85 truncate">{theme.title}</span>
-        <span className="rounded-md border border-white/35 bg-black/20 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-bold tracking-wider">{story.level}</span>
+        <span className="rounded-md border border-white/35 bg-black/25 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-bold tracking-wider">{story.level}</span>
       </div>
-      <div className="absolute inset-x-0 top-[23%] flex justify-center">
-        <div className="relative h-14 w-14 sm:h-16 sm:w-16 rounded-full border border-white/60 bg-white/15 backdrop-blur-md shadow-lg flex items-center justify-center">
-          <div className="absolute inset-1.5 rounded-full border border-white/30" />
-          <Icon className={`relative h-7 w-7 sm:h-8 sm:w-8 ${theme.accent}`} strokeWidth={1.3} />
+      <div className="absolute top-[21%] flex justify-center" style={{ left: `${(orbX / 360) * 100}%`, transform: 'translateX(-50%)' }}>
+        <div className="relative h-12 w-12 sm:h-14 sm:w-14 rounded-full border border-white/55 bg-white/10 backdrop-blur-md shadow-[0_0_26px_rgba(255,232,189,.32)] flex items-center justify-center">
+          <div className="absolute inset-1 rounded-full border border-white/25" />
+          <Icon className={`relative h-6 w-6 sm:h-7 sm:w-7 ${theme.accent} drop-shadow`} strokeWidth={1.2} />
         </div>
       </div>
-      <div className={`absolute bottom-0 inset-x-0 p-2.5 sm:p-3 bg-gradient-to-t from-black/65 via-black/20 to-transparent flex flex-col gap-0.5 ${titleAlign}`}>
+      <div className={`absolute bottom-0 inset-x-0 p-2.5 sm:p-3 bg-gradient-to-t from-[#080919] via-[#080919]/80 to-transparent flex flex-col gap-0.5 ${titleAlign}`}>
+        <span className="text-[7px] uppercase tracking-[0.22em] font-semibold text-amber-200/85">LINGUA QUEST · FANTASY READER</span>
         <h3 dir="ltr" className={`font-display-es text-xs sm:text-sm font-extrabold leading-tight drop-shadow text-white line-clamp-2 ${titleWidth}`}>{story.titleEs}</h3>
       </div>
     </div>
