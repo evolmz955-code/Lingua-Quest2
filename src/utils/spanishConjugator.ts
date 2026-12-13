@@ -159,6 +159,7 @@ function getParticiple(verb: string): string {
     poseer: 'poseído',
     reír: 'reído',
     sonreír: 'sonreído',
+    freír: 'freído',
     traer: 'traído',
   };
   return IRREGULAR_PARTICIPLES[verb] || hiatusParticiples[verb] || `${stem}${ending === 'ar' ? 'ado' : 'ido'}`;
