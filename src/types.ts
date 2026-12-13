@@ -49,13 +49,16 @@ export type VerbTenseKey =
   | 'Futuro Simple'
   | 'Condicional Simple'
   | 'Pretérito Perfecto'
+  | 'Pretérito Perfecto de Subjuntivo'
+  | 'Futuro Próximo (Ir a + infinitivo)'
   | 'Pretérito Pluscuamperfecto'
   | 'Futuro Perfecto'
   | 'Condicional Perfecto'
   | 'Presente de Subjuntivo'
   | 'Imperfecto de Subjuntivo'
   | 'Pluscuamperfecto de Subjuntivo'
-  | 'Imperativo';
+  | 'Imperativo'
+  | 'Imperativo negativo';
 
 export interface VerbEntry {
   infinitive: string;
