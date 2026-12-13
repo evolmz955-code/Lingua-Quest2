@@ -26,6 +26,8 @@ const PRESENT_IRREGULAR: Record<string, string[]> = {
   jugar: ['juego', 'juegas', 'juega', 'jugamos', 'jugáis', 'juegan'],
   saber: ['sé', 'sabes', 'sabe', 'sabemos', 'sabéis', 'saben'],
   ver: ['veo', 'ves', 've', 'vemos', 'veis', 'ven'],
+  elegir: ['elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen'],
+  seguir: ['sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen'],
   dar: ['doy', 'das', 'da', 'damos', 'dais', 'dan'],
   haber: ['he', 'has', 'ha', 'hemos', 'habéis', 'han'],
 };
@@ -69,6 +71,8 @@ const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
   querer: ['quiera', 'quieras', 'quiera', 'queramos', 'queráis', 'quieran'],
   dormir: ['duerma', 'duermas', 'duerma', 'durmamos', 'durmáis', 'duerman'],
   pedir: ['pida', 'pidas', 'pida', 'pidamos', 'pidáis', 'pidan'],
+  elegir: ['elija', 'elijas', 'elija', 'elijamos', 'elijáis', 'elijan'],
+  seguir: ['siga', 'sigas', 'siga', 'sigamos', 'sigáis', 'sigan'],
 };
 
 const FUTURE_STEMS: Record<string, string> = {
@@ -151,7 +155,7 @@ const IMPERATIVE_OVERRIDES: Record<string, string[]> = {
   salir: ['sal', 'salga', 'salgamos', 'salid', 'salgan'],
 };
 
-const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue'; toStem: 'i' | 'u' }> = {
+const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue' | 'i' | 'u'; toStem: 'i' | 'u' }> = {
   pensar: { from: 'e', to: 'ie', toStem: 'i' },
   cerrar: { from: 'e', to: 'ie', toStem: 'i' },
   empezar: { from: 'e', to: 'ie', toStem: 'i' },
@@ -161,9 +165,10 @@ const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue'; toSt
   sentir: { from: 'e', to: 'ie', toStem: 'i' },
   mentir: { from: 'e', to: 'ie', toStem: 'i' },
   preferir: { from: 'e', to: 'ie', toStem: 'i' },
-  repetir: { from: 'e', to: 'ie', toStem: 'i' },
-  servir: { from: 'e', to: 'ie', toStem: 'i' },
-  vestir: { from: 'e', to: 'ie', toStem: 'i' },
+  repetir: { from: 'e', to: 'i', toStem: 'i' },
+  servir: { from: 'e', to: 'i', toStem: 'i' },
+  vestir: { from: 'e', to: 'i', toStem: 'i' },
+  medir: { from: 'e', to: 'i', toStem: 'i' },
   convertir: { from: 'e', to: 'ie', toStem: 'i' },
   advertir: { from: 'e', to: 'ie', toStem: 'i' },
   divertir: { from: 'e', to: 'ie', toStem: 'i' },
@@ -176,6 +181,7 @@ const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue'; toSt
   devolver: { from: 'o', to: 'ue', toStem: 'u' },
   llover: { from: 'o', to: 'ue', toStem: 'u' },
   resolver: { from: 'o', to: 'ue', toStem: 'u' },
+  morir: { from: 'o', to: 'ue', toStem: 'u' },
   sonar: { from: 'o', to: 'ue', toStem: 'u' },
   volar: { from: 'o', to: 'ue', toStem: 'u' },
 };
