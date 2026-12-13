@@ -333,10 +333,13 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
   if (tense === 'Presente de Subjuntivo') {
     if (SUBJUNCTIVE_IRREGULAR[verb]) return SUBJUNCTIVE_IRREGULAR[verb];
     let forms = REGULAR_ENDINGS[`Presente de Subjuntivo_${ending}`].map((suffix) => stem + suffix);
+    // Stem-changing -zar verbs such as empezar must apply both rules:
+    // e > ie (empiece) and z > c before e (not *empieze).
+    forms = applyPresentStemChange(verb, forms, 'Presente de Subjuntivo', ending);
     if (verb.endsWith('car')) forms = forms.map((form) => form.replace(/c(?=e)/g, 'qu'));
     else if (verb.endsWith('gar')) forms = forms.map((form) => form.replace(/g(?=e)/g, 'gu'));
     else if (verb.endsWith('zar')) forms = forms.map((form) => form.replace(/z(?=e)/g, 'c'));
-    return applyPresentStemChange(verb, forms, 'Presente de Subjuntivo', ending);
+    return forms;
   }
 
   if (tense === 'Imperativo negativo') {
