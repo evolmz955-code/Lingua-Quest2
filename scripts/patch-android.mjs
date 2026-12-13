@@ -288,37 +288,37 @@ if (fs.existsSync(javaMain)) {
   let main = fs.readFileSync(javaMain, "utf8");
   if (!main.includes("import com.linguaquest.app.plugins.PocketTtsPlugin;")) {
     main = main.replace(
-      /import com\\.getcapacitor\\.BridgeActivity;/,
-      "import com.getcapacitor.BridgeActivity;\\nimport com.linguaquest.app.plugins.PocketTtsPlugin;\\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
+      /import com\.getcapacitor\.BridgeActivity;/,
+      "import com.getcapacitor.BridgeActivity;\nimport com.linguaquest.app.plugins.PocketTtsPlugin;\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
     );
   } else if (!main.includes("import com.linguaquest.app.plugins.FlashcardWidgetPlugin;")) {
     main = main.replace(
-      /import com\\.linguaquest\\.app\\.plugins\\.PocketTtsPlugin;/,
-      "import com.linguaquest.app.plugins.PocketTtsPlugin;\\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
+      /import com\.linguaquest\.app\.plugins\.PocketTtsPlugin;/,
+      "import com.linguaquest.app.plugins.PocketTtsPlugin;\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
     );
   }
 
   if (!main.includes("registerPlugin(PocketTtsPlugin.class);")) {
-    const onCreate = /(public|protected)\\s+void\\s+onCreate\\s*\\([^)]*\\)\\s*\\{/;
+    const onCreate = /(public|protected)\s+void\s+onCreate\s*\([^)]*\)\s*\{/;
     if (onCreate.test(main)) {
-      main = main.replace(onCreate, match => match + "\\n        registerPlugin(PocketTtsPlugin.class);\\n        registerPlugin(FlashcardWidgetPlugin.class);");
+      main = main.replace(onCreate, match => match + "\n        registerPlugin(PocketTtsPlugin.class);\n        registerPlugin(FlashcardWidgetPlugin.class);");
     } else {
       main = main.replace(
-        /public class MainActivity extends BridgeActivity\\s*\\{/,
-        "public class MainActivity extends BridgeActivity {\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(PocketTtsPlugin.class);\\n        registerPlugin(FlashcardWidgetPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }"
+        /public class MainActivity extends BridgeActivity\s*\{/,
+        "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(PocketTtsPlugin.class);\n        registerPlugin(FlashcardWidgetPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
       );
     }
   } else if (!main.includes("registerPlugin(FlashcardWidgetPlugin.class);")) {
     main = main.replace(
-      /registerPlugin\\(PocketTtsPlugin\\.class\\);/,
-      "registerPlugin(PocketTtsPlugin.class);\\n        registerPlugin(FlashcardWidgetPlugin.class);"
+      /registerPlugin\(PocketTtsPlugin\.class\);/,
+      "registerPlugin(PocketTtsPlugin.class);\n        registerPlugin(FlashcardWidgetPlugin.class);"
     );
   }
 
   if (!main.includes("setAcceptThirdPartyCookies")) {
     main = main.replace(
-      /super\\.onCreate\\(savedInstanceState\\);/,
-      "super.onCreate(savedInstanceState);\\n        if (getBridge() != null && getBridge().getWebView() != null) {\\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\\n        }"
+      /super\.onCreate\(savedInstanceState\);/,
+      "super.onCreate(savedInstanceState);\n        if (getBridge() != null && getBridge().getWebView() != null) {\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\n        }"
     );
   }
   fs.writeFileSync(javaMain, main);
@@ -326,37 +326,37 @@ if (fs.existsSync(javaMain)) {
   let main = fs.readFileSync(kotlinMain, "utf8");
   if (!main.includes("import com.linguaquest.app.plugins.PocketTtsPlugin")) {
     main = main.replace(
-      /import com\\.getcapacitor\\.BridgeActivity/,
-      "import com.getcapacitor.BridgeActivity\\nimport com.linguaquest.app.plugins.PocketTtsPlugin\\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
+      /import com\.getcapacitor\.BridgeActivity/,
+      "import com.getcapacitor.BridgeActivity\nimport com.linguaquest.app.plugins.PocketTtsPlugin\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
     );
   } else if (!main.includes("import com.linguaquest.app.plugins.FlashcardWidgetPlugin")) {
     main = main.replace(
-      /import com\\.linguaquest\\.app\\.plugins\\.PocketTtsPlugin/,
-      "import com.linguaquest.app.plugins.PocketTtsPlugin\\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
+      /import com\.linguaquest\.app\.plugins\.PocketTtsPlugin/,
+      "import com.linguaquest.app.plugins.PocketTtsPlugin\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
     );
   }
 
   if (!main.includes("registerPlugin(PocketTtsPlugin::class.java)")) {
-    const onCreate = /override\\s+fun\\s+onCreate\\s*\\([^)]*\\)\\s*\\{/;
+    const onCreate = /override\s+fun\s+onCreate\s*\([^)]*\)\s*\{/;
     if (onCreate.test(main)) {
-      main = main.replace(onCreate, match => match + "\\n        registerPlugin(PocketTtsPlugin::class.java)\\n        registerPlugin(FlashcardWidgetPlugin::class.java)");
+      main = main.replace(onCreate, match => match + "\n        registerPlugin(PocketTtsPlugin::class.java)\n        registerPlugin(FlashcardWidgetPlugin::class.java)");
     } else {
       main = main.replace(
-        /class MainActivity\\s*:\\s*BridgeActivity\\(\\)\\s*\\{/,
-        "class MainActivity : BridgeActivity() {\\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\\n        registerPlugin(PocketTtsPlugin::class.java)\\n        registerPlugin(FlashcardWidgetPlugin::class.java)\\n        super.onCreate(savedInstanceState)\\n    }"
+        /class MainActivity\s*:\s*BridgeActivity\(\)\s*\{/,
+        "class MainActivity : BridgeActivity() {\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(PocketTtsPlugin::class.java)\n        registerPlugin(FlashcardWidgetPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }"
       );
     }
   } else if (!main.includes("registerPlugin(FlashcardWidgetPlugin::class.java)")) {
     main = main.replace(
-      /registerPlugin\\(PocketTtsPlugin::class\\.java\\)/,
-      "registerPlugin(PocketTtsPlugin::class.java)\\n        registerPlugin(FlashcardWidgetPlugin::class.java)"
+      /registerPlugin\(PocketTtsPlugin::class\.java\)/,
+      "registerPlugin(PocketTtsPlugin::class.java)\n        registerPlugin(FlashcardWidgetPlugin::class.java)"
     );
   }
 
   if (!main.includes("setAcceptThirdPartyCookies")) {
     main = main.replace(
-      /super\\.onCreate\\(savedInstanceState\\)/,
-      "super.onCreate(savedInstanceState)\\n        getBridge()?.webView?.let { android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(it, true) }"
+      /super\.onCreate\(savedInstanceState\)/,
+      "super.onCreate(savedInstanceState)\n        getBridge()?.webView?.let { android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(it, true) }"
     );
   }
   fs.writeFileSync(kotlinMain, main);
