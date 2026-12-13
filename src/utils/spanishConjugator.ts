@@ -96,6 +96,28 @@ const IRREGULAR_PARTICIPLES: Record<string, string> = {
 };
 
 const HABER_AUX = ['he', 'has', 'ha', 'hemos', 'habéis', 'han'];
+const HABER_IMPERFECT = ['había', 'habías', 'había', 'habíamos', 'habíais', 'habían'];
+const HABER_FUTURE = ['habré', 'habrás', 'habrá', 'habremos', 'habréis', 'habrán'];
+const HABER_CONDITIONAL = ['habría', 'habrías', 'habría', 'habríamos', 'habríais', 'habrían'];
+const HABER_IMPERFECT_SUBJUNCTIVE = ['hubiera', 'hubieras', 'hubiera', 'hubiéramos', 'hubierais', 'hubieran'];
+
+function accentLastVowel(value: string): string {
+  const accented: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
+  const chars = value.split('');
+  for (let index = chars.length - 1; index >= 0; index--) {
+    if (accented[chars[index]]) {
+      chars[index] = accented[chars[index]];
+      return chars.join('');
+    }
+  }
+  return value;
+}
+
+function getParticiple(verb: string): string {
+  const ending = verb.slice(-2);
+  const stem = verb.slice(0, -2);
+  return IRREGULAR_PARTICIPLES[verb] || `${stem}${ending === 'ar' ? 'ado' : 'ido'}`;
+}
 
 const IMPERATIVE_OVERRIDES: Record<string, string[]> = {
   ser: ['sé', 'sea', 'seamos', 'sed', 'sean'],
@@ -164,12 +186,35 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
     return endings.map((s) => base + s);
   }
 
-  if (tense === 'Pretérito Perfecto') {
-    if (verb === 'ser') return HABER_AUX.map((aux) => `${aux} sido`);
-    if (verb === 'ir') return HABER_AUX.map((aux) => `${aux} ido`);
-    const participle =
-      IRREGULAR_PARTICIPLES[verb] || `${stem}${ending === 'ar' ? 'ado' : 'ido'}`;
-    return HABER_AUX.map((aux) => `${aux} ${participle}`);
+  if (
+    tense === 'Pretérito Perfecto' ||
+    tense === 'Pretérito Pluscuamperfecto' ||
+    tense === 'Futuro Perfecto' ||
+    tense === 'Condicional Perfecto' ||
+    tense === 'Pluscuamperfecto de Subjuntivo'
+  ) {
+    const auxiliary =
+      tense === 'Pretérito Perfecto' ? HABER_AUX :
+      tense === 'Pretérito Pluscuamperfecto' ? HABER_IMPERFECT :
+      tense === 'Futuro Perfecto' ? HABER_FUTURE :
+      tense === 'Condicional Perfecto' ? HABER_CONDITIONAL :
+      HABER_IMPERFECT_SUBJUNCTIVE;
+    const participle = getParticiple(verb);
+    return auxiliary.map((aux) => `${aux} ${participle}`);
+  }
+
+  if (tense === 'Imperfecto de Subjuntivo') {
+    const preteriteThirdPersonPlural = conjugateSpanishOffline(verb, 'Pretérito Indefinido')[5];
+    if (!preteriteThirdPersonPlural || !preteriteThirdPersonPlural.endsWith('ron')) return [];
+    const stem = preteriteThirdPersonPlural.slice(0, -3);
+    return [
+      `${stem}ra`,
+      `${stem}ras`,
+      `${stem}ra`,
+      `${accentLastVowel(stem)}ramos`,
+      `${stem}rais`,
+      `${stem}ran`,
+    ];
   }
 
   if (tense === 'Presente de Subjuntivo') {
@@ -214,7 +259,12 @@ export function buildPersianConjugationHint(
     'Futuro Simple': 'آینده',
     'Condicional Simple': 'شرطی / مؤدبانه',
     'Pretérito Perfecto': 'ماضی نقلی',
-    'Presente de Subjuntivo': 'التزامی',
+    'Pretérito Pluscuamperfecto': 'ماضی بعید',
+    'Futuro Perfecto': 'آینده کامل',
+    'Condicional Perfecto': 'شرطی کامل',
+    'Presente de Subjuntivo': 'التزامی حال',
+    'Imperfecto de Subjuntivo': 'التزامی گذشته',
+    'Pluscuamperfecto de Subjuntivo': 'التزامی ماضی بعید',
   };
   return `${who} · ${translationFa} (${tenseHint[tense]})`;
 }
@@ -231,7 +281,12 @@ export function buildOfflineVerbEntry(
     'Futuro Simple',
     'Condicional Simple',
     'Pretérito Perfecto',
+    'Pretérito Pluscuamperfecto',
+    'Futuro Perfecto',
+    'Condicional Perfecto',
     'Presente de Subjuntivo',
+    'Imperfecto de Subjuntivo',
+    'Pluscuamperfecto de Subjuntivo',
     'Imperativo',
   ];
 
@@ -264,7 +319,12 @@ const CORE_VERB_EXAMPLES: Record<
     'Futuro Simple': { es: 'Mañana hablaré con el profesor.', fa: 'فردا با استاد صحبت خواهم کرد.' },
     'Condicional Simple': { es: 'Yo hablaría más despacio en clase.', fa: 'من در کلاس آرام‌تر صحبت می‌کردم.' },
     'Pretérito Perfecto': { es: 'Esta semana he hablado mucho en español.', fa: 'این هفته خیلی به اسپانیایی صحبت کرده‌ام.' },
+    'Pretérito Pluscuamperfecto': { es: 'Cuando llegaste, ya había hablado con Ana.', fa: 'وقتی رسیدی، قبلاً با آنا صحبت کرده بودم.' },
+    'Futuro Perfecto': { es: 'Para mañana ya habré hablado con el profesor.', fa: 'تا فردا حتماً با استاد صحبت کرده خواهم بود.' },
+    'Condicional Perfecto': { es: 'Con más tiempo, habría hablado con todos.', fa: 'با وقت بیشتر، با همه صحبت کرده بودم.' },
     'Presente de Subjuntivo': { es: 'Espero que hables pronto con ella.', fa: 'امیدوارم زودتر با او صحبت کنی.' },
+    'Imperfecto de Subjuntivo': { es: 'Esperaba que hablaras con ella.', fa: 'امیدوار بودم با او صحبت کنی.' },
+    'Pluscuamperfecto de Subjuntivo': { es: 'Ojalá hubiera hablado con ella antes.', fa: 'ای کاش زودتر با او صحبت کرده بودم.' },
     Imperativo: { es: '¡Habla más alto, por favor!', fa: 'لطفاً بلندتر صحبت کن!' },
   },
   comer: {
@@ -274,6 +334,9 @@ const CORE_VERB_EXAMPLES: Record<
     'Futuro Simple': { es: 'Luego comeremos juntos en casa.', fa: 'بعداً با هم در خانه غذا می‌خوریم.' },
     'Condicional Simple': { es: 'Me comería unos churros ahora mismo.', fa: 'الان با کمال میل کمی چوروس می‌خوردم.' },
     'Pretérito Perfecto': { es: 'Hoy ya he comido bastante.', fa: 'امروز دیگر به اندازه کافی غذا خورده‌ام.' },
+    'Pretérito Pluscuamperfecto': { es: 'Cuando llegué, ya había comido.', fa: 'وقتی رسیدم، قبلاً غذا خورده بودم.' },
+    'Futuro Perfecto': { es: 'Para las tres ya habré comido.', fa: 'تا ساعت سه غذا خورده خواهم بود.' },
+    'Condicional Perfecto': { es: 'Habría comido contigo, pero no pude.', fa: 'با تو غذا می‌خوردم، اما نتوانستم.' },
     'Presente de Subjuntivo': { es: 'Quiero que comas algo antes de salir.', fa: 'می‌خواهم قبل از بیرون رفتن چیزی بخوری.' },
     Imperativo: { es: '¡Come despacio, que está muy caliente!', fa: 'آرام بخور که خیلی داغ است!' },
   },
@@ -302,7 +365,7 @@ const CORE_VERB_EXAMPLES: Record<
     'Pretérito Indefinido': { es: 'El sábado estuve en el Museo del Prado.', fa: 'شنبه در موزه پرادو بودم.' },
     'Pretérito Imperfecto': { es: 'Antes estaba nervioso al hablar.', fa: 'قبلاً موقع صحبت کردن استرس داشتم.' },
     'Futuro Simple': { es: 'A las ocho estaré en la estación.', fa: 'ساعت هشت در ایستگاه خواهم بود.' },
-    'Condicional Simple': { es: 'Estaría mejor descansar un rato.', fa: 'بهتر است کمی استراحت کنیم.' },
+    'Condicional Simple': { es: 'Estaría mejor si descansara un rato.', fa: 'اگر کمی استراحت می‌کردم، حالم بهتر می‌شد.' },
     'Pretérito Perfecto': { es: 'Nunca he estado en Toledo.', fa: 'تا حالا در تولدو نبوده‌ام.' },
     'Presente de Subjuntivo': { es: 'Avísame cuando estés listo.', fa: 'وقتی آماده بودی به من خبر بده.' },
     Imperativo: { es: '¡Estate tranquilo, lo haces muy bien!', fa: 'آرام باش، خیلی خوب انجامش می‌دهی!' },
