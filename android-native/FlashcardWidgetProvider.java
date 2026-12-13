@@ -125,7 +125,7 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         JSONArray cards = loadCards(prefs);
         int count = cards.length();
-        int index = count > 0 ? Math.abs(prefs.getInt(KEY_INDEX, 0)) % count : 0;
+        int index = count > 0 ? Math.floorMod(prefs.getInt(KEY_INDEX, 0), count) : 0;
         boolean flipped = prefs.getBoolean(KEY_FLIPPED, false);
         String theme = prefs.getString(KEY_THEME, "royal");
 
@@ -152,9 +152,10 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         int bgRes = resolveThemeBackgroundRes(context, theme);
         views.setInt(R.id.widget_root, "setBackgroundResource", bgRes);
 
+        views.setTextViewText(R.id.widget_brand, "✦ LINGUA QUEST");
         views.setTextViewText(
-            R.id.widget_brand,
-            (tag != null && !tag.trim().isEmpty()) ? "✧ " + tag.trim() : "✦ Lingua Quest"
+            R.id.widget_tag,
+            (tag != null && !tag.trim().isEmpty()) ? tag.trim() : "کلمه امروز"
         );
         views.setTextViewText(R.id.widget_counter, count > 0 ? (index + 1) + " / " + count : "0 / 0");
         views.setTextViewText(R.id.widget_es, es);
@@ -185,12 +186,12 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
             } else {
                 views.setViewVisibility(R.id.widget_ex, View.GONE);
             }
-            views.setTextViewText(R.id.widget_btn_flip, "روی کارت");
+            views.setTextViewText(R.id.widget_btn_flip, "نمایش واژه");
         } else {
             views.setViewVisibility(R.id.widget_flip_hint, View.VISIBLE);
             views.setViewVisibility(R.id.widget_fa, View.GONE);
             views.setViewVisibility(R.id.widget_ex, View.GONE);
-            views.setTextViewText(R.id.widget_btn_flip, "چرخاندن کارت");
+            views.setTextViewText(R.id.widget_btn_flip, "ترجمه");
         }
 
         Intent launchIntent = new Intent(context, MainActivity.class);
