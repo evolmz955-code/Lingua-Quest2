@@ -196,9 +196,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 {isFa ? 'برای فعال شدن ساخت حساب و ورود واقعی، مقادیر VITE_FIREBASE_API_KEY، VITE_FIREBASE_AUTH_DOMAIN، VITE_FIREBASE_PROJECT_ID و VITE_FIREBASE_APP_ID را به متغیرهای محیطی زمان ساخت اضافه کن و Email/Password را در Firebase فعال کن.' : 'Add VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID and VITE_FIREBASE_APP_ID to build-time environment variables, then enable Email/Password in Firebase Authentication.'}
               </p>
             </div>
-            <button type="button" onClick={onClose} className={buttonClass + ' w-full bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 text-white'}>
-              {copy.guest}
-            </button>
           </div>
         ) : (
           <div className="mt-6 space-y-4">
@@ -266,9 +263,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </div>
         )}
 
-        <button type="button" onClick={onClose} disabled={busy} className="mt-4 w-full min-h-[42px] rounded-xl text-xs font-bold text-purple-700 dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/30">
-          {copy.guest}
-        </button>
+        {!user && (
+          <button type="button" onClick={onClose} disabled={busy} className="mt-4 w-full min-h-[42px] rounded-xl text-xs font-bold text-purple-700 dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/30">
+            {copy.guest}
+          </button>
+        )}
       </section>
     </div>
   );
