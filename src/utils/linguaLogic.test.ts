@@ -362,6 +362,24 @@ test('the expanded conjugator covers compound indicative and past subjunctive fo
 });
 
 
+test('accented -ír verbs use the correct future and compound forms', () => {
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Futuro Simple'), [
+    'oiré', 'oirás', 'oirá', 'oiremos', 'oiréis', 'oirán',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('reír', 'Condicional Simple'), [
+    'reiría', 'reirías', 'reiría', 'reiríamos', 'reiríais', 'reirían',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Indefinido'), [
+    'freí', 'freíste', 'frió', 'freímos', 'freísteis', 'frieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Perfecto'), [
+    'he freído', 'has freído', 'ha freído', 'hemos freído', 'habéis freído', 'han freído',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('sonreír', 'Pretérito Indefinido'), [
+    'sonreí', 'sonreíste', 'sonrió', 'sonreímos', 'sonreísteis', 'sonrieron',
+  ]);
+});
+
 test('conjugator handles vowel-stem preterites and present forms ending in -uir', () => {
   assert.deepEqual(conjugateSpanishOffline('creer', 'Pretérito Indefinido'), [
     'creí', 'creíste', 'creyó', 'creímos', 'creísteis', 'creyeron',
@@ -403,7 +421,7 @@ test('conjugator handles vowel-stem preterites and present forms ending in -uir'
     'río', 'ríes', 'ríe', 'reímos', 'reís', 'ríen',
   ]);
   assert.deepEqual(conjugateSpanishOffline('reír', 'Pretérito Indefinido'), [
-    'reí', 'reíste', 'rió', 'reímos', 'reísteis', 'rieron',
+    'reí', 'reíste', 'rio', 'reímos', 'reísteis', 'rieron',
   ]);
   assert.deepEqual(conjugateSpanishOffline('oír', 'Presente de Subjuntivo'), [
     'oiga', 'oigas', 'oiga', 'oigamos', 'oigáis', 'oigan',
