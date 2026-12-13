@@ -367,6 +367,30 @@ export function buildOfflineVerbEntry(
   };
 }
 
+/**
+ * Upgrade a saved verb from an older app version without losing its custom
+ * conjugations or example sentences. Missing/new tenses are generated offline.
+ */
+export function normalizeVerbEntry(entry: VerbEntry): VerbEntry {
+  const generated = buildOfflineVerbEntry(entry.infinitive, entry.translationFa);
+  const savedTenses = entry.tenses && typeof entry.tenses === 'object' ? entry.tenses : {};
+  const tenses = { ...generated.tenses, ...savedTenses };
+
+  for (const key of Object.keys(generated.tenses) as VerbTenseKey[]) {
+    const rows = savedTenses[key];
+    if (!Array.isArray(rows) || rows.length !== SPANISH_PRONOUNS.length) {
+      tenses[key] = generated.tenses[key];
+    }
+  }
+
+  return {
+    ...generated,
+    ...entry,
+    tenses,
+    exampleSentences: { ...entry.exampleSentences },
+  };
+}
+
 const CORE_VERB_EXAMPLES: Record<
   string,
   Partial<Record<VerbTenseKey, { es: string; fa: string }>>
