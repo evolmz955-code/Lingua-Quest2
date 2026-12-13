@@ -812,6 +812,40 @@ test('Sudoku and crossword generators stay valid across a wider range of seeds',
   }
 });
 
+test('all initial A1/A2 grammar lessons have complete bilingual teaching data and valid quiz keys', () => {
+  assert.ok(INITIAL_GRAMMAR_LESSONS.length >= 12);
+  for (const lesson of INITIAL_GRAMMAR_LESSONS) {
+    assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Lesson ${lesson.id} needs a bilingual title`);
+    assert.ok(lesson.summaryFa.trim() && lesson.explanationFa.trim(), `Lesson ${lesson.id} needs a clear explanation`);
+    assert.ok(lesson.rules.length >= 2, `Lesson ${lesson.id} needs at least two rule patterns`);
+    for (const rule of lesson.rules) {
+      assert.ok(rule.label.trim() && rule.formulaEs.trim() && rule.meaningFa.trim(), `Incomplete rule in ${lesson.id}`);
+    }
+    assert.ok(lesson.examples.length >= 2, `Lesson ${lesson.id} needs bilingual examples`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim() && example.noteFa.trim(), `Incomplete example in ${lesson.id}`);
+    }
+    assert.ok(lesson.quiz.length >= 1, `Lesson ${lesson.id} needs a practice question`);
+    for (const question of lesson.quiz) {
+      assert.ok(question.questionFa.trim() && question.promptEs.trim(), `Incomplete quiz prompt in ${lesson.id}`);
+      assert.ok(question.options.length >= 3, `Quiz in ${lesson.id} needs plausible choices`);
+      assert.ok(new Set(question.options).size === question.options.length, `Quiz in ${lesson.id} has duplicate choices`);
+      assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length, `Invalid answer key in ${lesson.id}`);
+      assert.ok(question.explanationFa.trim(), `Missing answer explanation in ${lesson.id}`);
+    }
+  }
+});
+
+test('starter vocabulary and Spain-specific slang contain bilingual learning fields', () => {
+  assert.ok(INITIAL_VOCAB.length >= 12);
+  for (const item of INITIAL_VOCAB) {
+    assert.ok(item.es.trim() && item.fa.trim(), `Vocabulary ${item.id} needs Spanish and Persian`);
+    assert.ok(item.pronunciation.trim() && item.category.trim(), `Vocabulary ${item.id} needs pronunciation and category`);
+    assert.ok(item.exampleEs.trim() && item.exampleFa.trim(), `Vocabulary ${item.id} needs an example and translation`);
+    assert.ok(['A1', 'A2', 'B1', 'B2'].includes(item.level), `Vocabulary ${item.id} has an invalid CEFR level`);
+  }
+});
+
 test('all extended B1/B2 grammar lessons have complete rules, examples, quizzes and deep-dive practice', () => {
   assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 31);
 
