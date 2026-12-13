@@ -592,7 +592,7 @@ test('local account keeps its session across app restarts and only clears it on 
     if (oldWindow) {
       Object.defineProperty(globalThis, 'window', oldWindow);
     } else {
-      delete (globalThis as typeof globalThis & { window?: unknown }).window;
+      Reflect.deleteProperty(globalThis, 'window');
     }
   }
 });
