@@ -132,10 +132,21 @@
   -webkit-transform: rotateY(180deg);
 }
 
+@keyframes widget-glimmer {
+  0%, 100% { opacity: 0.25; transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { opacity: 0.75; transform: translate3d(-4px, 4px, 0) rotate(12deg); }
+}
+
+.animate-widget-glimmer {
+  animation: widget-glimmer 4.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-mascot-float,
   .animate-mascot-hop,
-  .animate-sparkle {
+  .animate-sparkle,
+  .animate-widget-glimmer {
     animation: none !important;
   }
 }
