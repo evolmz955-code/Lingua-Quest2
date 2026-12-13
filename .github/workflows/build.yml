@@ -2,7 +2,7 @@ name: Build and verify Lingua Quest
 
 on:
   push:
-    branches: [main, fix/aistudio-layout-stability]
+    branches: [main, fix/aistudio-layout-stability, fix/fantasy-widget-sudoku-crossword]
   pull_request:
     branches: [main]
 
@@ -25,5 +25,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: TypeScript check
         run: npm run lint
+      - name: Unit and game-logic tests
+        run: npm test
       - name: Build frontend
         run: npm run build
