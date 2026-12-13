@@ -1069,14 +1069,19 @@ export const VocabView: React.FC<VocabViewProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {activeForms.map((row) => (
+              {activeForms.map((row, rowIndex) => {
+                const isImperative = selectedTense === 'Imperativo' || selectedTense === 'Imperativo negativo';
+                const displayedPronoun = isImperative
+                  ? ['—', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes'][rowIndex]
+                  : row.pronoun;
+                return (
                 <div
                   key={`${row.pronoun}-${row.form}`}
                   className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/50 dark:bg-[#1E1638]/80 p-3.5 flex items-center justify-between gap-3"
                 >
                   <div className="space-y-0.5">
                     <span className="font-es text-xs text-slate-500 dark:text-purple-300/80 block">
-                      {row.pronoun}
+                      {displayedPronoun}
                     </span>
                     <p className="font-es text-base font-bold text-purple-950 dark:text-white">
                       {row.form !== '—' ? (
@@ -1096,7 +1101,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   {row.form !== '—' && (
                     <SpeakButton
                       text={
-                        selectedTense === 'Imperativo'
+                        isImperative
                           ? row.form
                           : `${row.pronoun.split('/')[0]} ${row.form}`
                       }
@@ -1105,7 +1110,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
                     />
                   )}
                 </div>
-              ))}
+              );
+              })}
             </div>
 
             {/* Single Example Sentence for Active Tense */}
