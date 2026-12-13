@@ -105,6 +105,33 @@ test('curriculum, new readers and all conjugation tables have complete learning 
   }
 });
 
+test('core grammar and vocabulary entries contain complete bilingual learning data', () => {
+  assert.ok(INITIAL_GRAMMAR_LESSONS.length >= 12);
+  for (const lesson of INITIAL_GRAMMAR_LESSONS) {
+    assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Grammar lesson ${lesson.id} needs both titles`);
+    assert.ok(lesson.summaryFa.trim() && lesson.explanationFa.trim(), `Grammar lesson ${lesson.id} needs an explanation`);
+    assert.ok(lesson.rules.length >= 1, `Grammar lesson ${lesson.id} needs at least one rule`);
+    assert.ok(lesson.examples.length >= 1, `Grammar lesson ${lesson.id} needs at least one example`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim() && example.noteFa.trim(), `Example in ${lesson.id} is incomplete`);
+    }
+    for (const question of lesson.quiz) {
+      assert.ok(question.questionFa.trim() && question.promptEs.trim(), `Quiz prompt in ${lesson.id} is incomplete`);
+      assert.ok(question.options.length >= 2, `Quiz in ${lesson.id} needs at least two options`);
+      assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length, `Quiz answer in ${lesson.id} is out of range`);
+      assert.ok(question.explanationFa.trim(), `Quiz explanation in ${lesson.id} is missing`);
+    }
+  }
+
+  assert.ok(INITIAL_VOCAB.length >= 12);
+  for (const item of INITIAL_VOCAB) {
+    assert.ok(item.es.trim() && item.fa.trim(), `Vocabulary item ${item.id} needs Spanish and Persian`);
+    assert.ok(item.pronunciation.trim() && item.category.trim(), `Vocabulary item ${item.id} needs pronunciation and category`);
+    assert.ok(item.exampleEs.trim() && item.exampleFa.trim(), `Vocabulary item ${item.id} needs a bilingual example`);
+    assert.ok(['A1', 'A2', 'B1', 'B2'].includes(item.level), `Vocabulary item ${item.id} has an invalid CEFR level`);
+  }
+});
+
 test('normalizeSpanishWord strips Spanish punctuation and accents stay intact', () => {
   assert.equal(normalizeSpanishWord('¡Hola!'), 'hola');
   assert.equal(normalizeSpanishWord('¿Cómo?'), 'cómo');
