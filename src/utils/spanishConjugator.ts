@@ -305,7 +305,11 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
       forms[1] = stem + 'íste';
       forms[3] = stem + 'ímos';
       forms[4] = stem + 'ísteis';
-      forms[2] = verb === 'reír' ? 'rio' : irregularStem + 'ió';
+      forms[2] = verb === 'reír'
+        ? 'rio'
+        : verb === 'freír'
+          ? 'frio'
+          : irregularStem + 'ió';
       forms[5] = irregularStem + 'ieron';
     } else if (
       (ending === 'er' || ending === 'ir') &&
