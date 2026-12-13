@@ -13,7 +13,7 @@ import {
   tokenizeSpanishParagraph,
   validateDialogueDraft,
 } from './linguaLogic';
-import { buildOfflineVerbEntry, conjugateSpanishOffline, normalizeVerbEntry } from './spanishConjugator';
+import { buildOfflineVerbEntry, conjugateSpanishOffline, isKnownIrregularVerb, normalizeVerbEntry } from './spanishConjugator';
 import { INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
 import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/grammarExtended';
 import { EXTENDED_STORIES } from '../data/extendedStories';
