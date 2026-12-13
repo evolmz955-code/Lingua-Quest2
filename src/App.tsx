@@ -1147,7 +1147,12 @@ export default function App() {
             stories={allStories}
             hiddenCount={hiddenStoryIds.length}
             onAddStory={(story) => setCustomStories((prev) => [story, ...prev])}
-            onUpdateStory={(story) => setCustomStories((prev) => prev.map((item) => item.id === story.id ? story : item))}
+            onUpdateStory={(story) => setCustomStories((prev) => {
+              const alreadyCustom = prev.some((item) => item.id === story.id);
+              return alreadyCustom
+                ? prev.map((item) => item.id === story.id ? story : item)
+                : [story, ...prev];
+            })}
             onDeleteStory={handleDeleteStory}
             onRestoreDefaults={() => {
               playSfx('pop');
