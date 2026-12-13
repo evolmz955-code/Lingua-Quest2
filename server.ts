@@ -151,7 +151,7 @@ async function startServer() {
     next();
   });
 
-  app.use(express.json({ limit: '30mb' limit: '20mb' }));
+  app.use(express.json({ limit: '20mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({
