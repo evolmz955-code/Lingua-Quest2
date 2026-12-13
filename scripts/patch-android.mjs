@@ -242,10 +242,10 @@ const widgetInfoXml = `<?xml version="1.0" encoding="utf-8"?>
     android:description="@string/app_name"
     android:initialLayout="@layout/widget_flashcard"
     android:minWidth="250dp"
-    android:minHeight="154dp"
+    android:minHeight="172dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
-    android:targetCellHeight="2"
+    android:targetCellHeight="3"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />
 `;
