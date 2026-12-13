@@ -380,33 +380,38 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 uiLang={uiLang}
                 flat={true}
                 onImported={(payload) => {
-                  if (subTab === 'slang') {
-                    const data = payload as { items?: Array<Omit<SlangItem, 'id'>> };
-                    if (Array.isArray(data.items) && data.items.length > 0) {
-                      data.items
-                        .slice()
-                        .reverse()
-                        .forEach((item, idx) => {
-                          onAddSlangItem({
-                            ...item,
-                            id: `custom-sl-${Date.now()}-${idx}`,
-                            region: item.region || 'اسپانیا (PDF)',
-                            isCustom: true,
-                          });
-                        });
-                    }
-                  } else {
-                    const data = payload as { items?: Array<Omit<VocabItem, 'id'>> };
-                    if (Array.isArray(data.items) && data.items.length > 0) {
-                      const mapped: VocabItem[] = data.items.map((item, idx) => ({
-                        ...item,
-                        level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
-                        id: `custom-v-${Date.now()}-${idx}`,
-                        isCustom: true,
-                      }));
-                      onImportVocabItems(mapped);
-                    }
+                  const data = payload as { items?: Array<Record<string, string>> };
+                  if (!Array.isArray(data.items) || data.items.length === 0) {
+                    throw new Error('هیچ واژه یا اصطلاحی برای افزودن وجود ندارد.');
                   }
+                  if (subTab === 'slang') {
+                    data.items.slice().reverse().forEach((item, idx) => {
+                      onAddSlangItem({
+                        es: item.es || '',
+                        fa: item.fa || '',
+                        pronunciation: item.pronunciation || '',
+                        region: item.region || 'اسپانیا (PDF)',
+                        exampleEs: item.exampleEs || item.es || '',
+                        exampleFa: item.exampleFa || item.fa || '',
+                        id: `custom-sl-${Date.now()}-${idx}`,
+                        isCustom: true,
+                      });
+                    });
+                  } else {
+                    const mapped: VocabItem[] = data.items.map((item, idx) => ({
+                      es: item.es || '',
+                      fa: item.fa || '',
+                      pronunciation: item.pronunciation || '',
+                      level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
+                      category: item.category || 'واژه واردشده',
+                      exampleEs: item.exampleEs || item.es || '',
+                      exampleFa: item.exampleFa || item.fa || '',
+                      id: `custom-v-${Date.now()}-${idx}`,
+                      isCustom: true,
+                    }));
+                    onImportVocabItems(mapped);
+                  }
+                  return data.items.length;
                 }}
               />
 
