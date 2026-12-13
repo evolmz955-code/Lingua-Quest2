@@ -799,10 +799,16 @@ export default function App() {
 
   const handleDeleteStory = (id: string) => {
     playSfx('pop');
-    if (customStories.some((s) => s.id === id)) {
-      setCustomStories((prev) => prev.filter((s) => s.id !== id));
-    } else {
+    const isBuiltInStory = [...INITIAL_STORIES, ...EXTENDED_STORIES, ...MORE_STORIES].some(
+      (story) => story.id === id
+    );
+    if (isBuiltInStory) {
+      // Removing a replaced-cover override must also hide the underlying built-in story;
+      // otherwise the original card reappears immediately after deleting its override.
+      setCustomStories((prev) => prev.filter((story) => story.id !== id));
       setHiddenStoryIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    } else {
+      setCustomStories((prev) => prev.filter((story) => story.id !== id));
     }
   };
 
