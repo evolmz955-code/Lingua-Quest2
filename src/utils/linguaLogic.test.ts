@@ -203,6 +203,31 @@ test('present and subjunctive stem-changing verbs use the correct e-to-ie, e-to-
   ]);
 });
 
+test('conjugator distinguishes e-to-ie, e-to-i and o-to-ue stem changes', () => {
+  assert.deepEqual(conjugateSpanishOffline('comenzar', 'Presente'), [
+    'comienzo', 'comienzas', 'comienza', 'comenzamos', 'comenzáis', 'comienzan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('repetir', 'Presente'), [
+    'repito', 'repites', 'repite', 'repetimos', 'repetís', 'repiten',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('servir', 'Presente'), [
+    'sirvo', 'sirves', 'sirve', 'servimos', 'servís', 'sirven',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('volver', 'Presente'), [
+    'vuelvo', 'vuelves', 'vuelve', 'volvemos', 'volvéis', 'vuelven',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('morir', 'Presente'), [
+    'muero', 'mueres', 'muere', 'morimos', 'morís', 'mueren',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('repetir', 'Presente de Subjuntivo'), [
+    'repita', 'repitas', 'repita', 'repitamos', 'repitáis', 'repitan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('sentir', 'Presente de Subjuntivo'), [
+    'sienta', 'sientas', 'sienta', 'sintamos', 'sintáis', 'sientan',
+  ]);
+  assert.equal(isKnownIrregularVerb('repetir'), true);
+});
+
 test('conjugator covers present perfect subjunctive, near future and negative commands', () => {
   assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Perfecto de Subjuntivo'), [
     'haya hablado', 'hayas hablado', 'haya hablado', 'hayamos hablado', 'hayáis hablado', 'hayan hablado',
