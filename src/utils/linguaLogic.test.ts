@@ -20,6 +20,7 @@ import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/gr
 import { EXTENDED_STORIES } from '../data/extendedStories';
 import { MORE_STORIES } from '../data/moreStories';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
+import type { VerbTenseKey } from '../types';
 
 test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
   const complete = buildOfflineVerbEntry('hablar', 'صحبت کردن');
