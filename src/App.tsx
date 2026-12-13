@@ -62,6 +62,7 @@ import {
 } from './utils/flashcardWidget';
 import { getUiStrings } from './utils/i18n';
 import { resolveUserLevel } from './utils/linguaLogic';
+import { normalizeVerbEntry } from './utils/spanishConjugator';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
 import { SettingsModal } from './components/SettingsModal';
@@ -113,7 +114,7 @@ export default function App() {
     loadStorage<SlangItem[]>(STORAGE_KEYS.customSlangs, [])
   );
   const [customVerbs, setCustomVerbs] = useState<VerbEntry[]>(() =>
-    loadStorage<VerbEntry[]>(STORAGE_KEYS.customVerbs, [])
+    loadStorage<VerbEntry[]>(STORAGE_KEYS.customVerbs, []).map(normalizeVerbEntry)
   );
   const [customGrammar, setCustomGrammar] = useState<GrammarLesson[]>(() =>
     loadStorage<GrammarLesson[]>(STORAGE_KEYS.customGrammar, [])
@@ -803,7 +804,7 @@ export default function App() {
   };
 
   const handleAddVerbEntry = (entry: VerbEntry) => {
-    const tagged: VerbEntry = { ...entry, isCustom: true };
+    const tagged: VerbEntry = { ...normalizeVerbEntry(entry), isCustom: true };
     setCustomVerbs((prev) => {
       const idx = prev.findIndex(
         (v) => v.infinitive.toLowerCase() === tagged.infinitive.toLowerCase()
@@ -813,6 +814,10 @@ export default function App() {
         const merged: VerbEntry = {
           ...existing,
           ...tagged,
+          tenses: {
+            ...normalizeVerbEntry(existing).tenses,
+            ...tagged.tenses,
+          },
           exampleSentences: {
             ...existing.exampleSentences,
             ...tagged.exampleSentences,
