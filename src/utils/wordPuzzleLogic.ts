@@ -247,12 +247,13 @@ export function buildWordSudokuPuzzle(
   // Pick 6 given positions balanced across rows & boxes
   const masks = [
     [
+      // Balanced clues with a unique 4x4 solution.
       [0, 0],
-      [0, 3],
-      [1, 1],
+      [0, 1],
+      [1, 2],
+      [1, 3],
       [2, 2],
-      [3, 0],
-      [3, 3],
+      [3, 1],
     ],
     [
       [0, 1],
