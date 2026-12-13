@@ -41,6 +41,12 @@ test('saved custom verbs gain newly added tense tables without losing existing f
   assert.deepEqual(upgraded.tenses['Futuro Próximo (Ir a + infinitivo)'], complete.tenses['Futuro Próximo (Ir a + infinitivo)']);
   assert.deepEqual(upgraded.tenses['Imperativo negativo'], complete.tenses['Imperativo negativo']);
   assert.equal(upgraded.tenses['Pretérito Pluscuamperfecto'].length, 6);
+  assert.deepEqual(upgraded.tenses.Imperativo.map((row) => row.pronoun), [
+    'yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes',
+  ]);
+  assert.deepEqual(upgraded.tenses['Imperativo negativo'].map((row) => row.pronoun), [
+    'yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes',
+  ]);
 });
 
 test('curriculum, new readers and all conjugation tables have complete learning data', () => {
@@ -303,6 +309,27 @@ test('subjunctive orthographic changes combine correctly with stem changes', () 
   ]);
 });
 
+
+test('compound indicative and past-subjunctive forms use accurate auxiliary and accent patterns', () => {
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Pluscuamperfecto'), [
+    'había hablado', 'habías hablado', 'había hablado', 'habíamos hablado', 'habíais hablado', 'habían hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Futuro Perfecto'), [
+    'habré hablado', 'habrás hablado', 'habrá hablado', 'habremos hablado', 'habréis hablado', 'habrán hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Condicional Perfecto'), [
+    'habría hablado', 'habrías hablado', 'habría hablado', 'habríamos hablado', 'habríais hablado', 'habrían hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('tener', 'Imperfecto de Subjuntivo'), [
+    'tuviera', 'tuvieras', 'tuviera', 'tuviéramos', 'tuvierais', 'tuvieran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('dormir', 'Imperfecto de Subjuntivo'), [
+    'durmiera', 'durmieras', 'durmiera', 'durmiéramos', 'durmierais', 'durmieran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Pluscuamperfecto de Subjuntivo'), [
+    'hubiera hablado', 'hubieras hablado', 'hubiera hablado', 'hubiéramos hablado', 'hubierais hablado', 'hubieran hablado',
+  ]);
+});
 test('imperative tables use usted and ustedes and irregular preterites stay accurate', () => {
   const hablar = buildOfflineVerbEntry('hablar', 'صحبت کردن');
   assert.deepEqual(hablar.tenses.Imperativo.map((row) => row.pronoun), [
