@@ -160,9 +160,14 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
     ? story.readingQuestions.filter((item) =>
         item &&
         typeof item.questionFa === 'string' &&
+        item.questionFa.trim() &&
         typeof item.questionEs === 'string' &&
+        item.questionEs.trim() &&
         Array.isArray(item.options) &&
         item.options.length >= 2 &&
+        item.options.every((option) => typeof option === 'string' && option.trim()) &&
+        new Set(item.options).size === item.options.length &&
+        Number.isInteger(item.correctIndex) &&
         item.correctIndex >= 0 &&
         item.correctIndex < item.options.length
       )
@@ -172,17 +177,58 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
     return selected.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
   }
 
-  const paragraphs = story.paragraphs.map((item) => item.es.trim()).filter(Boolean);
-  if (paragraphs.length < 3) return [];
-  const pick = (index: number) => paragraphs[Math.min(Math.max(index, 0), paragraphs.length - 1)];
-  const shorten = (value: string) => value.length > 125 ? value.slice(0, 122).trimEnd() + '…' : value;
-  const first = shorten(pick(0));
-  const middle = shorten(pick(Math.floor((paragraphs.length - 1) / 2)));
-  const last = shorten(pick(paragraphs.length - 1));
-  if (new Set([first, middle, last]).size < 3) return [];
-  return [
-    { id: `${story.id}-reading-1`, questionFa: 'کدام جمله از آغاز داستان آمده است؟', questionEs: '¿Qué frase aparece al comienzo?', options: [first, middle, last], correctIndex: 0, explanationFa: 'پاسخ از نخستین بند داستان برداشته شده است.' },
-    { id: `${story.id}-reading-2`, questionFa: 'کدام جمله به بخش میانی داستان مربوط است؟', questionEs: '¿Qué frase corresponde a la parte central?', options: [first, middle, last], correctIndex: 1, explanationFa: 'این گزینه از بخش میانی متن انتخاب شده است.' },
-    { id: `${story.id}-reading-3`, questionFa: 'کدام جمله پایان داستان را توصیف می‌کند؟', questionEs: '¿Qué frase describe el final?', options: [first, middle, last], correctIndex: 2, explanationFa: 'پاسخ از آخرین بند داستان انتخاب شده است.' },
+  const paragraphs = story.paragraphs
+    .map((item) => ({ es: item.es.trim(), fa: item.fa.trim() }))
+    .filter((item) => item.es.length > 0);
+  if (!paragraphs.length) return [];
+
+  // Use real sentence segments when available; for a single short sentence,
+  // divide its words into three ordered excerpts without inventing story facts.
+  const segments = paragraphs.flatMap((paragraph, paragraphIndex) =>
+    paragraph.es
+      .split(/(?<=[.!?¿¡])\s+/)
+      .map((es) => es.trim())
+      .filter(Boolean)
+      .map((es) => ({ es, fa: paragraph.fa, paragraphIndex }))
+  );
+
+  let excerpts = segments;
+  if (excerpts.length < 3) {
+    const source = paragraphs.map((item) => item.es).join(' ').replace(/\s+/g, ' ').trim();
+    const words = source.split(' ').filter(Boolean);
+    if (words.length < 3) return [];
+    const chunkSize = Math.ceil(words.length / 3);
+    excerpts = [0, 1, 2].map((index) => ({
+      es: words.slice(index * chunkSize, index === 2 ? words.length : (index + 1) * chunkSize).join(' '),
+      fa: paragraphs[Math.min(index, paragraphs.length - 1)].fa,
+      paragraphIndex: Math.min(index, paragraphs.length - 1),
+    })).filter((item) => item.es.length > 0);
+  }
+  if (excerpts.length < 3) return [];
+
+  const positions = [
+    0,
+    Math.floor((excerpts.length - 1) / 2),
+    excerpts.length - 1,
   ];
+  const selectedExcerpts = positions.map((position) => excerpts[position]);
+  const options = selectedExcerpts.map((item) =>
+    item.es.length > 138 ? item.es.slice(0, 135).trimEnd() + '…' : item.es
+  );
+  if (new Set(options).size !== 3) return [];
+
+  const prompts = [
+    { fa: 'کدام عبارت از آغاز داستان آمده است؟', es: '¿Qué fragmento pertenece al comienzo de la historia?' },
+    { fa: 'کدام عبارت به بخش میانی داستان مربوط است؟', es: '¿Qué fragmento corresponde a la parte central?' },
+    { fa: 'کدام عبارت پایان داستان را نشان می‌دهد؟', es: '¿Qué fragmento corresponde al final de la historia?' },
+  ];
+
+  return prompts.map((prompt, index) => ({
+    id: `${story.id}-reading-${index + 1}`,
+    questionFa: prompt.fa,
+    questionEs: prompt.es,
+    options,
+    correctIndex: index,
+    explanationFa: selectedExcerpts[index].fa || 'این عبارت مستقیماً از متن داستان انتخاب شده است.',
+  }));
 }
