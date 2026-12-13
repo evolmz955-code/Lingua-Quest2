@@ -14,7 +14,7 @@ import {
   validateDialogueDraft,
 } from './linguaLogic';
 import { buildOfflineVerbEntry, conjugateSpanishOffline, normalizeVerbEntry } from './spanishConjugator';
-import { INITIAL_GRAMMAR_LESSONS, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
+import { INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
 import { EXTENDED_STORIES } from '../data/extendedStories';
 import { MORE_STORIES } from '../data/moreStories';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
