@@ -335,6 +335,63 @@ if (fs.existsSync(variablesGradle)) {
 const javaMain = path.join(root, "app/src/main/java/com/linguaquest/app/MainActivity.java");
 const kotlinMain = path.join(root, "app/src/main/java/com/linguaquest/app/MainActivity.kt");
 
+function findMatchingBrace(source, openingBraceIndex) {
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
+
+  for (let index = openingBraceIndex; index < source.length; index++) {
+    const char = source[index];
+    const next = source[index + 1];
+
+    if (lineComment) {
+      if (char === "\n") lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      if (char === "*" && next === "/") {
+        blockComment = false;
+        index++;
+      }
+      continue;
+    }
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "/" && next === "/") {
+      lineComment = true;
+      index++;
+      continue;
+    }
+    if (char === "/" && next === "*") {
+      blockComment = true;
+      index++;
+      continue;
+    }
+    if (char === "\"" || char === "'" || char === "`") {
+      quote = char;
+      continue;
+    }
+    if (char === "{") depth++;
+    if (char === "}") {
+      depth--;
+      if (depth === 0) return index;
+    }
+  }
+  return -1;
+}
+
 function injectBeforeSuperOnCreate(source, language) {
   const isJava = language === "java";
   const methodPattern = isJava
@@ -358,7 +415,7 @@ function injectBeforeSuperOnCreate(source, language) {
 
   const methodStart = methodMatch.index;
   const methodOpen = methodStart + methodMatch[0].length;
-  const methodEnd = source.indexOf("}", methodOpen);
+  const methodEnd = findMatchingBrace(source, methodOpen - 1);
   if (methodEnd < 0) throw new Error("Could not find the end of MainActivity.onCreate.");
 
   const methodBody = source.slice(methodOpen, methodEnd);
