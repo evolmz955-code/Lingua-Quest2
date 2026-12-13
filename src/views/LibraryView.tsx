@@ -3,6 +3,8 @@ import { Capacitor } from '@capacitor/core';
 import catImage from '../assets/images/mascot_cat_library_1796706763557.jpg';
 import {
   BookOpen,
+  CheckCircle2,
+  CircleHelp,
   CloudRain,
   Compass,
   Eye,
@@ -33,6 +35,7 @@ import {
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 import { getApiBaseUrl } from '../utils/apiBase';
+import { READING_QUESTIONS } from '../data/readingQuestions';
 
 interface LibraryViewProps {
   uiLang: UiLanguage;
@@ -121,6 +124,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStoryId, setSelectedStoryId] = useState<string>(stories[0]?.id || '');
   const [readerOpen, setReaderOpen] = useState(false);
+  const [readingQuizOpen, setReadingQuizOpen] = useState(false);
+  const [readingAnswers, setReadingAnswers] = useState<Record<number, number>>({});
+  const [readingQuizSubmitted, setReadingQuizSubmitted] = useState(false);
   const [showTranslations, setShowTranslations] = useState(true);
   const [narrationMode, setNarrationMode] = useState<'single' | 'dual'>('dual');
   const [playingStory, setPlayingStory] = useState(false);
@@ -894,9 +900,99 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     )}
                   </div>
                 ))}
+                {READING_QUESTIONS[activeStory.id]?.length ? (
+                  <section className="rounded-2xl border border-amber-300/80 dark:border-amber-700/70 bg-gradient-to-br from-amber-50 via-white to-purple-50 dark:from-amber-950/25 dark:via-[#1E1638] dark:to-purple-950/30 p-4 sm:p-5 space-y-3">
+                    <div className="flex items-center gap-2 text-purple-950 dark:text-amber-200">
+                      <CircleHelp className="h-5 w-5" />
+                      <h3 className="font-bold">{uiLang === 'fa' ? 'درک مطلب داستان' : uiLang === 'es' ? 'Comprensión lectora' : 'Reading comprehension'}</h3>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-purple-200/80">{uiLang === 'fa' ? 'بعد از خواندن داستان، به پرسش‌ها پاسخ بده و نتیجه‌ات را ببین.' : 'Answer the questions after reading the story.'}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReadingAnswers({});
+                        setReadingQuizSubmitted(false);
+                        setReadingQuizOpen(true);
+                        playSfx('pop');
+                      }}
+                      className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-700 hover:from-purple-800 hover:to-fuchsia-800 text-white px-5 py-2.5 text-sm font-bold shadow-sm"
+                    >
+                      <BookOpen className="h-4 w-4" />
+                      {uiLang === 'fa' ? 'شروع آزمون درک مطلب' : uiLang === 'es' ? 'Hacer el cuestionario' : 'Start comprehension quiz'}
+                    </button>
+                  </section>
+                ) : null}
               </div>
             </div>
           </article>
+        </div>
+      )}
+      {readingQuizOpen && activeStory && (
+        <div className="fixed inset-0 z-[60] flex flex-col bg-[#FBF9FF] dark:bg-[#100B20]">
+          <header className="shrink-0 border-b border-purple-200 dark:border-purple-800 bg-white/95 dark:bg-[#17112E]/95 px-4 py-4 sm:px-6">
+            <div className="max-w-3xl mx-auto flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-purple-600 dark:text-amber-300">{activeStory.level} · {uiLang === 'fa' ? 'تمرین خواندن' : 'Reading practice'}</p>
+                <h2 className="font-display-es text-lg sm:text-2xl font-bold text-purple-950 dark:text-white" dir="ltr">{activeStory.titleEs}</h2>
+                <p className="text-sm text-purple-700 dark:text-purple-200">{uiLang === 'fa' ? 'آزمون درک مطلب' : 'Reading comprehension'}</p>
+              </div>
+              <button type="button" onClick={() => setReadingQuizOpen(false)} aria-label={uiLang === 'fa' ? 'بازگشت به داستان' : 'Back to story'} className="min-h-[42px] min-w-[42px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#21183B] inline-flex items-center justify-center text-purple-800 dark:text-purple-100">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+          </header>
+          <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+            <div className="max-w-3xl mx-auto space-y-4 pb-10">
+              {READING_QUESTIONS[activeStory.id]?.map((question, qIndex) => (
+                <section key={qIndex} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1B1431] p-4 sm:p-5 space-y-3 shadow-sm">
+                  <div className="flex items-start gap-2">
+                    <span className="h-7 w-7 shrink-0 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-amber-200 flex items-center justify-center text-xs font-extrabold">{qIndex + 1}</span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-purple-950 dark:text-white">{question.questionFa}</p>
+                      <p dir="ltr" lang="es" className="text-sm text-slate-600 dark:text-purple-200/85 mt-1">{question.questionEs}</p>
+                    </div>
+                  </div>
+                  <div className="grid gap-2">
+                    {question.options.map((option, optionIndex) => {
+                      const selected = readingAnswers[qIndex] === optionIndex;
+                      const correct = question.correctIndex === optionIndex;
+                      const resultStyle = readingQuizSubmitted
+                        ? correct ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200' : selected ? 'border-red-400 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-200' : 'border-purple-100 dark:border-purple-900 text-slate-600 dark:text-purple-200'
+                        : selected ? 'border-purple-600 bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-100 ring-1 ring-purple-300' : 'border-purple-100 dark:border-purple-900 text-slate-700 dark:text-purple-100 hover:border-purple-400';
+                      return (
+                        <button key={optionIndex} type="button" disabled={readingQuizSubmitted} onClick={() => setReadingAnswers((prev) => ({ ...prev, [qIndex]: optionIndex }))} className={`min-h-[44px] rounded-xl border px-3 py-2.5 text-start text-sm transition-colors flex items-center justify-between gap-2 ${resultStyle}`}>
+                          <span dir="ltr">{option}</span>
+                          {readingQuizSubmitted && correct ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : selected && !readingQuizSubmitted ? <span className="h-2.5 w-2.5 rounded-full bg-purple-600 shrink-0" /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {readingQuizSubmitted && <p className="text-xs leading-relaxed text-slate-600 dark:text-purple-200/85 border-t border-purple-100 dark:border-purple-900 pt-2">{question.explanationFa}</p>}
+                </section>
+              ))}
+              {readingQuizSubmitted && (
+                <div className="rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 p-4 text-center space-y-1">
+                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">{uiLang === 'fa' ? 'نتیجهٔ تو' : 'Your score'}</p>
+                  <p className="text-2xl font-extrabold text-purple-950 dark:text-white tabular-nums">{READING_QUESTIONS[activeStory.id].filter((q, i) => readingAnswers[i] === q.correctIndex).length} / {READING_QUESTIONS[activeStory.id].length}</p>
+                  <p className="text-xs text-slate-600 dark:text-purple-200/80">{uiLang === 'fa' ? 'پاسخ‌های درست با سبز مشخص شده‌اند. توضیح هر سؤال را بخوان.' : 'Review the correct answers and explanations above.'}</p>
+                </div>
+              )}
+              <div className="flex flex-col sm:flex-row gap-2">
+                {!readingQuizSubmitted ? (
+                  <button type="button" disabled={Object.keys(readingAnswers).length !== READING_QUESTIONS[activeStory.id].length} onClick={() => { setReadingQuizSubmitted(true); playSfx('correct'); }} className="min-h-[46px] flex-1 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-40 text-white font-bold text-sm px-4 py-3">
+                    {uiLang === 'fa' ? 'ثبت پاسخ‌ها و دیدن نتیجه' : 'Submit answers'}
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => { setReadingQuizOpen(false); setReaderOpen(false); }} className="min-h-[46px] flex-1 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-sm px-4 py-3">
+                    {uiLang === 'fa' ? 'پایان و بازگشت به کتابخانه' : 'Finish and return to library'}
+                  </button>
+                )}
+                <button type="button" onClick={() => setReadingQuizOpen(false)} className="min-h-[46px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#21183B] text-purple-800 dark:text-purple-100 font-semibold text-sm px-4 py-3">
+                  {uiLang === 'fa' ? 'بازگشت به داستان' : 'Back to story'}
+                </button>
+              </div>
+            </div>
+          </main>
         </div>
       )}
     </div>
