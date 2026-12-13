@@ -1696,7 +1696,12 @@ export async function importPdfToModule(params: {
     return parseModelJson(response.text, 'ساخت داستان از فایل با خطا مواجه شد.');
   } catch (err) {
     const status = getErrorStatus(err);
-    if (isTextFile && plainTextContent && (status === 429 || status === 503 || status === 404)) {
+    if (
+      isTextFile &&
+      plainTextContent &&
+      params.targetModule !== 'grammar' &&
+      (status === 429 || status === 503 || status === 404)
+    ) {
       return importPlainTextFallback({
         targetModule: params.targetModule,
         text: plainTextContent,
