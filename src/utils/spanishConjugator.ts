@@ -96,6 +96,13 @@ const IRREGULAR_PARTICIPLES: Record<string, string> = {
 };
 
 const HABER_AUX = ['he', 'has', 'ha', 'hemos', 'habéis', 'han'];
+const HABER_IMPERFECT = ['había', 'habías', 'había', 'habíamos', 'habíais', 'habían'];
+const HABER_FUTURE = ['habré', 'habrás', 'habrá', 'habremos', 'habréis', 'habrán'];
+const HABER_CONDITIONAL = ['habría', 'habrías', 'habría', 'habríamos', 'habríais', 'habrían'];
+
+function getParticiple(verb: string, stem: string, ending: string): string {
+  return IRREGULAR_PARTICIPLES[verb] || `${stem}${ending === 'ar' ? 'ado' : 'ido'}`;
+}
 
 const IMPERATIVE_OVERRIDES: Record<string, string[]> = {
   ser: ['sé', 'sea', 'seamos', 'sed', 'sean'],
@@ -172,6 +179,23 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
     return HABER_AUX.map((aux) => `${aux} ${participle}`);
   }
 
+  if (tense === 'Imperfecto de Subjuntivo') {
+    const thirdPlural = PRETERITE_IRREGULAR[verb]?.[5] ||
+      (ending === 'ar' ? stem + 'aron' : stem + 'ieron');
+    const preteriteStem = thirdPlural.replace(/ron$/, '');
+    return ['a', 'as', 'a', 'amos', 'ais', 'an'].map((suffix, i) =>
+      preteriteStem + (i === 3 ? 'á' : '') + 'ra' + suffix.slice(1)
+    );
+  }
+
+  if (tense === 'Pretérito Pluscuamperfecto' || tense === 'Futuro Perfecto' || tense === 'Condicional Compuesto') {
+    const participle = getParticiple(verb, stem, ending);
+    const auxiliaries = tense === 'Pretérito Pluscuamperfecto'
+      ? HABER_IMPERFECT
+      : tense === 'Futuro Perfecto' ? HABER_FUTURE : HABER_CONDITIONAL;
+    return auxiliaries.map((aux) => `${aux} ${participle}`);
+  }
+
   if (tense === 'Presente de Subjuntivo') {
     if (SUBJUNCTIVE_IRREGULAR[verb]) return SUBJUNCTIVE_IRREGULAR[verb];
     return REGULAR_ENDINGS[`Presente de Subjuntivo_${ending}`].map((s) => stem + s);
@@ -214,7 +238,11 @@ export function buildPersianConjugationHint(
     'Futuro Simple': 'آینده',
     'Condicional Simple': 'شرطی / مؤدبانه',
     'Pretérito Perfecto': 'ماضی نقلی',
-    'Presente de Subjuntivo': 'التزامی',
+    'Presente de Subjuntivo': 'التزامی حال',
+    'Imperfecto de Subjuntivo': 'التزامی گذشته',
+    'Pretérito Pluscuamperfecto': 'ماضی بعید',
+    'Futuro Perfecto': 'آینده کامل',
+    'Condicional Compuesto': 'شرطی مرکب',
   };
   return `${who} · ${translationFa} (${tenseHint[tense]})`;
 }
@@ -232,6 +260,10 @@ export function buildOfflineVerbEntry(
     'Condicional Simple',
     'Pretérito Perfecto',
     'Presente de Subjuntivo',
+    'Imperfecto de Subjuntivo',
+    'Pretérito Pluscuamperfecto',
+    'Futuro Perfecto',
+    'Condicional Compuesto',
     'Imperativo',
   ];
 
