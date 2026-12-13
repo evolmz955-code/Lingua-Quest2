@@ -390,7 +390,7 @@ test('resolveUserLevel, pickDailyWord, and pickDailyGrammar adapt cleanly to CEF
 test('buildWordSudokuPuzzle and buildSpanishCrosswordPuzzle produce structurally valid grids', async () => {
   const { buildWordSudokuPuzzle, buildSpanishCrosswordPuzzle } = await import('./wordPuzzleLogic');
 
-  for (let seed = 0; seed < 4; seed++) {
+  for (let seed = 0; seed < 16; seed++) {
     const sudoku = buildWordSudokuPuzzle(INITIAL_VOCAB, INITIAL_VERBS, seed, seed % 2 === 1);
     assert.equal(sudoku.tokens.length, 4);
     assert.equal(sudoku.solution.length, 4);
