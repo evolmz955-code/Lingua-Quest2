@@ -394,7 +394,7 @@ test('accented -ír verbs keep correct modern RAE future and compound forms', ()
     'había freído', 'habías freído', 'había freído', 'habíamos freído', 'habíais freído', 'habían freído',
   ]);
   assert.deepEqual(conjugateSpanishOffline('freír', 'Imperfecto de Subjuntivo'), [
-    'friera', 'frieras', 'friera', 'f riéramos'.replace(' ', ''), 'frierais', 'frieran',
+    'friera', 'frieras', 'friera', 'friéramos', 'frierais', 'frieran',
   ]);
 });
 
