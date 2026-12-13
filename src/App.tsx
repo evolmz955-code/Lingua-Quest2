@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { EXTENDED_STORIES } from './data/extendedStories';
+import { MORE_STORIES } from './data/moreStories';
 import { EXTENDED_GRAMMAR_LESSONS } from './data/grammarExtended';
 import {
   AlertCircle,
@@ -327,6 +328,7 @@ export default function App() {
     ...customStories,
     ...INITIAL_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
     ...EXTENDED_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
+    ...MORE_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
   ];
 
   const handleSelectTab = (tab: AppTab) => {
