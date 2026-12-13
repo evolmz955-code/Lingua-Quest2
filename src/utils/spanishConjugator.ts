@@ -423,7 +423,10 @@ export function buildOfflineVerbEntry(
   const tenses = {} as Record<VerbTenseKey, ConjugationForm[]>;
   for (const t of tensesList) {
     const forms = conjugateSpanishOffline(clean, t);
-    tenses[t] = SPANISH_PRONOUNS.map((pronoun, idx) => ({
+    const pronouns = t === 'Imperativo' || t === 'Imperativo negativo'
+      ? ['yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes']
+      : SPANISH_PRONOUNS;
+    tenses[t] = pronouns.map((pronoun, idx) => ({
       pronoun,
       form: forms[idx] || '—',
       translationFa: buildPersianConjugationHint(translationFa, t, idx),
