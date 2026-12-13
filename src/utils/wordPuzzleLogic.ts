@@ -248,6 +248,7 @@ export function buildWordSudokuPuzzle(
   const masks = [
     [
       [0, 0],
+      [0, 1],
       [0, 3],
       [1, 1],
       [2, 2],
