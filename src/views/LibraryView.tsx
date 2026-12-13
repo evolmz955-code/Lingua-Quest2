@@ -537,20 +537,70 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   !data.titleEs?.trim() ||
                   !Array.isArray(data.paragraphs) ||
                   data.paragraphs.length === 0 ||
-                  !data.paragraphs.every((paragraph) => paragraph.es?.trim() && paragraph.fa?.trim())
+                  !data.paragraphs.every((paragraph) =>
+                    Boolean(paragraph && typeof paragraph.es === 'string' && paragraph.es.trim() &&
+                      typeof paragraph.fa === 'string' && paragraph.fa.trim())
+                  )
                 ) {
                   throw new Error('داستان استخراج‌شده کامل نیست و ذخیره نشد.');
                 }
+                const id = `custom-st-${Date.now()}`;
+                const safeGlossary = Array.isArray(data.glossary)
+                  ? data.glossary
+                      .filter((entry) => entry && typeof entry.word === 'string' && entry.word.trim() &&
+                        typeof entry.meaningFa === 'string' && entry.meaningFa.trim())
+                      .slice(0, 20)
+                      .map((entry) => ({
+                        word: entry.word.trim(),
+                        meaningFa: entry.meaningFa.trim(),
+                        pronunciation: typeof entry.pronunciation === 'string' ? entry.pronunciation : undefined,
+                      }))
+                  : [];
+                const safeQuestions = Array.isArray(data.readingQuestions)
+                  ? data.readingQuestions
+                      .filter((question) => question &&
+                        typeof question.questionFa === 'string' && question.questionFa.trim() &&
+                        typeof question.questionEs === 'string' && question.questionEs.trim() &&
+                        Array.isArray(question.options) && question.options.length === 3 &&
+                        question.options.every((option) => typeof option === 'string' && option.trim()) &&
+                        new Set(question.options).size === 3 &&
+                        Number.isInteger(question.correctIndex) &&
+                        question.correctIndex >= 0 && question.correctIndex < question.options.length)
+                      .slice(0, 8)
+                      .map((question, index) => ({
+                        ...question,
+                        id: typeof question.id === 'string' && question.id.trim()
+                          ? question.id
+                          : `${id}-reading-${index + 1}`,
+                      }))
+                  : [];
+                const safeParagraphs = data.paragraphs.map((paragraph) => ({
+                  es: paragraph.es.trim(),
+                  fa: paragraph.fa.trim(),
+                  speaker: (['male', 'female', 'narrator'].includes(paragraph.speaker || '')
+                    ? paragraph.speaker
+                    : 'narrator') as 'male' | 'female' | 'narrator',
+                }));
                 const newStory: StoryItem = {
                   ...data,
                   level: (['A1', 'A2', 'B1', 'B2'].includes(data.level)
                     ? data.level
                     : 'A2') as CefrLevel,
+                  titleEs: data.titleEs.trim(),
+                  titleFa: typeof data.titleFa === 'string' && data.titleFa.trim()
+                    ? data.titleFa.trim()
+                    : data.titleEs.trim(),
+                  summaryFa: typeof data.summaryFa === 'string' && data.summaryFa.trim()
+                    ? data.summaryFa.trim()
+                    : (uiLang === 'fa' ? 'داستان واردشده به کتابخانه' : 'Imported reading story'),
+                  paragraphs: safeParagraphs,
+                  glossary: safeGlossary,
+                  readingQuestions: safeQuestions,
                   readingMinutes: Math.max(
                     1,
-                    Math.ceil(data.paragraphs.map((paragraph) => paragraph.es).join(' ').trim().split(/\s+/).filter(Boolean).length / 90)
+                    Math.ceil(safeParagraphs.map((paragraph) => paragraph.es).join(' ').trim().split(/\s+/).filter(Boolean).length / 90)
                   ),
-                  id: `custom-st-${Date.now()}`,
+                  id,
                   isCustom: true,
                 };
                 onAddStory(newStory);
