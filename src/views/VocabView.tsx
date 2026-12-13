@@ -85,6 +85,14 @@ const TENSES: Array<{ key: VerbTenseKey; label: Record<UiLanguage, string> }> = 
     label: { fa: 'ماضی نقلی (Perfecto)', en: 'Present Perfect (Perfecto)', es: 'Pretérito Perfecto' },
   },
   {
+    key: 'Pretérito Perfecto de Subjuntivo',
+    label: { fa: 'ماضی نقلی التزامی (haya + participio)', en: 'Present Perfect Subjunctive', es: 'Pretérito Perfecto de Subjuntivo' },
+  },
+  {
+    key: 'Futuro Próximo (Ir a + infinitivo)',
+    label: { fa: 'آینده نزدیک (ir a + مصدر)', en: 'Near Future (ir a + infinitive)', es: 'Futuro Próximo' },
+  },
+  {
     key: 'Pretérito Pluscuamperfecto',
     label: { fa: 'ماضی بعید (Pluscuamperfecto)', en: 'Past Perfect (Pluscuamperfecto)', es: 'Pretérito Pluscuamperfecto' },
   },
@@ -110,7 +118,11 @@ const TENSES: Array<{ key: VerbTenseKey; label: Record<UiLanguage, string> }> = 
   },
   {
     key: 'Imperativo',
-    label: { fa: 'امری (Imperativo)', en: 'Imperative (Imperativo)', es: 'Imperativo' },
+    label: { fa: 'امری مثبت (Imperativo)', en: 'Affirmative imperative', es: 'Imperativo afirmativo' },
+  },
+  {
+    key: 'Imperativo negativo',
+    label: { fa: 'امری منفی (Imperativo negativo)', en: 'Negative imperative', es: 'Imperativo negativo' },
   },
 ];
 
