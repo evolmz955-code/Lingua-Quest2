@@ -246,6 +246,18 @@ test('conjugator distinguishes e-to-ie, e-to-i and o-to-ue stem changes', () => 
   assert.equal(isKnownIrregularVerb('repetir'), true);
 });
 
+test('subjunctive orthographic changes combine correctly with stem changes', () => {
+  assert.deepEqual(conjugateSpanishOffline('empezar', 'Presente de Subjuntivo'), [
+    'empiece', 'empieces', 'empiece', 'empecemos', 'empecéis', 'empiecen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('buscar', 'Presente de Subjuntivo'), [
+    'busque', 'busques', 'busque', 'busquemos', 'busquéis', 'busquen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('llegar', 'Presente de Subjuntivo'), [
+    'llegue', 'llegues', 'llegue', 'lleguemos', 'lleguéis', 'lleguen',
+  ]);
+});
+
 test('conjugator covers present perfect subjunctive, near future and negative commands', () => {
   assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Perfecto de Subjuntivo'), [
     'haya hablado', 'hayas hablado', 'haya hablado', 'hayamos hablado', 'hayáis hablado', 'hayan hablado',
