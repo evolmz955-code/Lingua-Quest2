@@ -1734,6 +1734,17 @@ export async function generateStoryCover(params: {
     'Art direction: folklore-inspired fantasy illustration, ornamental natural motifs, aged pigments, tactile gouache texture and an elegant fairytale atmosphere.',
     'Art direction: surreal magical realism, impossible but believable architecture, glowing water, suspended objects and sophisticated painterly colour harmony.',
     'Art direction: adventurous high-fantasy digital painting, monumental landscape, miniature characters, luminous skies and rich painterly detail.',
+    'Art direction: an enchanted coastal world with impossible cliffs, luminous waterfalls, ancient bridges and a tiny solitary traveller; atmospheric painterly environment art.',
+    'Art direction: a hidden library of floating books and celestial maps, warm candlelight against deep indigo shadows, intricate magical architecture and delicate gold details.',
+    'Art direction: a surreal underwater kingdom with glowing coral gardens, drifting particles, translucent architecture and a mysterious central relic.',
+    'Art direction: a forgotten desert sanctuary at twilight, monumental stone forms, rare glowing flowers, wind-carved patterns and a rose-gold horizon.',
+    'Art direction: an autumnal witchwood with a tiny cottage, foxlike silhouettes, firefly trails, layered moss and beautiful painterly foliage.',
+    'Art direction: a stormlit lighthouse above a fantastical sea, luminous windows, sweeping clouds and an expressive cinematic composition.',
+    'Art direction: an ancient observatory beneath a sky full of impossible constellations, brass instruments, floating astrolabes and refined fantasy concept art.',
+    'Art direction: a subterranean garden of giant bioluminescent mushrooms, crystalline streams and atmospheric teal-violet light.',
+    'Art direction: a grand fairytale city suspended between cliffs, delicate towers, magical bridges, distant waterfalls and rich environmental storytelling.',
+    'Art direction: intimate magical realism with one emotionally resonant character, fantastical natural details, painterly fabric textures and cinematic depth.',
+    'Art direction: a folklore-inspired mountain valley at blue hour, luminous snow, carved wooden architecture and a warm magical light source in the distance.',
   ];
   const directionIndex = Math.abs(Math.trunc(params.variation || 0)) % artDirections.length;
   const prompt = [
