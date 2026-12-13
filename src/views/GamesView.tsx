@@ -304,6 +304,9 @@ export const GamesView: React.FC<GamesViewProps> = ({
   }, [sudokuPuzzle]);
 
   const sudokuConflicts = useMemo(() => getSudokuConflicts(sudokuBoard), [sudokuBoard]);
+  const selectedSudokuIsGiven = selectedSudokuCell
+    ? sudokuPuzzle.givens[selectedSudokuCell[0]]?.[selectedSudokuCell[1]] !== null
+    : false;
 
   // Crossword state (keyed by puzzle id so dimension changes are immediately in sync)
   const crosswordPuzzle = useMemo(
@@ -666,20 +669,32 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const handlePlaceSudokuToken = (tokenIdx: number | null) => {
     if (!selectedSudokuCell || sudokuSolved) return;
     const [r, c] = selectedSudokuCell;
-    if (sudokuPuzzle.givens[r]?.[c] !== null) return;
+    if (sudokuPuzzle.givens[r]?.[c] !== null) {
+      setSudokuStatusMsg(
+        uiLang === 'fa'
+          ? 'این خانه یک سرنخ ثابت است؛ برای وارد کردن واژه، خانهٔ خالی دیگری را انتخاب کن.'
+          : 'This is a fixed clue. Select an empty cell to place a word.'
+      );
+      return;
+    }
 
     const nextBoard = sudokuBoard.map((row, ri) =>
       row.map((val, ci) => (ri === r && ci === c ? tokenIdx : val))
     );
-    setSudokuBoard(nextBoard);
-    setSudokuStatusMsg(null);
-
     const conflictsAfter = getSudokuConflicts(nextBoard);
     if (tokenIdx !== null && conflictsAfter[r]?.[c]) {
       playSfx('wrong');
-    } else {
-      playSfx('pop');
+      setSudokuStatusMsg(
+        uiLang === 'fa'
+          ? 'این واژه با خانه‌ای در همان سطر، ستون یا مربع ۲×۲ تداخل دارد. واژهٔ دیگری را امتحان کن.'
+          : 'That word conflicts with the same row, column, or 2×2 box. Try another word.'
+      );
+      return;
     }
+
+    setSudokuBoard(nextBoard);
+    setSudokuStatusMsg(null);
+    playSfx('pop');
 
     const allFilled = nextBoard.every((row) => row.every((v) => v !== null));
     const hasConflict = conflictsAfter.some((row) => row.some(Boolean));
@@ -795,19 +810,14 @@ export const GamesView: React.FC<GamesViewProps> = ({
     );
     setCwGrid(nextGrid);
 
-    // Move along active direction within word bounds
-    const dr = cwDir === 'down' ? 1 : 0;
-    const dc = cwDir === 'across' ? 1 : 0;
-    const nr = r + dr;
-    const nc = c + dc;
-    if (
-      nr >= 0 &&
-      nc >= 0 &&
-      nr < crosswordPuzzle.rows &&
-      nc < crosswordPuzzle.cols &&
-      crosswordPuzzle.solutionGrid[nr]?.[nc] != null
-    ) {
-      setSelectedCwCell([nr, nc]);
+    // Advance only inside the active answer; never drift into a crossing word.
+    if (activeCwEntry && activeCwEntry.direction === cwDir) {
+      const offset = cwDir === 'down' ? r - activeCwEntry.row : c - activeCwEntry.col;
+      if (offset >= 0 && offset < activeCwEntry.answer.length - 1) {
+        const nr = activeCwEntry.row + (cwDir === 'down' ? offset + 1 : 0);
+        const nc = activeCwEntry.col + (cwDir === 'across' ? offset + 1 : 0);
+        setSelectedCwCell([nr, nc]);
+      }
     }
 
     // Check auto completion
@@ -834,22 +844,15 @@ export const GamesView: React.FC<GamesViewProps> = ({
       );
       return;
     }
-    const dr = cwDir === 'down' ? 1 : 0;
-    const dc = cwDir === 'across' ? 1 : 0;
-    const pr = r - dr;
-    const pc = c - dc;
-    if (
-      pr >= 0 &&
-      pc >= 0 &&
-      pr < crosswordPuzzle.rows &&
-      pc < crosswordPuzzle.cols &&
-      crosswordPuzzle.solutionGrid[pr]?.[pc] != null
-    ) {
-      setSelectedCwCell([pr, pc]);
-      setCwGrid((prev) =>
-        prev.map((row, ri) => row.map((val, ci) => (ri === pr && ci === pc ? '' : val)))
-      );
-    }
+    if (!activeCwEntry || activeCwEntry.direction !== cwDir) return;
+    const offset = cwDir === 'down' ? r - activeCwEntry.row : c - activeCwEntry.col;
+    if (offset <= 0 || offset >= activeCwEntry.answer.length) return;
+    const pr = activeCwEntry.row + (cwDir === 'down' ? offset - 1 : 0);
+    const pc = activeCwEntry.col + (cwDir === 'across' ? offset - 1 : 0);
+    setSelectedCwCell([pr, pc]);
+    setCwGrid((prev) =>
+      prev.map((row, ri) => row.map((val, ci) => (ri === pr && ci === pc ? '' : val)))
+    );
   };
 
   useEffect(() => {
@@ -1399,6 +1402,11 @@ export const GamesView: React.FC<GamesViewProps> = ({
                             onClick={() => {
                               playSfx('pop');
                               setSelectedSudokuCell([r, c]);
+                              setSudokuStatusMsg(
+                                sudokuPuzzle.givens[r][c] !== null
+                                  ? (uiLang === 'fa' ? 'این خانه سرنخ ثابت جدول است.' : 'This cell is a fixed clue.')
+                                  : null
+                              );
                             }}
                             className={`relative min-h-[62px] sm:min-h-[72px] p-1 flex flex-col items-center justify-center transition-colors border-purple-200 dark:border-purple-800/70 ${
                               c === 1
@@ -1456,9 +1464,13 @@ export const GamesView: React.FC<GamesViewProps> = ({
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold text-purple-900 dark:text-amber-200">
-                      {uiLang === 'fa'
-                        ? 'ابتدا یک خانه خالی جدول را لمس کنید، سپس کلمه درست را انتخاب کنید:'
-                        : 'Select a grid cell, then tap the matching Spanish word:'}
+                      {selectedSudokuIsGiven
+                        ? (uiLang === 'fa'
+                          ? 'این خانه سرنخ ثابت است؛ یک خانهٔ خالی را انتخاب کن.'
+                          : 'This is a fixed clue. Choose an empty cell.')
+                        : (uiLang === 'fa'
+                          ? 'یک خانهٔ خالی را انتخاب کن و بعد واژهٔ درست را لمس کن:'
+                          : 'Select an empty cell, then tap the matching Spanish word:')}
                     </p>
                     <button
                       type="button"
@@ -1466,7 +1478,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                       disabled={
                         !selectedSudokuCell ||
                         sudokuSolved ||
-                        sudokuPuzzle.givens[selectedSudokuCell[0]]?.[selectedSudokuCell[1]] !== null
+                        selectedSudokuIsGiven
                       }
                       className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-purple-200 dark:border-purple-800 px-2.5 text-xs font-semibold text-slate-600 dark:text-purple-200 disabled:opacity-40"
                     >
@@ -1483,7 +1495,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                       >
                         <button
                           type="button"
-                          disabled={!selectedSudokuCell || sudokuSolved}
+                          disabled={!selectedSudokuCell || sudokuSolved || selectedSudokuIsGiven}
                           onClick={() => handlePlaceSudokuToken(idx)}
                           className="flex-1 min-h-[48px] text-center rounded-xl hover:bg-purple-100/80 dark:hover:bg-purple-900/50 px-2 py-1 transition-colors disabled:opacity-50"
                         >
@@ -1596,11 +1608,11 @@ export const GamesView: React.FC<GamesViewProps> = ({
                 )}
 
                 {/* Crossword Interactive Grid */}
-                <div dir="ltr" className="overflow-x-auto pb-1">
+                <div dir="ltr" className="w-full pb-1">
                   <div
-                    className="mx-auto grid gap-1 w-fit p-2 rounded-2xl bg-purple-950/10 dark:bg-[#0B0617]"
+                    className="mx-auto grid w-full max-w-[440px] gap-[3px] p-2 rounded-2xl border border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-br from-purple-100/80 via-white to-amber-50/80 dark:from-[#17112E] dark:via-[#0D081D] dark:to-[#211431] shadow-inner"
                     style={{
-                      gridTemplateColumns: `repeat(${crosswordPuzzle.cols}, minmax(34px, 44px))`,
+                      gridTemplateColumns: `repeat(${crosswordPuzzle.cols}, minmax(0, 1fr))`,
                     }}
                   >
                     {crosswordPuzzle.solutionGrid.map((row, r) =>
@@ -1609,7 +1621,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                           return (
                             <div
                               key={`${r}-${c}`}
-                              className="w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-md bg-purple-950/15 dark:bg-[#120B26]"
+                              className="w-full min-w-0 aspect-square rounded-md bg-purple-950/15 dark:bg-[#120B26]"
                             />
                           );
                         }
@@ -1626,13 +1638,25 @@ export const GamesView: React.FC<GamesViewProps> = ({
                             type="button"
                             onClick={() => {
                               playSfx('pop');
+                              const entriesAtCell = crosswordPuzzle.entries.filter((entry) => {
+                                const dr = entry.direction === 'down' ? 1 : 0;
+                                const dc = entry.direction === 'across' ? 1 : 0;
+                                return Array.from({ length: entry.answer.length }, (_, i) =>
+                                  entry.row + dr * i === r && entry.col + dc * i === c
+                                ).some(Boolean);
+                              });
                               if (selectedCwCell?.[0] === r && selectedCwCell?.[1] === c) {
-                                setCwDir((d) => (d === 'across' ? 'down' : 'across'));
+                                const alternate = entriesAtCell.find((entry) => entry.direction !== cwDir);
+                                if (alternate) setCwDir(alternate.direction);
                               } else {
                                 setSelectedCwCell([r, c]);
+                                const preferred = entriesAtCell.find((entry) => entry.direction === cwDir)
+                                  || entriesAtCell[0];
+                                if (preferred) setCwDir(preferred.direction);
                               }
+                              setCwChecked(false);
                             }}
-                            className={`relative w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-lg border font-es text-sm sm:text-base font-extrabold flex items-center justify-center transition-all ${
+                            className={`relative w-full min-w-0 aspect-square rounded-[5px] sm:rounded-lg border font-es text-[clamp(11px,3vw,16px)] font-extrabold flex items-center justify-center transition-all ${
                               isSelected
                                 ? 'bg-amber-100 dark:bg-amber-900/60 border-2 border-amber-500 text-purple-950 dark:text-white shadow-xs'
                                 : isWrong

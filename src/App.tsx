@@ -13,6 +13,7 @@ import {
   Mic,
   Settings,
   Sparkles,
+  UserRound,
   X,
 } from 'lucide-react';
 import type {
@@ -61,6 +62,12 @@ import { resolveUserLevel } from './utils/linguaLogic';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
 import { SettingsModal } from './components/SettingsModal';
+import { AccountModal } from './components/AccountModal';
+import {
+  getCurrentLocalAccount,
+  logoutLocalAccount,
+  type LocalAccount,
+} from './utils/localAccount';
 import { WordLookupModal } from './components/WordLookupModal';
 import { HomeView } from './views/HomeView';
 import { GamesView } from './views/GamesView';
@@ -91,6 +98,8 @@ export default function App() {
   );
   const [widgetNotice, setWidgetNotice] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [account, setAccount] = useState<LocalAccount | null>(() => getCurrentLocalAccount());
 
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() =>
     loadStorage<VocabItem[]>(STORAGE_KEYS.customVocab, [])
@@ -911,6 +920,34 @@ export default function App() {
               type="button"
               onClick={() => {
                 playSfx('pop');
+                setAccountOpen(true);
+              }}
+              aria-label={uiLang === 'fa' ? 'حساب کاربری' : uiLang === 'es' ? 'Cuenta' : 'Account'}
+              title={uiLang === 'fa' ? 'حساب کاربری' : uiLang === 'es' ? 'Cuenta' : 'Account'}
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-amber-300/80 dark:border-amber-500/60 bg-white/95 dark:bg-[#17112E] text-purple-900 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 px-2.5 shadow-2xs transition-colors shrink-0"
+            >
+              <span className="h-6 w-6 rounded-full bg-gradient-to-br from-purple-700 to-fuchsia-600 text-white inline-flex items-center justify-center">
+                {account ? (
+                  <span className="text-[11px] font-extrabold">{account.displayName.slice(0, 1).toLocaleUpperCase()}</span>
+                ) : (
+                  <UserRound className="h-3.5 w-3.5" />
+                )}
+              </span>
+              <span className="hidden sm:inline text-xs font-bold">
+                {account
+                  ? account.displayName
+                  : uiLang === 'fa'
+                    ? 'ورود'
+                    : uiLang === 'es'
+                      ? 'Cuenta'
+                      : 'Account'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('pop');
                 setSettingsOpen(true);
               }}
               aria-label={t.controls.settingsLabel}
@@ -1125,6 +1162,29 @@ export default function App() {
         }}
         onAddToVerbs={handleAddVerbEntry}
         onAudioError={setToastError}
+      />
+
+      <AccountModal
+        isOpen={accountOpen}
+        uiLang={uiLang}
+        account={account}
+        onClose={() => setAccountOpen(false)}
+        onAuthenticated={setAccount}
+        onLogout={() => {
+          try {
+            logoutLocalAccount();
+            setAccount(null);
+            playSfx('pop');
+          } catch {
+            setToastError(
+              uiLang === 'fa'
+                ? 'خروج از حساب انجام نشد. دوباره تلاش کن.'
+                : uiLang === 'es'
+                  ? 'No se pudo cerrar la sesión. Inténtalo de nuevo.'
+                  : 'Could not sign out. Please try again.'
+            );
+          }
+        }}
       />
 
       <SettingsModal

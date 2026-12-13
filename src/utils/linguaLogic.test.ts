@@ -375,4 +375,224 @@ test('buildWidgetCards selects daily word & grammar cards matching the requested
   assert.ok(mixed.some((c) => c.tag?.startsWith('گرامر امروز')));
 });
 
+test('word sudoku clues define one valid solution and Spanish crossword entries match their grid', async () => {
+  const {
+    buildWordSudokuPuzzle,
+    buildSpanishCrosswordPuzzle,
+    getSudokuConflicts,
+    normalizeSpanishCrosswordLetter,
+  } = await import('./wordPuzzleLogic');
 
+  const countSolutions = (givens: (number | null)[][]): number => {
+    const board = givens.map((row) => [...row]);
+    let solutions = 0;
+
+    const canPlace = (r: number, c: number, value: number): boolean => {
+      if (board[r].some((cell) => cell === value)) return false;
+      if (board.some((row) => row[c] === value)) return false;
+      const boxRow = Math.floor(r / 2) * 2;
+      const boxCol = Math.floor(c / 2) * 2;
+      for (let rr = boxRow; rr < boxRow + 2; rr++) {
+        for (let cc = boxCol; cc < boxCol + 2; cc++) {
+          if (board[rr][cc] === value) return false;
+        }
+      }
+      return true;
+    };
+
+    const solve = (): void => {
+      if (solutions > 1) return;
+      let target: [number, number] | null = null;
+      let targetOptions: number[] = [];
+      let fewest = 5;
+
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (board[r][c] !== null) continue;
+          const options = [0, 1, 2, 3].filter((value) => canPlace(r, c, value));
+          if (options.length === 0) return;
+          if (options.length < fewest) {
+            target = [r, c];
+            targetOptions = options;
+            fewest = options.length;
+          }
+        }
+      }
+
+      if (!target) {
+        solutions++;
+        return;
+      }
+
+      const [r, c] = target;
+      for (const value of targetOptions) {
+        board[r][c] = value;
+        solve();
+        board[r][c] = null;
+        if (solutions > 1) return;
+      }
+    };
+
+    solve();
+    return solutions;
+  };
+
+  for (let seed = 0; seed < 8; seed++) {
+    const sudoku = buildWordSudokuPuzzle(
+      INITIAL_VOCAB,
+      INITIAL_VERBS,
+      seed,
+      seed % 2 === 1
+    );
+    assert.equal(countSolutions(sudoku.givens), 1, `seed ${seed} must have one solution`);
+    assert.ok(
+      getSudokuConflicts(sudoku.solution.map((row) => [...row])).flat().every((value) => !value),
+      `seed ${seed} solution must have no row, column, or box conflicts`
+    );
+
+    const cw = buildSpanishCrosswordPuzzle(
+      INITIAL_VOCAB,
+      INITIAL_VERBS,
+      INITIAL_GRAMMAR_LESSONS,
+      seed,
+      seed % 2 === 1
+    );
+    assert.ok(cw.entries.length >= 3);
+    for (const entry of cw.entries) {
+      for (let i = 0; i < entry.answer.length; i++) {
+        const r = entry.row + (entry.direction === 'down' ? i : 0);
+        const c = entry.col + (entry.direction === 'across' ? i : 0);
+        assert.equal(cw.solutionGrid[r]?.[c], entry.answer[i]);
+      }
+    }
+  }
+
+  assert.equal(normalizeSpanishCrosswordLetter('á'), 'A');
+  assert.equal(normalizeSpanishCrosswordLetter('ü'), 'U');
+  assert.equal(normalizeSpanishCrosswordLetter('ñ'), 'Ñ');
+});
+
+test('local account registration, persistent session, and password checks work on-device', async (t) => {
+  const {
+    getCurrentLocalAccount,
+    loginLocalAccount,
+    logoutLocalAccount,
+    registerLocalAccount,
+    LocalAccountError,
+  } = await import('./localAccount');
+
+  const previousWindow = globalThis.window;
+  const memory = new Map<string, string>();
+  const mockStorage = {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => { memory.set(key, String(value)); },
+    removeItem: (key: string) => { memory.delete(key); },
+    clear: () => memory.clear(),
+    key: (index: number) => Array.from(memory.keys())[index] ?? null,
+    get length() { return memory.size; },
+  } as Storage;
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { localStorage: mockStorage },
+  });
+  t.after(() => {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: previousWindow,
+    });
+  });
+
+  const registered = await registerLocalAccount({
+    displayName: 'Zara',
+    email: 'ZARA@example.com ',
+    password: 'FantasyPass123',
+    confirmPassword: 'FantasyPass123',
+  });
+  assert.equal(registered.email, 'zara@example.com');
+  assert.equal(getCurrentLocalAccount()?.displayName, 'Zara');
+
+  const savedAccountData = memory.get('lq_local_accounts_v1') || '';
+  assert.equal(savedAccountData.includes('FantasyPass123'), false);
+  assert.ok(savedAccountData.includes('passwordHash'));
+
+  logoutLocalAccount();
+  assert.equal(getCurrentLocalAccount(), null);
+
+  const signedIn = await loginLocalAccount('zara@example.com', 'FantasyPass123');
+  assert.equal(signedIn.email, registered.email);
+  assert.equal(getCurrentLocalAccount()?.email, registered.email);
+
+  await assert.rejects(
+    () => loginLocalAccount('zara@example.com', 'WrongPassword123'),
+    (error: unknown) => error instanceof LocalAccountError && error.code === 'WRONG_PASSWORD'
+  );
+});
+
+test('local account keeps its session across app restarts and only clears it on explicit sign-out', async () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, String(value)); },
+    removeItem: (key: string) => { values.delete(key); },
+    clear: () => { values.clear(); },
+    key: (index: number) => Array.from(values.keys())[index] ?? null,
+    get length() { return values.size; },
+  };
+  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { localStorage: storage },
+  });
+
+  try {
+    const {
+      getCurrentLocalAccount,
+      loginLocalAccount,
+      logoutLocalAccount,
+      registerLocalAccount,
+      LocalAccountError,
+    } = await import('./localAccount');
+
+    const created = await registerLocalAccount({
+      displayName: 'Zara',
+      email: 'Zara@example.com',
+      password: 'FantasyPass2026',
+      confirmPassword: 'FantasyPass2026',
+    });
+
+    assert.equal(created.email, 'zara@example.com');
+    assert.equal(getCurrentLocalAccount()?.displayName, 'Zara');
+
+    const storedAccounts = JSON.parse(values.get('lq_local_accounts_v1') || '[]') as Array<{
+      salt: string;
+      passwordHash: string;
+    }>;
+    assert.equal(storedAccounts.length, 1);
+    assert.ok(storedAccounts[0].salt.length > 0);
+    assert.ok(storedAccounts[0].passwordHash.length > 0);
+    assert.ok(!values.get('lq_local_accounts_v1')?.includes('FantasyPass2026'));
+    assert.ok(values.has('lq_local_session_v1'));
+
+    // A fresh App instance reads the same persisted local session on startup.
+    assert.equal(getCurrentLocalAccount()?.email, 'zara@example.com');
+
+    await assert.rejects(
+      () => loginLocalAccount('zara@example.com', 'WrongPassword2026'),
+      (error: unknown) => error instanceof LocalAccountError && error.code === 'WRONG_PASSWORD'
+    );
+
+    logoutLocalAccount();
+    assert.equal(getCurrentLocalAccount(), null);
+    assert.equal(values.has('lq_local_accounts_v1'), true);
+
+    const loggedIn = await loginLocalAccount('ZARA@example.com', 'FantasyPass2026');
+    assert.equal(loggedIn.displayName, 'Zara');
+    assert.equal(getCurrentLocalAccount()?.email, 'zara@example.com');
+  } finally {
+    if (oldWindow) {
+      Object.defineProperty(globalThis, 'window', oldWindow);
+    } else {
+      Reflect.deleteProperty(globalThis, 'window');
+    }
+  }
+});

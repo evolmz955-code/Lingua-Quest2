@@ -228,12 +228,22 @@ export function buildWordSudokuPuzzle(
   const symbolPerm = shuffleWithRand([0, 1, 2, 3], rand);
   grid = grid.map((row) => row.map((v) => symbolPerm[v]));
 
-  // Preserve 2x2 boxes: swap within top/bottom bands and swap bands
-  if (rand() > 0.5) [grid[0], grid[1]] = [grid[1], grid[0]];
-  if (rand() > 0.5) [grid[2], grid[3]] = [grid[3], grid[2]];
+  // Preserve 2x2 boxes and track row/column permutations so clue coordinates
+  // follow the generated solution instead of accidentally changing its difficulty.
+  const rowOrder = [0, 1, 2, 3];
+  if (rand() > 0.5) {
+    [grid[0], grid[1]] = [grid[1], grid[0]];
+    [rowOrder[0], rowOrder[1]] = [rowOrder[1], rowOrder[0]];
+  }
+  if (rand() > 0.5) {
+    [grid[2], grid[3]] = [grid[3], grid[2]];
+    [rowOrder[2], rowOrder[3]] = [rowOrder[3], rowOrder[2]];
+  }
   if (rand() > 0.5) {
     [grid[0], grid[2]] = [grid[2], grid[0]];
     [grid[1], grid[3]] = [grid[3], grid[1]];
+    [rowOrder[0], rowOrder[2]] = [rowOrder[2], rowOrder[0]];
+    [rowOrder[1], rowOrder[3]] = [rowOrder[3], rowOrder[1]];
   }
   const colOrder = [0, 1, 2, 3];
   if (rand() > 0.5) [colOrder[0], colOrder[1]] = [colOrder[1], colOrder[0]];
@@ -247,12 +257,13 @@ export function buildWordSudokuPuzzle(
   // Pick 6 given positions balanced across rows & boxes
   const masks = [
     [
+      // Balanced clues with a unique 4x4 solution.
       [0, 0],
-      [0, 3],
-      [1, 1],
+      [0, 1],
+      [1, 2],
+      [1, 3],
       [2, 2],
-      [3, 0],
-      [3, 3],
+      [3, 1],
     ],
     [
       [0, 1],
@@ -273,7 +284,9 @@ export function buildWordSudokuPuzzle(
   ];
   const chosenMask = masks[Math.abs(seed) % masks.length];
   const givens: (number | null)[][] = Array.from({ length: 4 }, () => [null, null, null, null]);
-  for (const [r, c] of chosenMask) {
+  for (const [originalRow, originalCol] of chosenMask) {
+    const r = rowOrder.indexOf(originalRow);
+    const c = colOrder.indexOf(originalCol);
     givens[r][c] = grid[r][c];
   }
 
