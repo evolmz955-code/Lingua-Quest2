@@ -142,7 +142,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [catHop, setCatHop] = useState(false);
 
   useEffect(() => {
-    if (!readerOpen) return;
+    if (!readerOpen || readingQuizOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         storyPlaybackToken.current += 1;
@@ -155,7 +155,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [readerOpen]);
+  }, [readerOpen, readingQuizOpen]);
+
+  useEffect(() => {
+    if (!readingQuizOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setReadingQuizOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [readingQuizOpen]);
 
   // Manual Story Add State
   const [showAddStory, setShowAddStory] = useState(false);
@@ -579,21 +588,32 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               flat={true}
               onImported={(payload) => {
                 const data = payload as Omit<StoryItem, 'id' | 'readingMinutes'>;
-                if (data && data.titleEs && Array.isArray(data.paragraphs)) {
-                  const newStory: StoryItem = {
-                    ...data,
-                    level: (['A1', 'A2', 'B1', 'B2'].includes(data.level)
-                      ? data.level
-                      : 'A2') as CefrLevel,
-                    readingMinutes: Math.max(1, Math.ceil(data.paragraphs.map((paragraph) => paragraph.es).join(' ').trim().split(/\s+/).filter(Boolean).length / 90)),
-                    id: `custom-st-${Date.now()}`,
-                    isCustom: true,
-                  };
-                  onAddStory(newStory);
-                  stopStoryPlayback();
-                  setSelectedStoryId(newStory.id);
-                  setReaderOpen(true);
+                if (
+                  !data ||
+                  !data.titleEs?.trim() ||
+                  !Array.isArray(data.paragraphs) ||
+                  data.paragraphs.length === 0 ||
+                  !data.paragraphs.every((paragraph) => paragraph.es?.trim() && paragraph.fa?.trim())
+                ) {
+                  throw new Error('داستان استخراج‌شده کامل نیست و ذخیره نشد.');
                 }
+                const newStory: StoryItem = {
+                  ...data,
+                  level: (['A1', 'A2', 'B1', 'B2'].includes(data.level)
+                    ? data.level
+                    : 'A2') as CefrLevel,
+                  readingMinutes: Math.max(
+                    1,
+                    Math.ceil(data.paragraphs.map((paragraph) => paragraph.es).join(' ').trim().split(/\s+/).filter(Boolean).length / 90)
+                  ),
+                  id: `custom-st-${Date.now()}`,
+                  isCustom: true,
+                };
+                onAddStory(newStory);
+                stopStoryPlayback();
+                setSelectedStoryId(newStory.id);
+                setReaderOpen(true);
+                return 1;
               }}
             />
 
@@ -1111,7 +1131,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   </div>
                   {readingQuizSubmitted && (
                     <p className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 p-3 text-xs leading-relaxed text-slate-700 dark:text-amber-100">
-                      **{uiLang === 'fa' ? 'توضیح:' : 'Explanation:'}** {question.explanationFa}
+                      <strong>{uiLang === 'fa' ? 'توضیح:' : 'Explanation:'}</strong> {question.explanationFa}
                     </p>
                   )}
                 </section>
