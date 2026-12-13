@@ -85,8 +85,28 @@ const TENSES: Array<{ key: VerbTenseKey; label: Record<UiLanguage, string> }> = 
     label: { fa: 'ماضی نقلی (Perfecto)', en: 'Present Perfect (Perfecto)', es: 'Pretérito Perfecto' },
   },
   {
+    key: 'Pretérito Pluscuamperfecto',
+    label: { fa: 'ماضی بعید (Pluscuamperfecto)', en: 'Past Perfect (Pluscuamperfecto)', es: 'Pretérito Pluscuamperfecto' },
+  },
+  {
+    key: 'Futuro Perfecto',
+    label: { fa: 'آینده کامل (Futuro Perfecto)', en: 'Future Perfect (Futuro Perfecto)', es: 'Futuro Perfecto' },
+  },
+  {
+    key: 'Condicional Perfecto',
+    label: { fa: 'شرطی کامل (Condicional Perfecto)', en: 'Conditional Perfect (Condicional Perfecto)', es: 'Condicional Perfecto' },
+  },
+  {
     key: 'Presente de Subjuntivo',
-    label: { fa: 'وجه‌التزامی (Subjuntivo)', en: 'Subjunctive (Subjuntivo)', es: 'Subjuntivo' },
+    label: { fa: 'وجه‌التزامی حال (Subjuntivo)', en: 'Present Subjunctive', es: 'Presente de Subjuntivo' },
+  },
+  {
+    key: 'Imperfecto de Subjuntivo',
+    label: { fa: 'وجه‌التزامی گذشته (Imperfecto)', en: 'Imperfect Subjunctive', es: 'Imperfecto de Subjuntivo' },
+  },
+  {
+    key: 'Pluscuamperfecto de Subjuntivo',
+    label: { fa: 'التزامی ماضی بعید', en: 'Past Perfect Subjunctive', es: 'Pluscuamperfecto de Subjuntivo' },
   },
   {
     key: 'Imperativo',
