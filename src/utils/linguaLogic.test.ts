@@ -363,6 +363,18 @@ test('conjugator handles vowel-stem preterites and present forms ending in -uir'
   assert.deepEqual(conjugateSpanishOffline('reír', 'Presente'), [
     'río', 'ríes', 'ríe', 'reímos', 'reís', 'ríen',
   ]);
+  assert.deepEqual(conjugateSpanishOffline('reír', 'Pretérito Indefinido'), [
+    'reí', 'reíste', 'rió', 'reímos', 'reísteis', 'rieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Presente de Subjuntivo'), [
+    'oiga', 'oigas', 'oiga', 'oigamos', 'oigáis', 'oigan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('traer', 'Presente'), [
+    'traigo', 'traes', 'trae', 'traemos', 'traéis', 'traen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('caer', 'Presente de Subjuntivo'), [
+    'caiga', 'caigas', 'caiga', 'caigamos', 'caigáis', 'caigan',
+  ]);
 });
 
 test('buildVerbTenseExample produces single Spanish and Persian example sentence per tense', async () => {
