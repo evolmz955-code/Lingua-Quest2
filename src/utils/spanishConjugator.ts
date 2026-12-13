@@ -44,6 +44,17 @@ const PRETERITE_IRREGULAR: Record<string, string[]> = {
   traer: ['traje', 'trajiste', 'trajo', 'trajimos', 'trajisteis', 'trajeron'],
   dar: ['di', 'diste', 'dio', 'dimos', 'disteis', 'dieron'],
   ver: ['vi', 'viste', 'vio', 'vimos', 'visteis', 'vieron'],
+  haber: ['hube', 'hubiste', 'hubo', 'hubimos', 'hubisteis', 'hubieron'],
+  dormir: ['dormí', 'dormiste', 'durmió', 'dormimos', 'dormisteis', 'durmieron'],
+  pedir: ['pedí', 'pediste', 'pidió', 'pedimos', 'pedisteis', 'pidieron'],
+  sentir: ['sentí', 'sentiste', 'sintió', 'sentimos', 'sentisteis', 'sintieron'],
+  preferir: ['preferí', 'preferiste', 'prefirió', 'preferimos', 'preferisteis', 'prefirieron'],
+  seguir: ['seguí', 'seguiste', 'siguió', 'seguimos', 'seguisteis', 'siguieron'],
+  servir: ['serví', 'serviste', 'sirvió', 'servimos', 'servisteis', 'sirvieron'],
+  leer: ['leí', 'leíste', 'leyó', 'leímos', 'leísteis', 'leyeron'],
+  oír: ['oí', 'oíste', 'oyó', 'oímos', 'oísteis', 'oyeron'],
+  caer: ['caí', 'caíste', 'cayó', 'caímos', 'caísteis', 'cayeron'],
+  construir: ['construí', 'construiste', 'construyó', 'construimos', 'construisteis', 'construyeron'],
 };
 
 const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
