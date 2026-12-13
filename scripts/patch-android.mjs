@@ -329,6 +329,31 @@ gradle = gradle.replace(/minSdkVersion\s+\d+/, "minSdkVersion 28");
 gradle = gradle.replace(/minSdk\s*=\s*\d+/, "minSdk = 28");
 fs.writeFileSync(gradleFile, gradle);
 
+// Maven Central can return HTTP 429 on shared CI runners. Add Google's
+// read-through mirror before Maven Central in every generated repository block,
+// while keeping google() and Maven Central as fallbacks.
+const mavenMirror = "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }";
+const ensureMavenMirror = (source) =>
+  source.replace(/repositories\\s*\\{([\\s\\S]*?)\\}/g, (block, body) => {
+    if (body.includes("maven-central.storage-download.googleapis.com")) return block;
+    if (body.includes("mavenCentral()")) {
+      return block.replace("mavenCentral()", mavenMirror + "\\n        mavenCentral()");
+    }
+    return block.replace("{", "{\\n        " + mavenMirror);
+  });
+
+for (const gradlePath of [
+  path.join(root, "settings.gradle"),
+  path.join(root, "settings.gradle.kts"),
+  path.join(root, "build.gradle"),
+  path.join(root, "build.gradle.kts"),
+]) {
+  if (!fs.existsSync(gradlePath)) continue;
+  const original = fs.readFileSync(gradlePath, "utf8");
+  const mirrored = ensureMavenMirror(original);
+  if (mirrored !== original) fs.writeFileSync(gradlePath, mirrored);
+}
+
 const variablesGradle = path.join(root, "variables.gradle");
 if (fs.existsSync(variablesGradle)) {
   let variables = fs.readFileSync(variablesGradle, "utf8");
