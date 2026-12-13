@@ -1638,11 +1638,23 @@ export const GamesView: React.FC<GamesViewProps> = ({
                             type="button"
                             onClick={() => {
                               playSfx('pop');
+                              const entriesAtCell = crosswordPuzzle.entries.filter((entry) => {
+                                const dr = entry.direction === 'down' ? 1 : 0;
+                                const dc = entry.direction === 'across' ? 1 : 0;
+                                return Array.from({ length: entry.answer.length }, (_, i) =>
+                                  entry.row + dr * i === r && entry.col + dc * i === c
+                                ).some(Boolean);
+                              });
                               if (selectedCwCell?.[0] === r && selectedCwCell?.[1] === c) {
-                                setCwDir((d) => (d === 'across' ? 'down' : 'across'));
+                                const alternate = entriesAtCell.find((entry) => entry.direction !== cwDir);
+                                if (alternate) setCwDir(alternate.direction);
                               } else {
                                 setSelectedCwCell([r, c]);
+                                const preferred = entriesAtCell.find((entry) => entry.direction === cwDir)
+                                  || entriesAtCell[0];
+                                if (preferred) setCwDir(preferred.direction);
                               }
+                              setCwChecked(false);
                             }}
                             className={`relative w-full min-w-0 aspect-square rounded-[5px] sm:rounded-lg border font-es text-[clamp(11px,3vw,16px)] font-extrabold flex items-center justify-center transition-all ${
                               isSelected
