@@ -1314,8 +1314,9 @@ export const GamesView: React.FC<GamesViewProps> = ({
               />
             ) : mode === 'sudoku' ? (
               /* WORD SUDOKU VIEW */
-              <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative overflow-hidden rounded-[28px] border border-violet-300/80 dark:border-amber-400/30 bg-gradient-to-br from-[#FFFCF7] via-[#F7F1FF] to-[#EEE5FF] dark:from-[#17102D] dark:via-[#211441] dark:to-[#100A24] p-4 sm:p-6 space-y-5 shadow-[0_22px_60px_-34px_rgba(91,33,182,0.65)]">
+                <div className="pointer-events-none absolute -top-8 -left-5 animate-sparkle text-7xl text-amber-400/15">✧</div>
+                <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-bold text-purple-700 dark:text-amber-300">
                       {sudokuPuzzle.categoryLabelFa} · {sudokuPuzzle.themeTitleEs}
@@ -1379,8 +1380,8 @@ export const GamesView: React.FC<GamesViewProps> = ({
                 )}
 
                 {/* 4x4 2x2 Box Word Sudoku Grid */}
-                <div dir="ltr" className="max-w-md mx-auto">
-                  <div className="grid grid-cols-4 rounded-2xl overflow-hidden border-2 border-purple-700 dark:border-amber-400/70 bg-purple-100/40 dark:bg-[#120D24]">
+                <div dir="ltr" className="max-w-md mx-auto rounded-[26px] border border-amber-300/50 bg-gradient-to-br from-[#2A1450] via-[#20103E] to-[#120A28] p-2.5 sm:p-3 shadow-[0_18px_40px_-22px_rgba(109,40,217,0.9)]">
+                  <div className="grid grid-cols-4 rounded-[18px] overflow-hidden border-2 border-amber-300/70 bg-purple-100/40 dark:bg-[#120D24]">
                     {sudokuBoard.map((row, r) =>
                       row.map((cellVal, c) => {
                         const isGiven = sudokuPuzzle.givens[r][c] !== null;
@@ -1400,7 +1401,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                               playSfx('pop');
                               setSelectedSudokuCell([r, c]);
                             }}
-                            className={`relative min-h-[62px] sm:min-h-[72px] p-1 flex flex-col items-center justify-center transition-colors border-purple-200 dark:border-purple-800/70 ${
+                            className={`relative min-h-[64px] sm:min-h-[76px] p-1.5 flex flex-col items-center justify-center transition-all duration-200 border-purple-200 dark:border-purple-800/70 ${
                               c === 1
                                 ? 'border-r-2 border-r-purple-600 dark:border-r-amber-400/60'
                                 : c < 3
@@ -1416,7 +1417,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                               hasConflict
                                 ? 'bg-red-100/90 dark:bg-red-950/60 text-red-800 dark:text-red-200'
                                 : isSelected
-                                  ? 'bg-amber-100/90 dark:bg-amber-900/40 ring-2 ring-inset ring-amber-500'
+                                  ? 'bg-gradient-to-br from-amber-100 to-fuchsia-100 dark:from-amber-900/60 dark:to-purple-900/70 ring-2 ring-inset ring-amber-400 shadow-[inset_0_0_18px_rgba(245,158,11,0.22)]'
                                   : boxShade
                             }`}
                           >
@@ -1479,7 +1480,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                     {sudokuPuzzle.tokens.map((tok, idx) => (
                       <div
                         key={tok.es}
-                        className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-[#1E1638] p-2 flex items-center gap-1.5"
+                        className="rounded-2xl border border-violet-200/90 dark:border-violet-700/80 bg-gradient-to-br from-white to-violet-50 dark:from-[#281B49] dark:to-[#1A1233] p-2 flex items-center gap-1.5 shadow-[0_8px_24px_-18px_rgba(109,40,217,0.8)]"
                       >
                         <button
                           type="button"
@@ -1502,8 +1503,9 @@ export const GamesView: React.FC<GamesViewProps> = ({
               </div>
             ) : mode === 'crossword' ? (
               /* SPANISH CROSSWORD VIEW */
-              <div className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative overflow-hidden rounded-[28px] border border-amber-300/70 dark:border-violet-700/70 bg-gradient-to-br from-[#FFFCF6] via-[#F7F1FF] to-[#F0E7FF] dark:from-[#17102D] dark:via-[#211441] dark:to-[#100A24] p-4 sm:p-6 space-y-5 shadow-[0_22px_60px_-34px_rgba(91,33,182,0.65)]">
+                <div className="pointer-events-none absolute -top-8 -right-4 animate-sparkle text-7xl text-amber-400/15">✦</div>
+                <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h3 className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
                       {crosswordPuzzle.titleFa}
@@ -1596,11 +1598,11 @@ export const GamesView: React.FC<GamesViewProps> = ({
                 )}
 
                 {/* Crossword Interactive Grid */}
-                <div dir="ltr" className="overflow-x-auto pb-1">
+                <div dir="ltr" className="max-w-full overflow-x-auto overscroll-x-contain pb-2">
                   <div
-                    className="mx-auto grid gap-1 w-fit p-2 rounded-2xl bg-purple-950/10 dark:bg-[#0B0617]"
+                    className="mx-auto grid gap-0.5 sm:gap-1 w-fit p-2 rounded-2xl border border-violet-300/50 dark:border-violet-700/60 bg-gradient-to-br from-[#241343] to-[#10091F] shadow-inner"
                     style={{
-                      gridTemplateColumns: `repeat(${crosswordPuzzle.cols}, minmax(34px, 44px))`,
+                      gridTemplateColumns: `repeat(${crosswordPuzzle.cols}, minmax(27px, 36px))`,
                     }}
                   >
                     {crosswordPuzzle.solutionGrid.map((row, r) =>
@@ -1609,7 +1611,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                           return (
                             <div
                               key={`${r}-${c}`}
-                              className="w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-md bg-purple-950/15 dark:bg-[#120B26]"
+                              className="w-[28px] h-[28px] sm:w-[36px] sm:h-[36px] rounded-md bg-[#10091F] border border-white/5"
                             />
                           );
                         }
@@ -1632,16 +1634,16 @@ export const GamesView: React.FC<GamesViewProps> = ({
                                 setSelectedCwCell([r, c]);
                               }
                             }}
-                            className={`relative w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-lg border font-es text-sm sm:text-base font-extrabold flex items-center justify-center transition-all ${
+                            className={`relative w-[28px] h-[28px] sm:w-[36px] sm:h-[36px] rounded-md border font-es text-[11px] sm:text-sm font-extrabold flex items-center justify-center transition-all duration-150 active:scale-95 ${
                               isSelected
-                                ? 'bg-amber-100 dark:bg-amber-900/60 border-2 border-amber-500 text-purple-950 dark:text-white shadow-xs'
+                                ? 'bg-gradient-to-br from-amber-200 to-fuchsia-200 dark:from-amber-800 dark:to-purple-800 border-2 border-amber-400 text-purple-950 dark:text-white shadow-[0_0_14px_rgba(251,191,36,0.45)]'
                                 : isWrong
-                                  ? 'bg-red-50 dark:bg-red-950/60 border-red-500 text-red-700 dark:text-red-200'
+                                  ? 'bg-red-100 dark:bg-red-950/60 border-red-500 text-red-700 dark:text-red-200'
                                   : isRight || cwSolved
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-200'
+                                    ? 'bg-emerald-100 dark:bg-emerald-950/40 border-emerald-400 text-emerald-800 dark:text-emerald-200'
                                     : inActive
-                                      ? 'bg-purple-100/90 dark:bg-purple-900/50 border-purple-400 dark:border-purple-600 text-purple-950 dark:text-white'
-                                      : 'bg-white dark:bg-[#1E1638] border-purple-300 dark:border-purple-700 text-purple-950 dark:text-white'
+                                      ? 'bg-violet-200 dark:bg-violet-900/70 border-violet-400 dark:border-violet-500 text-purple-950 dark:text-white'
+                                      : 'bg-[#FAF7FF] dark:bg-[#24183D] border-violet-300 dark:border-violet-700 text-purple-950 dark:text-white'
                             }`}
                           >
                             {num !== null && (
@@ -1724,8 +1726,8 @@ export const GamesView: React.FC<GamesViewProps> = ({
                                   t.dir === 'rtl' ? 'text-right' : 'text-left'
                                 } ${
                                   isActive
-                                    ? 'bg-purple-700 text-white shadow-2xs'
-                                    : 'bg-white dark:bg-[#17112E] text-slate-700 dark:text-purple-100 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
+                                    ? 'bg-gradient-to-r from-purple-700 via-violet-700 to-fuchsia-700 text-white shadow-[0_8px_22px_-12px_rgba(109,40,217,0.9)] ring-1 ring-amber-300/60'
+                                    : 'bg-white/90 dark:bg-[#17112E] text-slate-700 dark:text-purple-100 hover:bg-violet-50 dark:hover:bg-purple-900/40 border border-violet-100 dark:border-purple-900/60'
                                 }`}
                               >
                                 <span className="leading-relaxed">
