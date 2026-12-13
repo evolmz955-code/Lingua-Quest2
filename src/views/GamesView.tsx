@@ -866,6 +866,26 @@ export const GamesView: React.FC<GamesViewProps> = ({
       ) {
         e.preventDefault();
         if (!activeCwEntry || !selectedCwCell) return;
+
+        const movesAlongEntry =
+          (activeCwEntry.direction === 'across' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) ||
+          (activeCwEntry.direction === 'down' && (e.key === 'ArrowDown' || e.key === 'ArrowUp'));
+
+        if (!movesAlongEntry) {
+          const alternateDirection: CrosswordDirection = activeCwEntry.direction === 'across' ? 'down' : 'across';
+          const alternateEntry = crosswordPuzzle.entries.find((entry) => {
+            if (entry.direction !== alternateDirection) return false;
+            const stepRow = entry.direction === 'down' ? 1 : 0;
+            const stepCol = entry.direction === 'across' ? 1 : 0;
+            return Array.from({ length: entry.answer.length }, (_, index) =>
+              entry.row + stepRow * index === selectedCwCell[0] &&
+              entry.col + stepCol * index === selectedCwCell[1]
+            ).some(Boolean);
+          });
+          if (alternateEntry) setCwDir(alternateDirection);
+          return;
+        }
+
         const stepRow = activeCwEntry.direction === 'down' ? 1 : 0;
         const stepCol = activeCwEntry.direction === 'across' ? 1 : 0;
         const cells = Array.from({ length: activeCwEntry.answer.length }, (_, index) => [
@@ -878,7 +898,6 @@ export const GamesView: React.FC<GamesViewProps> = ({
         const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
         const nextCell = cells[currentIndex + step];
         if (nextCell) setSelectedCwCell(nextCell);
-        setCwDir(activeCwEntry.direction);
         return;
       }
       if (e.key.length === 1 && /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]$/.test(e.key)) {
