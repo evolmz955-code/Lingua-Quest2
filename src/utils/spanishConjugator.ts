@@ -54,6 +54,10 @@ const PRETERITE_IRREGULAR: Record<string, string[]> = {
   conducir: ['conduje', 'condujiste', 'condujo', 'condujimos', 'condujisteis', 'condujeron'],
   producir: ['produje', 'produjiste', 'produjo', 'produjimos', 'produjisteis', 'produjeron'],
   traducir: ['traduje', 'tradujiste', 'tradujo', 'tradujimos', 'tradujisteis', 'tradujeron'],
+  seguir: ['seguí', 'seguiste', 'siguió', 'seguimos', 'seguisteis', 'siguieron'],
+  conseguir: ['conseguí', 'conseguiste', 'consiguió', 'conseguimos', 'conseguisteis', 'consiguieron'],
+  elegir: ['elegí', 'elegiste', 'eligió', 'elegimos', 'elegisteis', 'eligieron'],
+  corregir: ['corregí', 'corregiste', 'corrigió', 'corregimos', 'corregisteis', 'corrigieron'],
 };
 
 const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
