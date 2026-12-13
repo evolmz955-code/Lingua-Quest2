@@ -15,7 +15,7 @@ interface PdfImportCardProps {
   extraAction?: React.ReactNode;
   children?: React.ReactNode;
   flat?: boolean;
-  onImported: (payload: unknown) => void;
+  onImported: (payload: unknown) => number | void;
 }
 
 export const PdfImportCard: React.FC<PdfImportCardProps> = ({
@@ -68,6 +68,11 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
       e.target.value = '';
       return;
     }
+    if (file.size === 0) {
+      setMessage({ type: 'error', text: uiLang === 'fa' ? 'فایل انتخاب‌شده خالی است؛ فایل دیگری را انتخاب کن.' : 'The selected file is empty. Choose another file.' });
+      e.target.value = '';
+      return;
+    }
     if (file.size > 15 * 1024 * 1024) {
       playSfx('wrong');
       setMessage({
@@ -104,7 +109,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
         : isPdf
           ? 'application/pdf'
           : file.type || 'application/pdf';
-      const data = await safeFetchJson(
+      const data = await safeFetchJson<Record<string, unknown>>(
         '/api/import-pdf',
         {
           method: 'POST',
@@ -118,16 +123,46 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
         },
         'پردازش فایل ناموفق بود.'
       );
-      onImported(data);
+      let inferredCount = 0;
+      if (targetModule === 'vocab' || targetModule === 'slang') {
+        if (!Array.isArray(data.items) || data.items.length === 0) {
+          throw new Error('از فایل هیچ واژه یا اصطلاح معتبری استخراج نشد.');
+        }
+        inferredCount = data.items.length;
+      } else if (targetModule === 'grammar') {
+        if (
+          typeof data.titleFa !== 'string' || !data.titleFa.trim() ||
+          !Array.isArray(data.examples) || data.examples.length === 0 ||
+          !Array.isArray(data.rules) || data.rules.length === 0
+        ) {
+          throw new Error('ساختار درس گرامر کامل نیست؛ فایل واضح‌تری انتخاب کن یا آن را به TXT تبدیل کن.');
+        }
+        inferredCount = 1;
+      } else {
+        if (
+          typeof data.titleEs !== 'string' || !data.titleEs.trim() ||
+          !Array.isArray(data.paragraphs) || data.paragraphs.length === 0 ||
+          !data.paragraphs.every((item) => Boolean(
+            item && typeof item.es === 'string' && item.es.trim() &&
+            typeof item.fa === 'string' && item.fa.trim()
+          ))
+        ) {
+          throw new Error('از فایل، داستان دوزبانهٔ معتبری ساخته نشد. PDF باید متن قابل انتخاب داشته باشد؛ نسخهٔ TXT آن را هم می‌توانی وارد کنی.');
+        }
+        inferredCount = 1;
+      }
+      const acceptedCount = onImported(data);
+      const itemCount = typeof acceptedCount === 'number' ? acceptedCount : inferredCount;
+      if (itemCount <= 0) throw new Error('محتوای فایل به برنامه اضافه نشد.');
       playSfx('fanfare');
       setMessage({
         type: 'success',
         text:
           uiLang === 'fa'
-            ? `فایل «${file.name}» با موفقیت پردازش و به برنامه اضافه شد.`
+            ? `فایل «${file.name}» پردازش شد و ${itemCount} مورد به برنامه اضافه شد.`
             : uiLang === 'es'
-              ? `"${file.name}" procesado y añadido correctamente.`
-              : `"${file.name}" was processed and added.`,
+              ? `"${file.name}" procesado: ${itemCount} elemento(s) añadido(s).`
+              : `"${file.name}" processed: ${itemCount} item(s) added.`,
       });
     } catch (err) {
       playSfx('wrong');
@@ -172,7 +207,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
           <input
             ref={inputRef}
             type="file"
-            accept={Capacitor.isNativePlatform() ? '*/*' : '.pdf,application/pdf,.txt,text/plain'}
+            accept=".pdf,application/pdf,.txt,text/plain,.md,text/markdown"
             onChange={handleFileChange}
             aria-hidden="true"
             tabIndex={-1}
