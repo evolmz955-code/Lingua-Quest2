@@ -203,6 +203,24 @@ test('present and subjunctive stem-changing verbs use the correct e-to-ie, e-to-
   ]);
 });
 
+test('conjugator handles irregular yo forms with e-to-i spelling changes', () => {
+  assert.deepEqual(conjugateSpanishOffline('seguir', 'Presente'), [
+    'sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('conseguir', 'Presente'), [
+    'consigo', 'consigues', 'consigue', 'conseguimos', 'conseguís', 'consiguen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('elegir', 'Presente'), [
+    'elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('corregir', 'Presente'), [
+    'corrijo', 'corriges', 'corrige', 'corregimos', 'corregís', 'corrigen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('seguir', 'Pretérito Indefinido'), [
+    'seguí', 'seguiste', 'siguió', 'seguimos', 'seguisteis', 'siguieron',
+  ]);
+});
+
 test('conjugator distinguishes e-to-ie, e-to-i and o-to-ue stem changes', () => {
   assert.deepEqual(conjugateSpanishOffline('comenzar', 'Presente'), [
     'comienzo', 'comienzas', 'comienza', 'comenzamos', 'comenzáis', 'comienzan',
