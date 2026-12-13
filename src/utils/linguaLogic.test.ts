@@ -375,4 +375,99 @@ test('buildWidgetCards selects daily word & grammar cards matching the requested
   assert.ok(mixed.some((c) => c.tag?.startsWith('گرامر امروز')));
 });
 
+test('word sudoku clues define one valid solution and Spanish crossword entries match their grid', async () => {
+  const {
+    buildWordSudokuPuzzle,
+    buildSpanishCrosswordPuzzle,
+    getSudokuConflicts,
+    normalizeSpanishCrosswordLetter,
+  } = await import('./wordPuzzleLogic');
 
+  const countSolutions = (givens: (number | null)[][]): number => {
+    const board = givens.map((row) => [...row]);
+    let solutions = 0;
+
+    const canPlace = (r: number, c: number, value: number): boolean => {
+      if (board[r].some((cell) => cell === value)) return false;
+      if (board.some((row) => row[c] === value)) return false;
+      const boxRow = Math.floor(r / 2) * 2;
+      const boxCol = Math.floor(c / 2) * 2;
+      for (let rr = boxRow; rr < boxRow + 2; rr++) {
+        for (let cc = boxCol; cc < boxCol + 2; cc++) {
+          if (board[rr][cc] === value) return false;
+        }
+      }
+      return true;
+    };
+
+    const solve = (): void => {
+      if (solutions > 1) return;
+      let target: [number, number] | null = null;
+      let targetOptions: number[] = [];
+      let fewest = 5;
+
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (board[r][c] !== null) continue;
+          const options = [0, 1, 2, 3].filter((value) => canPlace(r, c, value));
+          if (options.length === 0) return;
+          if (options.length < fewest) {
+            target = [r, c];
+            targetOptions = options;
+            fewest = options.length;
+          }
+        }
+      }
+
+      if (!target) {
+        solutions++;
+        return;
+      }
+
+      const [r, c] = target;
+      for (const value of targetOptions) {
+        board[r][c] = value;
+        solve();
+        board[r][c] = null;
+        if (solutions > 1) return;
+      }
+    };
+
+    solve();
+    return solutions;
+  };
+
+  for (let seed = 0; seed < 8; seed++) {
+    const sudoku = buildWordSudokuPuzzle(
+      INITIAL_VOCAB,
+      INITIAL_VERBS,
+      seed,
+      seed % 2 === 1
+    );
+    assert.equal(countSolutions(sudoku.givens), 1, `seed ${seed} must have one solution`);
+    assert.ok(
+      getSudokuConflicts(sudoku.solution.map((row) => [...row])).flat().every((value) => !value),
+      `seed ${seed} solution must have no row, column, or box conflicts`
+    );
+
+    const cw = buildSpanishCrosswordPuzzle(
+      INITIAL_VOCAB,
+      INITIAL_VERBS,
+      INITIAL_GRAMMAR_LESSONS,
+      seed,
+      seed % 2 === 1
+    );
+    assert.ok(cw.entries.length >= 3);
+    for (const entry of cw.entries) {
+      for (let i = 0; i < entry.answer.length; i++) {
+        const r = entry.row + (entry.direction === 'down' ? i : 0);
+        const c = entry.col + (entry.direction === 'across' ? i : 0);
+        assert.equal(cw.solutionGrid[r]?.[c], entry.answer[i]);
+      }
+    }
+  }
+
+  assert.equal(normalizeSpanishCrosswordLetter('á'), 'A');
+  assert.equal(normalizeSpanishCrosswordLetter('ü'), 'U');
+  assert.equal(normalizeSpanishCrosswordLetter('ñ'), 'Ñ');
+});
