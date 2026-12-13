@@ -31,9 +31,16 @@ public class FlashcardWidgetPlugin extends Plugin {
                 FlashcardWidgetProvider.PREFS_NAME,
                 Context.MODE_PRIVATE
             );
+            if (parsed.length() > 40) {
+                call.reject("حداکثر ۴۰ کارت برای ویجت پشتیبانی می‌شود.");
+                return;
+            }
+
             String prevSig = prefs.getString(FlashcardWidgetProvider.KEY_DAILY_SIGNATURE, "");
+            String prevCards = prefs.getString(FlashcardWidgetProvider.KEY_CARDS_JSON, "");
             boolean sigChanged = dailySignature != null && !dailySignature.trim().isEmpty()
                 && !dailySignature.trim().equals(prevSig);
+            boolean cardsChanged = !parsed.toString().equals(prevCards);
 
             int current = sigChanged ? 0 : prefs.getInt(FlashcardWidgetProvider.KEY_INDEX, 0);
             int safeIndex = parsed.length() > 0 ? Math.min(Math.max(current, 0), parsed.length() - 1) : 0;
@@ -41,6 +48,9 @@ public class FlashcardWidgetPlugin extends Plugin {
             SharedPreferences.Editor editor = prefs.edit()
                 .putString(FlashcardWidgetProvider.KEY_CARDS_JSON, parsed.toString())
                 .putInt(FlashcardWidgetProvider.KEY_INDEX, safeIndex);
+            if (sigChanged || cardsChanged) {
+                editor.putBoolean(FlashcardWidgetProvider.KEY_FLIPPED, false);
+            }
             if (sigChanged) {
                 editor.putString(FlashcardWidgetProvider.KEY_DAILY_SIGNATURE, dailySignature.trim());
                 editor.putBoolean(FlashcardWidgetProvider.KEY_FLIPPED, false);
@@ -105,10 +115,12 @@ public class FlashcardWidgetPlugin extends Plugin {
         if (cardsJson != null && !cardsJson.trim().isEmpty()) {
             try {
                 JSONArray parsed = new JSONArray(cardsJson);
-                if (parsed.length() > 0) {
-                    editor.putString(FlashcardWidgetProvider.KEY_CARDS_JSON, parsed.toString());
-                    dirty = true;
+                if (parsed.length() > 40) {
+                    call.reject("حداکثر ۴۰ کارت برای ویجت پشتیبانی می‌شود.");
+                    return;
                 }
+                editor.putString(FlashcardWidgetProvider.KEY_CARDS_JSON, parsed.toString());
+                dirty = true;
             } catch (Exception ignored) {
             }
         }
