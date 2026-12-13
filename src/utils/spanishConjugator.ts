@@ -159,6 +159,8 @@ const IMPERATIVE_OVERRIDES: Record<string, string[]> = {
 };
 
 const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue' | 'i'; toStem: 'i' | 'u' }> = {
+  dormir: { from: 'o', to: 'ue', toStem: 'u' },
+  pedir: { from: 'e', to: 'i', toStem: 'i' },
   pensar: { from: 'e', to: 'ie', toStem: 'i' },
   cerrar: { from: 'e', to: 'ie', toStem: 'i' },
   empezar: { from: 'e', to: 'ie', toStem: 'i' },
@@ -263,15 +265,17 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
     else if (verb.endsWith('gar')) forms[0] = stem + 'ué';
     else if (verb.endsWith('zar')) forms[0] = stem.slice(0, -1) + 'cé';
 
-    const stemChangeVerbs = new Set([
-      'dormir', 'morir', 'pedir', 'servir', 'repetir', 'vestir', 'sentir',
-      'preferir', 'seguir', 'conseguir', 'competir', 'medir', 'elegir',
-      'corregir', 'mentir', 'convertir', 'advertir', 'divertir',
-    ]);
-    if (ending === 'ir' && stemChangeVerbs.has(verb)) {
-      const match = stem.match(/([eio])([^aeiouáéíóú]*)$/);
-      if (match) {
-        const changedStem = stem.slice(0, match.index) + (match[1] === 'o' ? 'u' : 'i') + match[2];
+    const preteriteStemRule = STEM_CHANGE_RULES[verb];
+    if (ending === 'ir' && preteriteStemRule) {
+      // Only third-person singular/plural stem-change in the preterite.
+      // Use the verb's known changing vowel, not the last vowel in the spelling:
+      // seguir -> siguió/siguieron (the final "u" in "segu-" is not the changing vowel).
+      const vowelIndex = stem.lastIndexOf(preteriteStemRule.from);
+      if (vowelIndex >= 0) {
+        const changedStem =
+          stem.slice(0, vowelIndex) +
+          preteriteStemRule.toStem +
+          stem.slice(vowelIndex + 1);
         forms[2] = changedStem + 'ió';
         forms[5] = changedStem + 'ieron';
       }
