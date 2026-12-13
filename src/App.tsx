@@ -289,11 +289,11 @@ export default function App() {
     ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
     ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
   ];
-  const allStories = [
+  const allStories = Array.from(new Map([
     ...customStories,
     ...INITIAL_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
     ...EXTENDED_STORIES.filter((item) => !hiddenStoryIds.includes(item.id)),
-  ];
+  ].map((story) => [story.id, story])).values());
 
   const handleSelectTab = (tab: AppTab) => {
     playSfx('pop');
@@ -1084,7 +1084,7 @@ export default function App() {
             stories={allStories}
             hiddenCount={hiddenStoryIds.length}
             onAddStory={(story) => setCustomStories((prev) => [story, ...prev])}
-            onUpdateStory={(story) => setCustomStories((prev) => prev.map((item) => item.id === story.id ? story : item))}
+            onUpdateStory={(story) => setCustomStories((prev) => [story, ...prev.filter((item) => item.id !== story.id)])}
             onDeleteStory={handleDeleteStory}
             onRestoreDefaults={() => {
               playSfx('pop');
