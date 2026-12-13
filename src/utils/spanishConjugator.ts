@@ -183,9 +183,15 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
     const thirdPlural = PRETERITE_IRREGULAR[verb]?.[5] ||
       (ending === 'ar' ? stem + 'aron' : stem + 'ieron');
     const preteriteStem = thirdPlural.replace(/ron$/, '');
-    return ['a', 'as', 'a', 'amos', 'ais', 'an'].map((suffix, i) =>
-      preteriteStem + (i === 3 ? 'á' : '') + 'ra' + suffix.slice(1)
-    );
+    const nosotrosStem = preteriteStem.replace(/([aeiou])$/, '$1́');
+    return [
+      preteriteStem + 'ra',
+      preteriteStem + 'ras',
+      preteriteStem + 'ra',
+      nosotrosStem + 'ramos',
+      preteriteStem + 'rais',
+      preteriteStem + 'ran',
+    ];
   }
 
   if (tense === 'Pretérito Pluscuamperfecto' || tense === 'Futuro Perfecto' || tense === 'Condicional Compuesto') {
