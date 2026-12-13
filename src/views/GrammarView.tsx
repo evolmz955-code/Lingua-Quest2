@@ -140,18 +140,31 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                 flat={true}
                 onImported={(payload) => {
                   const data = payload as Omit<GrammarLesson, 'id'>;
-                  if (data && data.titleFa && Array.isArray(data.examples)) {
-                    const newLesson: GrammarLesson = {
-                      ...data,
-                      level: (['A1', 'A2', 'B1', 'B2'].includes(data.level) ? data.level : 'A2') as CefrLevel,
-                      id: `custom-gr-${Date.now()}`,
-                      isCustom: true,
-                    };
-                    onAddGrammarLesson(newLesson);
-                    setSelectedId(newLesson.id);
-                    setLessonOpen(true);
-                    setQuizAnswers({});
+                  if (!data || !data.titleFa?.trim() || !data.titleEs?.trim() ||
+                      !Array.isArray(data.examples) || data.examples.length === 0 ||
+                      !Array.isArray(data.rules) || data.rules.length === 0) {
+                    throw new Error('درس گرامر کامل نیست و ذخیره نشد.');
                   }
+                  const safeQuiz = Array.isArray(data.quiz)
+                    ? data.quiz.filter((q) => q && q.questionFa && q.promptEs &&
+                        Array.isArray(q.options) && q.options.length >= 2 &&
+                        q.correctIndex >= 0 && q.correctIndex < q.options.length)
+                    : [];
+                  if (safeQuiz.length === 0) {
+                    throw new Error('برای این درس سؤال تمرینی معتبر ساخته نشد؛ فایل واضح‌تری انتخاب کن.');
+                  }
+                  const newLesson: GrammarLesson = {
+                    ...data,
+                    quiz: safeQuiz,
+                    level: (['A1', 'A2', 'B1', 'B2'].includes(data.level) ? data.level : 'A2') as CefrLevel,
+                    id: `custom-gr-${Date.now()}`,
+                    isCustom: true,
+                  };
+                  onAddGrammarLesson(newLesson);
+                  setSelectedId(newLesson.id);
+                  setLessonOpen(true);
+                  setQuizAnswers({});
+                  return 1;
                 }}
               />
             </div>
