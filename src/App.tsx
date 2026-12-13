@@ -13,6 +13,8 @@ import {
   Mic,
   Settings,
   Sparkles,
+  UserRound,
+  LoaderCircle,
   X,
 } from 'lucide-react';
 import type {
@@ -49,6 +51,7 @@ import {
 import {
   getSavedWidgetDeckSource,
   getSavedWidgetTheme,
+  isAndroidWidgetNativeAvailable,
   requestPinFlashcardWidget,
   setSavedWidgetDeckSource,
   syncFlashcardWidgetCards,
@@ -69,6 +72,13 @@ import { GrammarView } from './views/GrammarView';
 import { ConversationView } from './views/ConversationView';
 import { AudioStudioView } from './views/AudioStudioView';
 import { LibraryView } from './views/LibraryView';
+import { AccountModal } from './components/AccountModal';
+import {
+  isAccountAuthConfigured,
+  observeAccountAuth,
+  signOutAccount,
+  type AccountUserSummary,
+} from './utils/firebaseAuth';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
@@ -91,6 +101,9 @@ export default function App() {
   );
   const [widgetNotice, setWidgetNotice] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountUser, setAccountUser] = useState<AccountUserSummary | null>(null);
+  const [accountReady, setAccountReady] = useState(false);
 
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() =>
     loadStorage<VocabItem[]>(STORAGE_KEYS.customVocab, [])
@@ -155,6 +168,27 @@ export default function App() {
 
   const t = getUiStrings(uiLang);
   const userLevel = resolveUserLevel(stats.currentLevel, stats.xp);
+
+  // Authentication is optional: guests can keep using the app. Firebase restores
+  // a previous local-persistence session automatically after app restarts.
+  useEffect(() => {
+    if (!isAccountAuthConfigured()) {
+      setAccountReady(true);
+      return;
+    }
+    try {
+      return observeAccountAuth(
+        (user) => {
+          setAccountUser(user);
+          setAccountReady(true);
+        },
+        () => setAccountReady(true)
+      );
+    } catch {
+      setAccountReady(true);
+      return;
+    }
+  }, []);
 
   useEffect(() => {
     if (!speedPopoverOpen) return;
@@ -325,11 +359,19 @@ export default function App() {
       source: nextSource,
       theme: widgetTheme,
     });
-    setWidgetNotice(
-      uiLang === 'fa'
-        ? `${count} فلش‌کارت روزانه برای سطح ${userLevel} همگام‌سازی شد.`
-        : `${count} daily flashcards synced for level ${userLevel}.`
-    );
+    if (isAndroidWidgetNativeAvailable()) {
+      setWidgetNotice(
+        uiLang === 'fa'
+          ? `${count} فلش‌کارت روزانه برای سطح ${userLevel} با ویجت اندروید همگام‌سازی شد.`
+          : `${count} daily flashcards synced with the Android widget for level ${userLevel}.`
+      );
+    } else {
+      setWidgetNotice(
+        uiLang === 'fa'
+          ? 'تنظیمات کارت‌های روزانه ذخیره شد؛ ویجت واقعی صفحهٔ اصلی فقط در نسخهٔ نصب‌شدهٔ اندروید فعال می‌شود.'
+          : 'Daily card settings saved. The real home-screen widget is available in the installed Android app only.'
+      );
+    }
   };
 
   const handlePinWidget = async () => {
@@ -358,8 +400,8 @@ export default function App() {
     } else {
       setWidgetNotice(
         uiLang === 'fa'
-          ? 'ویجت واقعی صفحه اصلی در اپلیکیشن اندروید فعال است و هر روز براساس سطح شما به‌روز می‌شود.'
-          : 'Android home-screen widget sync is ready in the installed Android app.'
+          ? 'ویجت صفحهٔ اصلی فقط در نسخهٔ نصب‌شدهٔ اندروید پشتیبانی می‌شود؛ در نسخهٔ وب یا iOS امکان افزودن ویجت واقعی وجود ندارد.'
+          : 'The real home-screen widget is supported only in the installed Android app. Web and iOS cannot pin this widget.'
       );
     }
   };
@@ -846,6 +888,25 @@ export default function App() {
 
           {/* Right Header Utilities: Speed Popover + Icon-only Settings Trigger */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('pop');
+                setAccountOpen(true);
+              }}
+              aria-label={uiLang === 'fa' ? 'حساب کاربری' : uiLang === 'es' ? 'Cuenta' : 'Account'}
+              title={accountUser?.email || (uiLang === 'fa' ? 'حساب کاربری' : 'Account')}
+              className="relative min-h-[40px] min-w-[40px] px-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-300/80 dark:border-purple-700/80 bg-white/95 dark:bg-[#17112E] text-purple-900 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 shadow-2xs transition-colors shrink-0"
+            >
+              {accountReady ? <UserRound className="h-4 w-4" /> : <LoaderCircle className="h-4 w-4 animate-spin" />}
+              <span className="hidden sm:inline max-w-[112px] truncate text-[11px] font-bold">
+                {accountUser
+                  ? (accountUser.displayName || accountUser.email || (uiLang === 'fa' ? 'حساب من' : 'My account'))
+                  : (uiLang === 'fa' ? 'ورود' : uiLang === 'es' ? 'Entrar' : 'Sign in')}
+              </span>
+              {accountUser && <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#17112E]" />}
+            </button>
+
             <div ref={speedPopoverRef} className="relative">
               <button
                 type="button"
@@ -1150,6 +1211,15 @@ export default function App() {
         onSelectWidgetSource={(nextSource) => void handleSelectWidgetSource(nextSource)}
         onPinWidget={() => void handlePinWidget()}
         onAudioError={setToastError}
+      />
+
+      <AccountModal
+        isOpen={accountOpen}
+        uiLang={uiLang}
+        authReady={accountReady}
+        user={accountUser}
+        onClose={() => setAccountOpen(false)}
+        onSignOut={signOutAccount}
       />
 
       {/* Mobile Thumb-Zone Bottom Navigation Bar with Purple-Gold Gradient Icons */}

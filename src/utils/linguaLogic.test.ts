@@ -360,6 +360,83 @@ test('buildWordSudokuPuzzle and buildSpanishCrosswordPuzzle produce structurally
   }
 });
 
+test('Sudoku and crossword generators stay valid across a wider range of seeds', async () => {
+  const {
+    buildWordSudokuPuzzle,
+    buildSpanishCrosswordPuzzle,
+    getSudokuConflicts,
+    countSudokuSolutions,
+    normalizeSpanishCrosswordLetter,
+  } = await import('./wordPuzzleLogic');
+
+  assert.equal(normalizeSpanishCrosswordLetter('á'), 'A');
+  assert.equal(normalizeSpanishCrosswordLetter('ü'), 'U');
+  assert.equal(normalizeSpanishCrosswordLetter('ñ'), 'Ñ');
+
+  for (let seed = 0; seed < 24; seed++) {
+    const sudoku = buildWordSudokuPuzzle(
+      INITIAL_VOCAB,
+      INITIAL_VERBS,
+      seed,
+      seed % 2 === 1
+    );
+    assert.equal(sudoku.tokens.length, 4);
+    assert.equal(sudoku.solution.length, 4);
+    assert.ok(sudoku.givens.flat().filter((cell) => cell !== null).length >= 6);
+    assert.equal(countSudokuSolutions(sudoku.givens, 2), 1, "Sudoku seed " + seed + " must have one solution");
+    assert.ok(
+      getSudokuConflicts(sudoku.solution).every((row) => row.every((conflict) => !conflict)),
+      `Sudoku solution should have no conflicts for seed ${seed}`
+    );
+
+    for (let row = 0; row < 4; row++) {
+      assert.equal(new Set(sudoku.solution[row]).size, 4);
+      assert.equal(new Set(sudoku.solution.map((line) => line[row])).size, 4);
+      for (let col = 0; col < 4; col++) {
+        assert.equal(
+          sudoku.givens[row][col] === null || sudoku.givens[row][col] === sudoku.solution[row][col],
+          true
+        );
+      }
+    }
+    for (let boxRow = 0; boxRow < 2; boxRow++) {
+      for (let boxCol = 0; boxCol < 2; boxCol++) {
+        const values = [
+          sudoku.solution[boxRow * 2][boxCol * 2],
+          sudoku.solution[boxRow * 2][boxCol * 2 + 1],
+          sudoku.solution[boxRow * 2 + 1][boxCol * 2],
+          sudoku.solution[boxRow * 2 + 1][boxCol * 2 + 1],
+        ];
+        assert.equal(new Set(values).size, 4);
+      }
+    }
+
+    const crossword = buildSpanishCrosswordPuzzle(
+      INITIAL_VOCAB,
+      INITIAL_VERBS,
+      INITIAL_GRAMMAR_LESSONS,
+      seed,
+      seed % 2 === 1
+    );
+    assert.ok(crossword.entries.length >= 3, `Crossword should have enough clues for seed ${seed}`);
+    const starts = new Set<string>();
+    for (const entry of crossword.entries) {
+      const key = `${entry.direction}:${entry.number}`;
+      assert.equal(starts.has(key), false);
+      starts.add(key);
+      const dr = entry.direction === 'down' ? 1 : 0;
+      const dc = entry.direction === 'across' ? 1 : 0;
+      for (let index = 0; index < entry.answer.length; index++) {
+        assert.equal(
+          crossword.solutionGrid[entry.row + dr * index]?.[entry.col + dc * index],
+          entry.answer[index],
+          `Crossword entry ${entry.number} should match its solution grid`
+        );
+      }
+    }
+  }
+});
+
 test('buildWidgetCards selects daily word & grammar cards matching the requested CEFR level', async () => {
   const { buildWidgetCards } = await import('./flashcardWidget');
 
