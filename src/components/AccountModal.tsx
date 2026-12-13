@@ -124,7 +124,7 @@ const copy = {
   },
 };
 
-function getErrorMessage(error: unknown, uiLang: UiLanguage, labels: (typeof copy)['fa']): string {
+function getErrorMessage(error: unknown, labels: (typeof copy)['fa']): string {
   if (!(error instanceof LocalAccountError)) return labels.generic;
   const messages: Record<LocalAccountError['code'], string> = {
     INVALID_EMAIL: labels.invalidEmail,
@@ -196,7 +196,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setPassword('');
       setConfirmPassword('');
     } catch (submitError) {
-      setError(getErrorMessage(submitError, uiLang, labels));
+      setError(getErrorMessage(submitError, labels));
     } finally {
       setBusy(false);
     }
@@ -387,6 +387,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         <button
           type="button"
           onClick={onClose}
+          disabled={busy}
           className="relative z-10 mt-5 w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-700 bg-white/60 dark:bg-[#1B1431]/70 text-xs font-bold text-purple-800 dark:text-purple-100"
         >
           <ArrowRight className="h-3.5 w-3.5" />
