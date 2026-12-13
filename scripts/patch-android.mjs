@@ -11,6 +11,21 @@ const requiredNativeFiles = [
 
 if (!fs.existsSync(root)) throw new Error("Capacitor Android project was not generated.");
 
+// Prefer Google's mirror of Maven Central to avoid transient 429 responses from repo.maven.apache.org.
+const mavenCentralMirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }';
+for (const gradlePath of [
+  path.join(root, "settings.gradle"),
+  path.join(root, "build.gradle"),
+  path.join(root, "app/build.gradle"),
+]) {
+  if (!fs.existsSync(gradlePath)) continue;
+  let gradleText = fs.readFileSync(gradlePath, "utf8");
+  if (gradleText.includes("mavenCentral()") && !gradleText.includes("maven-central.storage-download.googleapis.com")) {
+    gradleText = gradleText.replace(/mavenCentral\(\)/g, `${mavenCentralMirror}\\n        mavenCentral()`);
+    fs.writeFileSync(gradlePath, gradleText);
+  }
+}
+
 const pluginsDir = path.join(root, "app/src/main/java/com/linguaquest/app/plugins");
 fs.mkdirSync(pluginsDir, { recursive: true });
 
