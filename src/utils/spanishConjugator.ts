@@ -155,23 +155,28 @@ const IMPERATIVE_OVERRIDES: Record<string, string[]> = {
   salir: ['sal', 'salga', 'salgamos', 'salid', 'salgan'],
 };
 
-const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue' | 'i' | 'u'; toStem: 'i' | 'u' }> = {
+const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue' | 'i'; toStem: 'i' | 'u' }> = {
   pensar: { from: 'e', to: 'ie', toStem: 'i' },
   cerrar: { from: 'e', to: 'ie', toStem: 'i' },
   empezar: { from: 'e', to: 'ie', toStem: 'i' },
-  comenzar: { from: 'o', to: 'ue', toStem: 'u' },
+  comenzar: { from: 'e', to: 'ie', toStem: 'i' },
   entender: { from: 'e', to: 'ie', toStem: 'i' },
   perder: { from: 'e', to: 'ie', toStem: 'i' },
   sentir: { from: 'e', to: 'ie', toStem: 'i' },
   mentir: { from: 'e', to: 'ie', toStem: 'i' },
   preferir: { from: 'e', to: 'ie', toStem: 'i' },
+  convertir: { from: 'e', to: 'ie', toStem: 'i' },
+  advertir: { from: 'e', to: 'ie', toStem: 'i' },
+  divertir: { from: 'e', to: 'ie', toStem: 'i' },
   repetir: { from: 'e', to: 'i', toStem: 'i' },
   servir: { from: 'e', to: 'i', toStem: 'i' },
   vestir: { from: 'e', to: 'i', toStem: 'i' },
   medir: { from: 'e', to: 'i', toStem: 'i' },
-  convertir: { from: 'e', to: 'ie', toStem: 'i' },
-  advertir: { from: 'e', to: 'ie', toStem: 'i' },
-  divertir: { from: 'e', to: 'ie', toStem: 'i' },
+  seguir: { from: 'e', to: 'i', toStem: 'i' },
+  conseguir: { from: 'e', to: 'i', toStem: 'i' },
+  elegir: { from: 'e', to: 'i', toStem: 'i' },
+  corregir: { from: 'e', to: 'i', toStem: 'i' },
+  competir: { from: 'e', to: 'i', toStem: 'i' },
   encontrar: { from: 'o', to: 'ue', toStem: 'u' },
   contar: { from: 'o', to: 'ue', toStem: 'u' },
   recordar: { from: 'o', to: 'ue', toStem: 'u' },
@@ -229,6 +234,7 @@ export function isKnownIrregularVerb(verbInput: string): boolean {
     PRESENT_IRREGULAR[v] ||
       PRETERITE_IRREGULAR[v] ||
       SUBJUNCTIVE_IRREGULAR[v] ||
+      STEM_CHANGE_RULES[v] ||
       FUTURE_STEMS[v] ||
       IRREGULAR_PARTICIPLES[v] ||
       IMPERATIVE_OVERRIDES[v]
