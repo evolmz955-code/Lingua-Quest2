@@ -977,17 +977,6 @@ export const GamesView: React.FC<GamesViewProps> = ({
       accentBg: 'bg-fuchsia-100/80 dark:bg-fuchsia-950/60',
     },
     {
-      id: 'sudoku',
-      title: t.tabs.games.sudoku,
-      subtitle:
-        uiLang === 'fa'
-          ? 'چیدن صیغه افعال، حروف تعریف و واژگان در جدول منطقی ۴×۴'
-          : '4×4 Spanish grammar & verb conjugation logic puzzle',
-      meta: uiLang === 'fa' ? 'منطق و گرامر · +90 XP' : 'Logic · +90 XP',
-      icon: <Grid2x2 className="h-5 w-5 text-purple-700 dark:text-amber-300" />,
-      accentBg: 'bg-purple-100/80 dark:bg-purple-900/50',
-    },
-    {
       id: 'crossword',
       title: t.tabs.games.crossword,
       subtitle:
