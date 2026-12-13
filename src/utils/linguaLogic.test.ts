@@ -15,6 +15,66 @@ import {
 } from './linguaLogic';
 import { conjugateSpanishOffline } from './spanishConjugator';
 import { INITIAL_GRAMMAR_LESSONS, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
+import { MORE_STORIES } from '../data/moreStories';
+
+test('curriculum, new readers and all conjugation tables have complete learning data', () => {
+  const tenseKeys = [
+    'Presente',
+    'Pretérito Indefinido',
+    'Pretérito Imperfecto',
+    'Futuro Simple',
+    'Condicional Simple',
+    'Pretérito Perfecto',
+    'Pretérito Pluscuamperfecto',
+    'Futuro Perfecto',
+    'Condicional Perfecto',
+    'Presente de Subjuntivo',
+    'Imperfecto de Subjuntivo',
+    'Pluscuamperfecto de Subjuntivo',
+    'Imperativo',
+  ] as const;
+
+  for (const verb of INITIAL_VERBS) {
+    for (const tense of tenseKeys) {
+      const forms = verb.tenses[tense];
+      assert.equal(forms.length, 6, `${verb.infinitive} / ${tense} must have six pronoun rows`);
+      forms.forEach((form, index) => {
+        if (tense === 'Imperativo' && index === 0) {
+          assert.equal(form.form, '—');
+        } else {
+          assert.ok(form.form && form.form !== '—', `${verb.infinitive} / ${tense} / ${form.pronoun} is missing`);
+        }
+      });
+    }
+  }
+
+  for (const word of INITIAL_VOCAB) {
+    assert.ok(word.es.trim() && word.fa.trim(), `Vocabulary item ${word.id} must be bilingual`);
+    assert.ok(word.exampleEs.trim() && word.exampleFa.trim(), `Vocabulary item ${word.id} needs a bilingual example`);
+  }
+
+  for (const lesson of INITIAL_GRAMMAR_LESSONS) {
+    assert.ok(lesson.rules.length > 0, `Grammar lesson ${lesson.id} needs at least one rule`);
+    assert.ok(lesson.examples.length > 0, `Grammar lesson ${lesson.id} needs at least one example`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim(), `Grammar example in ${lesson.id} must be bilingual`);
+    }
+    for (const question of lesson.quiz) {
+      assert.ok(question.options.length >= 2, `Quiz question in ${lesson.id} needs answer options`);
+      assert.ok(question.correctIndex >= 0 && question.correctIndex < question.options.length, `Quiz answer in ${lesson.id} must be in range`);
+    }
+  }
+
+  assert.equal(MORE_STORIES.length, 8);
+  for (const story of MORE_STORIES) {
+    assert.ok(story.paragraphs.length >= 4, `Story ${story.id} should have several reading paragraphs`);
+    assert.ok(story.titleEs.trim() && story.titleFa.trim(), `Story ${story.id} needs a bilingual title`);
+    for (const paragraph of story.paragraphs) {
+      assert.ok(paragraph.es.trim() && paragraph.fa.trim(), `Story paragraph in ${story.id} must be bilingual`);
+    }
+    assert.ok(story.glossary.length >= 3, `Story ${story.id} needs a useful glossary`);
+  }
+});
 
 test('normalizeSpanishWord strips Spanish punctuation and accents stay intact', () => {
   assert.equal(normalizeSpanishWord('¡Hola!'), 'hola');
