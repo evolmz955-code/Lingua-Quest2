@@ -32,6 +32,10 @@ const PRESENT_IRREGULAR: Record<string, string[]> = {
   seguir: ['sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen'],
   conseguir: ['consigo', 'consigues', 'consigue', 'conseguimos', 'conseguís', 'consiguen'],
   corregir: ['corrijo', 'corriges', 'corrige', 'corregimos', 'corregís', 'corrigen'],
+  oír: ['oigo', 'oyes', 'oye', 'oímos', 'oís', 'oyen'],
+  reír: ['río', 'ríes', 'ríe', 'reímos', 'reís', 'ríen'],
+  sonreír: ['sonrío', 'sonríes', 'sonríe', 'sonreímos', 'sonreís', 'sonríen'],
+  freír: ['frío', 'fríes', 'fríe', 'freímos', 'freís', 'fríen'],
 };
 
 const PRETERITE_IRREGULAR: Record<string, string[]> = {
@@ -243,6 +247,8 @@ export function isKnownIrregularVerb(verbInput: string): boolean {
     PRESENT_IRREGULAR[v] ||
       PRETERITE_IRREGULAR[v] ||
       SUBJUNCTIVE_IRREGULAR[v] ||
+      v.endsWith('uir') ||
+      ['oír', 'reír', 'sonreír', 'freír'].includes(v) ||
       STEM_CHANGE_RULES[v] ||
       FUTURE_STEMS[v] ||
       IRREGULAR_PARTICIPLES[v] ||
@@ -259,12 +265,32 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
   if (tense === 'Presente') {
     if (PRESENT_IRREGULAR[verb]) return PRESENT_IRREGULAR[verb];
     const forms = REGULAR_ENDINGS[`Presente_${ending}`].map((suffix) => stem + suffix);
+    if (ending === 'ir' && stem.endsWith('u')) {
+      return [
+        stem + 'yo',
+        stem + 'yes',
+        stem + 'ye',
+        forms[3],
+        forms[4],
+        stem + 'yen',
+      ];
+    }
     return applyPresentStemChange(verb, forms, 'Presente', ending);
   }
 
   if (tense === 'Pretérito Indefinido') {
     if (PRETERITE_IRREGULAR[verb]) return PRETERITE_IRREGULAR[verb];
     const forms = REGULAR_ENDINGS[`Pretérito Indefinido_${ending}`].map((suffix) => stem + suffix);
+    if (
+      (ending === 'er' || ending === 'ir') &&
+      /[aeou]$/.test(stem) &&
+      !['reír', 'sonreír', 'freír'].includes(verb)
+    ) {
+      // Leer, caer, creer, oír and -uir verbs use y in third-person forms:
+      // leyó/leyeron, cayó/cayeron, construyó/construyeron.
+      forms[2] = stem + 'yó';
+      forms[5] = stem + 'yeron';
+    }
     if (verb.endsWith('car')) forms[0] = stem.slice(0, -1) + 'qué';
     else if (verb.endsWith('gar')) forms[0] = stem + 'ué';
     else if (verb.endsWith('zar')) forms[0] = stem.slice(0, -1) + 'cé';
@@ -340,6 +366,9 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
   if (tense === 'Presente de Subjuntivo') {
     if (SUBJUNCTIVE_IRREGULAR[verb]) return SUBJUNCTIVE_IRREGULAR[verb];
     let forms = REGULAR_ENDINGS[`Presente de Subjuntivo_${ending}`].map((suffix) => stem + suffix);
+    if (ending === 'ir' && stem.endsWith('u')) {
+      return ['ya', 'yas', 'ya', 'yamos', 'yáis', 'yan'].map((suffix) => stem + suffix);
+    }
     // Apply the vowel alternation first, then the orthographic change:
     // empezar -> empiece / empecemos / empecéis (never *empieze).
     forms = applyPresentStemChange(verb, forms, 'Presente de Subjuntivo', ending);
