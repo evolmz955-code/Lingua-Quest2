@@ -50,7 +50,7 @@ export const READING_QUESTIONS: Record<string, ReadingQuestion[]> = {
   ],
   'classic-a2-bremen': [
     { questionFa: 'حیوان‌ها به کجا می‌خواهند بروند؟', questionEs: '¿Adónde quieren ir los animales?', options: ['A Bremen', 'A Madrid', 'A Toledo'], correctIndex: 0, explanationFa: 'حیوان‌ها تصمیم می‌گیرند به برمن بروند.' },
-    { questionFa: 'چرا حیوان‌ها با هم همراه می‌شوند؟', questionEs: '¿Por qué viajan juntos?', options: ['Para buscar comida y una vida mejor', 'Para visitar un museo', 'Para encontrar un tesoro'], correctIndex: 0, explanationFa: 'آن‌ها به دنبال زندگی بهتر و جای تازه‌ای هستند.' },
+    { questionFa: 'چرا حیوان‌ها با هم همراه می‌شوند؟', questionEs: '¿Por qué viajan juntos?', options: ['Para convertirse en músicos', 'Para visitar un museo', 'Para encontrar un tesoro'], correctIndex: 0, explanationFa: 'الاغ تصمیم می‌گیرد برای موسیقی‌دان‌شدن به برمن برود و حیوان‌های دیگر همراهش می‌شوند.' },
   ],
   'classic-a2-fosforos': [
     { questionFa: 'دختر در شب سرد چه چیزی می‌فروشد؟', questionEs: '¿Qué vende la niña?', options: ['Flores', 'Cerillas', 'Pan'], correctIndex: 1, explanationFa: 'او کبریت می‌فروشد.' },
