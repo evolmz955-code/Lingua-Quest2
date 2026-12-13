@@ -471,3 +471,59 @@ test('word sudoku clues define one valid solution and Spanish crossword entries 
   assert.equal(normalizeSpanishCrosswordLetter('ü'), 'U');
   assert.equal(normalizeSpanishCrosswordLetter('ñ'), 'Ñ');
 });
+
+test('local account registration, persistent session, and password checks work on-device', async (t) => {
+  const {
+    getCurrentLocalAccount,
+    loginLocalAccount,
+    logoutLocalAccount,
+    registerLocalAccount,
+    LocalAccountError,
+  } = await import('./localAccount');
+
+  const previousWindow = globalThis.window;
+  const memory = new Map<string, string>();
+  const mockStorage = {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => { memory.set(key, String(value)); },
+    removeItem: (key: string) => { memory.delete(key); },
+    clear: () => memory.clear(),
+    key: (index: number) => Array.from(memory.keys())[index] ?? null,
+    get length() { return memory.size; },
+  } as Storage;
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { localStorage: mockStorage },
+  });
+  t.after(() => {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: previousWindow,
+    });
+  });
+
+  const registered = await registerLocalAccount({
+    displayName: 'Zara',
+    email: 'ZARA@example.com ',
+    password: 'FantasyPass123',
+    confirmPassword: 'FantasyPass123',
+  });
+  assert.equal(registered.email, 'zara@example.com');
+  assert.equal(getCurrentLocalAccount()?.displayName, 'Zara');
+
+  const savedAccountData = memory.get('lq_local_accounts_v1') || '';
+  assert.equal(savedAccountData.includes('FantasyPass123'), false);
+  assert.ok(savedAccountData.includes('passwordHash'));
+
+  logoutLocalAccount();
+  assert.equal(getCurrentLocalAccount(), null);
+
+  const signedIn = await loginLocalAccount('zara@example.com', 'FantasyPass123');
+  assert.equal(signedIn.email, registered.email);
+  assert.equal(getCurrentLocalAccount()?.email, registered.email);
+
+  await assert.rejects(
+    () => loginLocalAccount('zara@example.com', 'WrongPassword123'),
+    (error: unknown) => error instanceof LocalAccountError && error.code === 'WRONG_PASSWORD'
+  );
+});
