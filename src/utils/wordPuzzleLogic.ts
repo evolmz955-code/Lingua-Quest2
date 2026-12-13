@@ -416,10 +416,11 @@ export function buildSpanishCrosswordPuzzle(
     }
   }
 
-  if (!prioritizeInput || candidateMap.size < 10) {
-    for (const item of CORE_GRAMMAR_CROSSWORD_WORDS) {
-      addCandidate(item.displayEs, item.clueFa, item.categoryFa);
-    }
+  // Always keep a small curated fallback pool. User-provided vocabulary stays
+  // first in priority order, but the crossword can still be generated when a
+  // learner has only a few words or their words do not intersect cleanly.
+  for (const item of CORE_GRAMMAR_CROSSWORD_WORDS) {
+    addCandidate(item.displayEs, item.clueFa, item.categoryFa);
   }
 
   const orderedRaw = Array.from(candidateMap.values());
