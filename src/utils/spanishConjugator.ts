@@ -26,13 +26,11 @@ const PRESENT_IRREGULAR: Record<string, string[]> = {
   jugar: ['juego', 'juegas', 'juega', 'jugamos', 'jugáis', 'juegan'],
   saber: ['sé', 'sabes', 'sabe', 'sabemos', 'sabéis', 'saben'],
   ver: ['veo', 'ves', 've', 'vemos', 'veis', 'ven'],
-  elegir: ['elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen'],
-  seguir: ['sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen'],
   dar: ['doy', 'das', 'da', 'damos', 'dais', 'dan'],
   haber: ['he', 'has', 'ha', 'hemos', 'habéis', 'han'],
+  elegir: ['elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen'],
   seguir: ['sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen'],
   conseguir: ['consigo', 'consigues', 'consigue', 'conseguimos', 'conseguís', 'consiguen'],
-  elegir: ['elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen'],
   corregir: ['corrijo', 'corriges', 'corrige', 'corregimos', 'corregís', 'corrigen'],
 };
 
@@ -77,6 +75,7 @@ const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
   pedir: ['pida', 'pidas', 'pida', 'pidamos', 'pidáis', 'pidan'],
   elegir: ['elija', 'elijas', 'elija', 'elijamos', 'elijáis', 'elijan'],
   seguir: ['siga', 'sigas', 'siga', 'sigamos', 'sigáis', 'sigan'],
+  corregir: ['corrija', 'corrijas', 'corrija', 'corrijamos', 'corrijáis', 'corrijan'],
 };
 
 const FUTURE_STEMS: Record<string, string> = {
