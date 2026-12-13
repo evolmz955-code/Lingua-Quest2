@@ -13,9 +13,32 @@ import {
   tokenizeSpanishParagraph,
   validateDialogueDraft,
 } from './linguaLogic';
-import { conjugateSpanishOffline } from './spanishConjugator';
+import { buildOfflineVerbEntry, conjugateSpanishOffline, normalizeVerbEntry } from './spanishConjugator';
 import { INITIAL_GRAMMAR_LESSONS, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
 import { MORE_STORIES } from '../data/moreStories';
+
+test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
+  const complete = buildOfflineVerbEntry('hablar', 'صحبت کردن');
+  const legacyKeys = [
+    'Presente',
+    'Pretérito Indefinido',
+    'Pretérito Imperfecto',
+    'Futuro Simple',
+    'Condicional Simple',
+    'Pretérito Perfecto',
+    'Presente de Subjuntivo',
+    'Imperativo',
+  ] as const;
+  const legacyTenses = Object.fromEntries(legacyKeys.map((key) => [key, complete.tenses[key]]));
+  const legacy = { ...complete, tenses: legacyTenses } as unknown as typeof complete;
+  const upgraded = normalizeVerbEntry(legacy);
+
+  assert.deepEqual(upgraded.tenses.Presente, complete.tenses.Presente);
+  assert.deepEqual(upgraded.tenses['Pretérito Perfecto de Subjuntivo'], complete.tenses['Pretérito Perfecto de Subjuntivo']);
+  assert.deepEqual(upgraded.tenses['Futuro Próximo (Ir a + infinitivo)'], complete.tenses['Futuro Próximo (Ir a + infinitivo)']);
+  assert.deepEqual(upgraded.tenses['Imperativo negativo'], complete.tenses['Imperativo negativo']);
+  assert.equal(upgraded.tenses['Pretérito Pluscuamperfecto'].length, 6);
+});
 
 test('curriculum, new readers and all conjugation tables have complete learning data', () => {
   const tenseKeys = [
@@ -25,6 +48,8 @@ test('curriculum, new readers and all conjugation tables have complete learning 
     'Futuro Simple',
     'Condicional Simple',
     'Pretérito Perfecto',
+    'Pretérito Perfecto de Subjuntivo',
+    'Futuro Próximo (Ir a + infinitivo)',
     'Pretérito Pluscuamperfecto',
     'Futuro Perfecto',
     'Condicional Perfecto',
@@ -32,6 +57,7 @@ test('curriculum, new readers and all conjugation tables have complete learning 
     'Imperfecto de Subjuntivo',
     'Pluscuamperfecto de Subjuntivo',
     'Imperativo',
+    'Imperativo negativo',
   ] as const;
 
   for (const verb of INITIAL_VERBS) {
