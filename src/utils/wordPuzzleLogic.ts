@@ -160,6 +160,61 @@ const STATIC_SUDOKU_THEMES: Array<{
   },
 ];
 
+function countSudokuSolutions(givens: (number | null)[][], limit = 2): number {
+  const board = givens.map((row) => [...row]);
+  let solutions = 0;
+
+  const candidatesAt = (row: number, col: number): number[] => {
+    const used = new Set<number>();
+    for (let index = 0; index < 4; index++) {
+      const rowValue = board[row][index];
+      const colValue = board[index][col];
+      if (rowValue !== null) used.add(rowValue);
+      if (colValue !== null) used.add(colValue);
+    }
+    const boxRow = Math.floor(row / 2) * 2;
+    const boxCol = Math.floor(col / 2) * 2;
+    for (let r = boxRow; r < boxRow + 2; r++) {
+      for (let c = boxCol; c < boxCol + 2; c++) {
+        const value = board[r][c];
+        if (value !== null) used.add(value);
+      }
+    }
+    return [0, 1, 2, 3].filter((value) => !used.has(value));
+  };
+
+  const solve = () => {
+    if (solutions >= limit) return;
+    let bestCell: [number, number] | null = null;
+    let bestCandidates: number[] | null = null;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        if (board[row][col] !== null) continue;
+        const candidates = candidatesAt(row, col);
+        if (candidates.length === 0) return;
+        if (!bestCandidates || candidates.length < bestCandidates.length) {
+          bestCell = [row, col];
+          bestCandidates = candidates;
+        }
+      }
+    }
+    if (!bestCell || !bestCandidates) {
+      solutions++;
+      return;
+    }
+    const [row, col] = bestCell;
+    for (const value of bestCandidates) {
+      board[row][col] = value;
+      solve();
+      board[row][col] = null;
+      if (solutions >= limit) return;
+    }
+  };
+
+  solve();
+  return solutions;
+}
+
 export function buildWordSudokuPuzzle(
   vocab: VocabItem[],
   verbs: VerbEntry[],
@@ -274,8 +329,30 @@ export function buildWordSudokuPuzzle(
   ];
   const chosenMask = masks[Math.abs(seed) % masks.length];
   const givens: (number | null)[][] = Array.from({ length: 4 }, () => [null, null, null, null]);
+  const givenPositions = new Set<string>();
   for (const [r, c] of chosenMask) {
     givens[r][c] = grid[r][c];
+    givenPositions.add(`${r}:${c}`);
+  }
+
+  // Some symmetric clue layouts become ambiguous after row/column permutations.
+  // Add a small number of deterministic clues until this exact board has one solution.
+  const remainingPositions = shuffleWithRand(
+    Array.from({ length: 16 }, (_, index) => [Math.floor(index / 4), index % 4] as [number, number])
+      .filter(([r, c]) => !givenPositions.has(`${r}:${c}`)),
+    rand
+  );
+  for (const [r, c] of remainingPositions) {
+    if (countSudokuSolutions(givens, 2) === 1) break;
+    givens[r][c] = grid[r][c];
+  }
+
+  // This is a defensive invariant: the generated solution is always valid, and
+  // a complete fallback guarantees the displayed puzzle can never be ambiguous.
+  if (countSudokuSolutions(givens, 2) !== 1) {
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) givens[r][c] = grid[r][c];
+    }
   }
 
   return {
