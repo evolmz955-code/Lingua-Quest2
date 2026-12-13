@@ -36,6 +36,8 @@ const PRESENT_IRREGULAR: Record<string, string[]> = {
   reír: ['río', 'ríes', 'ríe', 'reímos', 'reís', 'ríen'],
   sonreír: ['sonrío', 'sonríes', 'sonríe', 'sonreímos', 'sonreís', 'sonríen'],
   freír: ['frío', 'fríes', 'fríe', 'freímos', 'freís', 'fríen'],
+  caer: ['caigo', 'caes', 'cae', 'caemos', 'caéis', 'caen'],
+  traer: ['traigo', 'traes', 'trae', 'traemos', 'traéis', 'traen'],
 };
 
 const PRETERITE_IRREGULAR: Record<string, string[]> = {
@@ -84,6 +86,12 @@ const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
   elegir: ['elija', 'elijas', 'elija', 'elijamos', 'elijáis', 'elijan'],
   seguir: ['siga', 'sigas', 'siga', 'sigamos', 'sigáis', 'sigan'],
   corregir: ['corrija', 'corrijas', 'corrija', 'corrijamos', 'corrijáis', 'corrijan'],
+  oír: ['oiga', 'oigas', 'oiga', 'oigamos', 'oigáis', 'oigan'],
+  reír: ['ría', 'rías', 'ría', 'riamos', 'riáis', 'rían'],
+  sonreír: ['sonría', 'sonrías', 'sonría', 'sonriamos', 'sonriáis', 'sonrían'],
+  freír: ['fría', 'frías', 'fría', 'friamos', 'friáis', 'frían'],
+  caer: ['caiga', 'caigas', 'caiga', 'caigamos', 'caigáis', 'caigan'],
+  traer: ['traiga', 'traigas', 'traiga', 'traigamos', 'traigáis', 'traigan'],
 };
 
 const FUTURE_STEMS: Record<string, string> = {
@@ -164,6 +172,10 @@ const IMPERATIVE_OVERRIDES: Record<string, string[]> = {
   venir: ['ven', 'venga', 'vengamos', 'venid', 'vengan'],
   poner: ['pon', 'ponga', 'pongamos', 'poned', 'pongan'],
   salir: ['sal', 'salga', 'salgamos', 'salid', 'salgan'],
+  oír: ['oye', 'oiga', 'oigamos', 'oíd', 'oigan'],
+  reír: ['ríe', 'ría', 'riamos', 'reíd', 'rían'],
+  sonreír: ['sonríe', 'sonría', 'sonriamos', 'sonreíd', 'sonrían'],
+  freír: ['fríe', 'fría', 'friamos', 'freíd', 'frían'],
 };
 
 const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue' | 'i'; toStem: 'i' | 'u' }> = {
@@ -281,10 +293,13 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
   if (tense === 'Pretérito Indefinido') {
     if (PRETERITE_IRREGULAR[verb]) return PRETERITE_IRREGULAR[verb];
     const forms = REGULAR_ENDINGS[`Pretérito Indefinido_${ending}`].map((suffix) => stem + suffix);
-    if (
+    if (['reír', 'sonreír', 'freír'].includes(verb)) {
+      const irregularStem = stem.slice(0, -1);
+      forms[2] = irregularStem + 'ió';
+      forms[5] = irregularStem + 'ieron';
+    } else if (
       (ending === 'er' || ending === 'ir') &&
-      /[aeou]$/.test(stem) &&
-      !['reír', 'sonreír', 'freír'].includes(verb)
+      /[aeou]$/.test(stem)
     ) {
       // Leer, caer, creer, oír and -uir verbs use y in third-person forms:
       // leyó/leyeron, cayó/cayeron, construyó/construyeron.
