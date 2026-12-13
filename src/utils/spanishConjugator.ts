@@ -153,6 +153,7 @@ function getParticiple(verb: string): string {
   const hiatusParticiples: Record<string, string> = {
     caer: 'caído',
     creer: 'creído',
+    freír: 'freído',
     leer: 'leído',
     oír: 'oído',
     poseer: 'poseído',
@@ -303,7 +304,7 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
       forms[1] = stem + 'íste';
       forms[3] = stem + 'ímos';
       forms[4] = stem + 'ísteis';
-      forms[2] = irregularStem + 'ió';
+      forms[2] = verb === 'reír' ? 'rio' : irregularStem + 'ió';
       forms[5] = irregularStem + 'ieron';
     } else if (
       (ending === 'er' || ending === 'ir') &&
@@ -351,7 +352,9 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
   }
 
   if (tense === 'Futuro Simple' || tense === 'Condicional Simple') {
-    const base = FUTURE_STEMS[verb] || verb;
+    // The written accent in infinitives ending in -ír disappears before future endings:
+    // oír -> oiré; reír -> reiría.
+    const base = FUTURE_STEMS[verb] || verb.replace(/í/g, 'i');
     const endings = tense === 'Futuro Simple' ? FUTURE_ENDINGS : CONDITIONAL_ENDINGS;
     return endings.map((s) => base + s);
   }
