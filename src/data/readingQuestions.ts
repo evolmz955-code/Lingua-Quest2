@@ -1,5 +1,3 @@
-import type { CefrLevel } from '../types';
-
 export interface ReadingQuestion {
   questionFa: string;
   questionEs: string;
@@ -89,5 +87,21 @@ export const READING_QUESTIONS: Record<string, ReadingQuestion[]> = {
   'story-b2-mapa-decisiones': [
     { questionFa: 'روی نقشه به‌جای خیابان‌ها چه چیزی نوشته شده بود؟', questionEs: '¿Qué aparecía en lugar de calles y fronteras?', options: ['Decisiones y verbos como «perdonar»', 'Nombres de países', 'Rutas de tren'], correctIndex: 0, explanationFa: 'نقشه واژه‌هایی دربارهٔ انتخاب‌های زندگی داشت.' },
     { questionFa: 'ایرنه در پایان چه تصمیمی می‌گیرد؟', questionEs: '¿Qué decide hacer Irene?', options: ['Abrir un taller de restauración', 'Vender todos los objetos', 'Mudarse a Argentina'], correctIndex: 0, explanationFa: 'او کارگاه مرمت کتابش را در اتاق پشتی باز می‌کند.' },
+  ],
+  'story-a1-luz-bosque': [
+    { questionFa: 'آلبا در جنگل چه چیزی پیدا می‌کند؟', questionEs: '¿Qué encuentra Alba?', options: ['Una caja de madera', 'Una bicicleta', 'Un libro'], correctIndex: 0, explanationFa: 'او جعبه‌ای چوبی کنار درخت پیدا می‌کند.' },
+    { questionFa: 'چه حیوانی از پشت سنگ بیرون می‌آید؟', questionEs: '¿Qué animal aparece?', options: ['Un zorro', 'Un lobo', 'Un conejo'], correctIndex: 0, explanationFa: 'روباهی از پشت سنگ بیرون می‌آید.' },
+  ],
+  'story-a2-tren-luna': [
+    { questionFa: 'دانیل چه ساعتی به ایستگاه می‌رسد؟', questionEs: '¿A qué hora llega Daniel?', options: ['A las diez', 'A las once y media', 'A medianoche'], correctIndex: 1, explanationFa: 'او ساعت یازده‌ونیم به ایستگاه می‌رسد.' },
+    { questionFa: 'قطار مسافران را به کجا می‌برد؟', questionEs: '¿Adónde lleva el tren a cada pasajero?', options: ['Al lugar que necesita recordar', 'A la capital', 'A la playa'], correctIndex: 0, explanationFa: 'مسئول قطار می‌گوید هرکس را به جایی می‌برد که باید به یاد بیاورد.' },
+  ],
+  'story-b1-jardin-silencioso': [
+    { questionFa: 'چرا در باغ صدای پرندگان شنیده نمی‌شد؟', questionEs: '¿Por qué no llegaba suficiente agua a los árboles?', options: ['Porque una tubería estaba bloqueada', 'Porque Marina cortó los árboles', 'Porque el estanque estaba lleno'], correctIndex: 0, explanationFa: 'لوله‌ای مسدود شده بود و آب به ریشه‌ها نمی‌رسید.' },
+    { questionFa: 'پس از تعمیر لوله چه اتفاقی افتاد؟', questionEs: '¿Qué ocurrió después de reparar la tubería?', options: ['Volvieron los pájaros', 'El jardín se cerró', 'Llegó una tormenta'], correctIndex: 0, explanationFa: 'چند روز بعد پرندگان به باغ برگشتند.' },
+  ],
+  'story-b2-casa-espejos': [
+    { questionFa: 'الویرا در آینه‌ها چه چیزی پیدا می‌کند؟', questionEs: '¿Qué esconden los espejos?', options: ['Notas y recuerdos', 'Joyas antiguas', 'Mapas de la ciudad'], correctIndex: 0, explanationFa: 'هر آینه یادداشتی دربارهٔ خاطره یا حرفی ناگفته پنهان کرده بود.' },
+    { questionFa: 'الویرا در نهایت با خانه چه می‌کند؟', questionEs: '¿Qué decide hacer Elvira con la casa?', options: ['Restaurarla y abrirla al público', 'Venderla inmediatamente', 'Convertirla en una tienda'], correctIndex: 0, explanationFa: 'او تصمیم می‌گیرد خانه را مرمت کند و برای بازدید عموم باز کند.' },
   ],
 };
