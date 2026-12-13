@@ -270,7 +270,10 @@ export function isKnownIrregularVerb(verbInput: string): boolean {
 
 export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey): string[] {
   const verb = verbInput.trim().toLowerCase().replace(/\s+/g, '');
-  const ending = verb.slice(-2);
+  const rawEnding = verb.slice(-2);
+  // Spanish infinitives ending in -ír (oír, reír, sonreír, freír) use
+  // the same conjugation family as -ir, while retaining the written accent.
+  const ending = rawEnding === 'ír' ? 'ir' : rawEnding;
   if (!['ar', 'er', 'ir'].includes(ending)) return [];
   const stem = verb.slice(0, -2);
 
