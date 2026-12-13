@@ -338,47 +338,74 @@ if (fs.existsSync(variablesGradle)) {
 
 const javaMain = path.join(root, "app/src/main/java/com/linguaquest/app/MainActivity.java");
 const kotlinMain = path.join(root, "app/src/main/java/com/linguaquest/app/MainActivity.kt");
+
 if (fs.existsSync(javaMain)) {
   let main = fs.readFileSync(javaMain, "utf8");
+  const addImport = (className) => {
+    const importLine = `import com.linguaquest.app.plugins.${className};`;
+    if (!main.includes(importLine)) {
+      main = main.replace(
+        /import com\\.getcapacitor\\.BridgeActivity;/,
+        (line) => `${line}\\n${importLine}`
+      );
+    }
+  };
+  addImport("PocketTtsPlugin");
+  addImport("FlashcardWidgetPlugin");
+
   if (!main.includes("PocketTtsPlugin.class")) {
-    main = main.replace(
-      /import com\.getcapacitor\.BridgeActivity;/,
-      "import com.getcapacitor.BridgeActivity;\nimport com.linguaquest.app.plugins.PocketTtsPlugin;\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
-    );
-    main = main.replace(
-      /public class MainActivity extends BridgeActivity\s*\{/,
-      "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(PocketTtsPlugin.class);\n        registerPlugin(FlashcardWidgetPlugin.class);\n        super.onCreate(savedInstanceState);\n        if (getBridge() != null && getBridge().getWebView() != null) {\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\n        }\n    }"
-    );
+    const registerLines =
+      "        registerPlugin(PocketTtsPlugin.class);\\n" +
+      "        registerPlugin(FlashcardWidgetPlugin.class);";
+    const onCreateHeader = /(public|protected)\\s+void\\s+onCreate\\s*\\(\\s*(?:(?:android\\.os)\\.)?Bundle\\s+([A-Za-z_$][\\w$]*)\\s*\\)\\s*\\{/;
+    if (onCreateHeader.test(main)) {
+      // Capacitor 9 templates may already define onCreate. Register inside that
+      // method instead of injecting a second override (which breaks javac).
+      main = main.replace(onCreateHeader, (match) => `${match}\\n${registerLines}`);
+    } else {
+      main = main.replace(
+        /public class MainActivity extends BridgeActivity\\s*\\{/,
+        (match) => `${match}\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n${registerLines}\\n        super.onCreate(savedInstanceState);\\n    }`
+      );
+    }
   } else if (!main.includes("FlashcardWidgetPlugin.class")) {
     main = main.replace(
-      /import com\.linguaquest\.app\.plugins\.PocketTtsPlugin;/,
-      "import com.linguaquest.app.plugins.PocketTtsPlugin;\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
-    );
-    main = main.replace(
-      /registerPlugin\(PocketTtsPlugin\.class\);/,
-      "registerPlugin(PocketTtsPlugin.class);\n        registerPlugin(FlashcardWidgetPlugin.class);"
+      /registerPlugin\\(PocketTtsPlugin\\.class\\);/,
+      "registerPlugin(PocketTtsPlugin.class);\\n        registerPlugin(FlashcardWidgetPlugin.class);"
     );
   }
   fs.writeFileSync(javaMain, main);
 } else if (fs.existsSync(kotlinMain)) {
   let main = fs.readFileSync(kotlinMain, "utf8");
+  const addImport = (className) => {
+    const importLine = `import com.linguaquest.app.plugins.${className}`;
+    if (!main.includes(importLine)) {
+      main = main.replace(
+        /import com\\.getcapacitor\\.BridgeActivity/,
+        (line) => `${line}\\n${importLine}`
+      );
+    }
+  };
+  addImport("PocketTtsPlugin");
+  addImport("FlashcardWidgetPlugin");
+
   if (!main.includes("PocketTtsPlugin::class.java")) {
-    main = main.replace(
-      /import com\.getcapacitor\.BridgeActivity/,
-      "import com.getcapacitor.BridgeActivity\nimport com.linguaquest.app.plugins.PocketTtsPlugin\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
-    );
-    main = main.replace(
-      /class MainActivity\s*:\s*BridgeActivity\(\)\s*\{/,
-      "class MainActivity : BridgeActivity() {\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(PocketTtsPlugin::class.java)\n        registerPlugin(FlashcardWidgetPlugin::class.java)\n        super.onCreate(savedInstanceState)\n        getBridge()?.webView?.let { android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(it, true) }\n    }"
-    );
+    const registerLines =
+      "        registerPlugin(PocketTtsPlugin::class.java)\\n" +
+      "        registerPlugin(FlashcardWidgetPlugin::class.java)";
+    const onCreateHeader = /(override)\\s+fun\\s+onCreate\\s*\\(\\s*savedInstanceState\\s*:\\s*android\\.os\\.Bundle\\?\\s*\\)\\s*\\{/;
+    if (onCreateHeader.test(main)) {
+      main = main.replace(onCreateHeader, (match) => `${match}\\n${registerLines}`);
+    } else {
+      main = main.replace(
+        /class MainActivity\\s*:\\s*BridgeActivity\\(\\)\\s*\\{/,
+        (match) => `${match}\\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\\n${registerLines}\\n        super.onCreate(savedInstanceState)\\n    }`
+      );
+    }
   } else if (!main.includes("FlashcardWidgetPlugin::class.java")) {
     main = main.replace(
-      /import com\.linguaquest\.app\.plugins\.PocketTtsPlugin/,
-      "import com.linguaquest.app.plugins.PocketTtsPlugin\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
-    );
-    main = main.replace(
-      /registerPlugin\(PocketTtsPlugin::class\.java\)/,
-      "registerPlugin(PocketTtsPlugin::class.java)\n        registerPlugin(FlashcardWidgetPlugin::class.java)"
+      /registerPlugin\\(PocketTtsPlugin::class\\.java\\)/,
+      "registerPlugin(PocketTtsPlugin::class.java)\\n        registerPlugin(FlashcardWidgetPlugin::class.java)"
     );
   }
   fs.writeFileSync(kotlinMain, main);
