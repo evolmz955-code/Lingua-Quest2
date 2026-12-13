@@ -508,17 +508,17 @@ async function startServer() {
         res.status(429).json({ error: 'سقف روزانهٔ ساخت کاور برای این اتصال پر شده است. فردا دوباره امتحان کنید.' });
         return;
       }
-      storyCoverUsage.set(clientKey, {
-        day,
-        count: usage?.day === day ? usage.count + 1 : 1,
-      });
-
       const result = await generateStoryCover({
         titleEs: titleEs.trim(),
         titleFa: titleFa.trim(),
         summaryFa: summaryFa.trim(),
         excerpt: excerpt.trim(),
         variation: typeof variation === 'number' && Number.isFinite(variation) ? Math.trunc(variation) : 0,
+      });
+      // Failed generations do not consume the daily cover allowance.
+      storyCoverUsage.set(clientKey, {
+        day,
+        count: usage?.day === day ? usage.count + 1 : 1,
       });
       res.json(result);
     } catch (err) {
