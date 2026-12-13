@@ -106,6 +106,15 @@ export interface StoryGlossaryEntry {
   pronunciation?: string;
 }
 
+export interface ReadingQuestion {
+  id: string;
+  questionFa: string;
+  questionEs: string;
+  options: string[];
+  correctIndex: number;
+  explanationFa: string;
+}
+
 export interface StoryItem {
   id: string;
   level: CefrLevel;
@@ -116,6 +125,7 @@ export interface StoryItem {
   coverImage?: string;
   paragraphs: StoryParagraph[];
   glossary: StoryGlossaryEntry[];
+  readingQuestions?: ReadingQuestion[];
   isCustom?: boolean;
 }
 
