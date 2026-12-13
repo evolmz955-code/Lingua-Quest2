@@ -430,5 +430,10 @@ export function buildVerbTenseExample(
         es: `¡${formTu.charAt(0).toUpperCase() + formTu.slice(1)} ahora mismo, por favor!`,
         fa: `لطفاً همین الان انجامش بده (${meaningfulFa})!`,
       };
+    default:
+      return {
+        es: `Espero que ${formTu} pronto.`,
+        fa: `امیدوارم به‌زودی ${meaningfulFa} را انجام بدهی.`,
+      };
   }
 }
