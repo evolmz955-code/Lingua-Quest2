@@ -35,6 +35,7 @@ import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 import { ReadingQuizPage } from '../components/ReadingQuizPage';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
+import { ReadingQuizPage } from '../components/ReadingQuizPage';
 
 import { getApiBaseUrl } from '../utils/apiBase';
 
