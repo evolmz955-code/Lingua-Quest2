@@ -714,6 +714,39 @@ test('all extended B1/B2 grammar lessons have complete rules, examples, quizzes 
   }
 });
 
+test('short imported stories still receive three grounded reading questions', () => {
+  const shortStory = {
+    ...INITIAL_STORIES[0],
+    id: 'custom-short-reader',
+    readingQuestions: undefined,
+    paragraphs: [
+      { speaker: 'narrator' as const, es: 'Marta vive cerca del parque.', fa: 'مارتا نزدیک پارک زندگی می‌کند.' },
+      { speaker: 'narrator' as const, es: 'Cada mañana compra pan en la tienda.', fa: 'او هر صبح از مغازه نان می‌خرد.' },
+    ],
+  };
+  const questions = getReadingQuestionsForStory(shortStory);
+  assert.equal(questions.length, 3);
+  for (const question of questions) {
+    assert.equal(question.options.length, 3);
+    assert.equal(new Set(question.options).size, 3);
+    assert.ok(question.options[question.correctIndex]);
+  }
+});
+
+test('one-paragraph manual stories can still build grounded reading questions', () => {
+  const shortStory = {
+    ...INITIAL_STORIES[0],
+    id: 'custom-one-paragraph-reader',
+    readingQuestions: undefined,
+    paragraphs: [
+      { speaker: 'narrator' as const, es: 'Lucía llega temprano a la biblioteca, elige una novela y se sienta junto a la ventana.', fa: 'لوسیا زود به کتابخانه می‌رسد، رمانی انتخاب می‌کند و کنار پنجره می‌نشیند.' },
+    ],
+  };
+  const questions = getReadingQuestionsForStory(shortStory);
+  assert.equal(questions.length, 3);
+  assert.ok(questions.every((question) => question.options.length === 3 && new Set(question.options).size === 3));
+});
+
 test('all built-in graded readers have story-specific, answerable reading questions', () => {
   const allStories = [...INITIAL_STORIES, ...EXTENDED_STORIES, ...MORE_STORIES];
   assert.ok(allStories.length >= 25);
