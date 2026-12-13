@@ -365,6 +365,7 @@ test('Sudoku and crossword generators stay valid across a wider range of seeds',
     buildWordSudokuPuzzle,
     buildSpanishCrosswordPuzzle,
     getSudokuConflicts,
+    countSudokuSolutions,
     normalizeSpanishCrosswordLetter,
   } = await import('./wordPuzzleLogic');
 
@@ -381,7 +382,8 @@ test('Sudoku and crossword generators stay valid across a wider range of seeds',
     );
     assert.equal(sudoku.tokens.length, 4);
     assert.equal(sudoku.solution.length, 4);
-    assert.equal(sudoku.givens.flat().filter((cell) => cell !== null).length, 6);
+    assert.ok(sudoku.givens.flat().filter((cell) => cell !== null).length >= 6);
+    assert.equal(countSudokuSolutions(sudoku.givens, 2), 1, "Sudoku seed " + seed + " must have one solution");
     assert.ok(
       getSudokuConflicts(sudoku.solution).every((row) => row.every((conflict) => !conflict)),
       `Sudoku solution should have no conflicts for seed ${seed}`
