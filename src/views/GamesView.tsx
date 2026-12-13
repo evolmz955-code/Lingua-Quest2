@@ -304,6 +304,9 @@ export const GamesView: React.FC<GamesViewProps> = ({
   }, [sudokuPuzzle]);
 
   const sudokuConflicts = useMemo(() => getSudokuConflicts(sudokuBoard), [sudokuBoard]);
+  const selectedSudokuCellIsGiven = selectedSudokuCell
+    ? sudokuPuzzle.givens[selectedSudokuCell[0]]?.[selectedSudokuCell[1]] !== null
+    : true;
 
   // Crossword state (keyed by puzzle id so dimension changes are immediately in sync)
   const crosswordPuzzle = useMemo(
@@ -776,41 +779,30 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const applyCrosswordChar = (rawChar: string) => {
     if (!selectedCwCell || cwSolved) return;
     const char = normalizeSpanishCrosswordLetter(rawChar);
-    if (!/^[A-ZÑ]$/.test(char)) return;
+    if (!/^[A-ZÑ]$/.test(char) || !activeCwEntry) return;
+
     const [r, c] = selectedCwCell;
-    if (
-      r < 0 ||
-      c < 0 ||
-      r >= crosswordPuzzle.rows ||
-      c >= crosswordPuzzle.cols ||
-      crosswordPuzzle.solutionGrid[r]?.[c] == null
-    ) {
-      return;
-    }
+    const stepRow = activeCwEntry.direction === 'down' ? 1 : 0;
+    const stepCol = activeCwEntry.direction === 'across' ? 1 : 0;
+    const entryCells = Array.from({ length: activeCwEntry.answer.length }, (_, index) => [
+      activeCwEntry.row + stepRow * index,
+      activeCwEntry.col + stepCol * index,
+    ] as [number, number]);
+    const currentIndex = entryCells.findIndex(([row, col]) => row === r && col === c);
+    if (currentIndex < 0) return;
 
     playSfx('pop');
+    setCwDir(activeCwEntry.direction);
     setCwChecked(false);
     const nextGrid = cwGrid.map((row, ri) =>
       row.map((val, ci) => (ri === r && ci === c ? char : val))
     );
     setCwGrid(nextGrid);
 
-    // Move along active direction within word bounds
-    const dr = cwDir === 'down' ? 1 : 0;
-    const dc = cwDir === 'across' ? 1 : 0;
-    const nr = r + dr;
-    const nc = c + dc;
-    if (
-      nr >= 0 &&
-      nc >= 0 &&
-      nr < crosswordPuzzle.rows &&
-      nc < crosswordPuzzle.cols &&
-      crosswordPuzzle.solutionGrid[nr]?.[nc] != null
-    ) {
-      setSelectedCwCell([nr, nc]);
-    }
+    // Keep auto-advance inside the selected clue; never spill into a crossing word.
+    const nextCell = entryCells[currentIndex + 1];
+    if (nextCell) setSelectedCwCell(nextCell);
 
-    // Check auto completion
     const completelySolved = crosswordPuzzle.solutionGrid.every((row, ri) =>
       row.every((sol, ci) => sol === null || nextGrid[ri]?.[ci] === sol)
     );
@@ -823,10 +815,19 @@ export const GamesView: React.FC<GamesViewProps> = ({
   };
 
   const handleCrosswordBackspace = () => {
-    if (!selectedCwCell || cwSolved) return;
+    if (!selectedCwCell || cwSolved || !activeCwEntry) return;
     const [r, c] = selectedCwCell;
-    if (r < 0 || c < 0 || r >= crosswordPuzzle.rows || c >= crosswordPuzzle.cols) return;
+    const stepRow = activeCwEntry.direction === 'down' ? 1 : 0;
+    const stepCol = activeCwEntry.direction === 'across' ? 1 : 0;
+    const entryCells = Array.from({ length: activeCwEntry.answer.length }, (_, index) => [
+      activeCwEntry.row + stepRow * index,
+      activeCwEntry.col + stepCol * index,
+    ] as [number, number]);
+    const currentIndex = entryCells.findIndex(([row, col]) => row === r && col === c);
+    if (currentIndex < 0) return;
+
     playSfx('pop');
+    setCwDir(activeCwEntry.direction);
     setCwChecked(false);
     if (cwGrid[r]?.[c]) {
       setCwGrid((prev) =>
@@ -834,18 +835,11 @@ export const GamesView: React.FC<GamesViewProps> = ({
       );
       return;
     }
-    const dr = cwDir === 'down' ? 1 : 0;
-    const dc = cwDir === 'across' ? 1 : 0;
-    const pr = r - dr;
-    const pc = c - dc;
-    if (
-      pr >= 0 &&
-      pc >= 0 &&
-      pr < crosswordPuzzle.rows &&
-      pc < crosswordPuzzle.cols &&
-      crosswordPuzzle.solutionGrid[pr]?.[pc] != null
-    ) {
-      setSelectedCwCell([pr, pc]);
+
+    const previousCell = entryCells[currentIndex - 1];
+    if (previousCell) {
+      const [pr, pc] = previousCell;
+      setSelectedCwCell(previousCell);
       setCwGrid((prev) =>
         prev.map((row, ri) => row.map((val, ci) => (ri === pr && ci === pc ? '' : val)))
       );
@@ -864,52 +858,27 @@ export const GamesView: React.FC<GamesViewProps> = ({
         handleCrosswordBackspace();
         return;
       }
-      if (e.key === 'ArrowRight') {
+      if (
+        e.key === 'ArrowRight' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowUp'
+      ) {
         e.preventDefault();
-        setCwDir('across');
-        setSelectedCwCell((curr) => {
-          if (!curr) return curr;
-          const nc = curr[1] + 1;
-          return nc < crosswordPuzzle.cols && crosswordPuzzle.solutionGrid[curr[0]]?.[nc] != null
-            ? [curr[0], nc]
-            : curr;
-        });
-        return;
-      }
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setCwDir('across');
-        setSelectedCwCell((curr) => {
-          if (!curr) return curr;
-          const nc = curr[1] - 1;
-          return nc >= 0 && crosswordPuzzle.solutionGrid[curr[0]]?.[nc] != null
-            ? [curr[0], nc]
-            : curr;
-        });
-        return;
-      }
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setCwDir('down');
-        setSelectedCwCell((curr) => {
-          if (!curr) return curr;
-          const nr = curr[0] + 1;
-          return nr < crosswordPuzzle.rows && crosswordPuzzle.solutionGrid[nr]?.[curr[1]] != null
-            ? [nr, curr[1]]
-            : curr;
-        });
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setCwDir('down');
-        setSelectedCwCell((curr) => {
-          if (!curr) return curr;
-          const nr = curr[0] - 1;
-          return nr >= 0 && crosswordPuzzle.solutionGrid[nr]?.[curr[1]] != null
-            ? [nr, curr[1]]
-            : curr;
-        });
+        if (!activeCwEntry || !selectedCwCell) return;
+        const stepRow = activeCwEntry.direction === 'down' ? 1 : 0;
+        const stepCol = activeCwEntry.direction === 'across' ? 1 : 0;
+        const cells = Array.from({ length: activeCwEntry.answer.length }, (_, index) => [
+          activeCwEntry.row + stepRow * index,
+          activeCwEntry.col + stepCol * index,
+        ] as [number, number]);
+        const currentIndex = cells.findIndex(
+          ([row, col]) => row === selectedCwCell[0] && col === selectedCwCell[1]
+        );
+        const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+        const nextCell = cells[currentIndex + step];
+        if (nextCell) setSelectedCwCell(nextCell);
+        setCwDir(activeCwEntry.direction);
         return;
       }
       if (e.key.length === 1 && /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]$/.test(e.key)) {
@@ -1483,7 +1452,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                       >
                         <button
                           type="button"
-                          disabled={!selectedSudokuCell || sudokuSolved}
+                          disabled={!selectedSudokuCell || selectedSudokuCellIsGiven || sudokuSolved}
                           onClick={() => handlePlaceSudokuToken(idx)}
                           className="flex-1 min-h-[48px] text-center rounded-xl hover:bg-purple-100/80 dark:hover:bg-purple-900/50 px-2 py-1 transition-colors disabled:opacity-50"
                         >
@@ -1598,9 +1567,9 @@ export const GamesView: React.FC<GamesViewProps> = ({
                 {/* Crossword Interactive Grid */}
                 <div dir="ltr" className="overflow-x-auto pb-1">
                   <div
-                    className="mx-auto grid gap-1 w-fit p-2 rounded-2xl bg-purple-950/10 dark:bg-[#0B0617]"
+                    className="mx-auto grid gap-0.5 w-fit max-w-full p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-purple-950/10 dark:bg-[#0B0617]"
                     style={{
-                      gridTemplateColumns: `repeat(${crosswordPuzzle.cols}, minmax(34px, 44px))`,
+                      gridTemplateColumns: `repeat(${crosswordPuzzle.cols}, minmax(0, min(38px, 7vw)))`,
                     }}
                   >
                     {crosswordPuzzle.solutionGrid.map((row, r) =>
@@ -1609,7 +1578,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                           return (
                             <div
                               key={`${r}-${c}`}
-                              className="w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-md bg-purple-950/15 dark:bg-[#120B26]"
+                              className="w-full aspect-square min-w-0 rounded-sm bg-purple-950/15 dark:bg-[#120B26]"
                             />
                           );
                         }
@@ -1626,13 +1595,27 @@ export const GamesView: React.FC<GamesViewProps> = ({
                             type="button"
                             onClick={() => {
                               playSfx('pop');
-                              if (selectedCwCell?.[0] === r && selectedCwCell?.[1] === c) {
-                                setCwDir((d) => (d === 'across' ? 'down' : 'across'));
+                              const entriesAtCell = crosswordPuzzle.entries.filter((entry) => {
+                                const stepRow = entry.direction === 'down' ? 1 : 0;
+                                const stepCol = entry.direction === 'across' ? 1 : 0;
+                                return Array.from({ length: entry.answer.length }, (_, index) =>
+                                  entry.row + stepRow * index === r &&
+                                  entry.col + stepCol * index === c
+                                ).some(Boolean);
+                              });
+                              const sameCell = selectedCwCell?.[0] === r && selectedCwCell?.[1] === c;
+                              if (sameCell) {
+                                const alternate = cwDir === 'across' ? 'down' : 'across';
+                                const alternateExists = entriesAtCell.some((entry) => entry.direction === alternate);
+                                if (alternateExists) setCwDir(alternate);
+                                else if (entriesAtCell[0]) setCwDir(entriesAtCell[0].direction);
                               } else {
                                 setSelectedCwCell([r, c]);
+                                const preferred = entriesAtCell.find((entry) => entry.direction === cwDir);
+                                setCwDir((preferred || entriesAtCell[0])?.direction || 'across');
                               }
                             }}
-                            className={`relative w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-lg border font-es text-sm sm:text-base font-extrabold flex items-center justify-center transition-all ${
+                            className={`relative w-full aspect-square min-w-0 rounded-md sm:rounded-lg border font-es text-xs sm:text-sm font-extrabold flex items-center justify-center transition-all ${
                               isSelected
                                 ? 'bg-amber-100 dark:bg-amber-900/60 border-2 border-amber-500 text-purple-950 dark:text-white shadow-xs'
                                 : isWrong
@@ -1645,7 +1628,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                             }`}
                           >
                             {num !== null && (
-                              <span className="absolute top-0.5 left-1 text-[9px] font-bold text-slate-500 dark:text-purple-300 leading-none">
+                              <span className="absolute top-0.5 left-0.5 text-[7px] sm:text-[8px] font-bold text-slate-500 dark:text-purple-300 leading-none">
                                 {num}
                               </span>
                             )}
