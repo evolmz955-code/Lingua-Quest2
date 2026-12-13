@@ -281,6 +281,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         excerpt: story.paragraphs.slice(0, 5).map((paragraph) => paragraph.es).join(' ').slice(0, 2400),
       });
       await saveStoryCoverBlob(story.id, blob);
+      setCoverUrls((previous) => {
+        const oldUrl = previous[story.id];
+        if (oldUrl) URL.revokeObjectURL(oldUrl);
+        return { ...previous, [story.id]: URL.createObjectURL(blob) };
+      });
       onUpdateStory({ ...story, coverImage: `idb://${story.id}` });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'ساخت کاور ناموفق بود.';
@@ -717,10 +722,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   {uiLang === 'fa' ? 'خواندن ←' : uiLang === 'es' ? 'Leer →' : 'Read →'}
                 </button>
                 <div className="flex items-center gap-1 shrink-0">
-                  {!coverUrls[story.id] && (!story.coverImage || story.coverImage.startsWith('idb://')) && (
+                  {true && (
                     <button type="button" disabled={generatingCoverId === story.id}
                       onClick={() => void handleGenerateCoverForStory(story)}
-                      title={uiLang === 'fa' ? 'ساخت جلد' : 'Make cover'}
+                      title={uiLang === 'fa' ? 'ساخت یا تعویض کاور' : 'Generate or replace cover'}
                       className="min-h-[30px] inline-flex items-center gap-1 rounded-lg px-1.5 text-[10px] font-semibold text-purple-700 dark:text-amber-300 bg-purple-50 dark:bg-purple-950/40 disabled:opacity-50">
                       {generatingCoverId === story.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />}
                     </button>
