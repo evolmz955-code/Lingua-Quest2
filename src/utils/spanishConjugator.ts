@@ -532,7 +532,15 @@ export function normalizeVerbEntry(entry: VerbEntry): VerbEntry {
 
   for (const key of Object.keys(generated.tenses) as VerbTenseKey[]) {
     const rows = savedTenses[key];
-    if (!Array.isArray(rows) || rows.length !== SPANISH_PRONOUNS.length) {
+    const expectedPronouns =
+      key === 'Imperativo' || key === 'Imperativo negativo'
+        ? ['yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes']
+        : [...SPANISH_PRONOUNS];
+    const hasExpectedPronouns =
+      Array.isArray(rows) &&
+      rows.length === expectedPronouns.length &&
+      rows.every((row, index) => row?.pronoun === expectedPronouns[index]);
+    if (!hasExpectedPronouns) {
       tenses[key] = generated.tenses[key];
     }
   }
