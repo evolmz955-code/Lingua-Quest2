@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -89,11 +89,6 @@ type GameMode =
   | 'exam';
 
 const ACCENT_CHARS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
-const CROSSWORD_KEY_ROWS = [
-  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
-  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ñ'],
-  ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
-];
 
 export const GamesView: React.FC<GamesViewProps> = ({
   uiLang,
@@ -353,6 +348,10 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [cwChecked, setCwChecked] = useState(false);
   const [cwSolved, setCwSolved] = useState(false);
   const [cwMistakes, setCwMistakes] = useState(0);
+  const cwInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const focusCwCell = (r: number, c: number) => {
+    cwInputRefs.current[`${r}-${c}`]?.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     setCwState({
@@ -815,7 +814,10 @@ export const GamesView: React.FC<GamesViewProps> = ({
     setCwGrid(nextGrid);
 
     const nextCell = cells[currentIndex + 1];
-    if (nextCell) setSelectedCwCell(nextCell);
+    if (nextCell) {
+      setSelectedCwCell(nextCell);
+      requestAnimationFrame(() => focusCwCell(nextCell[0], nextCell[1]));
+    }
 
     const completelySolved = crosswordPuzzle.solutionGrid.every((row, ri) =>
       row.every((sol, ci) => sol === null || nextGrid[ri]?.[ci] === sol)
@@ -849,9 +851,39 @@ export const GamesView: React.FC<GamesViewProps> = ({
     if (previousCell) {
       const [pr, pc] = previousCell;
       setSelectedCwCell(previousCell);
+      requestAnimationFrame(() => focusCwCell(pr, pc));
       setCwGrid((prev) =>
         prev.map((row, ri) => row.map((val, ci) => (ri === pr && ci === pc ? '' : val)))
       );
+    }
+  };
+
+  const handleCrosswordArrowKey = (key: string) => {
+    if (!selectedCwCell || !activeCwEntry) return;
+    const isHorizontal = key === 'ArrowRight' || key === 'ArrowLeft';
+    const requestedDirection: CrosswordDirection = isHorizontal ? 'across' : 'down';
+    if (requestedDirection !== cwDir) {
+      const [row, col] = selectedCwCell;
+      const alternate = crosswordPuzzle.entries.find((entry) => {
+        if (entry.direction !== requestedDirection) return false;
+        const dr = entry.direction === 'down' ? 1 : 0;
+        const dc = entry.direction === 'across' ? 1 : 0;
+        return Array.from({ length: entry.answer.length }, (_, index) =>
+          entry.row + dr * index === row && entry.col + dc * index === col
+        ).some(Boolean);
+      });
+      if (alternate) setCwDir(requestedDirection);
+      return;
+    }
+    const cells = getActiveCwCells();
+    const currentIndex = cells.findIndex(
+      ([row, col]) => row === selectedCwCell[0] && col === selectedCwCell[1]
+    );
+    const stepForward = key === 'ArrowRight' || key === 'ArrowDown';
+    const nextCell = cells[currentIndex + (stepForward ? 1 : -1)];
+    if (nextCell) {
+      setSelectedCwCell(nextCell);
+      requestAnimationFrame(() => focusCwCell(nextCell[0], nextCell[1]));
     }
   };
 
@@ -868,32 +900,14 @@ export const GamesView: React.FC<GamesViewProps> = ({
         return;
       }
 
-      const isHorizontal = e.key === 'ArrowRight' || e.key === 'ArrowLeft';
-      const isVertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
-      if (isHorizontal || isVertical) {
+      if (
+        e.key === 'ArrowRight' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowUp'
+      ) {
         e.preventDefault();
-        if (!selectedCwCell || !activeCwEntry) return;
-        const requestedDirection: CrosswordDirection = isHorizontal ? 'across' : 'down';
-        if (requestedDirection !== cwDir) {
-          const [row, col] = selectedCwCell;
-          const alternate = crosswordPuzzle.entries.find((entry) => {
-            if (entry.direction !== requestedDirection) return false;
-            const dr = entry.direction === 'down' ? 1 : 0;
-            const dc = entry.direction === 'across' ? 1 : 0;
-            return Array.from({ length: entry.answer.length }, (_, index) =>
-              entry.row + dr * index === row && entry.col + dc * index === col
-            ).some(Boolean);
-          });
-          if (alternate) setCwDir(requestedDirection);
-          return;
-        }
-        const cells = getActiveCwCells();
-        const currentIndex = cells.findIndex(
-          ([row, col]) => row === selectedCwCell[0] && col === selectedCwCell[1]
-        );
-        const stepForward = e.key === 'ArrowRight' || e.key === 'ArrowDown';
-        const nextCell = cells[currentIndex + (stepForward ? 1 : -1)];
-        if (nextCell) setSelectedCwCell(nextCell);
+        handleCrosswordArrowKey(e.key);
         return;
       }
 
@@ -960,17 +974,6 @@ const handleCrosswordCheck = () => {
       meta: uiLang === 'fa' ? 'مربی هوشمند · +80 XP' : 'AI Coach · +80 XP',
       icon: <PenLine className="h-5 w-5 text-fuchsia-700 dark:text-amber-300" />,
       accentBg: 'bg-fuchsia-100/80 dark:bg-fuchsia-950/60',
-    },
-    {
-      id: 'sudoku',
-      title: t.tabs.games.sudoku,
-      subtitle:
-        uiLang === 'fa'
-          ? 'چیدن صیغه افعال، حروف تعریف و واژگان در جدول منطقی ۴×۴'
-          : '4×4 Spanish grammar & verb conjugation logic puzzle',
-      meta: uiLang === 'fa' ? 'منطق و گرامر · +90 XP' : 'Logic · +90 XP',
-      icon: <Grid2x2 className="h-5 w-5 text-purple-700 dark:text-amber-300" />,
-      accentBg: 'bg-purple-100/80 dark:bg-purple-900/50',
     },
     {
       id: 'crossword',
@@ -1126,11 +1129,6 @@ const handleCrosswordCheck = () => {
               <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
                 {t.sections.gamesTitle}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
-                {uiLang === 'fa'
-                  ? 'روی هر بازی یا پازل کلیک کنید تا در صفحه اختصاصی خودش باز شود.'
-                  : 'Select any game or puzzle below to open it in its dedicated screen.'}
-              </p>
             </div>
           </div>
 
@@ -1503,32 +1501,32 @@ const handleCrosswordCheck = () => {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="grid grid-cols-3 sm:flex sm:flex-nowrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
                     <button
                       type="button"
                       onClick={handleCrosswordRevealCell}
                       disabled={cwSolved || !selectedCwCell}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/40 px-3 text-xs font-bold text-amber-800 dark:text-amber-200 disabled:opacity-40"
+                      className="min-h-[38px] sm:min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-1 rounded-xl border border-amber-300 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/40 px-1.5 sm:px-3 text-[11px] sm:text-xs font-bold text-amber-800 dark:text-amber-200 disabled:opacity-40 whitespace-nowrap"
                     >
-                      <Lightbulb className="h-3.5 w-3.5" />
-                      <span>{uiLang === 'fa' ? 'نمایش ۱ حرف' : 'Reveal Letter'}</span>
+                      <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{uiLang === 'fa' ? 'نمایش ۱ حرف' : 'Reveal Letter'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleCrosswordCheck}
                       disabled={cwSolved}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 text-xs font-bold disabled:opacity-40"
+                      className="min-h-[38px] sm:min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-1.5 sm:px-3.5 text-[11px] sm:text-xs font-bold disabled:opacity-40 whitespace-nowrap"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>{uiLang === 'fa' ? 'بررسی جدول' : 'Check Grid'}</span>
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{uiLang === 'fa' ? 'بررسی جدول' : 'Check Grid'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => resetQuiz('crossword')}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-3.5 text-xs font-semibold"
+                      className="min-h-[38px] sm:min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-1 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>{uiLang === 'fa' ? 'جدول جدید' : 'New Grid'}</span>
+                      <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{uiLang === 'fa' ? 'جدول جدید' : 'New Grid'}</span>
                     </button>
                   </div>
                 </div>
@@ -1607,30 +1605,9 @@ const handleCrosswordCheck = () => {
                         const isRight = cwChecked && val !== '' && val === sol;
 
                         return (
-                          <button
+                          <div
                             key={`${r}-${c}`}
-                            type="button"
-                            onClick={() => {
-                              playSfx('pop');
-                              const entriesAtCell = crosswordPuzzle.entries.filter((entry) => {
-                                const dr = entry.direction === 'down' ? 1 : 0;
-                                const dc = entry.direction === 'across' ? 1 : 0;
-                                return Array.from({ length: entry.answer.length }, (_, index) =>
-                                  entry.row + dr * index === r && entry.col + dc * index === c
-                                ).some(Boolean);
-                              });
-                              const sameCell = selectedCwCell?.[0] === r && selectedCwCell?.[1] === c;
-                              if (sameCell) {
-                                const alternate = entriesAtCell.find((entry) => entry.direction !== cwDir);
-                                if (alternate) setCwDir(alternate.direction);
-                              } else {
-                                setSelectedCwCell([r, c]);
-                                const preferred = entriesAtCell.find((entry) => entry.direction === cwDir) || entriesAtCell[0];
-                                if (preferred) setCwDir(preferred.direction);
-                              }
-                              setCwChecked(false);
-                            }}
-                            className={`relative w-full min-w-0 aspect-square rounded-md border font-es text-[clamp(11px,3vw,16px)] font-extrabold flex items-center justify-center transition-all duration-150 active:scale-95 ${
+                            className={`relative w-full min-w-0 aspect-square rounded-md border flex items-center justify-center transition-all duration-150 ${
                               isSelected
                                 ? 'bg-gradient-to-br from-amber-200 to-fuchsia-200 dark:from-amber-800 dark:to-purple-800 border-2 border-amber-400 text-purple-950 dark:text-white shadow-[0_0_14px_rgba(251,191,36,0.45)]'
                                 : isWrong
@@ -1643,47 +1620,88 @@ const handleCrosswordCheck = () => {
                             }`}
                           >
                             {num !== null && (
-                              <span className="absolute top-0.5 left-1 text-[9px] font-bold text-slate-500 dark:text-purple-300 leading-none">
+                              <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] font-bold text-slate-500 dark:text-purple-300 leading-none">
                                 {num}
                               </span>
                             )}
-                            <span>{val}</span>
-                          </button>
+                            <input
+                              ref={(el) => {
+                                cwInputRefs.current[`${r}-${c}`] = el;
+                              }}
+                              type="text"
+                              inputMode="text"
+                              autoComplete="off"
+                              autoCorrect="off"
+                              autoCapitalize="characters"
+                              spellCheck={false}
+                              disabled={cwSolved}
+                              aria-label={
+                                uiLang === 'fa'
+                                  ? `خانه سطر ${r + 1} ستون ${c + 1}`
+                                  : `Crossword cell row ${r + 1} column ${c + 1}`
+                              }
+                              value={val}
+                              onClick={() => {
+                                playSfx('pop');
+                                const entriesAtCell = crosswordPuzzle.entries.filter((entry) => {
+                                  const dr = entry.direction === 'down' ? 1 : 0;
+                                  const dc = entry.direction === 'across' ? 1 : 0;
+                                  return Array.from({ length: entry.answer.length }, (_, index) =>
+                                    entry.row + dr * index === r && entry.col + dc * index === c
+                                  ).some(Boolean);
+                                });
+                                const sameCell = selectedCwCell?.[0] === r && selectedCwCell?.[1] === c;
+                                if (sameCell) {
+                                  const alternate = entriesAtCell.find((entry) => entry.direction !== cwDir);
+                                  if (alternate) setCwDir(alternate.direction);
+                                } else {
+                                  setSelectedCwCell([r, c]);
+                                  const preferred = entriesAtCell.find((entry) => entry.direction === cwDir) || entriesAtCell[0];
+                                  if (preferred) setCwDir(preferred.direction);
+                                }
+                                setCwChecked(false);
+                                focusCwCell(r, c);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.metaKey || e.ctrlKey || e.altKey) return;
+                                if (e.key === 'Backspace') {
+                                  e.preventDefault();
+                                  handleCrosswordBackspace();
+                                  return;
+                                }
+                                if (
+                                  e.key === 'ArrowRight' ||
+                                  e.key === 'ArrowLeft' ||
+                                  e.key === 'ArrowDown' ||
+                                  e.key === 'ArrowUp'
+                                ) {
+                                  e.preventDefault();
+                                  handleCrosswordArrowKey(e.key);
+                                }
+                              }}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (raw.length < val.length) {
+                                  handleCrosswordBackspace();
+                                  return;
+                                }
+                                const added =
+                                  val && raw.startsWith(val)
+                                    ? raw.slice(val.length)
+                                    : val && raw.endsWith(val)
+                                      ? raw.slice(0, raw.length - val.length)
+                                      : raw;
+                                const lastChar = Array.from(added).pop() || '';
+                                if (lastChar) applyCrosswordChar(lastChar);
+                              }}
+                              className="w-full h-full bg-transparent text-center font-es text-[clamp(11px,3vw,16px)] font-extrabold text-inherit caret-transparent focus:outline-none cursor-pointer uppercase p-0 m-0"
+                            />
+                          </div>
                         );
                       })
                     )}
                   </div>
                 </div>
-
-                {/* On-Screen Spanish Keyboard for Seamless Mobile & Touch Entry */}
-                {!cwSolved && (
-                  <div dir="ltr" className="space-y-1.5 bg-purple-50/70 dark:bg-[#120C26] rounded-2xl p-2.5 sm:p-3 border border-purple-200/80 dark:border-purple-800/60">
-                    {CROSSWORD_KEY_ROWS.map((keyRow, rIdx) => (
-                      <div key={rIdx} className="flex items-center justify-center gap-1">
-                        {keyRow.map((ch) => (
-                          <button
-                            key={ch}
-                            type="button"
-                            onClick={() => applyCrosswordChar(ch)}
-                            className="min-h-[38px] min-w-[28px] sm:min-w-[34px] flex-1 max-w-[40px] rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] font-es text-xs sm:text-sm font-bold text-purple-950 dark:text-white hover:bg-purple-100 dark:hover:bg-purple-900/50 active:scale-95"
-                          >
-                            {ch}
-                          </button>
-                        ))}
-                        {rIdx === 2 && (
-                          <button
-                            type="button"
-                            onClick={handleCrosswordBackspace}
-                            aria-label="Backspace"
-                            className="min-h-[38px] px-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-xs font-bold text-red-700 dark:text-red-200"
-                          >
-                            ⌫
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
 
                 {/* Across & Down Clue Lists */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1717,6 +1735,7 @@ const handleCrosswordCheck = () => {
                                   playSfx('pop');
                                   setCwDir(entry.direction);
                                   setSelectedCwCell([entry.row, entry.col]);
+                                  requestAnimationFrame(() => focusCwCell(entry.row, entry.col));
                                 }}
                                 className={`w-full rounded-xl px-3 py-2 text-xs transition-colors flex items-start justify-between gap-2 ${
                                   t.dir === 'rtl' ? 'text-right' : 'text-left'

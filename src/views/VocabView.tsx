@@ -470,6 +470,49 @@ export const VocabView: React.FC<VocabViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Learned status filter bar shared across Words, Slang & Verbs */}
+        <div className="mt-3 pt-3 border-t border-purple-200/70 dark:border-purple-800/50 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] border border-purple-200/80 dark:border-purple-700/60">
+            {(
+              [
+                { id: 'all', label: uiLang === 'fa' ? 'همه موارد' : 'All' },
+                { id: 'learned', label: uiLang === 'fa' ? '✓ یادگرفته‌شده' : '✓ Learned' },
+                { id: 'unlearned', label: uiLang === 'fa' ? 'جدید / باقی‌مانده' : 'Remaining' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setLearnedFilter(opt.id);
+                }}
+                className={`min-h-[30px] px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  learnedFilter === opt.id
+                    ? 'bg-purple-700 text-white shadow-2xs'
+                    : 'text-purple-900 dark:text-purple-200/85 hover:bg-purple-200/60 dark:hover:bg-purple-900/50'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 tabular-nums">
+            {subTab === 'words'
+              ? uiLang === 'fa'
+                ? `یادگرفته‌شده: ${learnedVocabIds.length} از ${vocab.length}`
+                : `Learned: ${learnedVocabIds.length}/${vocab.length}`
+              : subTab === 'slang'
+                ? uiLang === 'fa'
+                  ? `یادگرفته‌شده: ${learnedSlangIds.length} از ${slangs.length}`
+                  : `Learned: ${learnedSlangIds.length}/${slangs.length}`
+                : uiLang === 'fa'
+                  ? `یادگرفته‌شده: ${learnedVerbInfinitives.length} از ${verbs.length}`
+                  : `Learned: ${learnedVerbInfinitives.length}/${verbs.length}`}
+          </span>
+        </div>
       </section>
 
       <div className="space-y-2">
@@ -545,48 +588,6 @@ export const VocabView: React.FC<VocabViewProps> = ({
           </div>
         </div>
 
-        {/* Learned status filter bar shared across Words, Slang & Verbs */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-emerald-50/90 dark:bg-[#191F33] border border-emerald-200/70 dark:border-emerald-800/50">
-            {(
-              [
-                { id: 'all', label: uiLang === 'fa' ? 'همه موارد' : 'All' },
-                { id: 'learned', label: uiLang === 'fa' ? '✓ یادگرفته‌شده' : '✓ Learned' },
-                { id: 'unlearned', label: uiLang === 'fa' ? 'جدید / باقی‌مانده' : 'Remaining' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  playSfx('pop');
-                  setLearnedFilter(opt.id);
-                }}
-                className={`min-h-[30px] px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                  learnedFilter === opt.id
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'text-emerald-900 dark:text-emerald-200/80 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-            {subTab === 'words'
-              ? uiLang === 'fa'
-                ? `یادگرفته‌شده: ${learnedVocabIds.length} از ${vocab.length}`
-                : `Learned: ${learnedVocabIds.length}/${vocab.length}`
-              : subTab === 'slang'
-                ? uiLang === 'fa'
-                  ? `یادگرفته‌شده: ${learnedSlangIds.length} از ${slangs.length}`
-                  : `Learned: ${learnedSlangIds.length}/${slangs.length}`
-                : uiLang === 'fa'
-                  ? `یادگرفته‌شده: ${learnedVerbInfinitives.length} از ${verbs.length}`
-                  : `Learned: ${learnedVerbInfinitives.length}/${verbs.length}`}
-          </span>
-        </div>
       </div>
 
       {showAddForm && (
