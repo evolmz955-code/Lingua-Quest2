@@ -1511,6 +1511,39 @@ async function importPlainTextFallback(params: {
   const translatedParas = await translateDialogueBatch({ lines: paras });
 
   if (params.targetModule === 'grammar') {
+    const cleanTitle = params.fileName.replace(/\.[^.]+$/, '') || 'نکته گرامری واردشده';
+    const inferredLevel = resolveImportedGrammarLevel(params.fileName + '\n' + params.text, 'A1');
+    return {
+      level: inferredLevel,
+      titleFa: cleanTitle,
+      titleEs: cleanTitle,
+      summaryFa: translatedParas[0] || 'درس گرامری ساخته‌شده از فایل متنی.',
+      explanationFa: translatedParas.join('\n\n'),
+      rules: paras.slice(0, 20).map((p, idx) => ({
+        label: 'بخش ' + (idx + 1) + ' از جزوه',
+        formulaEs: p.slice(0, 360),
+        meaningFa: translatedParas[idx] || 'این بخش در متن اصلی نگهداری شده است.',
+      })),
+      examples: paras.slice(0, 16).map((p, idx) => ({
+        es: p,
+        fa: translatedParas[idx] || '',
+        noteFa: 'از محتوای فایل اصلی استخراج شده است؛ متن و ترتیب جزوه تا حد امکان حفظ شده.',
+      })),
+      quiz: paras.slice(0, Math.min(6, paras.length)).map((source, idx) => {
+        const correct = translatedParas[idx] || 'معنی مطابق متن اصلی';
+        const alternatives = translatedParas.filter((translation, otherIdx) => otherIdx !== idx && translation && translation !== correct).slice(0, 2);
+        while (alternatives.length < 2) alternatives.push('این گزینه در متن به این بخش مربوط نیست.');
+        return {
+          questionFa: 'معنی یا نکتهٔ اصلی بخش ' + (idx + 1) + ' چیست؟',
+          promptEs: source.slice(0, 240),
+          options: [correct, ...alternatives],
+          correctIndex: 0,
+          explanationFa: correct,
+        };
+      }),
+    };
+  }
+
   const title = params.fileName.replace(/\.[^.]+$/, '') || 'داستان واردشده';
   return {
     level: 'A2',
