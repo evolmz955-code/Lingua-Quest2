@@ -1477,7 +1477,6 @@ async function importPlainTextFallback(params: {
           explanationFa: correct,
         };
       }),
-      ],
     };
   }
 
