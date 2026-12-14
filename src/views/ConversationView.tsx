@@ -214,6 +214,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [autoSpeakReply, setAutoSpeakReply] = useState(true);
   const [reviewing, setReviewing] = useState(false);
   const [reviewReport, setReviewReport] = useState<ConversationReviewReport | null>(null);
+  const [aiChatTitle, setAiChatTitle] = useState('');
+  const [selectedSavedChat, setSelectedSavedChat] = useState<SavedAiConversation | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
   const [aiSaveMessage, setAiSaveMessage] = useState<string | null>(null);
 
@@ -556,7 +558,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       ? freeTopic.trim()
       : (scenarioObj?.label[uiLang] || effectiveScenario).replace(/^✨\s*/, '');
 
-    const title = rawLabel.length > 48 ? `${rawLabel.slice(0, 48)}...` : rawLabel;
+    const customTitle = aiChatTitle.trim();
+    const title = customTitle || (rawLabel.length > 48 ? `${rawLabel.slice(0, 48)}...` : rawLabel);
     const saved: SavedAiConversation = {
       id: `ai-chat-${Date.now()}`,
       title,
@@ -567,6 +570,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       reviewReport,
     };
     onSaveAiChat(saved);
+    setAiChatTitle('');
     setAiSaveMessage(
       uiLang === 'fa'
         ? `مکالمه «${title}» ذخیره شد.`
@@ -1030,6 +1034,56 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     setDlgMessage({ type: 'ok', text: `مکالمه «${item.title}» ذخیره شد.` });
   };
 
+  if (selectedSavedChat) {
+    const saved = selectedSavedChat;
+    return (
+      <div className="min-h-[70vh] space-y-4 rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-purple-200/70 dark:border-purple-800/60 pb-4">
+          <div className="min-w-0">
+            <p className="text-xs text-purple-600 dark:text-amber-300">{uiLang === 'fa' ? 'آرشیو مکالمه' : 'Saved conversation'}</p>
+            <h1 className="mt-1 text-xl font-bold text-purple-950 dark:text-white break-words">{saved.title}</h1>
+            <p className="mt-1 text-xs text-slate-500 dark:text-purple-300/80">{saved.level} · {saved.turns.length} {uiLang === 'fa' ? 'پیام' : 'turns'} · {saved.createdAt}</p>
+          </div>
+          <button type="button" onClick={() => setSelectedSavedChat(null)} className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-white/80 dark:bg-[#17112E] px-4 text-sm font-semibold text-purple-800 dark:text-amber-300">
+            <ArrowRight className="h-4 w-4" />{uiLang === 'fa' ? 'بازگشت به فهرست' : 'Back to list'}
+          </button>
+        </header>
+        <section className="space-y-3">
+          <h2 className="text-base font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'متن کامل مکالمه' : 'Full conversation'}</h2>
+          {saved.turns.map((turn, index) => (
+            <div key={turn.id || index} className={turn.role === 'user' ? 'flex justify-start' : 'flex justify-end'}>
+              <div className={'max-w-[95%] sm:max-w-[82%] rounded-2xl border p-3.5 space-y-2 ' + (turn.role === 'user' ? 'bg-purple-100/80 dark:bg-purple-900/40 border-purple-200 dark:border-purple-700' : 'bg-white/90 dark:bg-[#17112E] border-amber-200 dark:border-amber-800/70')}>
+                <p className="text-[11px] font-bold text-purple-700 dark:text-amber-300">{turn.role === 'user' ? (uiLang === 'fa' ? 'شما' : 'You') : 'Sofía'}</p>
+                <p dir="ltr" className="font-es text-sm leading-7 text-purple-950 dark:text-white"><ClickableSpanishText text={turn.textEs} onTapWord={onTapWord} sourceLabel={saved.title} /></p>
+                {turn.textFa && <p className="border-t border-purple-200/70 dark:border-purple-800/60 pt-2 text-xs leading-6 text-slate-700 dark:text-purple-100">{turn.textFa}</p>}
+                {turn.quickTipFa && <p className="text-[11px] text-slate-500 dark:text-purple-300/80">{turn.quickTipFa}</p>}
+              </div>
+            </div>
+          ))}
+        </section>
+        {saved.reviewReport && (
+          <section className="space-y-3 border-t border-purple-200/70 dark:border-purple-800/60 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'گزارش تحلیل و اصلاح اشتباه‌ها' : 'Conversation review'}</h2>
+              <span className="rounded-xl bg-amber-100 dark:bg-amber-950/60 px-3 py-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">{saved.reviewReport.overallScore}/100</span>
+            </div>
+            <p className="text-sm leading-7 text-slate-700 dark:text-purple-100">{saved.reviewReport.summaryFa}</p>
+            {saved.reviewReport.strengthsFa.length > 0 && <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3 text-sm leading-7 text-emerald-900 dark:text-emerald-200"><p className="font-bold">{uiLang === 'fa' ? 'نقاط قوت' : 'Strengths'}</p><ul className="list-disc pr-5">{saved.reviewReport.strengthsFa.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
+            {saved.reviewReport.mistakes.length > 0 ? saved.reviewReport.mistakes.map((mistake, i) => (
+              <article key={i} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#17112E] p-3.5 space-y-2">
+                <p dir="ltr" className="font-es text-sm text-red-700 dark:text-red-300 line-through">{mistake.original}</p>
+                <p dir="ltr" className="font-es text-sm font-bold text-purple-800 dark:text-amber-300">{mistake.corrected}</p>
+                <p className="text-sm leading-7 text-slate-700 dark:text-purple-100">{mistake.explanationFa}</p>
+                {mistake.ruleTipFa && <p className="text-xs text-slate-500 dark:text-purple-300/80">{mistake.ruleTipFa}</p>}
+              </article>
+            )) : <p className="rounded-xl bg-purple-50 dark:bg-purple-950/40 p-3 text-sm text-purple-900 dark:text-amber-200">{uiLang === 'fa' ? 'برای این مکالمه خطای مهمی ثبت نشده است.' : 'No significant errors were recorded.'}</p>}
+            {saved.reviewReport.suggestedVocab.length > 0 && <div className="rounded-xl border border-amber-200 dark:border-amber-800 p-3 space-y-2"><h3 className="text-sm font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'واژگان پیشنهادی' : 'Suggested vocabulary'}</h3>{saved.reviewReport.suggestedVocab.map((item, i) => <p key={i} dir="ltr" className="text-sm font-es text-purple-900 dark:text-amber-200">{item.es}<span dir="rtl" className="mr-2 font-sans text-slate-600 dark:text-purple-200">— {item.fa}</span></p>)}</div>}
+          </section>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3.5">
       <section className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6 shadow-sm">
@@ -1168,7 +1222,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(180px,1fr)_auto] items-end gap-2">
+                <label className="min-w-0 space-y-1">
+                  <span className="block text-[11px] font-medium text-slate-500 dark:text-purple-300/80">{uiLang === 'fa' ? 'نام دلخواه مکالمه' : 'Conversation title'}</span>
+                  <input type="text" value={aiChatTitle} onChange={(e) => setAiChatTitle(e.target.value)} maxLength={70} placeholder={uiLang === 'fa' ? 'مثلاً: مکالمه در کافه مادرید' : 'e.g. At a café in Madrid'} className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1638] px-3 text-xs sm:text-sm text-purple-950 dark:text-white placeholder:text-slate-400" />
+                </label>
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleEndAndReview}
@@ -1244,6 +1303,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   <Save className="h-4 w-4 shrink-0" />
                   <span className="truncate">{uiLang === 'fa' ? 'ذخیره مکالمه' : 'Save Chat'}</span>
                 </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1531,20 +1591,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        playSfx('pop');
-                        if (SCENARIOS.some((s) => s.id === chat.scenario)) {
-                          setScenario(chat.scenario);
-                        }
-                        setLevel(chat.level);
-                        setTurns(chat.turns);
-                        setReviewReport(chat.reviewReport || null);
-                        setAiSaveMessage(null);
-                      }}
-                      className="min-h-[36px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200 dark:border-purple-800 text-xs font-semibold text-purple-700 dark:text-amber-300 hover:border-purple-500"
+                      onClick={() => { playSfx('pop'); setSelectedSavedChat(chat); }}
+                      className="min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200 dark:border-purple-800 text-xs font-semibold text-purple-700 dark:text-amber-300 hover:border-purple-500"
                     >
-                      <Play className="h-3.5 w-3.5" />
-                      <span>{uiLang === 'fa' ? 'بارگذاری مکالمه' : 'Load Chat'}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                      <span>{uiLang === 'fa' ? 'مشاهده در صفحهٔ جداگانه' : 'Open conversation'}</span>
                     </button>
                   </div>
                 ))}
