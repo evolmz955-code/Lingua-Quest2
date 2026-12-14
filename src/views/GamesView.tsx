@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -89,11 +89,6 @@ type GameMode =
   | 'exam';
 
 const ACCENT_CHARS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
-const CROSSWORD_KEY_ROWS = [
-  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
-  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ñ'],
-  ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
-];
 
 export const GamesView: React.FC<GamesViewProps> = ({
   uiLang,
@@ -349,6 +344,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [cwDir, setCwDir] = useState<CrosswordDirection>('across');
   const [cwChecked, setCwChecked] = useState(false);
   const [cwSolved, setCwSolved] = useState(false);
+  const crosswordInputRef = useRef<HTMLInputElement | null>(null);
   const [cwMistakes, setCwMistakes] = useState(0);
 
   useEffect(() => {
@@ -1620,6 +1616,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                               } else {
                                 setSelectedCwCell([r, c]);
                               }
+                              window.setTimeout(() => crosswordInputRef.current?.focus(), 0);
                             }}
                             className={`relative w-[34px] h-[34px] sm:w-[44px] sm:h-[44px] rounded-lg border font-es text-sm sm:text-base font-extrabold flex items-center justify-center transition-all ${
                               isSelected
@@ -1646,33 +1643,70 @@ export const GamesView: React.FC<GamesViewProps> = ({
                   </div>
                 </div>
 
-                {/* On-Screen Spanish Keyboard for Seamless Mobile & Touch Entry */}
                 {!cwSolved && (
-                  <div dir="ltr" className="space-y-1.5 bg-purple-50/70 dark:bg-[#120C26] rounded-2xl p-2.5 sm:p-3 border border-purple-200/80 dark:border-purple-800/60">
-                    {CROSSWORD_KEY_ROWS.map((keyRow, rIdx) => (
-                      <div key={rIdx} className="flex items-center justify-center gap-1">
-                        {keyRow.map((ch) => (
-                          <button
-                            key={ch}
-                            type="button"
-                            onClick={() => applyCrosswordChar(ch)}
-                            className="min-h-[38px] min-w-[28px] sm:min-w-[34px] flex-1 max-w-[40px] rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] font-es text-xs sm:text-sm font-bold text-purple-950 dark:text-white hover:bg-purple-100 dark:hover:bg-purple-900/50 active:scale-95"
-                          >
-                            {ch}
-                          </button>
-                        ))}
-                        {rIdx === 2 && (
-                          <button
-                            type="button"
-                            onClick={handleCrosswordBackspace}
-                            aria-label="Backspace"
-                            className="min-h-[38px] px-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-xs font-bold text-red-700 dark:text-red-200"
-                          >
-                            ⌫
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                  <div className="space-y-2">
+                    <p className="text-center text-xs text-slate-500 dark:text-purple-300/80">
+                      {uiLang === 'fa'
+                        ? 'روی خانهٔ جدول بزن و با صفحه‌کلید خودت حروف اسپانیایی را وارد کن.'
+                        : 'Tap a grid cell and type with your device keyboard.'}
+                    </p>
+                    <input
+                      ref={crosswordInputRef}
+                      type="text"
+                      inputMode="text"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      aria-label={uiLang === 'fa' ? 'ورودی صفحه‌کلید جدول کلمات' : 'Crossword keyboard input'}
+                      className="fixed left-1 top-1 z-[-1] h-px w-px opacity-0"
+                      onChange={(event) => {
+                        const typed = event.currentTarget.value;
+                        const chars = Array.from(typed);
+                        const lastChar = chars[chars.length - 1] || '';
+                        if (/^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]$/.test(lastChar)) {
+                          applyCrosswordChar(lastChar);
+                        }
+                        event.currentTarget.value = '';
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Backspace') {
+                          event.preventDefault();
+                          handleCrosswordBackspace();
+                        } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                          event.preventDefault();
+                          const delta = event.key === 'ArrowRight' ? 1 : -1;
+                          setCwDir('across');
+                          setSelectedCwCell((current) => {
+                            if (!current) return current;
+                            const nextCol = current[1] + delta;
+                            return nextCol >= 0 && nextCol < crosswordPuzzle.cols &&
+                              crosswordPuzzle.solutionGrid[current[0]]?.[nextCol] != null
+                              ? [current[0], nextCol]
+                              : current;
+                          });
+                        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                          event.preventDefault();
+                          const delta = event.key === 'ArrowDown' ? 1 : -1;
+                          setCwDir('down');
+                          setSelectedCwCell((current) => {
+                            if (!current) return current;
+                            const nextRow = current[0] + delta;
+                            return nextRow >= 0 && nextRow < crosswordPuzzle.rows &&
+                              crosswordPuzzle.solutionGrid[nextRow]?.[current[1]] != null
+                              ? [nextRow, current[1]]
+                              : current;
+                          });
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => crosswordInputRef.current?.focus()}
+                      className="mx-auto min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] px-4 text-xs font-semibold text-purple-800 dark:text-purple-200"
+                    >
+                      <Keyboard className="h-4 w-4" />
+                      {uiLang === 'fa' ? 'باز کردن صفحه‌کلید دستگاه' : 'Open device keyboard'}
+                    </button>
                   </div>
                 )}
 
