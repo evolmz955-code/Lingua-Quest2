@@ -194,13 +194,63 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
   const paragraphs = story.paragraphs
     .map((paragraph, index) => ({
       index,
-      es: paragraph.es.trim().split(/(?<=[.!?¿¡])\\s+/)[0]?.trim().slice(0, 180) || '',
+      es: paragraph.es.trim().split(/(?<=[.!?¿¡])\s+/)[0]?.trim().slice(0, 180) || '',
       fa: paragraph.fa.trim(),
     }))
     .filter((paragraph) => paragraph.es && paragraph.fa);
 
-  if (needed === 0 || paragraphs.length < 3) {
+  if (needed === 0) {
     return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
+  }
+
+  // Very short or user-imported stories still get three grounded checks.
+  if (paragraphs.length < 3) {
+    const shortParagraphs = story.paragraphs
+      .map((item) => ({ es: item.es.trim(), fa: item.fa.trim() }))
+      .filter((item) => item.es.length > 0);
+    if (!shortParagraphs.length) return existing;
+
+    const segments = shortParagraphs.flatMap((paragraph, paragraphIndex) =>
+      paragraph.es
+        .split(/(?<=[.!?¿¡])\s+/)
+        .map((es) => es.trim())
+        .filter(Boolean)
+        .map((es) => ({ es, fa: paragraph.fa, paragraphIndex }))
+    );
+    let excerpts = segments;
+    if (excerpts.length < 3) {
+      const source = shortParagraphs.map((item) => item.es).join(' ').replace(/\s+/g, ' ').trim();
+      const words = source.split(' ').filter(Boolean);
+      if (words.length < 3) return existing;
+      const chunkSize = Math.ceil(words.length / 3);
+      excerpts = [0, 1, 2].map((index) => ({
+        es: words.slice(index * chunkSize, index === 2 ? words.length : (index + 1) * chunkSize).join(' '),
+        fa: shortParagraphs[Math.min(index, shortParagraphs.length - 1)].fa,
+        paragraphIndex: Math.min(index, shortParagraphs.length - 1),
+      })).filter((item) => item.es.length > 0);
+    }
+    if (excerpts.length < 3) return existing;
+
+    const positions = [0, Math.floor((excerpts.length - 1) / 2), excerpts.length - 1];
+    const selected = positions.map((position) => excerpts[position]);
+    const options = selected.map((item) =>
+      item.es.length > 138 ? item.es.slice(0, 135).trimEnd() + '…' : item.es
+    );
+    if (new Set(options).size !== 3) return existing;
+
+    const prompts = [
+      { fa: 'کدام عبارت از آغاز داستان آمده است؟', es: '¿Qué fragmento pertenece al comienzo de la historia?' },
+      { fa: 'کدام عبارت به بخش میانی داستان مربوط است؟', es: '¿Qué fragmento corresponde a la parte central?' },
+      { fa: 'کدام عبارت پایان داستان را نشان می‌دهد؟', es: '¿Qué fragmento corresponde al final de la historia?' },
+    ];
+    return prompts.map((prompt, index) => ({
+      id: `${story.id}-reading-${index + 1}`,
+      questionFa: prompt.fa,
+      questionEs: prompt.es,
+      options,
+      correctIndex: index,
+      explanationFa: selected[index].fa || 'این عبارت مستقیماً از متن داستان انتخاب شده است.',
+    }));
   }
 
   const generatedPool: ReadingQuestion[] = [];
