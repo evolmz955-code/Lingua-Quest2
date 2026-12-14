@@ -259,7 +259,7 @@ function preparePersianNarrationForSpanish(text: string): string {
 }
 
 export async function generatePersianTts(text: string): Promise<CachedAudioEntry> {
-  const cleaned = text.replace(/\s+/g, ' ').trim();
+  const cleaned = preparePersianNarrationForSpanish(text).replace(/\s+/g, ' ').trim();
   if (!cleaned) {
     throw new Error('متن فارسی برای پخش خالی است.');
   }
