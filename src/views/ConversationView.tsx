@@ -1621,14 +1621,19 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-3.5 space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-0.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => { playSfx('pop'); setSelectedSavedChat(chat); }}
+                        className="min-w-0 flex-1 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                        aria-label={uiLang === 'fa' ? `باز کردن مکالمه ${chat.title}` : `Open conversation ${chat.title}`}
+                      >
                         <h3 className="text-sm font-bold text-purple-950 dark:text-white truncate">
                           {chat.title}
                         </h3>
                         <p className="text-[11px] text-slate-500 dark:text-purple-300/80 tabular-nums">
                           {chat.level} · {chat.turns.length} {uiLang === 'fa' ? 'پیام' : 'turns'} · {chat.createdAt}
                         </p>
-                      </div>
+                      </button>
                       <button
                         type="button"
                         aria-label={`Delete ${chat.title}`}
@@ -1638,14 +1643,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => { playSfx('pop'); setSelectedSavedChat(chat); }}
-                      className="min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200 dark:border-purple-800 text-xs font-semibold text-purple-700 dark:text-amber-300 hover:border-purple-500"
-                    >
-                      <ArrowRight className="h-3.5 w-3.5" />
-                      <span>{uiLang === 'fa' ? 'مشاهده در صفحهٔ جداگانه' : 'Open conversation'}</span>
-                    </button>
                   </div>
                 ))}
               </div>
