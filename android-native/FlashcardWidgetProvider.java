@@ -155,7 +155,7 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_brand, "✦ LINGUA QUEST");
         views.setTextViewText(
             R.id.widget_tag,
-            (tag != null && !tag.trim().isEmpty()) ? tag.trim() : "کلمه امروز"
+            (tag != null && !tag.trim().isEmpty()) ? tag.trim() : "کارت جادویی امروز"
         );
         views.setTextViewText(R.id.widget_counter, count > 0 ? (index + 1) + " / " + count : "0 / 0");
         views.setTextViewText(R.id.widget_es, es);
@@ -195,9 +195,10 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
             } else {
                 views.setViewVisibility(R.id.widget_ex, View.GONE);
             }
-            views.setTextViewText(R.id.widget_btn_flip, "نمایش واژه");
+            views.setTextViewText(R.id.widget_btn_flip, "کلمه");
         } else if (count > 0) {
             views.setViewVisibility(R.id.widget_flip_hint, View.VISIBLE);
+            views.setTextViewText(R.id.widget_flip_hint, "✦ لمس کن تا برگرده ✦");
             views.setViewVisibility(R.id.widget_fa, View.GONE);
             views.setViewVisibility(R.id.widget_ex, View.GONE);
             views.setTextViewText(R.id.widget_btn_flip, "ترجمه");
@@ -211,6 +212,7 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
+        views.setOnClickPendingIntent(R.id.widget_magic_emblem, launchPi);
         views.setOnClickPendingIntent(R.id.widget_brand, launchPi);
 
         views.setOnClickPendingIntent(R.id.widget_card_area, buildBroadcastPendingIntent(context, ACTION_FLIP, 101));

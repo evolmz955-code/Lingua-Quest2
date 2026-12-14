@@ -3,8 +3,6 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Flame,
   Gamepad2,
   GraduationCap,
@@ -18,7 +16,6 @@ import {
 import type {
   AppTab,
   CefrLevel,
-  GrammarLesson,
   UiLanguage,
   UserStats,
   VocabItem,
@@ -26,12 +23,6 @@ import type {
 import { getUiStrings } from '../utils/i18n';
 import { getLocalDateKey, pickDailyWord } from '../utils/linguaLogic';
 import { playSfx } from '../utils/soundEffects';
-import {
-  buildWidgetCards,
-  getWidgetThemeMeta,
-  type WidgetDeckSource,
-  type WidgetThemeId,
-} from '../utils/flashcardWidget';
 import { ClickableSpanishText, type TapWordHandler } from '../components/ClickableSpanishText';
 import { SpeakButton } from '../components/SpeakButton';
 
@@ -40,11 +31,8 @@ interface HomeViewProps {
   stats: UserStats;
   userLevel: CefrLevel;
   vocab: VocabItem[];
-  grammar: GrammarLesson[];
   learnedVocabIds: string[];
   customCounts: { vocab: number; grammar: number; stories: number };
-  widgetTheme: WidgetThemeId;
-  widgetSource: WidgetDeckSource;
   onNavigate: (tab: AppTab) => void;
   onToggleLearnedVocab: (id: string) => void;
   onOpenSettings: () => void;
@@ -52,33 +40,13 @@ interface HomeViewProps {
   onAudioError: (msg: string) => void;
 }
 
-const CornerFiligree: React.FC<{ color: string; className: string }> = ({ color, className }) => (
-  <svg
-    viewBox="0 0 40 40"
-    aria-hidden="true"
-    className={`h-8 w-8 pointer-events-none opacity-80 ${className}`}
-  >
-    <path
-      d="M4 34 C4 14, 14 4, 34 4 M4 22 C8 12, 12 8, 22 4 M9 9 L13 13"
-      fill="none"
-      stroke={color}
-      strokeWidth="1.6"
-      strokeLinecap="round"
-    />
-    <circle cx="8" cy="8" r="2" fill={color} />
-  </svg>
-);
-
 export const HomeView: React.FC<HomeViewProps> = ({
   uiLang,
   stats,
   userLevel,
   vocab,
-  grammar,
   learnedVocabIds,
   customCounts,
-  widgetTheme,
-  widgetSource,
   onNavigate,
   onToggleLearnedVocab,
   onOpenSettings,
@@ -86,8 +54,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onAudioError,
 }) => {
   const [owlHop, setOwlHop] = useState(false);
-  const [widgetCardIndex, setWidgetCardIndex] = useState(0);
-  const [widgetFlipped, setWidgetFlipped] = useState(false);
   const t = getUiStrings(uiLang);
   const isFa = uiLang === 'fa';
   const todayKey = getLocalDateKey();
@@ -97,25 +63,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     [vocab, userLevel, learnedVocabIds, todayKey]
   );
   const isDailyWordLearned = dailyWord ? learnedVocabIds.includes(dailyWord.id) : false;
-
-  const activeThemeMeta = useMemo(() => getWidgetThemeMeta(widgetTheme), [widgetTheme]);
-
-  const widgetCards = useMemo(
-    () =>
-      buildWidgetCards({
-        vocab,
-        grammar,
-        userLevel,
-        source: widgetSource,
-        learnedVocabIds,
-        completedLessons: stats.completedLessons,
-        dateKey: todayKey,
-      }),
-    [vocab, grammar, userLevel, widgetSource, learnedVocabIds, stats.completedLessons, todayKey]
-  );
-
-  const safeWidgetIndex = widgetCards.length > 0 ? widgetCardIndex % widgetCards.length : 0;
-  const activeWidgetCard = widgetCards[safeWidgetIndex];
 
   const moduleCards: Array<{
     tab: AppTab;
@@ -261,13 +208,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* Word of the Day + Enchanted Fantasy 3D Flip Widget */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Daily Word of the Day Card (Matched to User's Active Level) */}
-        <section
-          aria-labelledby="daily-word-heading"
-          className="lg:col-span-6 rounded-3xl border border-amber-300/80 dark:border-amber-500/45 bg-gradient-to-br from-[#FFFDF7] via-[#FDF7FF] to-[#FFF4DF] dark:from-[#17112E] dark:via-[#1F153E] dark:to-[#281A33] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs"
-        >
+      {/* Daily Word of the Day Card (Matched to User's Active Level) */}
+      <section
+        aria-labelledby="daily-word-heading"
+        className="rounded-3xl border border-amber-300/80 dark:border-amber-500/45 bg-gradient-to-br from-[#FFFDF7] via-[#FDF7FF] to-[#FFF4DF] dark:from-[#17112E] dark:via-[#1F153E] dark:to-[#281A33] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs"
+      >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-500 to-purple-700 text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -386,198 +331,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               {isFa ? 'کلمه‌ای برای امروز یافت نشد.' : 'No word available for today.'}
             </p>
           )}
-        </section>
-
-        {/* Enchanted Fantasy 3D Flip Phone Widget Preview (Color & Daily Source controlled in Settings) */}
-        <section
-          aria-label={isFa ? 'ویجت فانتزی کلمه و گرامر روز' : 'Fantasy Daily Flashcard Widget'}
-          className={`lg:col-span-6 relative overflow-hidden rounded-3xl border p-5 sm:p-6 text-white flex flex-col justify-between gap-4 transition-all ${activeThemeMeta.shellClass}`}
-        >
-          {/* Ornate Celestial & Filigree Fantasy Frame Layers */}
-          <div className="pointer-events-none absolute inset-2.5 rounded-[20px] border border-amber-200/25" />
-          <CornerFiligree color={activeThemeMeta.filigreeHex} className="absolute top-2.5 left-2.5" />
-          <CornerFiligree
-            color={activeThemeMeta.filigreeHex}
-            className="absolute top-2.5 right-2.5 scale-x-[-1]"
-          />
-          <CornerFiligree
-            color={activeThemeMeta.filigreeHex}
-            className="absolute bottom-2.5 left-2.5 scale-y-[-1]"
-          />
-          <CornerFiligree
-            color={activeThemeMeta.filigreeHex}
-            className="absolute bottom-2.5 right-2.5 scale-x-[-1] scale-y-[-1]"
-          />
-          <svg
-            viewBox="0 0 400 220"
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 w-full h-full opacity-15"
-          >
-            <circle cx="340" cy="40" r="24" fill="none" stroke={activeThemeMeta.filigreeHex} strokeWidth="0.9" strokeDasharray="3 4" />
-            <circle cx="62" cy="180" r="32" fill="none" stroke={activeThemeMeta.filigreeHex} strokeWidth="0.8" strokeDasharray="2 5" />
-            <path d="M40 35 L95 55 L140 28 M290 185 L345 162 L370 190" fill="none" stroke={activeThemeMeta.filigreeHex} strokeWidth="0.8" />
-          </svg>
-
-          {/* Top Crest Bar */}
-          <div className="relative z-10 flex items-center justify-between gap-2 text-[11px] font-bold">
-            <span className={`inline-flex items-center gap-1.5 ${activeThemeMeta.accentTextClass}`}>
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>{activeWidgetCard?.tag || (isFa ? `ویجت روزانه · ${userLevel}` : `Daily Widget · ${userLevel}`)}</span>
-            </span>
-            <div className="flex items-center gap-1.5">
-              {activeWidgetCard && (
-                <SpeakButton text={activeWidgetCard.es} compact onError={onAudioError} />
-              )}
-
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                aria-label={isFa ? 'تنظیمات رنگ و چیدمان ویجت' : 'Widget Settings'}
-                title={isFa ? 'تنظیمات ویجت' : 'Widget Settings'}
-                className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-black/25 hover:bg-black/40 border border-white/20 text-amber-200 transition-colors"
-              >
-                <Settings className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {activeWidgetCard ? (
-            <div
-              onClick={() => {
-                playSfx('pop');
-                setWidgetFlipped((f) => !f);
-              }}
-              role="button"
-              tabIndex={0}
-              aria-label={
-                isFa
-                  ? widgetFlipped
-                    ? 'برگرداندن کارت به روی اسپانیایی'
-                    : 'چرخاندن کارت برای دیدن ترجمه و توضیحات'
-                  : 'Flip flashcard'
-              }
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  playSfx('pop');
-                  setWidgetFlipped((f) => !f);
-                }
-              }}
-              className="relative z-10 perspective-1200 min-h-[212px] cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-amber-300 rounded-2xl"
-            >
-              <div
-                className={`relative w-full h-full min-h-[212px] transition-transform duration-500 ease-out transform-style-3d ${
-                  widgetFlipped ? 'rotate-y-180' : ''
-                }`}
-              >
-                {/* FRONT SIDE */}
-                <div
-                  className={`absolute inset-0 backface-hidden rounded-2xl border p-5 flex flex-col items-center justify-center text-center gap-2.5 shadow-inner ${activeThemeMeta.frontFaceClass}`}
-                >
-                  <div className="pointer-events-none absolute inset-1.5 rounded-xl border border-amber-200/20" />
-
-                  <p
-                    dir="ltr"
-                    className="font-display-es text-2xl sm:text-3xl font-bold text-white leading-tight break-words max-w-full drop-shadow-xs"
-                  >
-                    {activeWidgetCard.es}
-                  </p>
-                  <p className={`text-[11px] font-semibold pt-2 ${activeThemeMeta.accentTextClass}`}>
-                    {isFa
-                      ? '✦ برای چرخش کارت و دیدن ترجمه لمس کنید ✦'
-                      : '✦ Tap card to flip & reveal meaning ✦'}
-                  </p>
-                </div>
-
-                {/* BACK SIDE */}
-                <div
-                  className={`absolute inset-0 backface-hidden rotate-y-180 rounded-2xl border p-4 sm:p-5 flex flex-col items-center justify-center text-center gap-2 overflow-y-auto shadow-inner ${activeThemeMeta.backFaceClass}`}
-                >
-                  <div className="pointer-events-none absolute inset-1.5 rounded-xl border border-amber-200/25" />
-                  <div className="flex items-center justify-center gap-2 text-[11px] text-white/80">
-                    <span dir="ltr" className="font-es font-bold">
-                      {activeWidgetCard.es}
-                    </span>
-                  </div>
-
-                  <p
-                    className={`text-base sm:text-lg font-extrabold leading-snug ${activeThemeMeta.meaningTextClass}`}
-                  >
-                    {activeWidgetCard.fa}
-                  </p>
-
-                  {activeWidgetCard.exEs && (
-                    <div className="w-full rounded-xl bg-black/30 border border-amber-200/20 px-3 py-2 space-y-1">
-                      <div
-                        className="flex items-center justify-center gap-2"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <p dir="ltr" className="font-es text-xs text-white/95 leading-relaxed">
-                          {activeWidgetCard.exEs}
-                        </p>
-                        <SpeakButton
-                          text={activeWidgetCard.exEs}
-                          compact
-                          onError={onAudioError}
-                        />
-                      </div>
-                      {activeWidgetCard.exFa && (
-                        <p className="text-xs text-white/85 leading-relaxed">
-                          {activeWidgetCard.exFa}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  <p className="text-[10px] text-amber-200/75">
-                    {isFa ? 'برای بازگشت دوباره لمس کنید' : 'Tap to flip back'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="relative z-10 min-h-[212px] flex items-center justify-center text-xs text-white/80">
-              {isFa ? 'هنوز کارتی موجود نیست.' : 'No cards available.'}
-            </div>
-          )}
-
-          {/* Bottom Navigation Arrows */}
-          <div className="relative z-10 flex items-center justify-center gap-3">
-            <button
-              type="button"
-              disabled={widgetCards.length <= 1}
-              onClick={() => {
-                playSfx('pop');
-                setWidgetFlipped(false);
-                setWidgetCardIndex((i) =>
-                  widgetCards.length > 0 ? (i - 1 + widgetCards.length) % widgetCards.length : 0
-                );
-              }}
-              aria-label={isFa ? 'کارت قبلی' : 'Previous card'}
-              title={isFa ? 'قبلی' : 'Prev'}
-              className="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-white/12 hover:bg-white/22 active:scale-95 border border-amber-200/25 text-white shadow-xs transition-all disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-amber-300"
-            >
-              <ChevronRight className={`h-5 w-5 ${t.dir === 'rtl' ? '' : 'rotate-180'}`} />
-            </button>
-            <button
-              type="button"
-              disabled={widgetCards.length <= 1}
-              onClick={() => {
-                playSfx('pop');
-                setWidgetFlipped(false);
-                setWidgetCardIndex((i) =>
-                  widgetCards.length > 0 ? (i + 1) % widgetCards.length : 0
-                );
-              }}
-              aria-label={isFa ? 'کارت بعدی' : 'Next card'}
-              title={isFa ? 'بعدی' : 'Next'}
-              className="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-white/12 hover:bg-white/22 active:scale-95 border border-amber-200/25 text-white shadow-xs transition-all disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-amber-300"
-            >
-              <ChevronLeft className={`h-5 w-5 ${t.dir === 'rtl' ? '' : 'rotate-180'}`} />
-            </button>
-          </div>
-        </section>
-      </div>
+      </section>
 
       {/* Learning Modules Grid */}
       <section className="space-y-3">

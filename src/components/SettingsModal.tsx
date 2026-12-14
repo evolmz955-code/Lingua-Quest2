@@ -14,7 +14,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { CefrLevel, UiLanguage } from '../types';
+import type { CefrLevel, GrammarLesson, UiLanguage, VocabItem } from '../types';
 import {
   WIDGET_THEMES,
   isAndroidWidgetNativeAvailable,
@@ -23,6 +23,7 @@ import {
 } from '../utils/flashcardWidget';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
+import { FantasyCartoonWidget } from './FantasyCartoonWidget';
 import { OfflineVoicePackPanel } from './OfflineVoicePackPanel';
 import { PocketTtsCard } from './PocketTtsCard';
 import { ServerConnectionCard } from './ServerConnectionCard';
@@ -33,6 +34,10 @@ interface SettingsModalProps {
   theme: 'light' | 'dark';
   sfxOn: boolean;
   userLevel: CefrLevel;
+  vocab: VocabItem[];
+  grammar: GrammarLesson[];
+  learnedVocabIds: string[];
+  completedLessons: string[];
   widgetTheme: WidgetThemeId;
   widgetSource: WidgetDeckSource;
   widgetNotice: string | null;
@@ -96,6 +101,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   theme,
   sfxOn,
   userLevel,
+  vocab,
+  grammar,
+  learnedVocabIds,
+  completedLessons,
   widgetTheme,
   widgetSource,
   widgetNotice,
@@ -123,8 +132,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   const isFa = uiLang === 'fa';
-  const selectedWidgetTheme =
-    WIDGET_THEMES.find((item) => item.id === widgetTheme) ?? WIDGET_THEMES[0];
 
   return (
     <div
@@ -369,29 +376,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </div>
 
-          <div
-            className={'widget-preview-shell relative isolate overflow-hidden rounded-[24px] border p-4 text-white ' + selectedWidgetTheme.shellClass}
-            aria-label={isFa ? 'پیش‌نمایش ویجت' : 'Widget preview'}
-          >
-            <span className="pointer-events-none absolute -right-2 -top-5 animate-widget-glimmer text-6xl text-white/20">✧</span>
-            <div className="relative flex items-center justify-between gap-2">
-              <span className="text-[10px] font-black tracking-[0.16em] text-amber-200">✦ LINGUA QUEST</span>
-              <span className="rounded-full border border-white/20 bg-black/15 px-2.5 py-1 text-[10px] font-bold text-white/90">01 / 12</span>
-            </div>
-            <div className="relative mt-2 text-[10px] font-bold text-white/75">
-              {isFa ? 'کلمه امروز' : 'WORD OF THE DAY'} · {userLevel}
-            </div>
-            <div className="relative mt-2 rounded-[18px] border border-white/20 bg-black/15 px-4 py-3 text-center shadow-inner">
-              <p dir="ltr" className="font-es text-xl font-extrabold tracking-wide text-white">¿Qué tal?</p>
-              <p className="mt-1 text-sm font-bold text-amber-200">{isFa ? 'چطوری؟ / اوضاع چطوره؟' : 'How are you?'}</p>
-              <p className="mt-2 text-[10px] text-white/70">✧ {isFa ? 'برای دیدن مثال لمس کن' : 'Tap to reveal an example'} ✧</p>
-            </div>
-            <div className="relative mt-3 flex items-center justify-center gap-2 text-[10px] font-bold">
-              <span className="rounded-xl border border-white/20 bg-white/10 px-4 py-2">‹ {isFa ? 'قبلی' : 'PREV'}</span>
-              <span className="rounded-xl border border-amber-200/50 bg-gradient-to-r from-amber-500 to-fuchsia-600 px-4 py-2 shadow-md">✦ {isFa ? 'ترجمه' : 'FLIP'}</span>
-              <span className="rounded-xl border border-white/20 bg-white/10 px-4 py-2">{isFa ? 'بعدی' : 'NEXT'} ›</span>
-            </div>
-          </div>
+          <FantasyCartoonWidget
+            uiLang={uiLang}
+            userLevel={userLevel}
+            vocab={vocab}
+            grammar={grammar}
+            learnedVocabIds={learnedVocabIds}
+            completedLessons={completedLessons}
+            widgetTheme={widgetTheme}
+            widgetSource={widgetSource}
+            onAudioError={onAudioError}
+          />
 
           <div className="space-y-2.5">
             <p className="text-xs font-bold text-purple-950 dark:text-amber-200 flex items-center gap-1.5">

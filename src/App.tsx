@@ -1029,15 +1029,12 @@ export default function App() {
             stats={stats}
             userLevel={userLevel}
             vocab={allVocab}
-            grammar={allGrammar}
             learnedVocabIds={learnedVocabIds}
             customCounts={{
               vocab: customVocab.length,
               grammar: customGrammar.length,
               stories: customStories.length,
             }}
-            widgetTheme={widgetTheme}
-            widgetSource={widgetSource}
             onNavigate={handleSelectTab}
             onToggleLearnedVocab={handleToggleLearnedVocab}
             onOpenSettings={() => setSettingsOpen(true)}
@@ -1215,6 +1212,10 @@ export default function App() {
         theme={theme}
         sfxOn={sfxOn}
         userLevel={userLevel}
+        vocab={allVocab}
+        grammar={allGrammar}
+        learnedVocabIds={learnedVocabIds}
+        completedLessons={stats.completedLessons}
         widgetTheme={widgetTheme}
         widgetSource={widgetSource}
         widgetNotice={widgetNotice}
