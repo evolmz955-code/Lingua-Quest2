@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  UserRound,
   Volume2,
   VolumeX,
   X,
@@ -49,6 +50,8 @@ import { getUiStrings } from './utils/i18n';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
 import { WordLookupModal } from './components/WordLookupModal';
+import { AccountModal } from './components/AccountModal';
+import { getCurrentLocalAccount, logoutLocalAccount, type LocalAccount } from './utils/localAccount';
 import { HomeView } from './views/HomeView';
 import { GamesView } from './views/GamesView';
 import { VocabView } from './views/VocabView';
@@ -72,6 +75,8 @@ export default function App() {
     loadStorage<UiLanguage>(STORAGE_KEYS.uiLanguage, 'fa')
   );
   const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [account, setAccount] = useState<LocalAccount | null>(() => getCurrentLocalAccount());
   const [mascot] = useState<MascotId>(() =>
     loadStorage<MascotId>(STORAGE_KEYS.mascot, 'owl')
   );
@@ -549,7 +554,17 @@ export default function App() {
               ))}
             </div>
 
-            {/* In-App Sound Effects Toggle */}
+            <button
+            type="button"
+            onClick={() => { playSfx('pop'); setAccountOpen(true); }}
+            aria-label={uiLang === 'fa' ? 'حساب کاربری' : uiLang === 'es' ? 'Cuenta' : 'Account'}
+            title={uiLang === 'fa' ? 'حساب کاربری' : 'Account'}
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-purple-700 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 transition-colors"
+          >
+            {account ? <span className="text-xs font-extrabold">{account.displayName.slice(0, 1).toLocaleUpperCase()}</span> : <UserRound className="h-4 w-4" />}
+          </button>
+
+          {/* In-App Sound Effects Toggle */}
             <button
               type="button"
               onClick={() => {
@@ -662,6 +677,16 @@ export default function App() {
               <span className="text-[11px] font-bold">
                 {UI_LANG_OPTIONS.find((o) => o.id === uiLang)?.label}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { playSfx('pop'); setHeaderMenuOpen(false); setAccountOpen(true); }}
+              aria-label={uiLang === 'fa' ? 'حساب کاربری' : uiLang === 'es' ? 'Cuenta' : 'Account'}
+              title={uiLang === 'fa' ? 'حساب کاربری' : 'Account'}
+              className="ms-1 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white/95 dark:bg-[#17112E] text-purple-700 dark:text-amber-300 shadow-2xs"
+            >
+              {account ? <span className="text-xs font-extrabold">{account.displayName.slice(0, 1).toLocaleUpperCase()}</span> : <UserRound className="h-4 w-4" />}
             </button>
 
             {headerMenuOpen && (
@@ -956,6 +981,18 @@ export default function App() {
         }}
         onAddToVerbs={handleAddVerbEntry}
         onAudioError={setToastError}
+      />
+
+      <AccountModal
+        isOpen={accountOpen}
+        uiLang={uiLang}
+        account={account}
+        onClose={() => setAccountOpen(false)}
+        onAuthenticated={setAccount}
+        onLogout={() => {
+          logoutLocalAccount();
+          setAccount(null);
+        }}
       />
 
       {/* Mobile Thumb-Zone Bottom Navigation Bar with Purple-Gold Gradient Icons */}
