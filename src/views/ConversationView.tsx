@@ -111,6 +111,55 @@ const SCENARIOS: Array<{ id: string; label: Record<UiLanguage, string> }> = [
       es: 'Entrevista de trabajo en España',
     },
   },
+,
+  {
+    id: 'Visita a una farmacia en España',
+    label: { fa: 'خرید دارو و صحبت با داروساز', en: 'At a pharmacy in Spain', es: 'En una farmacia en España' },
+  },
+  {
+    id: 'Buscar piso y hablar con el casero',
+    label: { fa: 'بازدید خانه و صحبت با صاحب‌خانه', en: 'Viewing a flat and talking to the landlord', es: 'Buscar piso y hablar con el casero' },
+  },
+  {
+    id: 'Matrícula y admisión en una universidad española',
+    label: { fa: 'ثبت‌نام و پرس‌وجو در دانشگاه اسپانیایی', en: 'Enrolling at a Spanish university', es: 'Matrícula y admisión en una universidad española' },
+  },
+  {
+    id: 'Visita a un museo o una galería de arte',
+    label: { fa: 'بازدید از موزه و گالری هنری', en: 'Visiting a museum or art gallery', es: 'Visita a un museo o una galería de arte' },
+  },
+  {
+    id: 'Hacer planes con amigos para el fin de semana',
+    label: { fa: 'برنامه‌ریزی برای آخر هفته با دوستان', en: 'Making weekend plans with friends', es: 'Hacer planes con amigos para el fin de semana' },
+  },
+  {
+    id: 'Devolver una compra y reclamar en una tienda',
+    label: { fa: 'پس دادن کالا و اعتراض به فروشگاه', en: 'Returning an item and making a complaint', es: 'Devolver una compra y reclamar en una tienda' },
+  },
+  {
+    id: 'Facturar en el aeropuerto y resolver un problema de equipaje',
+    label: { fa: 'چک‌این فرودگاه و حل مشکل بار', en: 'Airport check-in and a luggage problem', es: 'Facturar en el aeropuerto y resolver un problema de equipaje' },
+  },
+  {
+    id: 'Registrarse en un hotel y pedir recomendaciones',
+    label: { fa: 'ورود به هتل و پرسیدن پیشنهادهای محلی', en: 'Checking into a hotel and asking for recommendations', es: 'Registrarse en un hotel y pedir recomendaciones' },
+  },
+  {
+    id: 'Una reunión de trabajo y organizar un proyecto',
+    label: { fa: 'جلسه کاری و هماهنگی یک پروژه', en: 'A work meeting and organising a project', es: 'Una reunión de trabajo y organizar un proyecto' },
+  },
+  {
+    id: 'Conocer a gente nueva en una fiesta',
+    label: { fa: 'آشنایی با آدم‌های جدید در مهمانی', en: 'Meeting new people at a party', es: 'Conocer a gente nueva en una fiesta' },
+  },
+  {
+    id: 'Pedir cita en el centro de salud',
+    label: { fa: 'گرفتن وقت از مرکز درمانی', en: 'Booking an appointment at a health centre', es: 'Pedir cita en el centro de salud' },
+  },
+  {
+    id: 'Hablar con un compañero de piso sobre la convivencia',
+    label: { fa: 'صحبت با هم‌خانه درباره مسائل زندگی مشترک', en: 'Discussing flat-sharing with a roommate', es: 'Hablar con un compañero de piso sobre la convivencia' },
+  }
 ];
 
 function resampleTo16k(input: Float32Array, sourceRate: number): Float32Array {
