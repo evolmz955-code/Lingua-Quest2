@@ -542,7 +542,7 @@ if (!hasPocket || !hasWidget) {
 const manifest = path.join(root, "app/src/main/AndroidManifest.xml");
 let xml = fs.readFileSync(manifest, "utf8");
 xml = xml.replace(
-  /<application\\b([^>]*)>/,
+  /<application\b([^>]*)>/,
   (match, attributes) => {
     let next = attributes;
     if (!/android:icon=/.test(next)) next += ' android:icon="@mipmap/ic_launcher"';
