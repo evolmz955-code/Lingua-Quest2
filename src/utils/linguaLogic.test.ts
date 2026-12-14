@@ -216,6 +216,16 @@ test('parseBulkDialogue detects speaker labels, alternates unlabeled lines, and 
   assert.equal(paragraphLines[0].speaker, 'male');
   assert.equal(paragraphLines[1].speaker, 'female');
   assert.equal(paragraphLines[2].speaker, 'male');
+
+  const namedLines = parseBulkDialogue('[00:01] Ana: Hola. Juan: ¿Cómo estás?');
+  assert.equal(namedLines.length, 2);
+  assert.equal(namedLines[0].speaker, 'female');
+  assert.equal(namedLines[1].speaker, 'male');
+
+  const numberedLines = parseBulkDialogue('Speaker 1: Buenos días. Speaker 2: Buenas tardes.');
+  assert.equal(numberedLines.length, 2);
+  assert.equal(numberedLines[0].speaker, 'male');
+  assert.equal(numberedLines[1].speaker, 'female');
 });
 
 test('buildMatchPairs returns exact requested count and rotates by seed', () => {
