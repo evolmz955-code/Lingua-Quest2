@@ -110,40 +110,105 @@ export const READING_QUESTIONS: Record<string, ReadingQuestion[]> = {
 
 export function getReadingQuestionsForStory(story: Pick<StoryItem, 'id' | 'paragraphs'>): ReadingQuestion[] {
   const existing = READING_QUESTIONS[story.id] || [];
-  const needed = Math.max(0, 5 - existing.length);
-  const paragraphs = story.paragraphs.filter((paragraph) => paragraph.es.trim() && paragraph.fa.trim());
+  const targetQuestionCount = 8;
+  const needed = Math.max(0, targetQuestionCount - existing.length);
+  const paragraphs = story.paragraphs
+    .map((paragraph, index) => ({
+      index,
+      es: paragraph.es.trim().split(/(?<=[.!?])\\s+/)[0]?.trim().slice(0, 180) || '',
+      fa: paragraph.fa.trim(),
+    }))
+    .filter((paragraph) => paragraph.es && paragraph.fa);
+
   if (needed === 0 || paragraphs.length < 3) return existing;
 
-  const generated: ReadingQuestion[] = [];
-  const chosenIndices = Array.from({ length: Math.min(needed, paragraphs.length) }, (_, index) =>
-    Math.min(paragraphs.length - 1, Math.floor(((index + 0.5) * paragraphs.length) / Math.min(needed, paragraphs.length)))
-  );
-
-  for (const [questionIndex, paragraphIndex] of chosenIndices.entries()) {
-    const target = paragraphs[paragraphIndex];
-    const distractors = paragraphs
-      .filter((_, index) => index !== paragraphIndex)
-      .sort((left, right) => left.es.length - right.es.length)
-      .slice(0, 2);
-    if (distractors.length < 2) continue;
-
+  const generatedPool: ReadingQuestion[] = [];
+  const buildOptions = (
+    questionFa: string,
+    questionEs: string,
+    correct: string,
+    distractors: string[],
+    explanationFa: string,
+    rotation: number
+  ): ReadingQuestion | null => {
+    const wrong = [...new Set(distractors.filter((item) => item && item !== correct))].slice(0, 2);
+    if (!correct || wrong.length < 2) return null;
     const choices = [
-      { text: target.es.trim().slice(0, 190), correct: true },
-      ...distractors.map((paragraph) => ({ text: paragraph.es.trim().slice(0, 190), correct: false })),
+      { text: correct, correct: true },
+      ...wrong.map((text) => ({ text, correct: false })),
     ];
-    const rotation = (questionIndex + paragraphIndex) % choices.length;
-    const rotated = [...choices.slice(rotation), ...choices.slice(0, rotation)];
-    const correctIndex = rotated.findIndex((choice) => choice.correct);
-    const excerpt = target.fa.trim().length > 180 ? target.fa.trim().slice(0, 177) + '…' : target.fa.trim();
-
-    generated.push({
-      questionFa: 'کدام جملهٔ اسپانیایی با این بخش داستان مطابقت دارد؟ «' + excerpt + '»',
-      questionEs: '¿Qué frase corresponde a este fragmento?',
+    const offset = rotation % choices.length;
+    const rotated = [...choices.slice(offset), ...choices.slice(0, offset)];
+    return {
+      questionFa,
+      questionEs,
       options: rotated.map((choice) => choice.text),
-      correctIndex,
-      explanationFa: 'این جمله، متن اسپانیایی همان بخش از داستان است. برای پیدا کردن پاسخ، به فاعل و رویداد اصلی جمله دقت کن.',
-    });
+      correctIndex: rotated.findIndex((choice) => choice.correct),
+      explanationFa,
+    };
+  };
+
+  // 1) Match a Persian passage to the Spanish sentence that expresses it.
+  paragraphs.forEach((target, index) => {
+    const excerpt = target.fa.length > 150 ? target.fa.slice(0, 147) + '…' : target.fa;
+    const distractors = paragraphs
+      .filter((paragraph) => paragraph.index !== target.index)
+      .map((paragraph) => paragraph.es);
+    const question = buildOptions(
+      'این بخش از داستان را بخوان: «' + excerpt + '»؛ کدام جملهٔ اسپانیایی با آن مطابقت دارد؟',
+      '¿Qué frase corresponde a este fragmento?',
+      target.es,
+      distractors,
+      'این جمله با ترجمهٔ فارسی همان بخش از داستان هماهنگ است. به شخصیت و رویداد اصلی دقت کن.',
+      index
+    );
+    if (question) generatedPool.push(question);
+  });
+
+  // 2) Check the sequence of events: what happens after the current passage?
+  for (let index = 0; index < paragraphs.length - 1; index++) {
+    const current = paragraphs[index];
+    const next = paragraphs[index + 1];
+    const distractors = [
+      current.es,
+      paragraphs[index + 2]?.es || paragraphs[Math.max(0, index - 1)]?.es || '',
+    ];
+    const excerpt = current.fa.length > 115 ? current.fa.slice(0, 112) + '…' : current.fa;
+    const question = buildOptions(
+      'پس از این بخش داستان چه اتفاقی می‌افتد؟ «' + excerpt + '»',
+      '¿Qué ocurre después en la historia?',
+      next.es,
+      distractors,
+      'این رویداد در پاراگراف بعدی داستان می‌آید؛ ترتیب رخدادها را دنبال کن.',
+      index + 1
+    );
+    if (question) generatedPool.push(question);
   }
 
-  return [...existing, ...generated];
+  // 3) Check the reverse sequence: what happened immediately before this passage?
+  for (let index = 1; index < paragraphs.length; index++) {
+    const current = paragraphs[index];
+    const previous = paragraphs[index - 1];
+    const distractors = [
+      current.es,
+      paragraphs[index + 1]?.es || paragraphs[Math.max(0, index - 2)]?.es || '',
+    ];
+    const excerpt = current.fa.length > 115 ? current.fa.slice(0, 112) + '…' : current.fa;
+    const question = buildOptions(
+      'پیش از این بخش چه اتفاقی افتاده بود؟ «' + excerpt + '»',
+      '¿Qué había ocurrido justo antes?',
+      previous.es,
+      distractors,
+      'این جمله، رویداد پاراگراف قبلی است و پیش از بخش انتخاب‌شده رخ می‌دهد.',
+      index + 2
+    );
+    if (question) generatedPool.push(question);
+  }
+
+  if (generatedPool.length === 0) return existing;
+  const count = Math.min(needed, generatedPool.length);
+  const selected = Array.from({ length: count }, (_, index) =>
+    generatedPool[Math.min(generatedPool.length - 1, Math.floor(((index + 0.5) * generatedPool.length) / count))]
+  );
+  return [...existing, ...selected];
 }
