@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: lingua-quest-android-${{ github.ref }}
-  cancel-in-progress: true
+  group: lingua-quest-android-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   android-debug:
