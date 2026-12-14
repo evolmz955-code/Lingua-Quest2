@@ -1733,7 +1733,8 @@ export const GamesView: React.FC<GamesViewProps> = ({
                       autoCorrect="off"
                       spellCheck={false}
                       aria-label={uiLang === 'fa' ? 'ورودی صفحه‌کلید جدول کلمات' : 'Crossword keyboard input'}
-                      className="fixed left-1 top-1 z-[-1] h-px w-px opacity-0"
+                      placeholder={uiLang === 'fa' ? 'با کیبورد دستگاه اینجا تایپ کن…' : 'Type with your device keyboard…'}
+                      className="mx-auto block w-full max-w-xs min-h-[44px] rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1E1638] px-3 text-center font-es text-sm text-purple-950 dark:text-white placeholder:text-slate-400 placeholder:font-sans focus:outline-none focus:ring-2 focus:ring-amber-400"
                       onChange={(event) => {
                         const typed = event.currentTarget.value;
                         const chars = Array.from(typed);
@@ -1780,7 +1781,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                       className="mx-auto min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] px-4 text-xs font-semibold text-purple-800 dark:text-purple-200"
                     >
                       <Keyboard className="h-4 w-4" />
-                      {uiLang === 'fa' ? 'باز کردن صفحه‌کلید دستگاه' : 'Open device keyboard'}
+                      {uiLang === 'fa' ? 'فعال‌کردن ورودی صفحه‌کلید' : 'Activate keyboard input'}
                     </button>
                   </div>
                 )}
