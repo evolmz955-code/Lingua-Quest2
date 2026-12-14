@@ -213,6 +213,17 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
     </LinearLayout>
 
     <TextView
+        android:id="@+id/widget_tag"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="کلمه امروز"
+        android:textColor="#E9D5FF"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
         android:id="@+id/widget_ornament"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
