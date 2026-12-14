@@ -123,7 +123,6 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
 
   const handleOpenSavedWriting = (entry: SavedWritingEntry) => {
     setPromptData(entry.promptData);
-    setLevel(entry.level);
     setDraft(entry.originalText);
     setEvaluation(entry.evaluation);
     setEvalError(null);
