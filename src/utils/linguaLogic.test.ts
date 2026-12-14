@@ -14,7 +14,7 @@ import {
   validateDialogueDraft,
 } from './linguaLogic';
 import { conjugateSpanishOffline } from './spanishConjugator';
-import { INITIAL_GRAMMAR_LESSONS, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
+import { INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
 
 test('normalizeSpanishWord strips Spanish punctuation and accents stay intact', () => {
