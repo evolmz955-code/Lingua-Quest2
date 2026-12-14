@@ -104,7 +104,7 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="✧ کلمه امروز · Lingua Quest"
+            android:text="✧ LINGUA QUEST · واژهٔ جادویی امروز ✧"
             android:textColor="#FDE68A"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -119,15 +119,25 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:textStyle="bold" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/widget_ornament"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:letterSpacing="0.16"
+        android:text="✦   ✧   ✦   ✧   ✦"
+        android:textColor="#FDE68A"
+        android:textSize="11sp" />
+
     <LinearLayout
         android:id="@+id/widget_card_area"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:background="@drawable/widget_card_glass"
         android:gravity="center"
         android:orientation="vertical"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:padding="10dp">
 
         <TextView
             android:id="@+id/widget_es"
@@ -236,6 +246,14 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
 </LinearLayout>
 `;
 
+const widgetCardGlassXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#20FFFFFF" />
+    <corners android:radius="17dp" />
+    <stroke android:width="0.8dp" android:color="#66FFFFFF" />
+</shape>
+`;
+
 const widgetInfoXml = `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/app_name"
@@ -259,6 +277,7 @@ for (const th of widgetThemeDefs) {
     buildWidgetBgXml(th.start, th.end, th.stroke)
   );
 }
+fs.writeFileSync(path.join(resDir, "drawable/widget_card_glass.xml"), widgetCardGlassXml);
 fs.writeFileSync(path.join(resDir, "drawable/widget_btn_bg.xml"), widgetBtnBgXml);
 fs.writeFileSync(path.join(resDir, "drawable/widget_btn_accent.xml"), widgetBtnAccentXml);
 fs.writeFileSync(path.join(resDir, "layout/widget_flashcard.xml"), widgetLayoutXml);
