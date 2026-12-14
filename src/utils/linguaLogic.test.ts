@@ -399,7 +399,7 @@ test('core grammar lessons use the intended B1 level for object pronouns, simple
   }
 });
 
-test('reading question builder expands built-in stories to five questions where text allows', async () => {
+test('reading question builder expands built-in stories to eight questions where text allows', async () => {
   const { getReadingQuestionsForStory } = await import('../data/readingQuestions');
   const { EXTENDED_STORIES } = await import('../data/extendedStories');
   const allStories = [...INITIAL_STORIES, ...EXTENDED_STORIES];
@@ -407,7 +407,7 @@ test('reading question builder expands built-in stories to five questions where 
   assert.ok(checkable.length > 0);
   for (const story of checkable) {
     const questions = getReadingQuestionsForStory(story);
-    assert.equal(questions.length, 5, story.id + ' should have five reading questions');
+    assert.equal(questions.length, 8, story.id + ' should have eight reading questions');
     assert.ok(questions.every((q) => q.options.length >= 3));
     assert.ok(questions.every((q) => q.correctIndex >= 0 && q.correctIndex < q.options.length));
   }
