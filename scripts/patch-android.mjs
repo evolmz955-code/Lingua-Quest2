@@ -61,6 +61,28 @@ for (const gradlePath of dependencyGradleFiles) {
   }
 }
 
+// Capacitor's Android module resolves some buildscript dependencies from its own
+// repositories block. Patch that module too; patching only the app/settings repositories
+// does not affect plugin buildscript resolution.
+const mavenFallbacks = `
+        maven { url "https://maven.aliyun.com/repository/central" }
+        maven { url "https://repo.huaweicloud.com/repository/maven" }
+        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+`;
+const capacitorModuleGradle = path.resolve("node_modules/@capacitor/android/capacitor/build.gradle");
+if (fs.existsSync(capacitorModuleGradle)) {
+  let moduleGradle = fs.readFileSync(capacitorModuleGradle, "utf8");
+  if (!moduleGradle.includes("maven.aliyun.com")) {
+    if (!/repositories\s*\{/.test(moduleGradle)) {
+      throw new Error("Could not locate repositories block in Capacitor Android build.gradle.");
+    }
+    moduleGradle = moduleGradle.replace(/repositories\s*\{/, match => match + "\n" + mavenFallbacks);
+    fs.writeFileSync(capacitorModuleGradle, moduleGradle);
+  }
+} else {
+  throw new Error("Could not locate node_modules/@capacitor/android/capacitor/build.gradle for Maven mirror patching.");
+}
+
 const pluginsDir = path.join(root, "app/src/main/java/com/linguaquest/app/plugins");
 fs.mkdirSync(pluginsDir, { recursive: true });
 
