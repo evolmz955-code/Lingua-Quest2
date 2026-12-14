@@ -1886,8 +1886,8 @@ export async function generateStoryCover(params: {
   const directionIndex = Math.abs(Math.trunc(params.variation || 0)) % artDirections.length;
   const prompt = [
     'Create a breathtaking, premium fantasy book-cover illustration for a literary Spanish-learning story.',
-    'This must look like original professional fantasy concept art commissioned for a beautiful illustrated book, not a generic stock image, icon, poster template or flat cartoon.',
-    'Build a specific visual scene from the characters, setting, objects, conflict and emotional atmosphere in the story. Use one clear focal subject, cinematic composition, layered depth, rich painterly textures and imaginative environmental details.',
+    'This must look like a fully illustrated fantasy storybook cover painted by a professional concept artist: a complete narrative scene with characters or creatures when the story calls for them, a richly designed environment, expressive lighting, atmospheric depth and visible painterly brushwork. It must never resemble a game tile, app card, dashboard, UI panel, badge, logo, icon, character sticker, or flat gradient background.',
+    'First identify the actual protagonist, location, important story object and emotional turning point from the supplied story. Build a specific illustrated scene around those details rather than inventing unrelated generic fantasy scenery. Use one clear focal subject, cinematic composition, foreground/midground/background depth, rich painterly textures and imaginative environmental details.',
     'Use magical realism and fantasy storytelling where appropriate: luminous mist, subtle glowing particles, ancient details, enchanted flora, dramatic skies, mysterious architecture or symbolic objects. Do not force castles, dragons or generic fantasy clichés when the story does not call for them.',
     'Use an expressive, sophisticated palette with deep violet/indigo, teal, emerald, rose, copper or antique gold where it suits the story. Strong atmospheric lighting and carefully controlled contrast; richly rendered but not visually noisy.',
     artDirections[directionIndex],
