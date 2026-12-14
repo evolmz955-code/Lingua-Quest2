@@ -111,7 +111,6 @@ const SCENARIOS: Array<{ id: string; label: Record<UiLanguage, string> }> = [
       es: 'Entrevista de trabajo en España',
     },
   },
-,
   {
     id: 'Visita a una farmacia en España',
     label: { fa: 'خرید دارو و صحبت با داروساز', en: 'At a pharmacy in Spain', es: 'En una farmacia en España' },
