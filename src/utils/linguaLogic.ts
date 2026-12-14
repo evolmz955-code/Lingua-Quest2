@@ -103,6 +103,20 @@ function rotateList<T>(arr: T[], seed = 0): T[] {
   return [...arr.slice(offset), ...arr.slice(0, offset)];
 }
 
+function seededShuffle<T>(items: T[], seed = 0): T[] {
+  const out = [...items];
+  let state = (seed >>> 0) || 0x9e3779b9;
+  const random = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 export function buildGameDeck(params: {
   vocab: VocabItem[];
   grammar: GrammarLesson[];
@@ -122,7 +136,7 @@ export function buildGameDeck(params: {
     for (const word of rotatedVocab) {
       const distractors = params.vocab
         .filter((v) => v.id !== word.id)
-        .slice(0, 3)
+        .pipe
         .map((v) => v.es);
       if (distractors.length < 3) continue;
       const options = [word.es, ...distractors];
@@ -151,8 +165,7 @@ export function buildGameDeck(params: {
   const buildVocabItems = (): GameQuizItem[] => {
     const out: GameQuizItem[] = [];
     for (const word of rotatedVocab) {
-      const distractors = params.vocab
-        .filter((v) => v.id !== word.id)
+      const distractors = seededShuffle(params.vocab.filter((v) => v.id !== word.id), seed + word.es.length)
         .slice(0, 3)
         .map((v) => v.fa);
       if (distractors.length < 3) continue;
@@ -224,29 +237,38 @@ export function buildGameDeck(params: {
 
   const buildVerbItems = (): GameQuizItem[] => {
     const out: GameQuizItem[] = [];
+    const tenseKeys = [
+      'Presente', 'Pretérito Indefinido', 'Pretérito Imperfecto',
+      'Futuro Simple', 'Condicional Simple', 'Pretérito Perfecto',
+      'Futuro Próximo (Ir a + infinitivo)', 'Pretérito Pluscuamperfecto',
+      'Presente de Subjuntivo', 'Imperfecto de Subjuntivo',
+      'Imperativo', 'Imperativo negativo',
+    ] as const;
+
     for (const verb of rotatedVerbs) {
-      const present = verb.tenses.Presente;
-      if (!present || present.length < 4) continue;
-      const pronounIdx = (1 + seed) % Math.min(6, present.length);
-      const target = present[pronounIdx];
-      const otherForms = present
-        .filter((f) => f.form !== target.form)
-        .slice(0, 3)
-        .map((f) => f.form);
-      if (otherForms.length < 3) continue;
-      const options = [target.form, ...otherForms];
-      const shift = (verb.infinitive.length + seed) % options.length;
-      const rotated = [...options.slice(shift), ...options.slice(0, shift)];
+      const available = tenseKeys
+        .map((tense) => ({ tense, forms: verb.tenses[tense] || [] }))
+        .filter((entry) => entry.forms.length >= 4);
+      if (available.length === 0) continue;
+      const chosen = available[(seed + verb.infinitive.length) % available.length];
+      const forms = chosen.forms;
+      const target = forms[(seed + verb.infinitive.length) % forms.length];
+      const distractors = seededShuffle(
+        forms.filter((form) => form.form !== target.form),
+        seed + target.form.length
+      ).slice(0, 3).map((form) => form.form);
+      if (distractors.length < 3) continue;
+      const options = seededShuffle([target.form, ...distractors], seed + forms.length);
       out.push({
-        id: `q-vb-${verb.infinitive}`,
+        id: `q-vb-${verb.infinitive}-${chosen.tense}`,
         kind: 'verb',
-        promptFa: `صرف درست فعل «${verb.infinitive}» (${verb.translationFa}) برای ضمیر «${target.pronoun}» در زمان حال چیست؟`,
-        promptEs: `${target.pronoun} ___ (${verb.infinitive})`,
+        promptFa: `صرف درست فعل «${verb.infinitive}» (${verb.translationFa}) برای ضمیر «${target.pronoun}» در زمان «${chosen.tense}» چیست؟`,
+        promptEs: `${target.pronoun} ___ (${verb.infinitive} · ${chosen.tense})`,
         speakText: `${target.pronoun} ${target.form}`,
         translationFa: target.translationFa,
-        options: rotated,
-        correctIndex: rotated.indexOf(target.form),
-        explanationFa: `برای ضمیر «${target.pronoun}»، صرف درست «${target.form}» به معنی «${target.translationFa}» است.`,
+        options,
+        correctIndex: options.indexOf(target.form),
+        explanationFa: `در زمان «${chosen.tense}» برای ضمیر «${target.pronoun}»، شکل درست «${target.form}» است؛ معنی جمله: «${target.translationFa}».`,
       });
     }
     return out;
@@ -418,8 +440,7 @@ export function buildScrambleItems(
 
   return candidates.slice(0, limit).map((v, idx) => {
     const tokens = v.exampleEs.trim().split(/\s+/).filter(Boolean);
-    const shift = Math.max(1, (seed + idx + 1) % Math.max(2, tokens.length - 1));
-    let scrambled = [...tokens.slice(shift), ...tokens.slice(0, shift)];
+    let scrambled = seededShuffle(tokens, seed * 31 + idx + v.id.length);
     if (scrambled.length >= 2 && scrambled.join(' ') === tokens.join(' ')) {
       scrambled = [...scrambled.slice(1), scrambled[0]];
     }
