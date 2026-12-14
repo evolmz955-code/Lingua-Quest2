@@ -1218,7 +1218,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     )}
                     <button
                       type="button"
-                      onClick={stopLiveVoiceSession}
+                      onClick={() => stopLiveVoiceSession()}
                       className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
                     >
                       <Square className="h-4 w-4 shrink-0" />
@@ -1939,7 +1939,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
-                onClick={stopLiveVoiceSession}
+                onClick={() => stopLiveVoiceSession()}
                 className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-2 text-xs font-semibold text-white shrink-0"
               >
                 <ArrowRight className="h-4 w-4" />
@@ -2079,7 +2079,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={stopLiveVoiceSession}
+                  onClick={() => stopLiveVoiceSession()}
                   className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 text-xs sm:text-sm font-bold shadow-md"
                 >
                   <PhoneOff className="h-5 w-5" />
