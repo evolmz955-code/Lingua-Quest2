@@ -22,6 +22,15 @@ import {
   translateDialogueBatch,
   translateText,
 } from './server/gemini.ts';
+import {
+  AccountServiceError,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+  createAccountService,
+  extractBearerToken,
+  extractCookieValue,
+  normalizeAccountEmail,
+} from './server/auth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -69,6 +78,8 @@ function formatServerError(
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
+  const accountService = createAccountService();
   const configuredOrigins = new Set(
     (process.env.CORS_ORIGINS || '').split(',').map((item) => item.trim()).filter(Boolean)
   );
@@ -142,7 +153,7 @@ async function startServer() {
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
     }
     if (req.method === 'OPTIONS') {
       res.status(204).end();
@@ -158,6 +169,191 @@ async function startServer() {
       ok: true,
       hasApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
     });
+  });
+
+  const isHttpsRequest = (req: express.Request): boolean => {
+    if (req.secure) return true;
+    const forwarded = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
+    return forwarded.split(',').some((part) => part.trim() === 'https');
+  };
+
+  const buildSessionCookie = (req: express.Request, token: string, maxAgeSeconds: number) => {
+    const base = `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAgeSeconds}; HttpOnly`;
+    if (isHttpsRequest(req)) {
+      return `${base}; Secure; SameSite=None; Partitioned`;
+    }
+    return `${base}; SameSite=Lax`;
+  };
+
+  const setSessionCookie = (req: express.Request, res: express.Response, token: string) => {
+    res.setHeader('Set-Cookie', buildSessionCookie(req, token, SESSION_TTL_SECONDS));
+  };
+
+  const clearSessionCookie = (req: express.Request, res: express.Response) => {
+    const expiry = `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly`;
+    res.setHeader(
+      'Set-Cookie',
+      isHttpsRequest(req) ? `${expiry}; Secure; SameSite=None; Partitioned` : `${expiry}; SameSite=Lax`
+    );
+  };
+
+  const authenticateRequest = (req: express.Request) => {
+    const bearer = extractBearerToken(req.headers.authorization);
+    if (bearer) {
+      return {
+        user: accountService.authenticateToken(bearer),
+        viaCookie: false,
+      };
+    }
+    const cookieToken = extractCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
+    if (cookieToken) {
+      return {
+        user: accountService.authenticateToken(cookieToken),
+        viaCookie: true,
+      };
+    }
+    return { user: null, viaCookie: false };
+  };
+
+  const verifyCookieCsrf = (req: express.Request): boolean => {
+    const requestedWith = String(req.headers['x-requested-with'] || '');
+    if (requestedWith === 'LinguaQuest') return true;
+    const origin = req.headers.origin;
+    if (!origin) return false;
+    return isAllowedRequestOrigin(
+      origin,
+      req.headers.host,
+      req.headers['x-forwarded-host']
+    );
+  };
+
+  const authAttempts = new Map<string, { count: number; resetAt: number }>();
+  const checkAuthRateLimit = (req: express.Request, email: string): boolean => {
+    const now = Date.now();
+    if (authAttempts.size > 2000) {
+      for (const [entryKey, entryVal] of authAttempts.entries()) {
+        if (entryVal.resetAt <= now) authAttempts.delete(entryKey);
+      }
+    }
+    const key = `${req.ip || req.socket.remoteAddress || 'unknown'}:${email || 'anon'}`;
+    const current = authAttempts.get(key);
+    if (!current || current.resetAt <= now) {
+      authAttempts.set(key, { count: 1, resetAt: now + 10 * 60 * 1000 });
+      return true;
+    }
+    if (current.count >= 15) return false;
+    current.count += 1;
+    return true;
+  };
+
+  app.get('/api/auth/me', (req, res) => {
+    const { user } = authenticateRequest(req);
+    res.json({ user });
+  });
+
+  app.post('/api/auth/register', (req, res) => {
+    try {
+      const { email, password, displayName } = req.body ?? {};
+      if (!checkAuthRateLimit(req, normalizeAccountEmail(email))) {
+        res.status(429).json({
+          code: 'auth/too-many-requests',
+          error: 'تلاش‌های زیادی انجام شده؛ چند دقیقه بعد دوباره امتحان کن.',
+        });
+        return;
+      }
+      const { user, token } = accountService.register({ email, password, displayName });
+      setSessionCookie(req, res, token);
+      res.status(201).json({ user, token });
+    } catch (err) {
+      if (err instanceof AccountServiceError) {
+        res.status(err.status).json({ code: err.code, error: err.message });
+        return;
+      }
+      res.status(500).json({ code: 'SERVER_ERROR', error: 'خطا در ساخت حساب کاربری.' });
+    }
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    try {
+      const { email, password } = req.body ?? {};
+      if (!checkAuthRateLimit(req, normalizeAccountEmail(email))) {
+        res.status(429).json({
+          code: 'auth/too-many-requests',
+          error: 'تلاش‌های زیادی انجام شده؛ چند دقیقه بعد دوباره امتحان کن.',
+        });
+        return;
+      }
+      const { user, token } = accountService.login({ email, password });
+      setSessionCookie(req, res, token);
+      res.json({ user, token });
+    } catch (err) {
+      if (err instanceof AccountServiceError) {
+        res.status(err.status).json({ code: err.code, error: err.message });
+        return;
+      }
+      res.status(500).json({ code: 'SERVER_ERROR', error: 'خطا در ورود به حساب کاربری.' });
+    }
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    const { viaCookie } = authenticateRequest(req);
+    if (viaCookie && !verifyCookieCsrf(req)) {
+      res.status(403).json({ code: 'auth/csrf', error: 'درخواست معتبر نیست.' });
+      return;
+    }
+    clearSessionCookie(req, res);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/auth/profile', (req, res) => {
+    try {
+      const { user, viaCookie } = authenticateRequest(req);
+      if (!user) {
+        res.status(401).json({ code: 'auth/unauthorized', error: 'ابتدا وارد حساب شو.' });
+        return;
+      }
+      if (viaCookie && !verifyCookieCsrf(req)) {
+        res.status(403).json({ code: 'auth/csrf', error: 'درخواست معتبر نیست.' });
+        return;
+      }
+      const { displayName } = req.body ?? {};
+      const updated = accountService.updateProfile({ uid: user.uid, displayName });
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof AccountServiceError) {
+        res.status(err.status).json({ code: err.code, error: err.message });
+        return;
+      }
+      res.status(500).json({ code: 'SERVER_ERROR', error: 'خطا در به‌روزرسانی پروفایل.' });
+    }
+  });
+
+  app.post('/api/auth/change-password', (req, res) => {
+    try {
+      const { user, viaCookie } = authenticateRequest(req);
+      if (!user) {
+        res.status(401).json({ code: 'auth/unauthorized', error: 'ابتدا وارد حساب شو.' });
+        return;
+      }
+      if (viaCookie && !verifyCookieCsrf(req)) {
+        res.status(403).json({ code: 'auth/csrf', error: 'درخواست معتبر نیست.' });
+        return;
+      }
+      const { currentPassword, newPassword } = req.body ?? {};
+      const result = accountService.changePassword({
+        uid: user.uid,
+        currentPassword,
+        newPassword,
+      });
+      setSessionCookie(req, res, result.token);
+      res.json(result);
+    } catch (err) {
+      if (err instanceof AccountServiceError) {
+        res.status(err.status).json({ code: err.code, error: err.message });
+        return;
+      }
+      res.status(500).json({ code: 'SERVER_ERROR', error: 'خطا در تغییر رمز عبور.' });
+    }
   });
 
   app.post('/api/tts', async (req, res) => {

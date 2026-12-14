@@ -996,4 +996,77 @@ test('buildWidgetCards selects daily word & grammar cards matching the requested
   assert.ok(mixed.some((c) => c.tag?.startsWith('گرامر امروز')));
 });
 
+test('custom non-Firebase account service registers, authenticates, updates profile, and revokes old tokens on password change', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const {
+    createAccountService,
+    extractBearerToken,
+    extractCookieValue,
+    hashPassword,
+    verifyPassword,
+    verifySessionToken,
+  } = await import('../../server/auth.ts');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lq-auth-test-'));
+  try {
+    const service = createAccountService({
+      dataDir: tmpDir,
+      sessionSecret: 'test-session-secret-0123456789abcdef',
+    });
+
+    const hashed = hashPassword('secret123');
+    assert.equal(verifyPassword('secret123', hashed), true);
+    assert.equal(verifyPassword('wrongpass', hashed), false);
+
+    const registered = service.register({
+      email: '  TestUser@Example.COM ',
+      password: 'password123',
+      displayName: '  Sara  ',
+    });
+    assert.equal(registered.user.email, 'testuser@example.com');
+    assert.equal(registered.user.displayName, 'Sara');
+    assert.ok(service.authenticateToken(registered.token)?.uid === registered.user.uid);
+
+    assert.throws(
+      () => service.register({ email: 'testuser@example.com', password: 'password123', displayName: 'Dup' }),
+      /قبلاً ثبت شده/
+    );
+
+    const loggedIn = service.login({ email: 'TESTUSER@example.com', password: 'password123' });
+    assert.equal(loggedIn.user.uid, registered.user.uid);
+    assert.ok(verifySessionToken(loggedIn.token, 'test-session-secret-0123456789abcdef'));
+    assert.equal(verifySessionToken(`${loggedIn.token}x`, 'test-session-secret-0123456789abcdef'), null);
+
+    assert.throws(
+      () => service.login({ email: 'testuser@example.com', password: 'incorrect' }),
+      /اشتباه است/
+    );
+
+    const updatedProfile = service.updateProfile({ uid: registered.user.uid, displayName: 'Sara Madrid' });
+    assert.equal(updatedProfile.user.displayName, 'Sara Madrid');
+
+    const rotated = service.changePassword({
+      uid: registered.user.uid,
+      currentPassword: 'password123',
+      newPassword: 'newpassword456',
+    });
+    // Old token must be invalidated once password changes
+    assert.equal(service.authenticateToken(loggedIn.token), null);
+    assert.equal(service.authenticateToken(rotated.token)?.displayName, 'Sara Madrid');
+
+    assert.throws(
+      () => service.login({ email: 'testuser@example.com', password: 'password123' }),
+      /اشتباه است/
+    );
+    const relogged = service.login({ email: 'testuser@example.com', password: 'newpassword456' });
+    assert.equal(relogged.user.uid, registered.user.uid);
+
+    assert.equal(extractBearerToken('Bearer abc.def'), 'abc.def');
+    assert.equal(extractCookieValue('foo=1; lq_session=tok%2E123; bar=2', 'lq_session'), 'tok.123');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
 

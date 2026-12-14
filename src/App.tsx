@@ -80,7 +80,7 @@ import {
   observeAccountAuth,
   signOutAccount,
   type AccountUserSummary,
-} from './utils/firebaseAuth';
+} from './utils/accountAuth';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
@@ -171,8 +171,8 @@ export default function App() {
   const t = getUiStrings(uiLang);
   const userLevel = resolveUserLevel(stats.currentLevel, stats.xp);
 
-  // Authentication is optional: guests can keep using the app. Firebase restores
-  // a previous local-persistence session automatically after app restarts.
+  // Authentication is optional: guests can keep using the app. Built-in server
+  // auth restores a valid HttpOnly session automatically after app reloads.
   useEffect(() => {
     if (!isAccountAuthConfigured()) {
       setAccountReady(true);
@@ -1240,6 +1240,10 @@ export default function App() {
         authReady={accountReady}
         user={accountUser}
         onClose={() => setAccountOpen(false)}
+        onOpenSettings={() => {
+          setAccountOpen(false);
+          setSettingsOpen(true);
+        }}
         onSignOut={signOutAccount}
       />
 
