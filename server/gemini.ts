@@ -1388,7 +1388,7 @@ async function importPlainTextFallback(params: {
     .split(/\r?\n\s*\r?\n+/)
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-  const paras = (rawParagraphs.length > 0 ? rawParagraphs : lines).slice(0, 6);
+  const paras = (rawParagraphs.length > 0 ? rawParagraphs : lines).slice(0, 40);
   const translatedParas = await translateDialogueBatch({ lines: paras });
 
   if (params.targetModule === 'grammar') {
@@ -1399,28 +1399,28 @@ async function importPlainTextFallback(params: {
       titleEs: cleanTitle,
       summaryFa: translatedParas[0] || 'درس گرامری ساخته‌شده از فایل متنی.',
       explanationFa: translatedParas.join('\n\n'),
-      rules: paras.slice(0, 4).map((p, idx) => ({
-        label: `الگو ${idx + 1}`,
-        formulaEs: p.slice(0, 120),
-        meaningFa: translatedParas[idx] || '',
+      rules: paras.slice(0, 20).map((p, idx) => ({
+        label: 'بخش ' + (idx + 1) + ' از جزوه',
+        formulaEs: p.slice(0, 360),
+        meaningFa: translatedParas[idx] || 'این بخش در متن اصلی نگهداری شده است.',
       })),
-      examples: paras.slice(0, 5).map((p, idx) => ({
+      examples: paras.slice(0, 16).map((p, idx) => ({
         es: p,
         fa: translatedParas[idx] || '',
-        noteFa: 'استخراج‌شده از متن فایل',
+        noteFa: 'از محتوای فایل اصلی استخراج شده است؛ متن و ترتیب جزوه تا حد امکان حفظ شده.',
       })),
-      quiz: [
-        {
-          questionFa: 'ترجمه درست جمله زیر چیست؟',
-          promptEs: paras[0],
-          options: [
-            translatedParas[0] || 'گزینه اول',
-            translatedParas[1] || 'عبارت متضاد',
-            'هیچ‌کدام',
-          ],
+      quiz: paras.slice(0, Math.min(6, paras.length)).map((source, idx) => {
+        const correct = translatedParas[idx] || 'معنی مطابق متن اصلی';
+        const alternatives = translatedParas.filter((translation, otherIdx) => otherIdx !== idx && translation && translation !== correct).slice(0, 2);
+        while (alternatives.length < 2) alternatives.push('این گزینه در متن به این بخش مربوط نیست.');
+        return {
+          questionFa: 'معنی یا نکتهٔ اصلی بخش ' + (idx + 1) + ' چیست؟',
+          promptEs: source.slice(0, 240),
+          options: [correct, ...alternatives],
           correctIndex: 0,
-          explanationFa: translatedParas[0] || '',
-        },
+          explanationFa: correct,
+        };
+      }),
       ],
     };
   }
@@ -1565,7 +1565,7 @@ export async function importPdfToModule(params: {
             parts: [
               docPart,
               {
-                text: `Transform the uploaded Spanish grammar document ("${params.fileName}") into a structured interactive Peninsular Castilian Spanish (Spain, es-ES, including vosotros) grammar lesson for a Persian speaker. Include CEFR level (A1, A2, B1, or B2), title in Persian and Spanish, clear Persian summary and detailed rules, 4-6 bilingual Spanish/Persian examples, key pattern rows, and 3 multiple-choice quiz questions.`,
+                text: `Transform the ENTIRE uploaded Spanish grammar document (\"${params.fileName}\") into a comprehensive, structured interactive Peninsular Castilian Spanish (Spain, es-ES, including vosotros) lesson for a Persian speaker. Read every page and preserve every distinct grammar topic, rule, exception, contrast, pattern table and useful example from the source; do not compress the lesson into a short summary or silently omit later pages. Assign the CEFR level accurately from the actual prerequisites and complexity (A1/A2/B1/B2); do not label a topic A1 merely because its explanation is simple. Write a detailed, step-by-step Persian explanation in explanationFa, retaining Spanish terminology and examples. Include 8-16 meaningful rules/pattern rows, 8-16 bilingual Spain-Spanish/Persian examples, and 6-10 multiple-choice questions with plausible distractors and explanations, unless the source genuinely contains fewer distinct items. Keep formulas and Spanish example sentences in Spanish, with Persian translations and notes.`,
               },
             ],
           },
