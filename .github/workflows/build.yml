@@ -3,7 +3,7 @@ name: Build and verify Lingua Quest
 on:
   workflow_dispatch:
   push:
-    branches: [main, fix/aistudio-layout-stability, feature/library-reading-verb-polish]
+    branches: [main, fix/aistudio-layout-stability, feature/library-reading-verb-polish, fix/writing-evaluation-completeness]
   pull_request:
     branches: [main]
 
