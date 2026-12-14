@@ -1399,6 +1399,69 @@ export async function reviewConversationMistakes(params: {
   };
 }
 
+function resolveImportedGrammarLevel(source: string, proposed: string): 'A1' | 'A2' | 'B1' | 'B2' {
+  const normalized = source.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const rank = { A1: 1, A2: 2, B1: 3, B2: 4 } as const;
+  const raw = proposed.toUpperCase();
+  const proposedLevel = raw === 'A1' || raw === 'A2' || raw === 'B1' || raw === 'B2' ? raw : 'A2';
+  let minimum: 'A1' | 'A2' | 'B1' | 'B2' = 'A1';
+  const b2Patterns = [
+    /imperfecto.{0,32}subjuntivo/,
+    /pluscuamperfecto.{0,32}subjuntivo/,
+    /subjuntivo.{0,48}(imperfecto|pluscuamperfecto|indicativo)/,
+    /condicionales?.{0,32}(irreales|hipoteticas|hipoteticos)/,
+    /subordinadas?.{0,35}(sustantivas|adverbiales|relativas)/,
+    /estilo indirecto/,
+    /concordancia.{0,24}(tiempos|temporal)/,
+    /pasiva refleja/,
+    /voz pasiva/,
+    /oraciones relativas.{0,35}subjuntivo/,
+    /perifrasis verbales avanzadas/,
+    /regimen preposicional/,
+  ];
+  const b1Patterns = [
+    /preterito imperfecto/,
+    /imperfecto.{0,32}indefinido/,
+    /indefinido.{0,32}imperfecto/,
+    /preterito pluscuamperfecto/,
+    /futuro perfecto/,
+    /condicional simple/,
+    /por.{0,18}para/,
+    /estilo indirecto basico/,
+    /presente de subjuntivo/,
+    /se impersonal/,
+    /contraste de pasados/,
+  ];
+  const a2Patterns = [
+    /preterito perfecto/,
+    /preterito indefinido/,
+    /imperativo/,
+    /verbos reflexivos/,
+    /pronombres reflexivos/,
+    /verbo gustar/,
+    /estar.{0,18}gerundio/,
+    /gerundio/,
+    /futuro proximo/,
+    /ir.{0,12}a.{0,12}infinitivo/,
+    /tener que/,
+    /hay que/,
+    /deber.{0,12}obligacion/,
+    /poder.{0,12}permiso/,
+    /comparativos/,
+    /superlativos/,
+    /objeto directo/,
+    /objeto indirecto/,
+    /preposiciones de tiempo/,
+    /preposiciones de lugar/,
+    /tan.{0,12}como/,
+    /tanto.{0,12}como/,
+  ];
+  if (b2Patterns.some((pattern) => pattern.test(normalized))) minimum = 'B2';
+  else if (b1Patterns.some((pattern) => pattern.test(normalized))) minimum = 'B1';
+  else if (a2Patterns.some((pattern) => pattern.test(normalized))) minimum = 'A2';
+  return rank[proposedLevel] >= rank[minimum] ? proposedLevel : minimum;
+}
+
 async function importPlainTextFallback(params: {
   targetModule: 'vocab' | 'slang' | 'grammar' | 'library';
   text: string;
@@ -1449,8 +1512,9 @@ async function importPlainTextFallback(params: {
 
   if (params.targetModule === 'grammar') {
     const cleanTitle = params.fileName.replace(/\.[^.]+$/, '') || 'نکته گرامری واردشده';
+    const inferredLevel = resolveImportedGrammarLevel(params.fileName + '\n' + params.text, 'A2');
     return {
-      level: 'A2',
+      level: inferredLevel,
       titleFa: cleanTitle,
       titleEs: cleanTitle,
       summaryFa: translatedParas[0] || 'درس گرامری ساخته‌شده از فایل متنی.',
@@ -1678,7 +1742,29 @@ export async function importPdfToModule(params: {
           },
         })
       );
-      return parseModelJson(response.text, 'ساخت درس گرامر از فایل با خطا مواجه شد.');
+      const parsed = parseModelJson<Record<string, unknown>>(
+        response.text,
+        'ساخت درس گرامر از فایل با خطا مواجه شد.'
+      );
+      const rulesText = Array.isArray(parsed.rules)
+        ? parsed.rules.map((rule) => {
+            if (!rule || typeof rule !== 'object') return '';
+            const item = rule as Record<string, unknown>;
+            return [item.formulaEs, item.meaningFa, item.label].filter(Boolean).join(' ');
+          }).join(' ')
+        : '';
+      const levelSource = [
+        params.fileName,
+        parsed.titleFa,
+        parsed.titleEs,
+        parsed.summaryFa,
+        parsed.explanationFa,
+        rulesText,
+      ].filter((value) => typeof value === 'string').join(' ');
+      return {
+        ...parsed,
+        level: resolveImportedGrammarLevel(levelSource, String(parsed.level || 'A2')),
+      };
     }
 
     // library story
