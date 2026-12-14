@@ -113,7 +113,7 @@ function setCachedTts(key: string, entry: CachedAudioEntry): void {
 }
 
 function chunkSpanishForTts(text: string, maxLen = 175): string[] {
-  const cleaned = text.replace(/\s+/g, ' ').trim();
+  const cleaned = preparePersianNarrationForSpanish(text).replace(/\s+/g, ' ').trim();
   if (!cleaned) return [];
   if (cleaned.length <= maxLen) return [cleaned];
 
@@ -202,13 +202,69 @@ function wrapPcm16ToWavBase64(pcmBase64: string, sampleRate = 24000): string {
   return Buffer.concat([header, pcmBuf]).toString('base64');
 }
 
+function preparePersianNarrationForSpanish(text: string): string {
+  const pronunciationMap: Array<[RegExp, string]> = [
+    [/\bpluscuamperfecto\b/gi, 'پلاسکوآمپِرفِکتو'],
+    [/\bimperfecto\b/gi, 'ایمپِرفِکتو'],
+    [/\bsubjuntivo\b/gi, 'سوبخونتیوو'],
+    [/\bindicativo\b/gi, 'ایندیکاتیوو'],
+    [/\bpretérito\b/gi, 'پِرِتِریتو'],
+    [/\bvosotros\b/gi, 'بوسوتروس'],
+    [/\bvosotras\b/gi, 'بوسوتراس'],
+    [/\bnosotros\b/gi, 'نوسوتروس'],
+    [/\bestábamos\b/gi, 'اِستاباموس'],
+    [/\bestaban\b/gi, 'اِستابان'],
+    [/\bestaba\b/gi, 'اِستابا'],
+    [/\bestaremos\b/gi, 'اِستارموس'],
+    [/\bestarás\b/gi, 'اِستاراس'],
+    [/\bestará\b/gi, 'اِستارا'],
+    [/\bestarán\b/gi, 'اِستاران'],
+    [/\bestamos\b/gi, 'اِستاموس'],
+    [/\bestáis\b/gi, 'اِستایس'],
+    [/\bestán\b/gi, 'اِستان'],
+    [/\bestás\b/gi, 'اِستاس'],
+    [/\bestá\b/gi, 'اِستا'],
+    [/\bestoy\b/gi, 'اِستوی'],
+    [/\bestar\b/gi, 'اِستار'],
+    [/\bestuve\b/gi, 'اِستووِه'],
+    [/\bestuvo\b/gi, 'اِستووو'],
+    [/\bserán\b/gi, 'سِران'],
+    [/\bsomos\b/gi, 'سوموس'],
+    [/\bsois\b/gi, 'سویس'],
+    [/\bsoy\b/gi, 'سوی'],
+    [/\bser\b/gi, 'سِر'],
+    [/\bhablando\b/gi, 'اَبلاندو'],
+    [/\bhablar\b/gi, 'اَبلار'],
+    [/\bhecho\b/gi, 'اِچو'],
+    [/\bhacer\b/gi, 'اَثِر'],
+    [/\bhace\b/gi, 'آثه'],
+    [/\bhay\b/gi, 'آی'],
+    [/\bhaber\b/gi, 'آوِر'],
+    [/\bhemos\b/gi, 'اِموس'],
+    [/\bhabéis\b/gi, 'آبِیس'],
+    [/\bhan\b/gi, 'آن'],
+    [/\bha\b/gi, 'آ'],
+    [/\bhabía\b/gi, 'آبیا'],
+    [/\bhabían\b/gi, 'آبیان'],
+    [/\bhola\b/gi, 'اولا'],
+    [/\bhoy\b/gi, 'اوی'],
+    [/\bhora\b/gi, 'اُرا'],
+    [/\bhasta\b/gi, 'آستا'],
+    [/\bhombre\b/gi, 'اُمبره'],
+    [/\bhistoria\b/gi, 'ایستوریا'],
+    [/\bhotel\b/gi, 'اُتِل'],
+    [/\bintentar\b/gi, 'اینتِنتار'],
+  ];
+  return pronunciationMap.reduce((result, [pattern, phonetic]) => result.replace(pattern, phonetic), text);
+}
+
 export async function generatePersianTts(text: string): Promise<CachedAudioEntry> {
   const cleaned = text.replace(/\s+/g, ' ').trim();
   if (!cleaned) {
     throw new Error('متن فارسی برای پخش خالی است.');
   }
   const capped = cleaned.slice(0, 4500);
-  const cacheKey = `fa-IR-v2::${capped}`;
+  const cacheKey = `fa-IR-v3::${capped}`;
   const cached = getCachedTts(cacheKey);
   if (cached) return cached;
 
@@ -224,7 +280,7 @@ export async function generatePersianTts(text: string): Promise<CachedAudioEntry
               {
                 text: capped,
                 speechMetadata: {
-                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher narrating a grammar lesson.',
+                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher. Spanish words must use Castilian pronunciation; Spanish h is silent and must never be pronounced as an English h.',
                 },
               },
             ],
@@ -245,7 +301,7 @@ export async function generatePersianTts(text: string): Promise<CachedAudioEntry
               {
                 text: capped,
                 speechMetadata: {
-                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher narrating a grammar lesson.',
+                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher. Spanish words must use Castilian pronunciation; Spanish h is silent and must never be pronounced as an English h.',
                 },
               },
             ],
