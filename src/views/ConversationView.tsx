@@ -577,7 +577,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   };
 
   const startLiveVoiceSession = async () => {
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
+    if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) return;
     setChatError(null);
     setLiveStatus(uiLang === 'fa' ? 'در حال اتصال...' : 'Connecting...');
     setTurns((prev) => prev.filter((turn) => !turn.id.startsWith('live-')));
