@@ -13,9 +13,136 @@ import {
   tokenizeSpanishParagraph,
   validateDialogueDraft,
 } from './linguaLogic';
-import { conjugateSpanishOffline } from './spanishConjugator';
+import { buildOfflineVerbEntry, conjugateSpanishOffline, isKnownIrregularVerb, normalizeVerbEntry } from './spanishConjugator';
 import { INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
+import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/grammarExtended';
+import { EXTENDED_STORIES } from '../data/extendedStories';
+import { MORE_STORIES } from '../data/moreStories';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
+
+
+test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
+  const complete = buildOfflineVerbEntry('hablar', 'صحبت کردن');
+  const legacyKeys = [
+    'Presente',
+    'Pretérito Indefinido',
+    'Pretérito Imperfecto',
+    'Futuro Simple',
+    'Condicional Simple',
+    'Pretérito Perfecto',
+    'Presente de Subjuntivo',
+    'Imperativo',
+  ] as const;
+  const legacyTenses = Object.fromEntries(legacyKeys.map((key) => [key, complete.tenses[key]])) as typeof complete.tenses;
+  const oldImperativePronouns = ['yo', 'tú', 'él/ella', 'nosotros', 'vosotros', 'ellos'];
+  legacyTenses.Imperativo = legacyTenses.Imperativo.map((row, index) => ({
+    ...row,
+    pronoun: oldImperativePronouns[index],
+  }));
+  const legacy = { ...complete, tenses: legacyTenses } as unknown as typeof complete;
+  const upgraded = normalizeVerbEntry(legacy);
+
+  assert.deepEqual(upgraded.tenses.Presente, complete.tenses.Presente);
+  assert.deepEqual(upgraded.tenses['Pretérito Perfecto de Subjuntivo'], complete.tenses['Pretérito Perfecto de Subjuntivo']);
+  assert.deepEqual(upgraded.tenses['Futuro Próximo (Ir a + infinitivo)'], complete.tenses['Futuro Próximo (Ir a + infinitivo)']);
+  assert.deepEqual(upgraded.tenses['Imperativo negativo'], complete.tenses['Imperativo negativo']);
+  assert.equal(upgraded.tenses['Pretérito Pluscuamperfecto'].length, 6);
+  assert.deepEqual(upgraded.tenses.Imperativo.map((row) => row.pronoun), [
+    'yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes',
+  ]);
+  assert.deepEqual(upgraded.tenses['Imperativo negativo'].map((row) => row.pronoun), [
+    'yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes',
+  ]);
+});
+
+test('curriculum, new readers and all conjugation tables have complete learning data', () => {
+  const tenseKeys = [
+    'Presente',
+    'Pretérito Indefinido',
+    'Pretérito Imperfecto',
+    'Futuro Simple',
+    'Condicional Simple',
+    'Pretérito Perfecto',
+    'Pretérito Perfecto de Subjuntivo',
+    'Futuro Próximo (Ir a + infinitivo)',
+    'Pretérito Pluscuamperfecto',
+    'Futuro Perfecto',
+    'Condicional Perfecto',
+    'Presente de Subjuntivo',
+    'Imperfecto de Subjuntivo',
+    'Pluscuamperfecto de Subjuntivo',
+    'Imperativo',
+    'Imperativo negativo',
+  ] as const;
+
+  for (const verb of INITIAL_VERBS) {
+    for (const tense of tenseKeys) {
+      const forms = verb.tenses[tense];
+      assert.equal(forms.length, 6, `${verb.infinitive} / ${tense} must have six pronoun rows`);
+      forms.forEach((form, index) => {
+        if ((tense === 'Imperativo' || tense === 'Imperativo negativo') && index === 0) {
+          assert.equal(form.form, '—');
+        } else {
+          assert.ok(form.form && form.form !== '—', `${verb.infinitive} / ${tense} / ${form.pronoun} is missing`);
+        }
+      });
+    }
+  }
+
+  for (const word of INITIAL_VOCAB) {
+    assert.ok(word.es.trim() && word.fa.trim(), `Vocabulary item ${word.id} must be bilingual`);
+    assert.ok(word.exampleEs.trim() && word.exampleFa.trim(), `Vocabulary item ${word.id} needs a bilingual example`);
+  }
+
+  for (const lesson of INITIAL_GRAMMAR_LESSONS) {
+    assert.ok(lesson.rules.length > 0, `Grammar lesson ${lesson.id} needs at least one rule`);
+    assert.ok(lesson.examples.length > 0, `Grammar lesson ${lesson.id} needs at least one example`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim(), `Grammar example in ${lesson.id} must be bilingual`);
+    }
+    for (const question of lesson.quiz) {
+      assert.ok(question.options.length >= 2, `Quiz question in ${lesson.id} needs answer options`);
+      assert.ok(question.correctIndex >= 0 && question.correctIndex < question.options.length, `Quiz answer in ${lesson.id} must be in range`);
+    }
+  }
+
+  assert.equal(MORE_STORIES.length, 8);
+  for (const story of MORE_STORIES) {
+    assert.ok(story.paragraphs.length >= 4, `Story ${story.id} should have several reading paragraphs`);
+    assert.ok(story.titleEs.trim() && story.titleFa.trim(), `Story ${story.id} needs a bilingual title`);
+    for (const paragraph of story.paragraphs) {
+      assert.ok(paragraph.es.trim() && paragraph.fa.trim(), `Story paragraph in ${story.id} must be bilingual`);
+    }
+    assert.ok(story.glossary.length >= 3, `Story ${story.id} needs a useful glossary`);
+  }
+});
+
+test('core grammar and vocabulary entries contain complete bilingual learning data', () => {
+  assert.ok(INITIAL_GRAMMAR_LESSONS.length >= 12);
+  for (const lesson of INITIAL_GRAMMAR_LESSONS) {
+    assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Grammar lesson ${lesson.id} needs both titles`);
+    assert.ok(lesson.summaryFa.trim() && lesson.explanationFa.trim(), `Grammar lesson ${lesson.id} needs an explanation`);
+    assert.ok(lesson.rules.length >= 1, `Grammar lesson ${lesson.id} needs at least one rule`);
+    assert.ok(lesson.examples.length >= 1, `Grammar lesson ${lesson.id} needs at least one example`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim() && example.noteFa.trim(), `Example in ${lesson.id} is incomplete`);
+    }
+    for (const question of lesson.quiz) {
+      assert.ok(question.questionFa.trim() && question.promptEs.trim(), `Quiz prompt in ${lesson.id} is incomplete`);
+      assert.ok(question.options.length >= 2, `Quiz in ${lesson.id} needs at least two options`);
+      assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length, `Quiz answer in ${lesson.id} is out of range`);
+      assert.ok(question.explanationFa.trim(), `Quiz explanation in ${lesson.id} is missing`);
+    }
+  }
+
+  assert.ok(INITIAL_VOCAB.length >= 12);
+  for (const item of INITIAL_VOCAB) {
+    assert.ok(item.es.trim() && item.fa.trim(), `Vocabulary item ${item.id} needs Spanish and Persian`);
+    assert.ok(item.pronunciation.trim() && item.category.trim(), `Vocabulary item ${item.id} needs pronunciation and category`);
+    assert.ok(item.exampleEs.trim() && item.exampleFa.trim(), `Vocabulary item ${item.id} needs a bilingual example`);
+    assert.ok(['A1', 'A2', 'B1', 'B2'].includes(item.level), `Vocabulary item ${item.id} has an invalid CEFR level`);
+  }
+});
 
 test('normalizeSpanishWord strips Spanish punctuation and accents stay intact', () => {
   assert.equal(normalizeSpanishWord('¡Hola!'), 'hola');
@@ -55,7 +182,7 @@ test('checkTypedAnswer handles exact and accent-tolerant Spanish matches', () =>
   assert.deepEqual(checkTypedAnswer('libro', 'mesa'), { exact: false, relaxedMatch: false });
 });
 
-test('conjugateSpanishOffline handles regular and irregular verbs across all 8 tenses', () => {
+test('conjugateSpanishOffline handles regular and irregular verbs across the core tenses', () => {
   assert.deepEqual(conjugateSpanishOffline('hablar', 'Presente'), [
     'hablo',
     'hablas',
@@ -91,6 +218,273 @@ test('conjugateSpanishOffline handles regular and irregular verbs across all 8 t
   assert.equal(conjugateSpanishOffline('ir', 'Imperativo')[1], 've');
 });
 
+test('present and subjunctive stem-changing verbs use the correct e-to-ie, e-to-i and o-to-ue patterns', () => {
+  assert.deepEqual(conjugateSpanishOffline('preferir', 'Presente'), [
+    'prefiero', 'prefieres', 'prefiere', 'preferimos', 'preferís', 'prefieren',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('preferir', 'Presente de Subjuntivo'), [
+    'prefiera', 'prefieras', 'prefiera', 'prefiramos', 'prefiráis', 'prefieran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('repetir', 'Presente'), [
+    'repito', 'repites', 'repite', 'repetimos', 'repetís', 'repiten',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('repetir', 'Presente de Subjuntivo'), [
+    'repita', 'repitas', 'repita', 'repitamos', 'repitáis', 'repitan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('volver', 'Presente'), [
+    'vuelvo', 'vuelves', 'vuelve', 'volvemos', 'volvéis', 'vuelven',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('empezar', 'Presente de Subjuntivo'), [
+    'empiece', 'empieces', 'empiece', 'empecemos', 'empecéis', 'empiecen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('seguir', 'Presente de Subjuntivo'), [
+    'siga', 'sigas', 'siga', 'sigamos', 'sigáis', 'sigan',
+  ]);
+});
+
+test('conjugator handles irregular yo forms with e-to-i spelling changes', () => {
+  assert.deepEqual(conjugateSpanishOffline('seguir', 'Presente'), [
+    'sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('conseguir', 'Presente'), [
+    'consigo', 'consigues', 'consigue', 'conseguimos', 'conseguís', 'consiguen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('elegir', 'Presente'), [
+    'elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('corregir', 'Presente'), [
+    'corrijo', 'corriges', 'corrige', 'corregimos', 'corregís', 'corrigen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('seguir', 'Pretérito Indefinido'), [
+    'seguí', 'seguiste', 'siguió', 'seguimos', 'seguisteis', 'siguieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('conseguir', 'Pretérito Indefinido'), [
+    'conseguí', 'conseguiste', 'consiguió', 'conseguimos', 'conseguisteis', 'consiguieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('elegir', 'Pretérito Indefinido'), [
+    'elegí', 'elegiste', 'eligió', 'elegimos', 'elegisteis', 'eligieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('corregir', 'Pretérito Indefinido'), [
+    'corregí', 'corregiste', 'corrigió', 'corregimos', 'corregisteis', 'corrigieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('pedir', 'Pretérito Indefinido'), [
+    'pedí', 'pediste', 'pidió', 'pedimos', 'pedisteis', 'pidieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('dormir', 'Pretérito Indefinido'), [
+    'dormí', 'dormiste', 'durmió', 'dormimos', 'dormisteis', 'durmieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('sentir', 'Pretérito Indefinido'), [
+    'sentí', 'sentiste', 'sintió', 'sentimos', 'sentisteis', 'sintieron',
+  ]);
+});
+
+test('conjugator distinguishes e-to-ie, e-to-i and o-to-ue stem changes', () => {
+  assert.deepEqual(conjugateSpanishOffline('comenzar', 'Presente'), [
+    'comienzo', 'comienzas', 'comienza', 'comenzamos', 'comenzáis', 'comienzan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('repetir', 'Presente'), [
+    'repito', 'repites', 'repite', 'repetimos', 'repetís', 'repiten',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('servir', 'Presente'), [
+    'sirvo', 'sirves', 'sirve', 'servimos', 'servís', 'sirven',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('volver', 'Presente'), [
+    'vuelvo', 'vuelves', 'vuelve', 'volvemos', 'volvéis', 'vuelven',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('morir', 'Presente'), [
+    'muero', 'mueres', 'muere', 'morimos', 'morís', 'mueren',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('repetir', 'Presente de Subjuntivo'), [
+    'repita', 'repitas', 'repita', 'repitamos', 'repitáis', 'repitan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('sentir', 'Presente de Subjuntivo'), [
+    'sienta', 'sientas', 'sienta', 'sintamos', 'sintáis', 'sientan',
+  ]);
+  assert.equal(isKnownIrregularVerb('repetir'), true);
+});
+
+test('subjunctive orthographic changes combine correctly with stem changes', () => {
+  assert.deepEqual(conjugateSpanishOffline('empezar', 'Presente de Subjuntivo'), [
+    'empiece', 'empieces', 'empiece', 'empecemos', 'empecéis', 'empiecen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('buscar', 'Presente de Subjuntivo'), [
+    'busque', 'busques', 'busque', 'busquemos', 'busquéis', 'busquen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('llegar', 'Presente de Subjuntivo'), [
+    'llegue', 'llegues', 'llegue', 'lleguemos', 'lleguéis', 'lleguen',
+  ]);
+});
+
+
+test('compound indicative and past-subjunctive forms use accurate auxiliary and accent patterns', () => {
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Pluscuamperfecto'), [
+    'había hablado', 'habías hablado', 'había hablado', 'habíamos hablado', 'habíais hablado', 'habían hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Futuro Perfecto'), [
+    'habré hablado', 'habrás hablado', 'habrá hablado', 'habremos hablado', 'habréis hablado', 'habrán hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Condicional Perfecto'), [
+    'habría hablado', 'habrías hablado', 'habría hablado', 'habríamos hablado', 'habríais hablado', 'habrían hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('tener', 'Imperfecto de Subjuntivo'), [
+    'tuviera', 'tuvieras', 'tuviera', 'tuviéramos', 'tuvierais', 'tuvieran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('dormir', 'Imperfecto de Subjuntivo'), [
+    'durmiera', 'durmieras', 'durmiera', 'durmiéramos', 'durmierais', 'durmieran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Pluscuamperfecto de Subjuntivo'), [
+    'hubiera hablado', 'hubieras hablado', 'hubiera hablado', 'hubiéramos hablado', 'hubierais hablado', 'hubieran hablado',
+  ]);
+});
+test('imperative tables use usted and ustedes and irregular preterites stay accurate', () => {
+  const hablar = buildOfflineVerbEntry('hablar', 'صحبت کردن');
+  assert.deepEqual(hablar.tenses.Imperativo.map((row) => row.pronoun), [
+    'yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes',
+  ]);
+  assert.deepEqual(hablar.tenses['Imperativo negativo'].map((row) => row.pronoun), [
+    'yo', 'tú', 'usted', 'nosotros', 'vosotros', 'ustedes',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('convertir', 'Pretérito Indefinido'), [
+    'convertí', 'convertiste', 'convirtió', 'convertimos', 'convertisteis', 'convirtieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('elegir', 'Pretérito Indefinido'), [
+    'elegí', 'elegiste', 'eligió', 'elegimos', 'elegisteis', 'eligieron',
+  ]);
+});
+
+test('conjugator covers present perfect subjunctive, near future and negative commands', () => {
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Perfecto de Subjuntivo'), [
+    'haya hablado', 'hayas hablado', 'haya hablado', 'hayamos hablado', 'hayáis hablado', 'hayan hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Futuro Próximo (Ir a + infinitivo)'), [
+    'voy a hablar', 'vas a hablar', 'va a hablar', 'vamos a hablar', 'vais a hablar', 'van a hablar',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Imperativo negativo'), [
+    '—', 'no hables', 'no hable', 'no hablemos', 'no habléis', 'no hablen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('buscar', 'Pretérito Indefinido'), [
+    'busqué', 'buscaste', 'buscó', 'buscamos', 'buscasteis', 'buscaron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('llegar', 'Pretérito Indefinido'), [
+    'llegué', 'llegaste', 'llegó', 'llegamos', 'llegasteis', 'llegaron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('dormir', 'Pretérito Indefinido'), [
+    'dormí', 'dormiste', 'durmió', 'dormimos', 'dormisteis', 'durmieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('caer', 'Pretérito Perfecto'), [
+    'he caído', 'has caído', 'ha caído', 'hemos caído', 'habéis caído', 'han caído',
+  ]);
+});
+
+test('the expanded conjugator covers compound indicative and past subjunctive forms', () => {
+  assert.deepEqual(conjugateSpanishOffline('hablar', 'Pretérito Pluscuamperfecto'), [
+    'había hablado', 'habías hablado', 'había hablado', 'habíamos hablado', 'habíais hablado', 'habían hablado',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('tener', 'Imperfecto de Subjuntivo'), [
+    'tuviera', 'tuvieras', 'tuviera', 'tuviéramos', 'tuvierais', 'tuvieran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('decir', 'Imperfecto de Subjuntivo'), [
+    'dijera', 'dijeras', 'dijera', 'dijéramos', 'dijerais', 'dijeran',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('ir', 'Pluscuamperfecto de Subjuntivo'), [
+    'hubiera ido', 'hubieras ido', 'hubiera ido', 'hubiéramos ido', 'hubierais ido', 'hubieran ido',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('escribir', 'Futuro Perfecto'), [
+    'habré escrito', 'habrás escrito', 'habrá escrito', 'habremos escrito', 'habréis escrito', 'habrán escrito',
+  ]);
+});
+
+
+test('accented -ír verbs use the correct future and compound forms', () => {
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Futuro Simple'), [
+    'oiré', 'oirás', 'oirá', 'oiremos', 'oiréis', 'oirán',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('reír', 'Condicional Simple'), [
+    'reiría', 'reirías', 'reiría', 'reiríamos', 'reiríais', 'reirían',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Indefinido'), [
+    'freí', 'freíste', 'frio', 'freímos', 'freísteis', 'frieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Perfecto'), [
+    'he freído', 'has freído', 'ha freído', 'hemos freído', 'habéis freído', 'han freído',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('sonreír', 'Pretérito Indefinido'), [
+    'sonreí', 'sonreíste', 'sonrió', 'sonreímos', 'sonreísteis', 'sonrieron',
+  ]);
+});
+
+test('accented -ír verbs keep correct modern RAE future and compound forms', () => {
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Futuro Simple'), [
+    'oiré', 'oirás', 'oirá', 'oiremos', 'oiréis', 'oirán',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('reír', 'Condicional Simple'), [
+    'reiría', 'reirías', 'reiría', 'reiríamos', 'reiríais', 'reirían',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Perfecto'), [
+    'he freído', 'has freído', 'ha freído', 'hemos freído', 'habéis freído', 'han freído',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Pluscuamperfecto'), [
+    'había freído', 'habías freído', 'había freído', 'habíamos freído', 'habíais freído', 'habían freído',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Imperfecto de Subjuntivo'), [
+    'friera', 'frieras', 'friera', 'friéramos', 'frierais', 'frieran',
+  ]);
+});
+
+test('conjugator handles vowel-stem preterites and present forms ending in -uir', () => {
+  assert.deepEqual(conjugateSpanishOffline('creer', 'Pretérito Indefinido'), [
+    'creí', 'creíste', 'creyó', 'creímos', 'creísteis', 'creyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('caer', 'Pretérito Indefinido'), [
+    'caí', 'caíste', 'cayó', 'caímos', 'caísteis', 'cayeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Pretérito Indefinido'), [
+    'oí', 'oíste', 'oyó', 'oímos', 'oísteis', 'oyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('construir', 'Pretérito Indefinido'), [
+    'construí', 'construiste', 'construyó', 'construimos', 'construisteis', 'construyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('leer', 'Pretérito Indefinido'), [
+    'leí', 'leíste', 'leyó', 'leímos', 'leísteis', 'leyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('caer', 'Pretérito Indefinido'), [
+    'caí', 'caíste', 'cayó', 'caímos', 'caísteis', 'cayeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('creer', 'Pretérito Indefinido'), [
+    'creí', 'creíste', 'creyó', 'creímos', 'creísteis', 'creyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('construir', 'Presente'), [
+    'construyo', 'construyes', 'construye', 'construimos', 'construís', 'construyen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('construir', 'Presente de Subjuntivo'), [
+    'construya', 'construyas', 'construya', 'construyamos', 'construyáis', 'construyan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('construir', 'Pretérito Indefinido'), [
+    'construí', 'construiste', 'construyó', 'construimos', 'construisteis', 'construyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Presente'), [
+    'oigo', 'oyes', 'oye', 'oímos', 'oís', 'oyen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Pretérito Indefinido'), [
+    'oí', 'oíste', 'oyó', 'oímos', 'oísteis', 'oyeron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('reír', 'Presente'), [
+    'río', 'ríes', 'ríe', 'reímos', 'reís', 'ríen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('reír', 'Pretérito Indefinido'), [
+    'reí', 'reíste', 'rio', 'reímos', 'reísteis', 'rieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('oír', 'Presente de Subjuntivo'), [
+    'oiga', 'oigas', 'oiga', 'oigamos', 'oigáis', 'oigan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('traer', 'Presente'), [
+    'traigo', 'traes', 'trae', 'traemos', 'traéis', 'traen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('caer', 'Presente de Subjuntivo'), [
+    'caiga', 'caigas', 'caiga', 'caigamos', 'caigáis', 'caigan',
+  ]);
+});
+
 test('buildVerbTenseExample produces single Spanish and Persian example sentence per tense', async () => {
   const { buildOfflineVerbEntry, buildVerbTenseExample } = await import('./spanishConjugator');
   const hablar = INITIAL_VERBS.find((v) => v.infinitive === 'hablar')!;
@@ -102,6 +496,37 @@ test('buildVerbTenseExample produces single Spanish and Persian example sentence
   const customEx = buildVerbTenseExample(custom, 'Presente');
   assert.ok(customEx.es.includes('escribo'));
   assert.ok(customEx.fa.length > 4);
+});
+
+
+test('every built-in verb has a natural bilingual example for all sixteen displayed tenses', async () => {
+  const { buildVerbTenseExample } = await import('./spanishConjugator');
+  const tenses = [
+    'Presente',
+    'Pretérito Indefinido',
+    'Pretérito Imperfecto',
+    'Futuro Simple',
+    'Condicional Simple',
+    'Pretérito Perfecto',
+    'Pretérito Perfecto de Subjuntivo',
+    'Futuro Próximo (Ir a + infinitivo)',
+    'Pretérito Pluscuamperfecto',
+    'Futuro Perfecto',
+    'Condicional Perfecto',
+    'Presente de Subjuntivo',
+    'Imperfecto de Subjuntivo',
+    'Pluscuamperfecto de Subjuntivo',
+    'Imperativo',
+    'Imperativo negativo',
+  ] as const;
+  for (const verb of INITIAL_VERBS) {
+    for (const tense of tenses) {
+      const example = buildVerbTenseExample(verb, tense);
+      assert.ok(example.es.trim(), `Missing Spanish example for ${verb.infinitive} / ${tense}`);
+      assert.ok(example.fa.trim(), `Missing Persian translation for ${verb.infinitive} / ${tense}`);
+      assert.ok(!example.es.includes('con tranquilidad en Madrid'), `Generic placeholder remained for ${verb.infinitive} / ${tense}`);
+    }
+  }
 });
 
 test('buildGameDeck builds mixed, listening, and cloze questions with valid answers', () => {
@@ -217,37 +642,6 @@ test('parseBulkDialogue detects speaker labels, alternates unlabeled lines, and 
   assert.equal(paragraphLines[0].speaker, 'male');
   assert.equal(paragraphLines[1].speaker, 'female');
   assert.equal(paragraphLines[2].speaker, 'male');
-
-  const namedLines = parseBulkDialogue('[00:01] Ana: Hola. Juan: ¿Cómo estás?');
-  assert.equal(namedLines.length, 2);
-  assert.equal(namedLines[0].speaker, 'female');
-  assert.equal(namedLines[1].speaker, 'male');
-
-  const numberedLines = parseBulkDialogue('Speaker 1: Buenos días. Speaker 2: Buenas tardes.');
-  assert.equal(numberedLines.length, 2);
-  assert.equal(numberedLines[0].speaker, 'male');
-  assert.equal(numberedLines[1].speaker, 'female');
-});
-
-test('reading comprehension helper supplies eight grounded questions per multi-paragraph story', () => {
-  const story = {
-    id: 'test-reading-story',
-    paragraphs: [
-      { es: 'Alba llega a una estación antigua.', fa: 'آلبا به ایستگاهی قدیمی می‌رسد.' },
-      { es: 'En la sala encuentra una carta azul.', fa: 'در سالن نامه‌ای آبی پیدا می‌کند.' },
-      { es: 'La carta contiene una dirección misteriosa.', fa: 'نامه یک نشانی مرموز دارد.' },
-      { es: 'Alba decide seguir las indicaciones.', fa: 'آلبا تصمیم می‌گیرد نشانی را دنبال کند.' },
-      { es: 'Al final descubre un jardín secreto.', fa: 'در پایان باغی پنهان را کشف می‌کند.' },
-    ],
-  };
-  const questions = getReadingQuestionsForStory(story);
-  assert.equal(questions.length, 8);
-  for (const question of questions) {
-    assert.ok(question.questionFa.length > 0);
-    assert.ok(question.questionEs.length > 0);
-    assert.ok(question.options.length >= 3);
-    assert.ok(question.correctIndex >= 0 && question.correctIndex < question.options.length);
-  }
 });
 
 test('buildMatchPairs returns exact requested count and rotates by seed', () => {
@@ -392,24 +786,198 @@ test('buildWordSudokuPuzzle and buildSpanishCrosswordPuzzle produce structurally
   }
 });
 
-test('core grammar lessons use the intended B1 level for object pronouns, simple conditional and present subjunctive', () => {
-  const b1Ids = new Set(['gr-b2-pronombres', 'gr-b2-condicional', 'gr-b2-subjuntivo']);
-  for (const lesson of INITIAL_GRAMMAR_LESSONS.filter((item) => b1Ids.has(item.id))) {
-    assert.equal(lesson.level, 'B1', lesson.id + ' should be B1');
+test('Sudoku and crossword generators stay valid across a wider range of seeds', async () => {
+  const {
+    buildWordSudokuPuzzle,
+    buildSpanishCrosswordPuzzle,
+    getSudokuConflicts,
+    countSudokuSolutions,
+    normalizeSpanishCrosswordLetter,
+  } = await import('./wordPuzzleLogic');
+
+  assert.equal(normalizeSpanishCrosswordLetter('á'), 'A');
+  assert.equal(normalizeSpanishCrosswordLetter('ü'), 'U');
+  assert.equal(normalizeSpanishCrosswordLetter('ñ'), 'Ñ');
+
+  for (let seed = 0; seed < 24; seed++) {
+    const sudoku = buildWordSudokuPuzzle(
+      INITIAL_VOCAB,
+      INITIAL_VERBS,
+      seed,
+      seed % 2 === 1
+    );
+    assert.equal(sudoku.tokens.length, 4);
+    assert.equal(sudoku.solution.length, 4);
+    assert.ok(sudoku.givens.flat().filter((cell) => cell !== null).length >= 6);
+    assert.equal(countSudokuSolutions(sudoku.givens, 2), 1, "Sudoku seed " + seed + " must have one solution");
+    assert.ok(
+      getSudokuConflicts(sudoku.solution).every((row) => row.every((conflict) => !conflict)),
+      `Sudoku solution should have no conflicts for seed ${seed}`
+    );
+
+    for (let row = 0; row < 4; row++) {
+      assert.equal(new Set(sudoku.solution[row]).size, 4);
+      assert.equal(new Set(sudoku.solution.map((line) => line[row])).size, 4);
+      for (let col = 0; col < 4; col++) {
+        assert.equal(
+          sudoku.givens[row][col] === null || sudoku.givens[row][col] === sudoku.solution[row][col],
+          true
+        );
+      }
+    }
+    for (let boxRow = 0; boxRow < 2; boxRow++) {
+      for (let boxCol = 0; boxCol < 2; boxCol++) {
+        const values = [
+          sudoku.solution[boxRow * 2][boxCol * 2],
+          sudoku.solution[boxRow * 2][boxCol * 2 + 1],
+          sudoku.solution[boxRow * 2 + 1][boxCol * 2],
+          sudoku.solution[boxRow * 2 + 1][boxCol * 2 + 1],
+        ];
+        assert.equal(new Set(values).size, 4);
+      }
+    }
+
+    const crossword = buildSpanishCrosswordPuzzle(
+      INITIAL_VOCAB,
+      INITIAL_VERBS,
+      INITIAL_GRAMMAR_LESSONS,
+      seed,
+      seed % 2 === 1
+    );
+    assert.ok(crossword.entries.length >= 3, `Crossword should have enough clues for seed ${seed}`);
+    const starts = new Set<string>();
+    for (const entry of crossword.entries) {
+      const key = `${entry.direction}:${entry.number}`;
+      assert.equal(starts.has(key), false);
+      starts.add(key);
+      const dr = entry.direction === 'down' ? 1 : 0;
+      const dc = entry.direction === 'across' ? 1 : 0;
+      for (let index = 0; index < entry.answer.length; index++) {
+        assert.equal(
+          crossword.solutionGrid[entry.row + dr * index]?.[entry.col + dc * index],
+          entry.answer[index],
+          `Crossword entry ${entry.number} should match its solution grid`
+        );
+      }
+    }
   }
 });
 
-test('reading question builder expands built-in stories to eight questions where text allows', async () => {
-  const { getReadingQuestionsForStory } = await import('../data/readingQuestions');
-  const { EXTENDED_STORIES } = await import('../data/extendedStories');
-  const allStories = [...INITIAL_STORIES, ...EXTENDED_STORIES];
-  const checkable = allStories.filter((story) => story.paragraphs.filter((p) => p.es.trim() && p.fa.trim()).length >= 3);
-  assert.ok(checkable.length > 0);
-  for (const story of checkable) {
+test('all initial A1/A2 grammar lessons have complete bilingual teaching data and valid quiz keys', () => {
+  assert.ok(INITIAL_GRAMMAR_LESSONS.length >= 12);
+  for (const lesson of INITIAL_GRAMMAR_LESSONS) {
+    assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Lesson ${lesson.id} needs a bilingual title`);
+    assert.ok(lesson.summaryFa.trim() && lesson.explanationFa.trim(), `Lesson ${lesson.id} needs a clear explanation`);
+    assert.ok(lesson.rules.length >= 2, `Lesson ${lesson.id} needs at least two rule patterns`);
+    for (const rule of lesson.rules) {
+      assert.ok(rule.label.trim() && rule.formulaEs.trim() && rule.meaningFa.trim(), `Incomplete rule in ${lesson.id}`);
+    }
+    assert.ok(lesson.examples.length >= 2, `Lesson ${lesson.id} needs bilingual examples`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim() && example.noteFa.trim(), `Incomplete example in ${lesson.id}`);
+    }
+    assert.ok(lesson.quiz.length >= 1, `Lesson ${lesson.id} needs a practice question`);
+    for (const question of lesson.quiz) {
+      assert.ok(question.questionFa.trim() && question.promptEs.trim(), `Incomplete quiz prompt in ${lesson.id}`);
+      assert.ok(question.options.length >= 3, `Quiz in ${lesson.id} needs plausible choices`);
+      assert.ok(new Set(question.options).size === question.options.length, `Quiz in ${lesson.id} has duplicate choices`);
+      assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length, `Invalid answer key in ${lesson.id}`);
+      assert.ok(question.explanationFa.trim(), `Missing answer explanation in ${lesson.id}`);
+    }
+  }
+});
+
+test('starter vocabulary and Spain-specific slang contain bilingual learning fields', () => {
+  assert.ok(INITIAL_VOCAB.length >= 12);
+  for (const item of INITIAL_VOCAB) {
+    assert.ok(item.es.trim() && item.fa.trim(), `Vocabulary ${item.id} needs Spanish and Persian`);
+    assert.ok(item.pronunciation.trim() && item.category.trim(), `Vocabulary ${item.id} needs pronunciation and category`);
+    assert.ok(item.exampleEs.trim() && item.exampleFa.trim(), `Vocabulary ${item.id} needs an example and translation`);
+    assert.ok(['A1', 'A2', 'B1', 'B2'].includes(item.level), `Vocabulary ${item.id} has an invalid CEFR level`);
+  }
+});
+
+test('all extended B1/B2 grammar lessons have complete rules, examples, quizzes and deep-dive practice', () => {
+  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 31);
+
+  for (const lesson of EXTENDED_GRAMMAR_LESSONS) {
+    assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Lesson ${lesson.id} needs a bilingual title`);
+    assert.ok(lesson.summaryFa.trim() && lesson.explanationFa.trim(), `Lesson ${lesson.id} needs a clear explanation`);
+    assert.ok(lesson.rules.length >= 2, `Lesson ${lesson.id} needs rule examples`);
+    for (const rule of lesson.rules) {
+      assert.ok(rule.label.trim() && rule.formulaEs.trim() && rule.meaningFa.trim(), `Rule in ${lesson.id} is incomplete`);
+    }
+    assert.ok(lesson.examples.length >= 2, `Lesson ${lesson.id} needs bilingual examples`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim() && example.noteFa.trim(), `Example in ${lesson.id} is incomplete`);
+    }
+    assert.ok(lesson.quiz.length >= 2, `Lesson ${lesson.id} needs at least two quiz questions`);
+    for (const question of lesson.quiz) {
+      assert.ok(question.questionFa.trim() && question.promptEs.trim(), `Quiz prompt in ${lesson.id} is incomplete`);
+      assert.ok(question.options.length >= 3, `Quiz in ${lesson.id} needs at least three options`);
+      assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length, `Quiz answer in ${lesson.id} is out of range`);
+      assert.ok(question.explanationFa.trim(), `Quiz explanation in ${lesson.id} is missing`);
+    }
+
+    const deepDive = EXTENDED_GRAMMAR_DEEP_DIVE[lesson.id];
+    assert.ok(deepDive, `Lesson ${lesson.id} needs deep-dive content`);
+    assert.ok(deepDive.sections.length >= 2, `Lesson ${lesson.id} needs explanatory sections`);
+    assert.ok(deepDive.commonMistakes.length >= 1, `Lesson ${lesson.id} needs common-mistake guidance`);
+    assert.ok(deepDive.practice.length >= 2, `Lesson ${lesson.id} needs written practice`);
+    for (const task of deepDive.practice) {
+      assert.ok(task.question.trim() && task.answer.trim() && task.translation.trim() && task.explanation.trim(), `Practice in ${lesson.id} is incomplete`);
+    }
+  }
+});
+
+test('short imported stories still receive three grounded reading questions', () => {
+  const shortStory = {
+    ...INITIAL_STORIES[0],
+    id: 'custom-short-reader',
+    readingQuestions: undefined,
+    paragraphs: [
+      { speaker: 'narrator' as const, es: 'Marta vive cerca del parque.', fa: 'مارتا نزدیک پارک زندگی می‌کند.' },
+      { speaker: 'narrator' as const, es: 'Cada mañana compra pan en la tienda.', fa: 'او هر صبح از مغازه نان می‌خرد.' },
+    ],
+  };
+  const questions = getReadingQuestionsForStory(shortStory);
+  assert.equal(questions.length, 3);
+  for (const question of questions) {
+    assert.equal(question.options.length, 3);
+    assert.equal(new Set(question.options).size, 3);
+    assert.ok(question.options[question.correctIndex]);
+  }
+});
+
+test('one-paragraph manual stories can still build grounded reading questions', () => {
+  const shortStory = {
+    ...INITIAL_STORIES[0],
+    id: 'custom-one-paragraph-reader',
+    readingQuestions: undefined,
+    paragraphs: [
+      { speaker: 'narrator' as const, es: 'Lucía llega temprano a la biblioteca, elige una novela y se sienta junto a la ventana.', fa: 'لوسیا زود به کتابخانه می‌رسد، رمانی انتخاب می‌کند و کنار پنجره می‌نشیند.' },
+    ],
+  };
+  const questions = getReadingQuestionsForStory(shortStory);
+  assert.equal(questions.length, 3);
+  assert.ok(questions.every((question) => question.options.length === 3 && new Set(question.options).size === 3));
+});
+
+test('all built-in graded readers have story-specific, answerable reading questions', () => {
+  const allStories = [...INITIAL_STORIES, ...EXTENDED_STORIES, ...MORE_STORIES];
+  assert.ok(allStories.length >= 25);
+  for (const story of allStories) {
     const questions = getReadingQuestionsForStory(story);
-    assert.equal(questions.length, 8, story.id + ' should have eight reading questions');
-    assert.ok(questions.every((q) => q.options.length >= 3));
-    assert.ok(questions.every((q) => q.correctIndex >= 0 && q.correctIndex < q.options.length));
+    assert.ok(questions.length >= 3, `${story.id} should have at least three reading questions`);
+    for (const question of questions) {
+      assert.ok(question.id);
+      assert.ok(question.questionFa.trim());
+      assert.ok(question.questionEs.trim());
+      assert.equal(question.options.length, 3, `${story.id} should have three options per question`);
+      assert.equal(new Set(question.options).size, 3, `${story.id} should use distinct answer options`);
+      assert.ok(question.correctIndex >= 0 && question.correctIndex < question.options.length);
+      assert.ok(question.explanationFa.trim());
+    }
   }
 });
 

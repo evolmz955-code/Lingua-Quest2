@@ -3,8 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import catImage from '../assets/images/mascot_cat_library_1796706763557.jpg';
 import {
   BookOpen,
-  CheckCircle2,
-  CircleHelp,
+  BookOpenCheck,
   CloudRain,
   Compass,
   Eye,
@@ -34,8 +33,10 @@ import {
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
-import { getApiBaseUrl } from '../utils/apiBase';
+import { ReadingQuizPage } from '../components/ReadingQuizPage';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
+
+import { getApiBaseUrl } from '../utils/apiBase';
 
 interface LibraryViewProps {
   uiLang: UiLanguage;
@@ -64,127 +65,89 @@ function StoryCoverArt({ story }: { story: StoryItem }) {
     test?: RegExp;
   };
   const themes: CoverTheme[] = [
-    { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-[#722E53] via-[#C45A52] to-[#F0B66A]', accent: 'text-[#FFF1D6]', glow: 'bg-[#FFE0A4]', icon: Palette },
-    { test: /mar|faro|puerto|costa|olas|barcelona|barco|acantilado/, title: 'Mar & misterio', bg: 'from-[#062E48] via-[#176A8A] to-[#79C5CF]', accent: 'text-[#E9FCFF]', glow: 'bg-[#A4F0EC]', icon: Waves },
-    { test: /estrella|noche|luna|cielo|mapa|decisi|astr/, title: 'Viaje interior', bg: 'from-[#191B4B] via-[#4D4385] to-[#C17CB6]', accent: 'text-[#F7EFFF]', glow: 'bg-[#E8BCFF]', icon: Compass },
-    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua|verde|zorro/, title: 'Naturaleza', bg: 'from-[#123D36] via-[#397A60] to-[#C1A66D]', accent: 'text-[#F1FFE9]', glow: 'bg-[#D1F2AC]', icon: CloudRain },
-    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare|espejo/, title: 'Misterio', bg: 'from-[#11172B] via-[#3D456D] to-[#9A79A9]', accent: 'text-[#F1F1FF]', glow: 'bg-[#D6C8FF]', icon: MoonStar },
-    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón|bosque/, title: 'Fábula', bg: 'from-[#6F3C22] via-[#B77A42] to-[#E8C486]', accent: 'text-[#FFF6DF]', glow: 'bg-[#FFE6A5]', icon: Feather },
+    { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-[#351746] via-[#8E466B] to-[#E9A46F]', accent: 'text-[#FFF1D6]', glow: 'bg-[#FFE0A4]', icon: Palette },
+    { test: /mar|faro|puerto|costa|olas|barcelona|barco|acantilado/, title: 'Mar & misterio', bg: 'from-[#041C37] via-[#145D7C] to-[#79C5CF]', accent: 'text-[#E9FCFF]', glow: 'bg-[#A4F0EC]', icon: Waves },
+    { test: /estrella|noche|luna|cielo|mapa|decisi|astr/, title: 'Viaje interior', bg: 'from-[#111335] via-[#4D4385] to-[#BD78B9]', accent: 'text-[#F7EFFF]', glow: 'bg-[#E8BCFF]', icon: Compass },
+    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua|verde/, title: 'Naturaleza', bg: 'from-[#092B2B] via-[#286B59] to-[#C1A66D]', accent: 'text-[#F1FFE9]', glow: 'bg-[#D1F2AC]', icon: CloudRain },
+    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare/, title: 'Misterio', bg: 'from-[#0C1126] via-[#3D456D] to-[#9A79A9]', accent: 'text-[#F1F1FF]', glow: 'bg-[#D6C8FF]', icon: MoonStar },
+    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón/, title: 'Fábula', bg: 'from-[#40203D] via-[#9B5B6E] to-[#E8C486]', accent: 'text-[#FFF6DF]', glow: 'bg-[#FFE6A5]', icon: Feather },
   ];
-  const matchedTheme = themes.find((item) => item.test?.test(context));
   const fallback: CoverTheme[] = [
-    { title: 'Pequeños encuentros', bg: 'from-[#50304F] via-[#9A557A] to-[#E6A77D]', accent: 'text-[#FFF0F7]', glow: 'bg-[#FFD6E8]', icon: Sparkles },
-    { title: 'Nuevos caminos', bg: 'from-[#243B61] via-[#3F7792] to-[#A4BFA4]', accent: 'text-[#F1FBFF]', glow: 'bg-[#D0F4E8]', icon: Compass },
-    { title: 'Recuerdos', bg: 'from-[#653E32] via-[#B16F55] to-[#E9C18F]', accent: 'text-[#FFF6E9]', glow: 'bg-[#FFE1B8]', icon: Feather },
+    { title: 'Pequeños encuentros', bg: 'from-[#342044] via-[#895478] to-[#E6A77D]', accent: 'text-[#FFF0F7]', glow: 'bg-[#FFD6E8]', icon: Sparkles },
+    { title: 'Nuevos caminos', bg: 'from-[#182A4D] via-[#3F7792] to-[#A4BFA4]', accent: 'text-[#F1FBFF]', glow: 'bg-[#D0F4E8]', icon: Compass },
+    { title: 'Recuerdos', bg: 'from-[#422A37] via-[#A45F61] to-[#E9C18F]', accent: 'text-[#FFF6E9]', glow: 'bg-[#FFE1B8]', icon: Feather },
   ];
   const seed = story.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
-  const theme = matchedTheme || fallback[seed % fallback.length];
+  const theme = themes.find((item) => item.test?.test(context)) || fallback[seed % fallback.length];
   const Icon = theme.icon;
-  const composition = seed % 3;
+  const composition = seed % 4;
+  const uid = story.id.replace(/[^a-z0-9]/gi, '');
+  const orbX = composition === 1 ? 112 : composition === 2 ? 246 : 184;
+  const orbY = composition === 3 ? 82 : 70;
+  const stars = [
+    [30, 42, 1.7], [58, 76, 1.1], [92, 24, 1.4], [135, 43, 1.2],
+    [176, 21, 1.8], [218, 48, 1.1], [270, 25, 1.5], [322, 63, 1.4],
+    [42, 112, 1.1], [300, 112, 1.2], [245, 91, 1.2],
+  ];
+  const castleX = composition === 1 ? 230 : 26;
   const titleAlign = composition === 1 ? 'items-start text-left' : composition === 2 ? 'items-end text-right' : 'items-center text-center';
-  const titleWidth = composition === 0 ? 'max-w-[92%]' : 'max-w-[82%]';
-  const artScene = theme.title === 'Mar & misterio' ? (
-    <g>
-      <path d="M0 265 Q55 245 105 265 T215 265 T330 258 V390 H0Z" fill="#06334B" opacity=".72"/>
-      <path d="M0 292 Q45 275 90 292 T180 292 T270 286 T360 292" fill="none" stroke="#C8F5F5" strokeWidth="3" opacity=".8"/>
-      <path d="M220 88 L242 88 L252 220 L208 220Z" fill="#FFF1D4"/>
-      <path d="M214 120 L248 120 L244 145 L214 145Z" fill="#D8795F"/>
-      <path d="M207 220 L254 220 L266 236 L195 236Z" fill="#F6D59D"/>
-      <path d="M220 86 L242 86 L237 66 L225 66Z" fill="#F6D59D"/>
-      <path d="M225 63 L237 63 L237 54 L225 54Z" fill="#E9FBFF"/>
-      <path d="M25 280 L105 280 L89 307 L43 307Z" fill="#3C243D"/>
-      <path d="M64 166 V278 M65 175 L65 235 L104 235Z" fill="#FFF4D8"/>
-      <path d="M65 177 L65 241 L32 241Z" fill="#E8B16F"/>
-      <path d="M17 310 Q80 297 140 312 T270 310 T370 315" fill="none" stroke="#8CE0DE" strokeWidth="2" opacity=".8"/>
-    </g>
-  ) : theme.title === 'Naturaleza' ? (
-    <g>
-      <path d="M0 270 Q70 220 140 275 T280 260 T360 270 V390 H0Z" fill="#153F39" opacity=".8"/>
-      <path d="M30 310 Q85 268 142 300 Q195 330 260 290 L330 325 V390 H0Z" fill="#102F2D" opacity=".72"/>
-      <path d="M52 255 L64 115 L77 255Z M42 190 L64 80 L86 190Z" fill="#163E36"/>
-      <path d="M95 266 L113 134 L131 266Z M84 205 L113 94 L141 205Z" fill="#225A48"/>
-      <path d="M260 264 L276 108 L293 264Z M249 185 L276 70 L304 185Z" fill="#194B3D"/>
-      <path d="M0 340 Q85 300 150 333 T300 330 T380 325" fill="none" stroke="#D2E7A8" strokeWidth="3" opacity=".7"/>
-      <path d="M154 302 Q165 280 187 292 L201 305 L188 322 L163 321Z" fill="#C77B43"/>
-      <path d="M160 295 L165 279 L177 293 M184 294 L197 283 L198 305" fill="#C77B43"/>
-      <circle cx="191" cy="301" r="2.5" fill="#1C1A28"/>
-      <path d="M154 315 Q137 322 130 315" fill="none" stroke="#F0C48C" strokeWidth="4" strokeLinecap="round"/>
-    </g>
-  ) : theme.title === 'Fábula' ? (
-    <g>
-      <path d="M0 292 Q90 242 165 287 T330 280 V390 H0Z" fill="#573421" opacity=".72"/>
-      <path d="M46 270 V180 H84 V148 H104 V180 H135 V270Z" fill="#F5D29A"/>
-      <path d="M65 148 L94 112 L123 148Z" fill="#9A4F3F"/>
-      <path d="M151 270 V155 H181 V126 H203 V155 H233 V270Z" fill="#FFE3B3"/>
-      <path d="M145 155 L191 100 L239 155Z" fill="#8C3D54"/>
-      <path d="M255 270 V196 H291 V270Z" fill="#E7C38E"/>
-      <path d="M248 197 L273 165 L300 197Z" fill="#A64D49"/>
-      <path d="M175 270 V218 Q191 186 208 218 V270Z" fill="#593044"/>
-      <path d="M90 390 Q106 325 155 307 Q211 290 261 390" fill="#B56B56"/>
-      <path d="M103 390 Q125 332 163 321 Q206 313 239 390" fill="none" stroke="#F8D49C" strokeWidth="3" opacity=".8"/>
-      <path d="M30 300 Q18 266 38 253 Q59 249 65 282 M285 302 Q288 263 309 250 Q329 266 317 302" fill="#28483B"/>
-    </g>
-  ) : theme.title === 'Misterio' || theme.title === 'Viaje interior' ? (
-    <g>
-      <path d="M0 286 Q80 235 156 280 T310 270 V390 H0Z" fill="#211A3F" opacity=".78"/>
-      <path d="M117 285 V130 Q160 78 203 130 V285Z" fill="#24203E" stroke="#D9C5E8" strokeWidth="3"/>
-      <path d="M132 285 V151 Q160 114 188 151 V285Z" fill="#4B3A68"/>
-      <path d="M143 178 H177 V217 H143Z" fill="#F3D28B" opacity=".88"/>
-      <path d="M151 178 V217 M169 178 V217 M143 197 H177" stroke="#70516C" strokeWidth="3"/>
-      <path d="M151 285 V239 Q160 220 169 239 V285Z" fill="#17152E"/>
-      <circle cx="257" cy="91" r="31" fill="#F7E8C4" opacity=".9"/>
-      <circle cx="270" cy="78" r="30" fill="#67518D"/>
-      <path d="M0 320 Q72 290 126 316 T251 317 T355 310" stroke="#D6B6E9" strokeWidth="2" fill="none" opacity=".5"/>
-      <path d="M30 350 Q100 310 150 342 T260 344 T340 330" stroke="#EACB9D" strokeWidth="2" fill="none" opacity=".55"/>
-    </g>
-  ) : theme.title === 'Arte & memoria' ? (
-    <g>
-      <path d="M0 292 Q80 254 163 292 T320 280 V390 H0Z" fill="#542841" opacity=".78"/>
-      <path d="M76 100 L244 100 L244 288 L76 288Z" fill="#EAD2B0" stroke="#8D4B4F" strokeWidth="10"/>
-      <path d="M92 116 L228 116 L228 270 L92 270Z" fill="#29485B"/>
-      <path d="M96 247 Q130 164 160 206 T224 152 V270 H96Z" fill="#D97860"/>
-      <circle cx="148" cy="165" r="28" fill="#F4C86F"/>
-      <path d="M110 252 Q150 217 184 244 T228 238 V270 H110Z" fill="#4E8C74"/>
-      <path d="M57 290 L82 82 L95 82 L83 290 M238 290 L252 82 L265 82 L251 290" stroke="#F2D09A" strokeWidth="7" strokeLinecap="round"/>
-      <path d="M44 300 H274" stroke="#F3D19A" strokeWidth="5" strokeLinecap="round"/>
-    </g>
-  ) : (
-    <g>
-      <path d="M0 292 Q80 245 154 288 T320 278 V390 H0Z" fill="#25234D" opacity=".78"/>
-      <path d="M41 292 Q70 250 111 247 Q155 246 176 289" fill="none" stroke="#F1D49E" strokeWidth="5" strokeLinecap="round"/>
-      <path d="M78 260 L98 210 L118 260 M188 283 L219 208 L252 283" fill="#9DC8BE" opacity=".8"/>
-      <path d="M112 292 Q145 265 174 292" fill="none" stroke="#FBE8C3" strokeWidth="4"/>
-      <path d="M128 291 L160 272 L191 291 L160 314Z" fill="#EED9B8" stroke="#7D5B77" strokeWidth="3"/>
-      <path d="M160 273 V313" stroke="#A77D83" strokeWidth="2"/>
-    </g>
-  );
+  const titleWidth = composition === 0 ? 'max-w-[94%]' : 'max-w-[84%]';
+
   return (
-    <div className={`relative w-full h-full overflow-hidden bg-gradient-to-br ${theme.bg} text-white isolate`}>
-      <div className="absolute inset-0 opacity-25" style={{ backgroundImage: 'radial-gradient(circle at 16% 12%, rgba(255,255,255,.9), transparent 25%), radial-gradient(circle at 88% 78%, rgba(255,255,255,.7), transparent 28%)' }} />
-      <div className={`absolute -top-8 ${composition === 2 ? '-left-8' : '-right-8'} h-28 w-28 rounded-full blur-2xl opacity-30 ${theme.glow}`} />
-      <div className="absolute inset-[7px] rounded-[14px] border border-white/35 pointer-events-none z-20" />
-      <div className="absolute top-2.5 inset-x-3 z-10 flex items-center justify-between gap-1.5">
-        <span className="text-[8px] uppercase tracking-[0.2em] font-extrabold text-white/85 truncate">✦ {theme.title} ✦</span>
-        <span className="rounded-md border border-white/35 bg-black/20 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-bold tracking-wider">{story.level}</span>
-      </div>
-      <svg viewBox="0 0 320 390" preserveAspectRatio="xMidYMid slice" role="img" aria-label={`Illustrated cover for ${story.titleEs}`} className="absolute inset-0 h-full w-full">
+    <div className={`relative isolate w-full h-full overflow-hidden bg-gradient-to-br ${theme.bg} text-white`}>
+      <div className="absolute inset-0 opacity-35" style={{ backgroundImage: 'radial-gradient(circle at 16% 12%, rgba(255,255,255,.55), transparent 28%), radial-gradient(circle at 86% 22%, rgba(255,215,166,.38), transparent 31%), linear-gradient(145deg, transparent 30%, rgba(4,8,25,.35))' }} />
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
-          <linearGradient id={`cover-shade-${story.id}`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity=".08" />
-            <stop offset="100%" stopColor="#110A24" stopOpacity=".3" />
+          <radialGradient id={`orb-${uid}`}>
+            <stop offset="0%" stopColor="#FFF6CF" stopOpacity=".95" />
+            <stop offset="45%" stopColor="#F4C8FF" stopOpacity=".34" />
+            <stop offset="100%" stopColor="#F4C8FF" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={`far-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#C5C6FF" stopOpacity=".40" />
+            <stop offset="100%" stopColor="#17213E" stopOpacity=".26" />
+          </linearGradient>
+          <linearGradient id={`near-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#11142F" stopOpacity=".45" />
+            <stop offset="100%" stopColor="#090B1D" stopOpacity=".95" />
           </linearGradient>
         </defs>
-        <g opacity=".56" fill="#FFF4D8">
-          <circle cx="42" cy="76" r="2.5" /><circle cx="274" cy="76" r="2" />
-          <circle cx="83" cy="129" r="1.7" /><circle cx="228" cy="117" r="2.2" />
-          <path d="M160 45 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z" />
-          <path d="M38 169 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2Z" />
-          <path d="M275 180 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2Z" />
+        <circle cx={orbX} cy={orbY} r="96" fill={`url(#orb-${uid})`} />
+        <circle cx={orbX} cy={orbY} r="32" fill="#FFF2D0" fillOpacity=".12" stroke="#FFF5D9" strokeOpacity=".38" />
+        <circle cx={orbX + 8} cy={orbY - 5} r="24" fill="#FFF5D9" fillOpacity=".10" />
+        {stars.map(([x, y, radius], index) => (
+          <g key={index} opacity={index % 3 === 0 ? '.95' : '.58'}>
+            <circle cx={x} cy={y} r={radius} fill="#FFF8DF" />
+            {index % 3 === 0 && <path d={`M${x - 4} ${y}h8 M${x} ${y - 4}v8`} stroke="#FFF8DF" strokeOpacity=".55" strokeWidth=".7" />}
+          </g>
+        ))}
+        <path d="M0 151 C48 111 78 132 112 112 C144 92 174 125 202 108 C242 83 280 127 360 92 L360 220 L0 220Z" fill={`url(#far-${uid})`} />
+        <path d="M0 171 C55 146 82 164 129 143 C178 120 208 157 248 136 C291 113 326 139 360 127 L360 220 L0 220Z" fill="#172747" fillOpacity=".62" />
+        <path d="M0 183 C52 160 91 179 132 160 C177 139 209 180 251 158 C291 140 332 163 360 148 L360 220 L0 220Z" fill={`url(#near-${uid})`} />
+        <path d="M0 205 C57 188 101 200 151 186 C206 171 250 198 308 180 C330 174 344 176 360 171 L360 220 L0 220Z" fill="#070A18" fillOpacity=".72" />
+        <g transform={`translate(${castleX} 0)`} fill="#0B1026" fillOpacity=".76">
+          <path d="M8 172V126H20V112H30V126H42V172Z" />
+          <path d="M4 126H46V132H4Z M15 112H35V118H15Z" />
+          <path d="M19 150a6 6 0 0 1 12 0v22H19Z" fill="#F5C985" fillOpacity=".68" />
+          <path d="M0 172h54v5H0Z" />
         </g>
-        {artScene}
-        <rect x="0" y="0" width="320" height="390" fill={`url(#cover-shade-${story.id})`} />
+        <path d="M0 190 C45 181 77 191 110 181 C142 170 183 190 218 181 C267 169 313 184 360 169" fill="none" stroke="#F4D6BA" strokeOpacity=".28" strokeWidth="1.2" />
       </svg>
-      <div className={`absolute bottom-0 inset-x-0 z-10 p-2.5 sm:p-3 bg-gradient-to-t from-black/75 via-black/25 to-transparent flex flex-col gap-0.5 ${titleAlign}`}>
+
+      <div className="absolute inset-0 bg-gradient-to-t from-[#080919]/95 via-[#080919]/10 to-[#100B29]/15 pointer-events-none" />
+      <div className="absolute inset-[7px] rounded-[15px] border border-white/35 pointer-events-none" />
+      <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-1.5">
+        <span className="text-[8px] uppercase tracking-[0.2em] font-extrabold text-white/85 truncate">{theme.title}</span>
+        <span className="rounded-md border border-white/35 bg-black/25 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-bold tracking-wider">{story.level}</span>
+      </div>
+      <div className="absolute top-[21%] flex justify-center" style={{ left: `${(orbX / 360) * 100}%`, transform: 'translateX(-50%)' }}>
+        <div className="relative h-12 w-12 sm:h-14 sm:w-14 rounded-full border border-white/55 bg-white/10 backdrop-blur-md shadow-[0_0_26px_rgba(255,232,189,.32)] flex items-center justify-center">
+          <div className="absolute inset-1 rounded-full border border-white/25" />
+          <Icon className={`relative h-6 w-6 sm:h-7 sm:w-7 ${theme.accent} drop-shadow`} strokeWidth={1.2} />
+        </div>
+      </div>
+      <div className={`absolute bottom-0 inset-x-0 p-2.5 sm:p-3 bg-gradient-to-t from-[#080919] via-[#080919]/80 to-transparent flex flex-col gap-0.5 ${titleAlign}`}>
+        <span className="text-[7px] uppercase tracking-[0.22em] font-semibold text-amber-200/85">LINGUA QUEST · FANTASY READER</span>
         <h3 dir="ltr" className={`font-display-es text-xs sm:text-sm font-extrabold leading-tight drop-shadow text-white line-clamp-2 ${titleWidth}`}>{story.titleEs}</h3>
       </div>
     </div>
@@ -208,14 +171,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [selectedStoryId, setSelectedStoryId] = useState<string>(stories[0]?.id || '');
   const [readerOpen, setReaderOpen] = useState(false);
   const [readingQuizOpen, setReadingQuizOpen] = useState(false);
-  const [readingAnswers, setReadingAnswers] = useState<Record<number, number>>({});
-  const [readingQuizSubmitted, setReadingQuizSubmitted] = useState(false);
   const [showTranslations, setShowTranslations] = useState(true);
   const [narrationMode, setNarrationMode] = useState<'single' | 'dual'>('dual');
   const [playingStory, setPlayingStory] = useState(false);
   const [activeParagraphIndex, setActiveParagraphIndex] = useState(-1);
   const [activeWordIndex, setActiveWordIndex] = useState(-1);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
+  const coverPreviewUrls = useRef<string[]>([]);
   const [generatingCoverId, setGeneratingCoverId] = useState<string | null>(null);
   const [coverGenerationError, setCoverGenerationError] = useState('');
   const [manualCoverBlob, setManualCoverBlob] = useState<Blob | null>(null);
@@ -225,7 +187,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [catHop, setCatHop] = useState(false);
 
   useEffect(() => {
-    if (!readerOpen) return;
+    if (!readerOpen || readingQuizOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         storyPlaybackToken.current += 1;
@@ -238,7 +200,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [readerOpen]);
+  }, [readerOpen, readingQuizOpen]);
+
+  useEffect(() => {
+    if (!readingQuizOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setReadingQuizOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [readingQuizOpen]);
 
   // Manual Story Add State
   const [showAddStory, setShowAddStory] = useState(false);
@@ -254,8 +225,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const loadCovers = async () => {
       const next: Record<string, string> = {};
       for (const story of stories) {
-        if (story.coverImage && !story.coverImage.startsWith('idb://')) continue;
         try {
+          // Generated covers also override bundled/default artwork. Always check
+          // IndexedDB so a replacement survives closing and reopening the app.
           const blob = await getStoryCoverBlob(story.id);
           if (!blob) continue;
           const url = URL.createObjectURL(blob);
@@ -279,6 +251,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return () => {
       storyPlaybackToken.current += 1;
       stopActiveAudio();
+      coverPreviewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      coverPreviewUrls.current = [];
     };
   }, []);
 
@@ -301,14 +275,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }, [stories, levelFilter, searchQuery]);
 
   const activeStory =
-    filteredStories.find((s) => s.id === selectedStoryId) || filteredStories[0] || stories[0];
-  const activeReadingQuestions = activeStory ? getReadingQuestionsForStory(activeStory) : [];
+    stories.find((story) => story.id === selectedStoryId) || filteredStories[0] || stories[0];
 
-  const requestStoryCover = async (input: {
+  const readingQuestions = useMemo(
+    () => activeStory ? getReadingQuestionsForStory(activeStory) : [],
+    [activeStory]
+  );
+
+  const openReadingQuiz = () => {
+    stopStoryPlayback();
+    setReadingQuizOpen(true);
+  };
+
+    const requestStoryCover = async (input: {
     titleEs: string;
     titleFa: string;
     summaryFa: string;
     excerpt: string;
+    variation?: number;
   }): Promise<Blob> => {
     if (Capacitor.isNativePlatform() && !getApiBaseUrl()) {
       throw new Error('برای ساخت کاور در نسخه اندروید، ابتدا آدرس سرور HTTPS را در بخش تنظیمات (آیکون چرخ‌دنده بالای صفحه ← اتصال به سرور) ذخیره کن.');
@@ -322,7 +306,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: JSON.stringify({ ...input, variation: input.variation ?? Date.now() }),
       },
       'ساخت کاور انجام نشد. اتصال سرور و کلید Gemini را بررسی کن.'
     );
@@ -348,6 +332,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         titleFa: newTitleFa.trim() || newTitleEs.trim(),
         summaryFa: newBodyFa.trim().slice(0, 700) || newBodyEs.trim().slice(0, 700),
         excerpt: newBodyEs.trim().slice(0, 2400),
+        variation: Date.now(),
       });
       setManualCoverBlob(blob);
       setManualCoverPreview(URL.createObjectURL(blob));
@@ -369,13 +354,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         titleFa: story.titleFa,
         summaryFa: story.summaryFa,
         excerpt: story.paragraphs.slice(0, 5).map((paragraph) => paragraph.es).join(' ').slice(0, 2400),
+        variation: Date.now(),
       });
       await saveStoryCoverBlob(story.id, blob);
-      setCoverUrls((previous) => {
-        const oldUrl = previous[story.id];
-        if (oldUrl) URL.revokeObjectURL(oldUrl);
-        return { ...previous, [story.id]: URL.createObjectURL(blob) };
-      });
+      const previewUrl = URL.createObjectURL(blob);
+      coverPreviewUrls.current.push(previewUrl);
+      setCoverUrls((previous) => ({ ...previous, [story.id]: previewUrl }));
       onUpdateStory({ ...story, coverImage: `idb://${story.id}` });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'ساخت کاور ناموفق بود.';
@@ -406,6 +390,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           titleFa: newTitleFa.trim() || newTitleEs.trim(),
           summaryFa: newBodyFa.trim().slice(0, 700) || newBodyEs.trim().slice(0, 700),
           excerpt: newBodyEs.trim().slice(0, 2400),
+          variation: Date.now(),
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : 'ساخت خودکار جلد انجام نشد؛ داستان با جلد جایگزین ذخیره می‌شود.';
@@ -594,21 +579,102 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               flat={true}
               onImported={(payload) => {
                 const data = payload as Omit<StoryItem, 'id' | 'readingMinutes'>;
-                if (data && data.titleEs && Array.isArray(data.paragraphs)) {
-                  const newStory: StoryItem = {
-                    ...data,
-                    level: (['A1', 'A2', 'B1', 'B2'].includes(data.level)
-                      ? data.level
-                      : 'A2') as CefrLevel,
-                    readingMinutes: Math.max(1, Math.ceil(data.paragraphs.map((paragraph) => paragraph.es).join(' ').trim().split(/\s+/).filter(Boolean).length / 90)),
-                    id: `custom-st-${Date.now()}`,
-                    isCustom: true,
-                  };
-                  onAddStory(newStory);
-                  stopStoryPlayback();
-                  setSelectedStoryId(newStory.id);
-                  setReaderOpen(true);
+                if (
+                  !data ||
+                  !data.titleEs?.trim() ||
+                  !Array.isArray(data.paragraphs) ||
+                  data.paragraphs.length === 0 ||
+                  !data.paragraphs.every((paragraph) =>
+                    Boolean(paragraph && typeof paragraph.es === 'string' && paragraph.es.trim() &&
+                      typeof paragraph.fa === 'string' && paragraph.fa.trim())
+                  )
+                ) {
+                  throw new Error('داستان استخراج‌شده کامل نیست و ذخیره نشد.');
                 }
+                const id = `custom-st-${Date.now()}`;
+                const safeGlossary = Array.isArray(data.glossary)
+                  ? data.glossary
+                      .filter((entry) => entry && typeof entry.word === 'string' && entry.word.trim() &&
+                        typeof entry.meaningFa === 'string' && entry.meaningFa.trim())
+                      .slice(0, 20)
+                      .map((entry) => ({
+                        word: entry.word.trim(),
+                        meaningFa: entry.meaningFa.trim(),
+                        pronunciation: typeof entry.pronunciation === 'string' ? entry.pronunciation : undefined,
+                      }))
+                  : [];
+                const safeQuestions = Array.isArray(data.readingQuestions)
+                  ? data.readingQuestions
+                      .filter((question) => question &&
+                        typeof question.questionFa === 'string' && question.questionFa.trim() &&
+                        typeof question.questionEs === 'string' && question.questionEs.trim() &&
+                        Array.isArray(question.options) && question.options.length === 3 &&
+                        question.options.every((option) => typeof option === 'string' && option.trim()) &&
+                        new Set(question.options).size === 3 &&
+                        Number.isInteger(question.correctIndex) &&
+                        question.correctIndex >= 0 && question.correctIndex < question.options.length)
+                      .slice(0, 8)
+                      .map((question, index) => ({
+                        ...question,
+                        id: typeof question.id === 'string' && question.id.trim()
+                          ? question.id
+                          : `${id}-reading-${index + 1}`,
+                      }))
+                  : [];
+                const safeParagraphs = data.paragraphs.map((paragraph) => ({
+                  es: paragraph.es.trim(),
+                  fa: paragraph.fa.trim(),
+                  speaker: (['male', 'female', 'narrator'].includes(paragraph.speaker || '')
+                    ? paragraph.speaker
+                    : 'narrator') as 'male' | 'female' | 'narrator',
+                }));
+                const questionFallbackStory: StoryItem = {
+                  id,
+                  level: (['A1', 'A2', 'B1', 'B2'].includes(data.level) ? data.level : 'A2') as CefrLevel,
+                  titleEs: data.titleEs.trim(),
+                  titleFa: typeof data.titleFa === 'string' && data.titleFa.trim()
+                    ? data.titleFa.trim()
+                    : data.titleEs.trim(),
+                  summaryFa: typeof data.summaryFa === 'string' ? data.summaryFa : '',
+                  readingMinutes: 1,
+                  paragraphs: safeParagraphs,
+                  glossary: safeGlossary,
+                  readingQuestions: [],
+                  isCustom: true,
+                };
+                const completedQuestions = safeQuestions.length >= 3
+                  ? safeQuestions
+                  : getReadingQuestionsForStory(questionFallbackStory);
+                if (completedQuestions.length < 3) {
+                  throw new Error('متن داستان برای ساخت سه سؤال درک مطلب کافی نیست. یک فایل طولانی‌تر یا نسخهٔ متنی کامل‌تر وارد کن.');
+                }
+                const newStory: StoryItem = {
+                  ...data,
+                  level: (['A1', 'A2', 'B1', 'B2'].includes(data.level)
+                    ? data.level
+                    : 'A2') as CefrLevel,
+                  titleEs: data.titleEs.trim(),
+                  titleFa: typeof data.titleFa === 'string' && data.titleFa.trim()
+                    ? data.titleFa.trim()
+                    : data.titleEs.trim(),
+                  summaryFa: typeof data.summaryFa === 'string' && data.summaryFa.trim()
+                    ? data.summaryFa.trim()
+                    : (uiLang === 'fa' ? 'داستان واردشده به کتابخانه' : 'Imported reading story'),
+                  paragraphs: safeParagraphs,
+                  glossary: safeGlossary,
+                  readingQuestions: completedQuestions,
+                  readingMinutes: Math.max(
+                    1,
+                    Math.ceil(safeParagraphs.map((paragraph) => paragraph.es).join(' ').trim().split(/\s+/).filter(Boolean).length / 90)
+                  ),
+                  id,
+                  isCustom: true,
+                };
+                onAddStory(newStory);
+                stopStoryPlayback();
+                setSelectedStoryId(newStory.id);
+                setReaderOpen(true);
+                return 1;
               }}
             />
 
@@ -743,13 +809,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </form>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3">
+      {!showAddStory && coverGenerationError && (
+        <div role="alert" aria-live="polite" className="flex items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 px-3.5 py-3 text-xs leading-relaxed text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-200">
+          <span>{coverGenerationError}</span>
+          <button type="button" onClick={() => setCoverGenerationError('')} aria-label={uiLang === 'fa' ? 'بستن پیام خطا' : 'Dismiss error'} className="shrink-0 rounded-lg px-2 py-1 font-bold hover:bg-rose-100 dark:hover:bg-rose-900/50">×</button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
         {filteredStories.map((story) => {
           const active = readerOpen && activeStory?.id === story.id;
           return (
             <article
               key={story.id}
-              className={`rounded-2xl border overflow-hidden transition-all flex flex-col bg-white dark:bg-[#17112E] ${
+              className={`group rounded-[22px] border overflow-hidden transition-all flex flex-col bg-white dark:bg-[#17112E] shadow-xs hover:-translate-y-0.5 hover:shadow-md ${
                 active
                   ? 'border-purple-600 ring-2 ring-purple-600/25 shadow-sm'
                   : 'border-purple-200/80 dark:border-purple-800/60 hover:border-purple-400 hover:shadow-xs'
@@ -767,13 +840,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   t.dir === 'rtl' ? 'text-right' : 'text-left'
                 }`}
               >
-                <div className="h-36 sm:h-40 w-full relative overflow-hidden">
+                <div className="relative w-full aspect-[3/4] overflow-hidden">
                   {coverUrls[story.id] || (story.coverImage && !story.coverImage.startsWith('idb://') ? story.coverImage : null) ? (
                     <>
                       <img
                         src={coverUrls[story.id] || story.coverImage}
                         alt={story.titleFa}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#160D2D]/90 via-[#160D2D]/15 to-transparent pointer-events-none" />
                       <div className="absolute inset-x-0 bottom-0 p-2.5 pointer-events-none">
@@ -812,14 +885,31 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   {uiLang === 'fa' ? 'خواندن ←' : uiLang === 'es' ? 'Leer →' : 'Read →'}
                 </button>
                 <div className="flex items-center gap-1 shrink-0">
-                  {true && (
-                    <button type="button" disabled={generatingCoverId === story.id}
-                      onClick={() => void handleGenerateCoverForStory(story)}
-                      title={uiLang === 'fa' ? 'ساخت یا تعویض کاور' : 'Generate or replace cover'}
-                      className="min-h-[30px] inline-flex items-center gap-1 rounded-lg px-1.5 text-[10px] font-semibold text-purple-700 dark:text-amber-300 bg-purple-50 dark:bg-purple-950/40 disabled:opacity-50">
-                      {generatingCoverId === story.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={generatingCoverId !== null}
+                    onClick={() => void handleGenerateCoverForStory(story)}
+                    title={
+                      uiLang === 'fa'
+                        ? (story.coverImage || coverUrls[story.id] ? 'تعویض کاور با طرح فانتزی تازه' : 'ساخت کاور فانتزی')
+                        : (story.coverImage || coverUrls[story.id] ? 'Replace with a new fantasy cover' : 'Create fantasy cover')
+                    }
+                    aria-label={
+                      uiLang === 'fa'
+                        ? (story.coverImage || coverUrls[story.id] ? 'تعویض کاور' : 'ساخت کاور')
+                        : (story.coverImage || coverUrls[story.id] ? 'Replace cover' : 'Create cover')
+                    }
+                    className="min-h-[42px] min-w-[42px] sm:min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200/80 dark:border-purple-800/70 px-2 text-[10px] font-semibold text-purple-800 dark:text-amber-200 bg-purple-50/90 dark:bg-purple-950/50 hover:bg-purple-100 dark:hover:bg-purple-900/60 transition-colors disabled:opacity-50"
+                  >
+                    {generatingCoverId === story.id
+                      ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      : (story.coverImage || coverUrls[story.id]
+                        ? <RotateCcw className="h-3.5 w-3.5" />
+                        : <ImagePlus className="h-4 w-4" />)}
+                    <span className="text-[10px] sm:text-[11px]">
+                      {uiLang === 'fa' ? (story.coverImage || coverUrls[story.id] ? 'تعویض' : 'کاور') : uiLang === 'es' ? 'Portada' : 'Cover'}
+                    </span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -984,100 +1074,63 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     )}
                   </div>
                 ))}
-                {activeReadingQuestions.length ? (
-                  <section className="rounded-2xl border border-amber-300/80 dark:border-amber-700/70 bg-gradient-to-br from-amber-50 via-white to-purple-50 dark:from-amber-950/25 dark:via-[#1E1638] dark:to-purple-950/30 p-4 sm:p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-purple-950 dark:text-amber-200">
-                      <CircleHelp className="h-5 w-5" />
-                      <h3 className="font-bold">{uiLang === 'fa' ? 'درک مطلب داستان' : uiLang === 'es' ? 'Comprensión lectora' : 'Reading comprehension'}</h3>
+                {activeStory.glossary.length > 0 && (
+                  <section className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/80 to-white p-4 dark:border-amber-900/60 dark:from-[#2B2034] dark:to-[#1B1330]">
+                    <h3 className="mb-3 text-sm font-extrabold text-purple-950 dark:text-amber-200">
+                      {uiLang === 'fa' ? 'واژه‌های کلیدی داستان' : uiLang === 'es' ? 'Vocabulario clave' : 'Key vocabulary'}
+                    </h3>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {activeStory.glossary.map((entry, index) => (
+                        <div key={`${entry.word}-${index}`} className="rounded-xl border border-purple-100 bg-white/80 px-3 py-2 dark:border-purple-900/70 dark:bg-[#140D26]/80">
+                          <p dir="ltr" className="font-es text-sm font-bold text-purple-900 dark:text-white">{entry.word}</p>
+                          <p className="text-xs text-slate-600 dark:text-purple-200/80">{entry.meaningFa}</p>
+                          {entry.pronunciation && <p className="text-[10px] text-amber-700 dark:text-amber-300">{entry.pronunciation}</p>}
+                        </div>
+                      ))}
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-purple-200/80">{uiLang === 'fa' ? 'بعد از خواندن داستان، به پرسش‌ها پاسخ بده و نتیجه‌ات را ببین.' : 'Answer the questions after reading the story.'}</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReadingAnswers({});
-                        setReadingQuizSubmitted(false);
-                        setReadingQuizOpen(true);
-                        playSfx('pop');
-                      }}
-                      className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-700 hover:from-purple-800 hover:to-fuchsia-800 text-white px-5 py-2.5 text-sm font-bold shadow-sm"
-                    >
-                      <BookOpen className="h-4 w-4" />
-                      {uiLang === 'fa' ? 'شروع آزمون درک مطلب' : uiLang === 'es' ? 'Hacer el cuestionario' : 'Start comprehension quiz'}
-                    </button>
                   </section>
-                ) : null}
+                )}
+                {readingQuestions.length > 0 && (
+                  <section className="pt-3">
+                    <div className="rounded-2xl border border-amber-300/70 dark:border-amber-700/60 bg-gradient-to-br from-[#FFF8E8] via-white to-[#F3E9FF] dark:from-[#241A38] dark:via-[#19122E] dark:to-[#211432] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                      <div className="flex items-start gap-3">
+                        <span className="h-10 w-10 shrink-0 rounded-xl bg-gradient-to-br from-purple-700 to-fuchsia-600 text-white flex items-center justify-center shadow-sm">
+                          <BookOpenCheck className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <h3 className="text-sm font-extrabold text-purple-950 dark:text-white">
+                            {uiLang === 'fa' ? 'آزمون درک مطلب داستان' : uiLang === 'es' ? 'Comprensión lectora' : 'Reading comprehension'}
+                          </h3>
+                          <p className="text-xs leading-relaxed text-slate-600 dark:text-purple-200/80 mt-1">
+                            {uiLang === 'fa'
+                              ? `${readingQuestions.length} سؤال دربارهٔ اتفاق‌ها و جزئیات داستان؛ بدون کمک گرفتن از ترجمه.`
+                              : `${readingQuestions.length} questions about the story's events and details.`}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={openReadingQuiz}
+                        className="min-h-[44px] shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 text-white px-4 py-2 text-xs font-bold shadow-sm hover:brightness-105"
+                      >
+                        <BookOpenCheck className="h-4 w-4" />
+                        {uiLang === 'fa' ? 'شروع سؤال‌ها' : 'Start questions'}
+                      </button>
+                    </div>
+                  </section>
+                )}
               </div>
             </div>
           </article>
         </div>
       )}
+
       {readingQuizOpen && activeStory && (
-        <div className="fixed inset-0 z-[60] flex flex-col bg-[#FBF9FF] dark:bg-[#100B20]">
-          <header className="shrink-0 border-b border-purple-200 dark:border-purple-800 bg-white/95 dark:bg-[#17112E]/95 px-4 py-4 sm:px-6">
-            <div className="max-w-3xl mx-auto flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold text-purple-600 dark:text-amber-300">{activeStory.level} · {uiLang === 'fa' ? 'تمرین خواندن' : 'Reading practice'}</p>
-                <h2 className="font-display-es text-lg sm:text-2xl font-bold text-purple-950 dark:text-white" dir="ltr">{activeStory.titleEs}</h2>
-                <p className="text-sm text-purple-700 dark:text-purple-200">{uiLang === 'fa' ? 'آزمون درک مطلب' : 'Reading comprehension'}</p>
-              </div>
-              <button type="button" onClick={() => setReadingQuizOpen(false)} aria-label={uiLang === 'fa' ? 'بازگشت به داستان' : 'Back to story'} className="min-h-[42px] min-w-[42px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#21183B] inline-flex items-center justify-center text-purple-800 dark:text-purple-100">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-          </header>
-          <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-            <div className="max-w-3xl mx-auto space-y-4 pb-10">
-              {activeReadingQuestions.map((question, qIndex) => (
-                <section key={qIndex} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1B1431] p-4 sm:p-5 space-y-3 shadow-sm">
-                  <div className="flex items-start gap-2">
-                    <span className="h-7 w-7 shrink-0 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-amber-200 flex items-center justify-center text-xs font-extrabold">{qIndex + 1}</span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-purple-950 dark:text-white">{question.questionFa}</p>
-                      <p dir="ltr" lang="es" className="text-sm text-slate-600 dark:text-purple-200/85 mt-1">{question.questionEs}</p>
-                    </div>
-                  </div>
-                  <div className="grid gap-2">
-                    {question.options.map((option, optionIndex) => {
-                      const selected = readingAnswers[qIndex] === optionIndex;
-                      const correct = question.correctIndex === optionIndex;
-                      const resultStyle = readingQuizSubmitted
-                        ? correct ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200' : selected ? 'border-red-400 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-200' : 'border-purple-100 dark:border-purple-900 text-slate-600 dark:text-purple-200'
-                        : selected ? 'border-purple-600 bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-100 ring-1 ring-purple-300' : 'border-purple-100 dark:border-purple-900 text-slate-700 dark:text-purple-100 hover:border-purple-400';
-                      return (
-                        <button key={optionIndex} type="button" disabled={readingQuizSubmitted} onClick={() => setReadingAnswers((prev) => ({ ...prev, [qIndex]: optionIndex }))} className={`min-h-[44px] rounded-xl border px-3 py-2.5 text-start text-sm transition-colors flex items-center justify-between gap-2 ${resultStyle}`}>
-                          <span dir="ltr">{option}</span>
-                          {readingQuizSubmitted && correct ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : selected && !readingQuizSubmitted ? <span className="h-2.5 w-2.5 rounded-full bg-purple-600 shrink-0" /> : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {readingQuizSubmitted && <p className="text-xs leading-relaxed text-slate-600 dark:text-purple-200/85 border-t border-purple-100 dark:border-purple-900 pt-2">{question.explanationFa}</p>}
-                </section>
-              ))}
-              {readingQuizSubmitted && (
-                <div className="rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 p-4 text-center space-y-1">
-                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">{uiLang === 'fa' ? 'نتیجهٔ تو' : 'Your score'}</p>
-                  <p className="text-2xl font-extrabold text-purple-950 dark:text-white tabular-nums">{activeReadingQuestions.filter((q, i) => readingAnswers[i] === q.correctIndex).length} / {activeReadingQuestions.length}</p>
-                  <p className="text-xs text-slate-600 dark:text-purple-200/80">{uiLang === 'fa' ? 'پاسخ‌های درست با سبز مشخص شده‌اند. توضیح هر سؤال را بخوان.' : 'Review the correct answers and explanations above.'}</p>
-                </div>
-              )}
-              <div className="flex flex-col sm:flex-row gap-2">
-                {!readingQuizSubmitted ? (
-                  <button type="button" disabled={Object.keys(readingAnswers).length !== activeReadingQuestions.length} onClick={() => { setReadingQuizSubmitted(true); playSfx('correct'); }} className="min-h-[46px] flex-1 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-40 text-white font-bold text-sm px-4 py-3">
-                    {uiLang === 'fa' ? 'ثبت پاسخ‌ها و دیدن نتیجه' : 'Submit answers'}
-                  </button>
-                ) : (
-                  <button type="button" onClick={() => { setReadingQuizOpen(false); setReaderOpen(false); }} className="min-h-[46px] flex-1 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-sm px-4 py-3">
-                    {uiLang === 'fa' ? 'پایان و بازگشت به کتابخانه' : 'Finish and return to library'}
-                  </button>
-                )}
-                <button type="button" onClick={() => setReadingQuizOpen(false)} className="min-h-[46px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#21183B] text-purple-800 dark:text-purple-100 font-semibold text-sm px-4 py-3">
-                  {uiLang === 'fa' ? 'بازگشت به داستان' : 'Back to story'}
-                </button>
-              </div>
-            </div>
-          </main>
-        </div>
+        <ReadingQuizPage
+          story={activeStory}
+          uiLang={uiLang}
+          onClose={() => setReadingQuizOpen(false)}
+        />
       )}
     </div>
   );

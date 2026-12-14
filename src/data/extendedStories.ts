@@ -107,7 +107,6 @@ export const EXTENDED_STORIES: StoryItem[] = [
       { word: 'garantizar', meaningFa: 'تضمین کردن', pronunciation: 'گارانتیثار' },
     ],
   },
-
   {
     id: 'story-a1-luz-bosque',
     level: 'A1',
@@ -196,5 +195,4 @@ export const EXTENDED_STORIES: StoryItem[] = [
       { word: 'archivo', meaningFa: 'آرشیو', pronunciation: 'آرچیبو' },
     ],
   },
-
 ];

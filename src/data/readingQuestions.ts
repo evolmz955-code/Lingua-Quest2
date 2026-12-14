@@ -1,126 +1,207 @@
-import type { StoryItem } from '../types';
+import type { ReadingQuestion, StoryItem } from '../types';
 
-export interface ReadingQuestion {
-  questionFa: string;
-  questionEs: string;
-  options: string[];
-  correctIndex: number;
-  explanationFa: string;
+type QuestionDraft = Omit<ReadingQuestion, 'id'>;
+
+function q(
+  questionFa: string,
+  questionEs: string,
+  options: [string, string, string],
+  correctIndex: number,
+  explanationFa: string
+): QuestionDraft {
+  return { questionFa, questionEs, options, correctIndex, explanationFa };
 }
 
-// Each built-in reader starts with factual questions; the helper adds paragraph-based comprehension checks so every story has a substantial quiz.
-export const READING_QUESTIONS: Record<string, ReadingQuestion[]> = {
+const BANK: Record<string, QuestionDraft[]> = {
   'st-madrid-cafe': [
-    { questionFa: 'سوفیا در کدام میدان قدم می‌زند؟', questionEs: '¿Dónde camina Sofía?', options: ['En la Plaza Mayor', 'En el puerto', 'En un museo'], correctIndex: 0, explanationFa: 'در متن آمده است که سوفیا در میدان پلاسا مایور قدم می‌زند.' },
-    { questionFa: 'سوفیا در کافه چه چیزی سفارش می‌دهد؟', questionEs: '¿Qué pide Sofía?', options: ['Un té y una tostada', 'Un café con leche y dos churros', 'Un zumo y un bocadillo'], correctIndex: 1, explanationFa: 'او یک قهوه با شیر و دو چوروس سفارش می‌دهد.' },
+    q('سوفیا در کدام میدان قدم می‌زند؟', '¿Por dónde camina Sofía?', ['Por la Plaza Mayor.', 'Por el puerto.', 'Por el Parque del Retiro.'], 0, 'پاراگراف اول صریحاً Plaza Mayor را نام می‌برد.'),
+    q('سوفیا در کافه چه چیزی سفارش می‌دهد؟', '¿Qué pide Sofía en la cafetería?', ['Una infusión y una tostada.', 'Un café con leche y dos churros.', 'Un zumo y un bocadillo.'], 1, 'سوفیا یک قهوه با شیر و دو چوروس می‌خواهد.'),
+    q('در پایان، سوفیا چه کاری انجام می‌دهد؟', '¿Qué hace Sofía al final?', ['Compra un libro.', 'Escribe tres palabras nuevas.', 'Llama a su hermano.'], 1, 'او دفترچه را باز می‌کند و سه کلمهٔ تازه می‌نویسد.'),
   ],
   'st-barcelona-market': [
-    { questionFa: 'بازار بارسلونتا نزدیک کجاست؟', questionEs: '¿Dónde está el mercado?', options: ['Cerca del mar', 'Junto a una montaña', 'En el centro de Madrid'], correctIndex: 0, explanationFa: 'جملهٔ اول می‌گوید بازار نزدیک دریاست.' },
-    { questionFa: 'قیمت پرتقال‌ها چقدر است؟', questionEs: '¿Cuánto cuestan las naranjas?', options: ['Un euro el kilo', 'Dos euros el kilo', 'Tres euros la cesta'], correctIndex: 1, explanationFa: 'فروشنده می‌گوید کیلویی دو یورو.' },
+    q('بازار در کدام منطقه قرار دارد؟', '¿Dónde está el mercado?', ['En la Barceloneta, cerca del mar.', 'En el centro de Toledo.', 'Junto a la estación de Granada.'], 0, 'داستان بازار را نزدیک دریا و در Barceloneta معرفی می‌کند.'),
+    q('قیمت پرتقال‌ها چقدر است؟', '¿Cuánto cuestan las naranjas?', ['Un euro el kilo.', 'Dos euros el kilo.', 'Tres euros el kilo.'], 1, 'فروشنده می‌گوید کیلویی دو یورو.'),
+    q('پس از خرید، زن به کدام سمت می‌رود؟', '¿Hacia dónde camina al final?', ['Hacia el puerto.', 'Hacia el museo.', 'Hacia la estación.'], 0, 'در پایان سبدش را پر می‌کند و به طرف بندر می‌رود.'),
   ],
   'st-granada-courtyard': [
-    { questionFa: 'حیاط چه زمانی آرام می‌شود؟', questionEs: '¿Cuándo se vuelve silencioso el patio?', options: ['Al amanecer', 'Cuando baja el sol', 'A medianoche'], correctIndex: 1, explanationFa: 'متن به پایین‌رفتن خورشید پشت سیرا نوادا اشاره می‌کند.' },
-    { questionFa: 'نور طلایی روی چه چیزهایی منعکس می‌شود؟', questionEs: '¿Dónde se refleja la luz dorada?', options: ['En la fuente y los arcos', 'En los coches', 'En las ventanas del mercado'], correctIndex: 0, explanationFa: 'نور روی فوارهٔ مرکزی و طاق‌های قدیمی منعکس می‌شود.' },
+    q('نور خورشید در داستان روی چه چیزهایی منعکس می‌شود؟', '¿Dónde se refleja la luz dorada?', ['En la fuente y los arcos.', 'En los barcos y las ventanas.', 'En los libros y las mesas.'], 0, 'شخصیت به فوارهٔ مرکزی و طاق‌های قدیمی اشاره می‌کند.'),
+    q('دو شخصیت دربارهٔ چه چیزی صحبت می‌کنند؟', '¿De qué hablan los personajes?', ['De la arquitectura y del paso del tiempo.', 'De un partido de fútbol.', 'De una receta familiar.'], 0, 'گفت‌وگو دربارهٔ معماری و این است که مردم قرن‌ها پیش هم صدای آب را می‌شنیدند.'),
+    q('فضای حیاط در آغاز عصر چگونه توصیف می‌شود؟', '¿Cómo se vuelve el patio al atardecer?', ['Ruidoso y lleno de gente.', 'Silencioso y tranquilo.', 'Oscuro y peligroso.'], 1, 'با پایین رفتن خورشید، حیاط آرام و ساکت می‌شود.'),
   ],
   'st-toledo-clock': [
-    { questionFa: 'ساعت برج چه زمانی را نشان می‌داد؟', questionEs: '¿Qué hora marcaba el reloj?', options: ['Las cinco', 'Las seis y cuarto', 'Las siete y media'], correctIndex: 1, explanationFa: 'در گفت‌وگو به ساعت شش و ربع اشاره شده است.' },
-    { questionFa: 'ساعت‌ساز امیدوار است چه چیزی پیدا شود؟', questionEs: '¿Qué espera encontrar el relojero?', options: ['La llave', 'Una carta', 'Un mapa'], correctIndex: 0, explanationFa: 'او امیدوار است کلید پیش از بسته‌شدن بایگانی پیدا شود.' },
+    q('ساعت برج چه زمانی را نشان می‌دهد؟', '¿Qué hora marca el reloj?', ['Las seis y cuarto.', 'Las siete en punto.', 'Las doce y media.'], 0, 'ساعت همیشه شش و ربع را نشان می‌داده است.'),
+    q('چه کسی راز ساعت را پیگیری می‌کند؟', '¿Quién insiste en que el reloj guarda un secreto?', ['El viejo relojero.', 'Una turista.', 'El alcalde.'], 0, 'خود ساعت‌ساز پیر بر وجود راز تأکید می‌کند.'),
+    q('برای فهمیدن دلیل توقف ساعت، شخصیت‌ها به چه چیزی نیاز دارند؟', '¿Qué necesitan para abrir la caja?', ['Una llave.', 'Un mapa del metro.', 'Una fotografía.'], 0, 'در متن از پیدا کردن کلید برای باز کردن جعبه صحبت می‌شود.'),
   ],
   'repo-story-a1': [
-    { questionFa: 'مارتا چه ساعتی بیدار می‌شود؟', questionEs: '¿A qué hora se levanta Marta?', options: ['A las seis', 'A las siete', 'A las ocho'], correctIndex: 1, explanationFa: 'او هر روز ساعت هفت بیدار می‌شود.' },
-    { questionFa: 'مارتا برای صبحانه چه می‌خورد؟', questionEs: '¿Qué desayuna Marta?', options: ['Pan con tomate', 'Una tortilla', 'Fruta y yogur'], correctIndex: 0, explanationFa: 'صبحانهٔ او نان با گوجه و قهوه با شیر است.' },
+    q('مارتا هر روز ساعت چند بیدار می‌شود؟', '¿A qué hora se levanta Marta?', ['A las seis.', 'A las siete.', 'A las ocho.'], 1, 'در متن آمده است: Cada mañana se levanta a las siete.'),
+    q('مارتا برای صبحانه چه می‌خورد؟', '¿Qué desayuna Marta?', ['Pan con tomate.', 'Un croissant con chocolate.', 'Fruta y yogur.'], 0, 'صبحانهٔ او نان با گوجه و قهوه با شیر است.'),
+    q('مارتا چگونه به ایستگاه می‌رود؟', '¿Cómo llega a la estación?', ['En taxi.', 'En bicicleta.', 'Caminando.'], 2, 'او تا ایستگاه مترو پیاده می‌رود.'),
   ],
   'repo-story-a2': [
-    { questionFa: 'لوسیا کجا کار می‌کند؟', questionEs: '¿Dónde trabaja Lucía?', options: ['En una biblioteca', 'En una galería de arte', 'En un restaurante'], correctIndex: 1, explanationFa: 'او در یک گالری هنری کوچک کار می‌کند.' },
-    { questionFa: 'تابلو را کجا پیدا می‌کند؟', questionEs: '¿Dónde encuentra el cuadro?', options: ['Detrás de una cortina', 'En la calle', 'En el almacén'], correctIndex: 0, explanationFa: 'در پایان تابلو را پشت پرده پیدا می‌کند.' },
+    q('لوسیا در کجا کار می‌کند؟', '¿Dónde trabaja Lucía?', ['En una pequeña galería de arte.', 'En una biblioteca.', 'En una estación de tren.'], 0, 'پاراگراف اول محل کار لوسیا را معرفی می‌کند.'),
+    q('چه چیزی ناپدید شده به نظر می‌رسد؟', '¿Qué falta en la galería?', ['Una escultura.', 'Un cuadro.', 'Una cámara.'], 1, 'لوسیا متوجه می‌شود که یک تابلو سر جایش نیست.'),
+    q('لوسیا تابلو را کجا پیدا می‌کند؟', '¿Dónde encuentra el cuadro?', ['Detrás de una cortina.', 'En la calle.', 'En el almacén.'], 0, 'در پایان تابلو پشت پرده پیدا می‌شود.'),
   ],
   'repo-story-b1': [
-    { questionFa: 'چرا آندرس می‌خواست کتاب‌فروشی را ببندد؟', questionEs: '¿Por qué quería cerrar la librería?', options: ['Porque las ventas habían bajado', 'Porque iba a viajar', 'Porque el edificio era nuevo'], correctIndex: 0, explanationFa: 'فروش کتاب‌فروشی بسیار کم شده بود.' },
-    { questionFa: 'دانشجو چه پیشنهادی داد؟', questionEs: '¿Qué propuso la estudiante?', options: ['Vender los libros', 'Organizar lecturas cada viernes', 'Cambiar de ciudad'], correctIndex: 1, explanationFa: 'او پیشنهاد دورهمی کتاب‌خوانی آزاد در جمعه‌ها را داد.' },
+    q('آندرس چرا قصد داشت کتاب‌فروشی را ببندد؟', '¿Por qué quería cerrar Andrés la librería?', ['Porque las ventas habían bajado.', 'Porque iba a mudarse.', 'Porque el edificio estaba en obras.'], 0, 'فروش کتاب‌فروشی به‌شدت کاهش یافته بود.'),
+    q('دانشجو چه پیشنهادی می‌دهد؟', '¿Qué propone la estudiante?', ['Organizar lecturas abiertas los viernes.', 'Vender todos los libros por internet.', 'Convertir la tienda en una cafetería.'], 0, 'او پیشنهاد دورهمی‌های کتاب‌خوانی آزاد در هر جمعه را می‌دهد.'),
+    q('در پایان چه تغییری رخ می‌دهد؟', '¿Qué ocurre poco a poco?', ['La librería se llena de gente y nuevas ideas.', 'Andrés abandona la ciudad.', 'La tienda se convierte en un museo.'], 0, 'پیشنهاد باعث می‌شود کتاب‌فروشی دوباره جان بگیرد.'),
   ],
   'repo-story-b2': [
-    { questionFa: 'النا ستاره‌ها را از کجا تماشا می‌کرد؟', questionEs: '¿Desde dónde observaba Elena las estrellas?', options: ['Desde la azotea de su abuela', 'Desde la playa', 'Desde el colegio'], correctIndex: 0, explanationFa: 'او سال‌ها از پشت‌بام مادربزرگش آسمان را نگاه می‌کرد.' },
-    { questionFa: 'در دفترچهٔ مادربزرگ چه چیزی وجود داشت؟', questionEs: '¿Qué contenía el cuaderno?', options: ['Recetas', 'Dibujos y notas astronómicas', 'Cartas de viaje'], correctIndex: 1, explanationFa: 'دفترچه پر از طراحی‌ها و یادداشت‌های نجومی بود.' },
+    q('النا ستاره‌ها را از کجا تماشا می‌کرد؟', '¿Desde dónde observaba Elena las estrellas?', ['Desde la azotea de su abuela.', 'Desde una playa.', 'Desde una torre de un museo.'], 0, 'پشت‌بام خانهٔ مادربزرگ برای او مکانی خاطره‌انگیز بود.'),
+    q('مادربزرگ چه چیزی برای النا گذاشته بود؟', '¿Qué le había dejado su abuela?', ['Un cuaderno con dibujos y notas astronómicas.', 'Una cámara antigua.', 'Una colección de mapas de carreteras.'], 0, 'دفترچه پر از طراحی و یادداشت‌های نجومی بود.'),
+    q('النا با دیجیتالی کردن دفترچه چه هدفی دارد؟', '¿Por qué decide digitalizar el cuaderno?', ['Para compartirlo sin perder el valor de sus páginas.', 'Para venderlo a un museo.', 'Para borrar los recuerdos familiares.'], 0, 'می‌خواهد آن را به اشتراک بگذارد و در عین حال ارزش نسخهٔ اصلی را حفظ کند.'),
   ],
   'classic-a1-princess': [
-    { questionFa: 'دختر جوان در چه شبی به قلعه می‌رسد؟', questionEs: '¿Qué noche llega la joven al castillo?', options: ['Una noche de lluvia', 'Una noche de verano', 'Una noche de nieve'], correctIndex: 0, explanationFa: 'داستان با یک شب بارانی آغاز می‌شود.' },
-    { questionFa: 'ملکه زیر تشک‌ها چه چیزی می‌گذارد؟', questionEs: '¿Qué pone la reina debajo de los colchones?', options: ['Una moneda', 'Un pequeño guisante', 'Una flor'], correctIndex: 1, explanationFa: 'ملکه یک نخود کوچک زیر تشک‌ها می‌گذارد.' },
+    q('دختر جوان چه زمانی به قلعه می‌رسد؟', '¿Cuándo llega la joven al castillo?', ['Una noche de lluvia.', 'Una mañana de verano.', 'Al mediodía.'], 0, 'داستان با یک شب بارانی آغاز می‌شود.'),
+    q('ملکه زیر تشک‌ها چه چیزی می‌گذارد؟', '¿Qué pone la reina debajo de los colchones?', ['Una moneda.', 'Un pequeño guisante.', 'Una flor.'], 1, 'نخودفرنگی کوچک زیر تشک‌ها پنهان می‌شود.'),
+    q('صبح روز بعد، دختر چه می‌گوید؟', '¿Qué dice la joven por la mañana?', ['Que ha dormido muy bien.', 'Que casi no ha dormido.', 'Que quiere volver a casa.'], 1, 'او می‌گوید تقریباً نتوانسته بخوابد.'),
   ],
   'classic-a1-rana': [
-    { questionFa: 'شاهزاده با چه چیزی بازی می‌کند؟', questionEs: '¿Con qué juega la princesa?', options: ['Una pelota dorada', 'Una muñeca', 'Un anillo'], correctIndex: 0, explanationFa: 'او کنار چاه با توپ طلایی بازی می‌کند.' },
-    { questionFa: 'توپ کجا می‌افتد؟', questionEs: '¿Dónde cae la pelota?', options: ['En el jardín', 'En el agua del pozo', 'En el bosque'], correctIndex: 1, explanationFa: 'توپ داخل آب چاه می‌افتد.' },
+    q('شاهزاده کنار چاه با چه چیزی بازی می‌کند؟', '¿Con qué juega la princesa?', ['Con una pelota dorada.', 'Con una muñeca.', 'Con una corona.'], 0, 'توپ طلایی هنگام بازی در چاه می‌افتد.'),
+    q('قورباغه در برابر کمک چه می‌خواهد؟', '¿Qué pide la rana a cambio de su ayuda?', ['Comer con la princesa y sentarse a su lado.', 'Recibir una bolsa de oro.', 'Vivir en el bosque.'], 0, 'قورباغه همراهی و غذا خوردن با شاهزاده را درخواست می‌کند.'),
+    q('شاهزاده در پایان چه چیزی یاد می‌گیرد؟', '¿Qué aprende la princesa?', ['Que debe cumplir su palabra.', 'Que debe evitar los pozos.', 'Que debe vender su pelota.'], 0, 'پیام داستان وفادار ماندن به قول است.'),
   ],
   'classic-a2-bremen': [
-    { questionFa: 'حیوان‌ها به کجا می‌خواهند بروند؟', questionEs: '¿Adónde quieren ir los animales?', options: ['A Bremen', 'A Madrid', 'A Toledo'], correctIndex: 0, explanationFa: 'حیوان‌ها تصمیم می‌گیرند به برمن بروند.' },
-    { questionFa: 'چرا حیوان‌ها با هم همراه می‌شوند؟', questionEs: '¿Por qué viajan juntos?', options: ['Para convertirse en músicos', 'Para visitar un museo', 'Para encontrar un tesoro'], correctIndex: 0, explanationFa: 'الاغ تصمیم می‌گیرد برای موسیقی‌دان‌شدن به برمن برود و حیوان‌های دیگر همراهش می‌شوند.' },
+    q('چرا الاغ تصمیم می‌گیرد مزرعه را ترک کند؟', '¿Por qué decide marcharse el burro?', ['Ya no puede trabajar en la granja.', 'Quiere comprar una casa.', 'Tiene miedo del bosque.'], 0, 'او پیر شده و دیگر نمی‌تواند کار کند.'),
+    q('چه حیواناتی در راه به الاغ ملحق می‌شوند؟', '¿Qué animales encuentra por el camino?', ['Un perro, un gato y un gallo.', 'Una vaca, un caballo y un pato.', 'Un zorro y dos conejos.'], 0, 'سه همراه او سگ، گربه و خروس هستند.'),
+    q('حیوانات چگونه دزدها را فراری می‌دهند؟', '¿Cómo hacen huir a los ladrones?', ['Hacen mucho ruido juntos.', 'Llaman a la policía.', 'Apagan todas las luces.'], 0, 'با سروصدای گروهی، دزدها فرار می‌کنند.'),
   ],
   'classic-a2-fosforos': [
-    { questionFa: 'دختر در شب سرد چه چیزی می‌فروشد؟', questionEs: '¿Qué vende la niña?', options: ['Flores', 'Cerillas', 'Pan'], correctIndex: 1, explanationFa: 'او کبریت می‌فروشد.' },
-    { questionFa: 'دختر برای گرم‌شدن چه کار می‌کند؟', questionEs: '¿Qué hace para calentarse?', options: ['Enciende una cerilla', 'Entra en una tienda', 'Corre a casa'], correctIndex: 0, explanationFa: 'او یک کبریت روشن می‌کند تا کمی گرم شود.' },
+    q('دختر در خیابان چه چیزی می‌فروشد؟', '¿Qué intenta vender la niña?', ['Fósforos.', 'Flores.', 'Periódicos.'], 0, 'او جعبه‌ای کبریت همراه دارد.'),
+    q('چرا دختر یک کبریت روشن می‌کند؟', '¿Por qué enciende un fósforo?', ['Para calentarse las manos.', 'Para iluminar una tienda.', 'Para cocinar.'], 0, 'او از سرما دست‌هایش را با شعله گرم می‌کند.'),
+    q('صبح روز بعد چه کسی دختر را پیدا می‌کند؟', '¿Quién la encuentra?', ['Una vecina.', 'Un comerciante.', 'Un policía.'], 0, 'همسایه او را پیدا می‌کند و برایش کمک می‌خواهد.'),
   ],
   'classic-b1-ugly-duckling': [
-    { questionFa: 'جوجه‌اردک متفاوت در آغاز چه احساسی دارد؟', questionEs: '¿Cómo se siente al principio?', options: ['Aceptado por todos', 'Rechazado y solo', 'Muy orgulloso'], correctIndex: 1, explanationFa: 'دیگران او را نمی‌پذیرند و تنها می‌ماند.' },
-    { questionFa: 'در پایان چه چیزی دربارهٔ خودش می‌فهمد؟', questionEs: '¿Qué descubre al final?', options: ['Que es un cisne', 'Que puede volar a otro país', 'Que es el más pequeño'], correctIndex: 0, explanationFa: 'او درمی‌یابد که یک قو بوده است.' },
+    q('جوجه‌اردک خاکستری چه تفاوتی با بقیه داشت؟', '¿En qué se diferenciaba de los demás patitos?', ['Era grande y gris.', 'Tenía alas doradas.', 'Era más pequeño y amarillo.'], 0, 'همه زرد بودند به‌جز جوجه‌ای بزرگ و خاکستری.'),
+    q('در زمستان چه می‌کند؟', '¿Qué hace durante el invierno?', ['Busca refugio y aprende a resistir el frío.', 'Se queda en el lago con los cisnes.', 'Vuelve inmediatamente a la granja.'], 0, 'او برای زنده ماندن پناهگاه پیدا می‌کند.'),
+    q('در پایان چه چیزی کشف می‌کند؟', '¿Qué descubre al mirarse en el agua?', ['Que también es un cisne.', 'Que ha perdido sus plumas.', 'Que es el dueño de la granja.'], 0, 'او می‌فهمد که خودش هم قو است.'),
   ],
   'classic-b1-aladino': [
-    { questionFa: 'علاءالدین چه چیزی پیدا می‌کند؟', questionEs: '¿Qué encuentra Aladino?', options: ['Una lámpara maravillosa', 'Una corona', 'Un libro antiguo'], correctIndex: 0, explanationFa: 'او چراغ جادویی را پیدا می‌کند.' },
-    { questionFa: 'چه کسی از چراغ بیرون می‌آید؟', questionEs: '¿Quién aparece de la lámpara?', options: ['Un genio', 'Un rey', 'Un dragón'], correctIndex: 0, explanationFa: 'غولی جادویی از چراغ بیرون می‌آید.' },
+    q('چه کسی به علاءالدین پیشنهاد ثروت می‌دهد؟', '¿Quién le promete riquezas a Aladino?', ['Un extraño.', 'Un mercader conocido.', 'El rey.'], 0, 'غریبه‌ای از او می‌خواهد چراغ قدیمی را پیدا کند.'),
+    q('علاءالدین چراغ را کجا پیدا می‌کند؟', '¿Dónde encuentra la lámpara?', ['En una cueva.', 'En un jardín.', 'En el palacio.'], 0, 'او وارد غاری پر از اشیای درخشان می‌شود.'),
+    q('مهم‌ترین چیزی که علاءالدین یاد می‌گیرد چیست؟', '¿Qué aprende Aladino al final?', ['Que sus decisiones valen más que los tesoros.', 'Que debe buscar más lámparas.', 'Que la riqueza resuelve todos los problemas.'], 0, 'پیام پایان داستان ارزش انتخاب درست و هوشمندی است.'),
   ],
   'classic-b2-snow-queen': [
-    { questionFa: 'چه چیزی قلب کای را سرد می‌کند؟', questionEs: '¿Qué enfría el corazón de Kai?', options: ['Un fragmento de espejo mágico', 'Una tormenta', 'Una piedra del río'], correctIndex: 0, explanationFa: 'تکه‌ای از آینهٔ جادویی به قلب او می‌رسد.' },
-    { questionFa: 'گردا برای پیدا کردن کای چه می‌کند؟', questionEs: '¿Qué hace Gerda para encontrar a Kai?', options: ['Emprende un largo viaje', 'Espera en casa', 'Escribe una carta'], correctIndex: 0, explanationFa: 'گردا سفری طولانی را برای یافتن کای آغاز می‌کند.' },
+    q('چه چیزی نگاه کِی را تغییر می‌دهد؟', '¿Qué cambia la mirada de Kay?', ['Un fragmento de un espejo mágico.', 'Una piedra brillante.', 'Un libro antiguo.'], 0, 'تکه‌ای از آینهٔ جادویی وارد چشم/نگاه او می‌شود.'),
+    q('چه کسی برای پیدا کردن کِی سفر می‌کند؟', '¿Quién emprende el viaje para encontrar a Kay?', ['Gerda.', 'La reina.', 'La madre de Kay.'], 0, 'گردا با وجود تردید دیگران راهی جست‌وجوی او می‌شود.'),
+    q('چه چیزی یخ اطراف قلب کِی را آب می‌کند؟', '¿Qué derrite el hielo alrededor del corazón de Kay?', ['Las lágrimas de Gerda.', 'El sol del verano.', 'El fuego de una chimenea.'], 0, 'اشک‌های گردا نماد محبت و پیوند دوباره‌اند.'),
   ],
   'classic-b2-emperador': [
-    { questionFa: 'دو فریبکار چه چیزی برای امپراتور ادعا می‌کنند؟', questionEs: '¿Qué afirman los dos estafadores?', options: ['Que tejen una tela invisible para los incapaces', 'Que han encontrado oro', 'Que pueden curar al emperador'], correctIndex: 0, explanationFa: 'آن‌ها می‌گویند پارچه‌ای می‌بافند که نادان‌ها نمی‌توانند ببینند.' },
-    { questionFa: 'چه کسی سرانجام حقیقت را می‌گوید؟', questionEs: '¿Quién dice la verdad?', options: ['Un niño', 'El ministro', 'El sastre'], correctIndex: 0, explanationFa: 'یک کودک با صداقت می‌گوید امپراتور لباسی به تن ندارد.' },
+    q('امپراتور بیشتر پولش را برای چه خرج می‌کرد؟', '¿En qué gastaba casi todo el dinero el emperador?', ['En ropa nueva.', 'En viajes.', 'En fiestas para el pueblo.'], 0, 'او بیش از هر چیز نگران ظاهرش بود.'),
+    q('چرا مردم وانمود می‌کردند پارچه را می‌بینند؟', '¿Por qué fingían ver la tela?', ['Por miedo a parecer incapaces.', 'Porque la tela brillaba demasiado.', 'Porque querían comprarla.'], 0, 'ترس از قضاوت شدن باعث سکوت و تظاهر آن‌ها می‌شود.'),
+    q('چه کسی سکوت را می‌شکند؟', '¿Quién rompe el silencio?', ['Una niña.', 'Un sastre.', 'Un soldado.'], 0, 'دختربچه سؤال صادقانه‌ای می‌پرسد و حقیقت آشکار می‌شود.'),
+  ],
+  'story-a1-paraguas-azul': [
+    q('آنا در آغاز داستان چه چیزی همراه ندارد؟', '¿Qué no lleva Ana al salir de casa?', ['Un paraguas.', 'Una mochila.', 'Un abrigo.'], 0, 'در آغاز داستان باران می‌بارد و آنا چتر ندارد.'),
+    q('چتر آبی را کجا پیدا می‌کند؟', '¿Dónde ve Ana el paraguas azul?', ['Junto a un banco en la parada del autobús.', 'Dentro de una cafetería.', 'En el asiento del tren.'], 0, 'چتر کنار نیمکت ایستگاه اتوبوس افتاده است.'),
+    q('در پایان چه چیزی میان آنا و زن شکل می‌گیرد؟', '¿Qué hacen al final?', ['Caminan juntas bajo el paraguas.', 'Discuten por el paraguas.', 'Van en autobús a otra ciudad.'], 0, 'زن پیشنهاد می‌دهد چتر را با هم استفاده کنند.'),
+  ],
+  'story-a1-bicicleta-lucia': [
+    q('دوچرخهٔ لوسیا چه رنگی است؟', '¿De qué color es la bicicleta de Lucía?', ['Roja.', 'Azul.', 'Verde.'], 0, 'در پاراگراف نخست دوچرخه قرمز توصیف شده است.'),
+    q('لوسیا پیش از حرکت چه چیزی را بررسی می‌کند؟', '¿Qué comprueba antes de salir?', ['Los frenos.', 'Las luces de la casa.', 'El mapa del autobús.'], 0, 'او ترمزها را بررسی می‌کند و آب آماده می‌کند.'),
+    q('آن‌ها کجا توقف می‌کنند تا عکس بگیرند؟', '¿Dónde paran para hacer una foto?', ['En un puente de madera.', 'En una playa.', 'Frente a un museo.'], 0, 'در راه به یک پل چوبی می‌رسند.'),
+  ],
+  'story-a2-receta-abuela': [
+    q('مارتا در خانهٔ مادربزرگش کجا می‌رود؟', '¿Dónde pasa unos días Marta?', ['En un pueblo cerca de Salamanca.', 'En el centro de Madrid.', 'En una isla.'], 0, 'خانهٔ مادربزرگ در روستایی نزدیک سالامانکا است.'),
+    q('مارتا در ابتدا چه اشتباهی می‌کند؟', '¿Qué hace mal al principio?', ['Corta la cebolla demasiado grande.', 'Quema el pan.', 'Olvida añadir agua.'], 0, 'او پیاز را به قطعات بیش از حد بزرگ خرد می‌کند.'),
+    q('مادربزرگ می‌خواهد مارتا چه چیزی را هم یاد بگیرد؟', '¿Qué le enseña también la abuela?', ['A disfrutar del momento sin prisas.', 'A cocinar siempre deprisa.', 'A seguir una receta sin preguntar.'], 0, 'مادربزرگ می‌گوید آشپزی فقط انجام کار نیست؛ لذت بردن از لحظه هم هست.'),
+  ],
+  'story-a2-tarde-sin-movil': [
+    q('دیه‌گو و نوریا کجا قرار می‌گذارند؟', '¿Dónde quedan Diego y Nuria?', ['En el centro de Zaragoza.', 'En una estación de León.', 'En un mercado de Barcelona.'], 0, 'داستان محل قرار آن‌ها را مرکز ساراگوسا معرفی می‌کند.'),
+    q('نوریا چه پیشنهادی می‌دهد؟', '¿Qué propone Nuria?', ['Guardar los móviles durante una hora.', 'Comprar teléfonos nuevos.', 'Ir al cine.'], 0, 'او پیشنهاد می‌کند یک ساعت بدون اعلان‌ها قدم بزنند.'),
+    q('دیه‌گو در طول قدم‌زدن چه چیزی کشف می‌کند؟', '¿Qué descubre Diego durante el paseo?', ['Una pequeña librería.', 'Un restaurante cerrado.', 'Una estación antigua.'], 0, 'او یک کتاب‌فروشی کوچک پیدا می‌کند که قبلاً واردش نشده بود.'),
+  ],
+  'story-b1-llave-taller': [
+    q('چه کسی کلید زنگ‌زده را به ایرنه می‌دهد؟', '¿Quién le entrega la llave a Irene?', ['Su madre.', 'Su abuelo.', 'Una vecina.'], 0, 'مادرش کلید و جعبهٔ عکس‌ها را به او می‌دهد.'),
+    q('ایرنه در کشوی میز کار چه چیزی پیدا می‌کند؟', '¿Qué encuentra en el cajón?', ['Dibujos, medidas y una carta.', 'Dinero y joyas.', 'Un teléfono antiguo.'], 0, 'داخل کشو طرح مبلمان، اندازه‌ها و نامه‌ای خطاب به اوست.'),
+    q('نامه چه پیامی دارد؟', '¿Qué quiere transmitir la carta?', ['Que puede construir algo propio.', 'Que debe vender las herramientas.', 'Que no debe volver al taller.'], 0, 'پدربزرگ می‌خواهد بداند او می‌تواند از صفر چیزی از خودش بسازد.'),
+  ],
+  'story-b1-estacion-pequena': [
+    q('قطار به مقصد کدام شهر تأخیر دارد؟', '¿Hacia dónde va el tren retrasado?', ['A León.', 'A Sevilla.', 'A Valencia.'], 0, 'در پاراگراف نخست قطار به لئون معرفی می‌شود.'),
+    q('زن چرا به لئون سفر می‌کند؟', '¿Por qué viaja la mujer a León?', ['Para visitar a su hermana.', 'Para empezar un trabajo.', 'Para ver un museo.'], 0, 'او می‌خواهد خواهرش را ببیند و با او بدون عجله حرف بزند.'),
+    q('تأخیر قطار در پایان چه نتیجه‌ای دارد؟', '¿Qué les regala finalmente la espera?', ['Una conversación inesperada.', 'Un billete gratuito.', 'Una visita guiada.'], 0, 'با وجود ناخوشایند بودن تأخیر، آن‌ها گفت‌وگویی تازه پیدا می‌کنند.'),
+  ],
+  'story-b2-archivo-voces': [
+    q('کلارا چه کاری را به عهده می‌گیرد؟', '¿Qué trabajo le encargan a Clara?', ['Digitalizar grabaciones de una emisora local.', 'Restaurar una pintura.', 'Diseñar una plaza.'], 0, 'او آرشیو ضبط‌های یک رادیوی محلی را دیجیتالی می‌کند.'),
+    q('چه چیزی شک کلارا را برمی‌انگیزد؟', '¿Qué le hace sospechar que alguien intervino las cintas?', ['Hay fragmentos borrados antes de una entrevista.', 'Todas las fechas están escritas a mano.', 'La música suena demasiado baja.'], 0, 'بخش‌های حذف‌شده درست پیش از مصاحبه‌ها تصادفی به نظر نمی‌رسند.'),
+    q('کلارا پیش از انتشار کشفش چه تصمیمی می‌گیرد؟', '¿Qué decide hacer antes de publicar el hallazgo?', ['Compararlo con documentos y explicar sus límites.', 'Publicarlo sin verificar nada.', 'Destruir las cintas originales.'], 0, 'او برای جلوگیری از اتهام ناعادلانه، اسناد را بررسی و محدودیت‌ها را روشن می‌کند.'),
+  ],
+  'story-b2-ciudad-escucha': [
+    q('طرح نخست النا چه ویژگی‌هایی داشت؟', '¿Qué incluía el primer proyecto de Elena?', ['Bancos nuevos, buena iluminación y una zona peatonal.', 'Un centro comercial y un aparcamiento.', 'Una fuente y una pista de carreras.'], 0, 'طرح اولیه از نظر فنی بی‌نقص به نظر می‌رسید، اما نیاز واقعی مردم را نشان نمی‌داد.'),
+    q('ساکنان برای چه چیزهایی نیازهای متفاوتی مطرح می‌کنند؟', '¿Qué necesidades mencionan los vecinos?', ['Sombra, espacio de descarga y un lugar seguro para jugar.', 'Más tiendas y una estación de metro.', 'Un escenario y una piscina.'], 0, 'سالمندان، مغازه‌داران و کودکان هر کدام نیاز متفاوتی دارند.'),
+    q('النا در پایان دربارهٔ طراحی چه می‌فهمد؟', '¿Qué comprende Elena al final?', ['Que debe escuchar a quienes usan el espacio.', 'Que el diseño solo importa en los planos.', 'Que una plaza debe ser espectacular.'], 0, 'طراحی خوب باید با زندگی واقعی مردم و استفادهٔ آنان از فضا هماهنگ باشد.'),
   ],
   'story-b2-color-faltaba': [
-    { questionFa: 'لباس در پرتره در اصل چه رنگی بوده است؟', questionEs: '¿De qué color era originalmente el vestido?', options: ['Azul', 'Gris', 'Rojo'], correctIndex: 0, explanationFa: 'تحلیل نشان می‌دهد رنگ آبی اصلی بوده و خاکستری بعداً اضافه شده است.' },
-    { questionFa: 'کلارا چرا با پاک‌سازی فوری مخالفت می‌کند؟', questionEs: '¿Por qué quiere analizar primero la superficie?', options: ['Para no destruir una parte irrepetible', 'Porque quiere terminar antes', 'Porque el cuadro está perdido'], correctIndex: 0, explanationFa: 'او می‌ترسد اثر اصلی و تکرارنشدنی از بین برود.' },
+    q('کلارا هنگام مرمت چه چیزی کشف می‌کند؟', '¿Qué descubre Clara al retirar la capa oscura?', ['Una franja de azul intenso.', 'Una firma moderna.', 'Una fotografía escondida.'], 0, 'زیر لایهٔ تیره، بخشی آبی از لباس ظاهر می‌شود.'),
+    q('چرا رنگ خاکستری روی لباس اضافه شده بود؟', '¿Por qué se había añadido el gris?', ['Para adaptar el retrato al gusto de otra época.', 'Para reparar una grieta.', 'Para protegerlo de la luz.'], 0, 'مالک اثر می‌خواست پرتره را مطابق سلیقهٔ زمان خود تغییر دهد.'),
+    q('کلارا چگونه با یافته‌اش برخورد می‌کند؟', '¿Qué actitud adopta Clara ante el descubrimiento?', ['Investiga antes de decidir y documenta el hallazgo.', 'Sigue limpiando sin analizar.', 'Oculta el color azul.'], 0, 'او پیش از اقدام بیشتر تحلیل می‌کند و نتیجه را با شواهد مستند می‌سازد.'),
   ],
   'story-b2-ultima-carta-faro': [
-    { questionFa: 'نامه‌ها برای چه کسی نوشته شده بودند؟', questionEs: '¿A quién iban dirigidas las cartas?', options: ['A Mateo', 'A Inés', 'Al alcalde'], correctIndex: 0, explanationFa: 'همهٔ پاکت‌ها خطاب به ماتئو بودند.' },
-    { questionFa: 'توماس در آخرین نامه دربارهٔ چه چیزی پشیمان بود؟', questionEs: '¿De qué se arrepentía Tomás?', options: ['De su orgullo y de los años perdidos', 'De haber dejado el faro', 'De viajar a Argentina'], correctIndex: 0, explanationFa: 'او نوشته بود غرورش سال‌های زیادی را از او گرفته است.' },
+    q('دختر برای چه به فانوس دریایی بازمی‌گردد؟', '¿Para qué vuelve la protagonista al faro?', ['Para ordenar el archivo.', 'Para comprar un barco.', 'Para organizar un concierto.'], 0, 'خلاصهٔ داستان می‌گوید او برای مرتب‌کردن آرشیو بازمی‌گردد.'),
+    q('در آرشیو چه چیزی پیدا می‌کند؟', '¿Qué encuentra entre los documentos?', ['Cartas que nunca llegaron a su destino.', 'Un mapa del tesoro.', 'Un diario de navegación reciente.'], 0, 'نامه‌هایی پیدا می‌کند که هرگز به گیرندگانشان نرسیده بودند.'),
+    q('کدام مضمون به داستان نزدیک‌تر است؟', '¿Qué tema está más relacionado con la historia?', ['Los mensajes pendientes y la memoria.', 'La competición deportiva.', 'La vida en una granja.'], 0, 'نامه‌های نرسیده محور کشف و یادآوری در داستان‌اند.'),
   ],
   'story-b2-ciudad-olvido-llover': [
-    { questionFa: 'نورا در نوار قدیمی چه صدایی می‌شنود؟', questionEs: '¿Qué sonido escucha Nora en la cinta?', options: ['La lluvia', 'El viento', 'Un tren'], correctIndex: 0, explanationFa: 'مادربزرگش صدای ضبط‌شده را باران تشخیص می‌دهد.' },
-    { questionFa: 'سد برای چه منظوری مسیر رود را تغییر داده بود؟', questionEs: '¿Para qué desviaron el río?', options: ['Para abastecer una región industrial', 'Para llenar una piscina', 'Para construir un puerto'], correctIndex: 0, explanationFa: 'آب برای تأمین منطقهٔ صنعتی منحرف شده بود.' },
+    q('در شهر چه اتفاق غیرعادی افتاده است؟', '¿Qué fenómeno ocurre en la ciudad?', ['Hace años que no llueve.', 'Nieva todos los días.', 'El sol nunca sale.'], 0, 'داستان شهری را توصیف می‌کند که سال‌ها باران در آن نباریده است.'),
+    q('دختر جوان چه چیزی را در ضبط‌های قدیمی پیدا می‌کند؟', '¿Qué encuentra la joven en las grabaciones antiguas?', ['El sonido de la lluvia.', 'La voz de un alcalde.', 'Música de una fiesta.'], 0, 'او صدای باران را در فایل‌های ضبط‌شده کشف می‌کند.'),
+    q('پس از این کشف، او چه کاری می‌کند؟', '¿Qué hace después de encontrar el sonido?', ['Investiga el secreto de la sequía.', 'Abandona la ciudad inmediatamente.', 'Borra las grabaciones.'], 0, 'او با دنبال کردن صدا، راز خشک‌شدن آسمان را پیگیری می‌کند.'),
   ],
   'story-b2-mapa-decisiones': [
-    { questionFa: 'روی نقشه به‌جای خیابان‌ها چه چیزی نوشته شده بود؟', questionEs: '¿Qué aparecía en lugar de calles y fronteras?', options: ['Decisiones y verbos como «perdonar»', 'Nombres de países', 'Rutas de tren'], correctIndex: 0, explanationFa: 'نقشه واژه‌هایی دربارهٔ انتخاب‌های زندگی داشت.' },
-    { questionFa: 'ایرنه در پایان چه تصمیمی می‌گیرد؟', questionEs: '¿Qué decide hacer Irene?', options: ['Abrir un taller de restauración', 'Vender todos los objetos', 'Mudarse a Argentina'], correctIndex: 0, explanationFa: 'او کارگاه مرمت کتابش را در اتاق پشتی باز می‌کند.' },
+    q('نقشهٔ قدیمی چه چیزی را نشان می‌دهد؟', '¿Qué representa el mapa antiguo?', ['Decisiones que la gente había descartado.', 'Las rutas de los trenes.', 'Los límites de una ciudad.'], 0, 'به‌جای خیابان، انتخاب‌هایی را نشان می‌دهد که مردم از آن‌ها صرف‌نظر کرده‌اند.'),
+    q('چه کسی نقشه را پیدا می‌کند؟', '¿Quién encuentra el mapa?', ['Irene, la sobrina de la dueña.', 'El último farero.', 'Un marinero del pueblo.'], 0, 'ایرنه پس از به‌دست آوردن کلیدهای مغازهٔ عتیقه‌فروشی خاله‌اش، میان وسایل مغازه نقشه را پیدا می‌کند.'),
+    q('کدام ایده به مضمون داستان نزدیک‌تر است؟', '¿Qué idea refleja mejor el relato?', ['Las decisiones y las posibilidades que dejamos atrás.', 'La importancia de memorizar direcciones.', 'La construcción de carreteras nuevas.'], 0, 'نقشه استعاره‌ای از انتخاب‌های زندگی و راه‌های کنارگذاشته‌شده است.'),
   ],
   'story-a1-luz-bosque': [
-    { questionFa: 'آلبا در جنگل چه چیزی پیدا می‌کند؟', questionEs: '¿Qué encuentra Alba?', options: ['Una caja de madera', 'Una bicicleta', 'Un libro'], correctIndex: 0, explanationFa: 'او جعبه‌ای چوبی کنار درخت پیدا می‌کند.' },
-    { questionFa: 'چه حیوانی از پشت سنگ بیرون می‌آید؟', questionEs: '¿Qué animal aparece?', options: ['Un zorro', 'Un lobo', 'Un conejo'], correctIndex: 0, explanationFa: 'روباهی از پشت سنگ بیرون می‌آید.' },
+    q('آلبا در جنگل چه چیزی پیدا می‌کند؟', '¿Qué encuentra Alba?', ['Una caja de madera.', 'Una bicicleta.', 'Un libro.'], 0, 'او جعبه‌ای چوبی کنار درخت پیدا می‌کند.'),
+    q('چه حیوانی از پشت سنگ بیرون می‌آید؟', '¿Qué animal aparece?', ['Un zorro.', 'Un lobo.', 'Un conejo.'], 0, 'روباهی از پشت سنگ بیرون می‌آید.'),
+    q('درون جعبه چه چیزی قرار دارد؟', '¿Qué hay dentro de la caja?', ['Una moneda antigua.', 'Una pequeña lámpara.', 'Una llave de oro.'], 1, 'در پایان داستان آمده است که داخل جعبه یک چراغ کوچک قرار دارد.'),
   ],
   'story-a2-tren-luna': [
-    { questionFa: 'دانیل چه ساعتی به ایستگاه می‌رسد؟', questionEs: '¿A qué hora llega Daniel?', options: ['A las diez', 'A las once y media', 'A medianoche'], correctIndex: 1, explanationFa: 'او ساعت یازده‌ونیم به ایستگاه می‌رسد.' },
-    { questionFa: 'قطار مسافران را به کجا می‌برد؟', questionEs: '¿Adónde lleva el tren a cada pasajero?', options: ['Al lugar que necesita recordar', 'A la capital', 'A la playa'], correctIndex: 0, explanationFa: 'مسئول قطار می‌گوید هرکس را به جایی می‌برد که باید به یاد بیاورد.' },
+    q('دانیل چه ساعتی به ایستگاه می‌رسد؟', '¿A qué hora llega Daniel?', ['A las diez.', 'A las once y media.', 'A medianoche.'], 1, 'او ساعت یازده‌ونیم به ایستگاه می‌رسد.'),
+    q('قطار مسافران را به کجا می‌برد؟', '¿Adónde lleva el tren a cada pasajero?', ['Al lugar que necesita recordar.', 'A la capital.', 'A la playa.'], 0, 'مسئول قطار می‌گوید هرکس را به جایی می‌برد که باید به یاد بیاورد.'),
+    q('دانیل هنگام سپیده‌دم در جیبش چه چیزی پیدا می‌کند؟', '¿Qué encuentra Daniel en su bolsillo al amanecer?', ['Una fotografía antigua de su hermana y él.', 'Un billete de vuelta a la capital.', 'Un reloj de oro.'], 0, 'در پایان داستان او عکسی قدیمی از خودش و خواهرش را در جیبش پیدا می‌کند.'),
   ],
   'story-b1-jardin-silencioso': [
-    { questionFa: 'چرا در باغ صدای پرندگان شنیده نمی‌شد؟', questionEs: '¿Por qué no llegaba suficiente agua a los árboles?', options: ['Porque una tubería estaba bloqueada', 'Porque Marina cortó los árboles', 'Porque el estanque estaba lleno'], correctIndex: 0, explanationFa: 'لوله‌ای مسدود شده بود و آب به ریشه‌ها نمی‌رسید.' },
-    { questionFa: 'پس از تعمیر لوله چه اتفاقی افتاد؟', questionEs: '¿Qué ocurrió después de reparar la tubería?', options: ['Volvieron los pájaros', 'El jardín se cerró', 'Llegó una tormenta'], correctIndex: 0, explanationFa: 'چند روز بعد پرندگان به باغ برگشتند.' },
+    q('چرا در باغ صدای پرندگان شنیده نمی‌شد؟', '¿Por qué no llegaba suficiente agua a los árboles?', ['Porque una tubería estaba bloqueada.', 'Porque Marina cortó los árboles.', 'Porque el estanque estaba lleno.'], 0, 'لوله‌ای مسدود شده بود و آب به ریشه‌ها نمی‌رسید.'),
+    q('پس از تعمیر لوله چه اتفاقی افتاد؟', '¿Qué ocurrió después de reparar la tubería?', ['Volvieron los pájaros.', 'El jardín se cerró.', 'Llegó una tormenta.'], 0, 'چند روز بعد پرندگان به باغ برگشتند.'),
+    q('چه کسی در تعمیر لوله به مارینا کمک می‌کند؟', '¿Quién ayuda a Marina a reparar la tubería?', ['El bibliotecario.', 'Su abuelo.', 'Un vecino del mercado.'], 0, 'در پاراگراف آخر آمده است که مارینا با کمک کتابدار لوله را تعمیر کرد.'),
   ],
   'story-b2-casa-espejos': [
-    { questionFa: 'الویرا در آینه‌ها چه چیزی پیدا می‌کند؟', questionEs: '¿Qué esconden los espejos?', options: ['Notas y recuerdos', 'Joyas antiguas', 'Mapas de la ciudad'], correctIndex: 0, explanationFa: 'هر آینه یادداشتی دربارهٔ خاطره یا حرفی ناگفته پنهان کرده بود.' },
-    { questionFa: 'الویرا در نهایت با خانه چه می‌کند؟', questionEs: '¿Qué decide hacer Elvira con la casa?', options: ['Restaurarla y abrirla al público', 'Venderla inmediatamente', 'Convertirla en una tienda'], correctIndex: 0, explanationFa: 'او تصمیم می‌گیرد خانه را مرمت کند و برای بازدید عموم باز کند.' },
+    q('الویرا در آینه‌ها چه چیزی پیدا می‌کند؟', '¿Qué esconden los espejos?', ['Notas y recuerdos.', 'Joyas antiguas.', 'Mapas de la ciudad.'], 0, 'هر آینه یادداشتی دربارهٔ خاطره یا حرفی ناگفته پنهان کرده بود.'),
+    q('الویرا در نهایت با خانه چه می‌کند؟', '¿Qué decide hacer Elvira con la casa?', ['Restaurarla y abrirla al público.', 'Venderla inmediatamente.', 'Convertirla en una tienda.'], 0, 'او تصمیم می‌گیرد خانه را مرمت کند و برای بازدید عموم باز کند.'),
+    q('طبق جملهٔ روی قاب، آینه‌ها چه چیزی را نشان می‌دهند؟', 'Según la frase del marco, ¿qué muestran los espejos?', ['Lo que intentamos olvidar.', 'Solo el rostro perfecto del visitante.', 'La fecha exacta de cada viaje.'], 0, 'روی قاب نوشته شده بود که آن‌ها چیزی را نشان می‌دهند که تلاش می‌کنیم فراموش کنیم.'),
   ],
 };
 
-export function getReadingQuestionsForStory(story: Pick<StoryItem, 'id' | 'paragraphs'>): ReadingQuestion[] {
-  const existing = READING_QUESTIONS[story.id] || [];
+export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[] {
+  const supplied = Array.isArray(story.readingQuestions)
+    ? story.readingQuestions.filter((item) =>
+        item &&
+        typeof item.questionFa === 'string' && item.questionFa.trim() &&
+        typeof item.questionEs === 'string' && item.questionEs.trim() &&
+        Array.isArray(item.options) && item.options.length >= 2 &&
+        item.options.every((option) => typeof option === 'string' && option.trim()) &&
+        new Set(item.options).size === item.options.length &&
+        Number.isInteger(item.correctIndex) && item.correctIndex >= 0 &&
+        item.correctIndex < item.options.length
+      )
+    : [];
+  const existing = supplied.length ? supplied : BANK[story.id] || [];
   const targetQuestionCount = 8;
   const needed = Math.max(0, targetQuestionCount - existing.length);
   const paragraphs = story.paragraphs
     .map((paragraph, index) => ({
       index,
-      es: paragraph.es.trim().split(/(?<=[.!?])\s+/)[0]?.trim().slice(0, 180) || '',
+      es: paragraph.es.trim().split(/(?<=[.!?¿¡])\\s+/)[0]?.trim().slice(0, 180) || '',
       fa: paragraph.fa.trim(),
     }))
     .filter((paragraph) => paragraph.es && paragraph.fa);
 
-  if (needed === 0 || paragraphs.length < 3) return existing;
+  if (needed === 0 || paragraphs.length < 3) {
+    return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
+  }
 
   const generatedPool: ReadingQuestion[] = [];
   const buildOptions = (
@@ -148,7 +229,6 @@ export function getReadingQuestionsForStory(story: Pick<StoryItem, 'id' | 'parag
     };
   };
 
-  // 1) Match a Persian passage to the Spanish sentence that expresses it.
   paragraphs.forEach((target, index) => {
     const excerpt = target.fa.length > 150 ? target.fa.slice(0, 147) + '…' : target.fa;
     const distractors = paragraphs
@@ -165,7 +245,6 @@ export function getReadingQuestionsForStory(story: Pick<StoryItem, 'id' | 'parag
     if (question) generatedPool.push(question);
   });
 
-  // 2) Check the sequence of events: what happens after the current passage?
   for (let index = 0; index < paragraphs.length - 1; index++) {
     const current = paragraphs[index];
     const next = paragraphs[index + 1];
@@ -185,7 +264,6 @@ export function getReadingQuestionsForStory(story: Pick<StoryItem, 'id' | 'parag
     if (question) generatedPool.push(question);
   }
 
-  // 3) Check the reverse sequence: what happened immediately before this passage?
   for (let index = 1; index < paragraphs.length; index++) {
     const current = paragraphs[index];
     const previous = paragraphs[index - 1];
@@ -205,10 +283,15 @@ export function getReadingQuestionsForStory(story: Pick<StoryItem, 'id' | 'parag
     if (question) generatedPool.push(question);
   }
 
-  if (generatedPool.length === 0) return existing;
+  if (generatedPool.length === 0) {
+    return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
+  }
   const count = Math.min(needed, generatedPool.length);
   const selected = Array.from({ length: count }, (_, index) =>
     generatedPool[Math.min(generatedPool.length - 1, Math.floor(((index + 0.5) * generatedPool.length) / count))]
   );
-  return [...existing, ...selected];
+  return [...existing, ...selected].map((item, index) => ({
+    ...item,
+    id: `${story.id}-reading-${index + 1}`,
+  }));
 }
