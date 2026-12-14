@@ -15,6 +15,7 @@ import {
 } from './linguaLogic';
 import { conjugateSpanishOffline } from './spanishConjugator';
 import { INITIAL_GRAMMAR_LESSONS, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
+import { getReadingQuestionsForStory } from '../data/readingQuestions';
 
 test('normalizeSpanishWord strips Spanish punctuation and accents stay intact', () => {
   assert.equal(normalizeSpanishWord('¡Hola!'), 'hola');
@@ -226,6 +227,27 @@ test('parseBulkDialogue detects speaker labels, alternates unlabeled lines, and 
   assert.equal(numberedLines.length, 2);
   assert.equal(numberedLines[0].speaker, 'male');
   assert.equal(numberedLines[1].speaker, 'female');
+});
+
+test('reading comprehension helper supplies at least five grounded questions per multi-paragraph story', () => {
+  const story = {
+    id: 'test-reading-story',
+    paragraphs: [
+      { es: 'Alba llega a una estación antigua.', fa: 'آلبا به ایستگاهی قدیمی می‌رسد.' },
+      { es: 'En la sala encuentra una carta azul.', fa: 'در سالن نامه‌ای آبی پیدا می‌کند.' },
+      { es: 'La carta contiene una dirección misteriosa.', fa: 'نامه یک نشانی مرموز دارد.' },
+      { es: 'Alba decide seguir las indicaciones.', fa: 'آلبا تصمیم می‌گیرد نشانی را دنبال کند.' },
+      { es: 'Al final descubre un jardín secreto.', fa: 'در پایان باغی پنهان را کشف می‌کند.' },
+    ],
+  };
+  const questions = getReadingQuestionsForStory(story);
+  assert.ok(questions.length >= 5);
+  for (const question of questions) {
+    assert.ok(question.questionFa.length > 0);
+    assert.ok(question.questionEs.length > 0);
+    assert.ok(question.options.length >= 3);
+    assert.ok(question.correctIndex >= 0 && question.correctIndex < question.options.length);
+  }
 });
 
 test('buildMatchPairs returns exact requested count and rotates by seed', () => {
