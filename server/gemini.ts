@@ -1210,7 +1210,7 @@ export async function runTutorChatTurn(params: {
   const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
     ai.models.generateContent({
       model,
-      contents: `${scenarioDirective}\nTarget CEFR Level: ${params.level}\n\nConversation so far:\n${transcriptText}\nLearner: ${params.userMessage}\n\nRespond naturally as Sofía, a friendly native Spaniard from Madrid (Castilian Spanish es-ES, using Spain expressions and vosotros where natural) at level ${params.level}. Keep your reply engaging (1-3 sentences) and ask a follow-up question in Spain Spanish. Provide a natural Persian translation and a brief encouraging tip in Persian.`,
+      contents: `${scenarioDirective}\nTarget CEFR Level: ${params.level}\n\nConversation so far:\n${transcriptText}\nLearner: ${params.userMessage}\n\nYou are role-playing the selected scenario throughout the conversation. Start with a realistic opening line that fits the situation; stay in character, remember the setting and roles, and move the interaction forward naturally instead of repeatedly asking what the learner wants to practise. Respond naturally as Sofía, a friendly native Spaniard from Madrid (Castilian Spanish es-ES, using Spain expressions and vosotros where natural) at level ${params.level}. Adapt vocabulary, sentence length and grammar to the learner's CEFR level. Keep your reply engaging (1-3 sentences), include a natural follow-up question or a realistic next step, and use authentic Spain Spanish without Latin-American slang. Provide a natural Persian translation and a brief encouraging tip in Persian.`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         systemInstruction:
