@@ -473,12 +473,12 @@ export const VocabView: React.FC<VocabViewProps> = ({
 
         {/* Learned status filter bar shared across Words, Slang & Verbs */}
         <div className="mt-3 pt-3 border-t border-purple-200/70 dark:border-purple-800/50 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] border border-purple-200/80 dark:border-purple-700/60">
+          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] border border-purple-200/80 dark:border-purple-700/60 w-full sm:w-auto">
             {(
               [
-                { id: 'all', label: uiLang === 'fa' ? 'همه موارد' : 'All' },
-                { id: 'learned', label: uiLang === 'fa' ? '✓ یادگرفته‌شده' : '✓ Learned' },
-                { id: 'unlearned', label: uiLang === 'fa' ? 'جدید / باقی‌مانده' : 'Remaining' },
+                { id: 'all', label: uiLang === 'fa' ? 'همه موارد' : 'All', shortFa: 'همه' },
+                { id: 'learned', label: uiLang === 'fa' ? '✓ یادگرفته‌شده' : '✓ Learned', shortFa: '✓ یادگرفته‌شده' },
+                { id: 'unlearned', label: uiLang === 'fa' ? 'جدید / باقی‌مانده' : 'Remaining', shortFa: 'باقی‌مانده' },
               ] as const
             ).map((opt) => (
               <button
@@ -488,13 +488,14 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   playSfx('pop');
                   setLearnedFilter(opt.id);
                 }}
-                className={`min-h-[30px] px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                className={`min-h-[32px] px-1.5 sm:px-2.5 py-0.5 rounded-lg text-[10.5px] sm:text-[11px] font-semibold transition-colors whitespace-nowrap flex items-center justify-center text-center ${
                   learnedFilter === opt.id
                     ? 'bg-purple-700 text-white shadow-2xs'
                     : 'text-purple-900 dark:text-purple-200/85 hover:bg-purple-200/60 dark:hover:bg-purple-900/50'
                 }`}
               >
-                {opt.label}
+                <span className="sm:hidden">{uiLang === 'fa' ? opt.shortFa : opt.label}</span>
+                <span className="hidden sm:inline">{opt.label}</span>
               </button>
             ))}
           </div>

@@ -247,7 +247,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-[#080316]/65 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-[#080316]/65 backdrop-blur-sm px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5"
       dir={dir}
     >
       <section

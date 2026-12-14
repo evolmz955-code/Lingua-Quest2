@@ -871,7 +871,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </div>
               </button>
 
-              <div className="px-2.5 pb-2.5 pt-1 flex items-center justify-between gap-1.5 border-t border-purple-100/70 dark:border-purple-900/50">
+              <div className="px-2 sm:px-2.5 pb-2.5 pt-1.5 flex items-center justify-between gap-1 border-t border-purple-100/70 dark:border-purple-900/50">
                 <button
                   type="button"
                   onClick={() => {
@@ -880,9 +880,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     setSelectedStoryId(story.id);
                     setReaderOpen(true);
                   }}
-                  className="text-[11px] font-semibold text-purple-700 dark:text-amber-300 hover:underline truncate"
+                  className="min-h-[34px] text-[11px] font-bold text-purple-700 dark:text-amber-300 hover:underline whitespace-nowrap shrink-0"
                 >
-                  {uiLang === 'fa' ? 'خواندن ←' : uiLang === 'es' ? 'Leer →' : 'Read →'}
+                  {uiLang === 'fa' ? 'خواندن' : uiLang === 'es' ? 'Leer' : 'Read'}
                 </button>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
@@ -899,13 +899,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         ? (story.coverImage || coverUrls[story.id] ? 'تعویض کاور' : 'ساخت کاور')
                         : (story.coverImage || coverUrls[story.id] ? 'Replace cover' : 'Create cover')
                     }
-                    className="min-h-[42px] min-w-[42px] sm:min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200/80 dark:border-purple-800/70 px-2 text-[10px] font-semibold text-purple-800 dark:text-amber-200 bg-purple-50/90 dark:bg-purple-950/50 hover:bg-purple-100 dark:hover:bg-purple-900/60 transition-colors disabled:opacity-50"
+                    className="min-h-[34px] sm:min-h-[38px] min-w-[34px] inline-flex items-center justify-center gap-1 rounded-xl border border-purple-200/80 dark:border-purple-800/70 px-1.5 sm:px-2 text-[10px] font-semibold text-purple-800 dark:text-amber-200 bg-purple-50/90 dark:bg-purple-950/50 hover:bg-purple-100 dark:hover:bg-purple-900/60 transition-colors disabled:opacity-50"
                   >
                     {generatingCoverId === story.id
                       ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       : (story.coverImage || coverUrls[story.id]
                         ? <RotateCcw className="h-3.5 w-3.5" />
-                        : <ImagePlus className="h-4 w-4" />)}
+                        : <ImagePlus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />)}
                     <span className="text-[10px] sm:text-[11px]">
                       {uiLang === 'fa' ? (story.coverImage || coverUrls[story.id] ? 'تعویض' : 'کاور') : uiLang === 'es' ? 'Portada' : 'Cover'}
                     </span>
@@ -921,7 +921,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       onDeleteStory(story.id);
                     }}
                     aria-label={`حذف ${story.titleFa}`}
-                    className="min-h-[30px] min-w-[30px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                    className="min-h-[34px] min-w-[30px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -941,7 +941,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             aria-label={activeStory.titleEs}
             className="w-full h-full max-w-none max-h-none rounded-none flex flex-col overflow-hidden bg-white dark:bg-[#17112E]"
           >
-            <div className="p-4 sm:p-5 border-b border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-l from-purple-50/90 via-white to-amber-50/60 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838] flex flex-col gap-3 shrink-0">
+            <div className="px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 sm:p-5 border-b border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-l from-purple-50/90 via-white to-amber-50/60 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838] flex flex-col gap-3 shrink-0">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-0.5 min-w-0">
                   <p className="text-xs text-slate-500 dark:text-purple-300/80">
@@ -1029,7 +1029,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+            <div className="flex-1 overflow-y-auto px-4 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
               <div className="max-w-4xl mx-auto space-y-4 pb-8">
                 {activeStory.paragraphs.map((para, pIdx) => (
                   <div

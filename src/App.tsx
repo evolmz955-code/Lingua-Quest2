@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { EXTENDED_STORIES } from './data/extendedStories';
 import { MORE_STORIES } from './data/moreStories';
 import { EXTENDED_GRAMMAR_LESSONS } from './data/grammarExtended';
@@ -217,6 +218,17 @@ export default function App() {
     if (theme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
     saveStorage(STORAGE_KEYS.theme, theme);
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', theme === 'dark' ? '#090517' : '#E5D8FA');
+    }
+
+    if (Capacitor.isNativePlatform()) {
+      void SystemBars.setStyle({
+        style: theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+      }).catch(() => undefined);
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -847,7 +859,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col text-[#1B1230] dark:text-[#F3EFFD]">
+    <div className="min-h-dvh flex flex-col text-[#1B1230] dark:text-[#F3EFFD]">
       {/* Shared SVG purple-to-gold gradient definition for bottom navigation icons */}
       <svg className="w-0 h-0 absolute pointer-events-none" aria-hidden="true" focusable="false">
         <defs>
@@ -867,8 +879,8 @@ export default function App() {
       </svg>
 
       {/* Compact Sticky Fantasy Top Bar */}
-      <header className="sticky top-0 z-30 h-14 bg-[#E5D8FA]/90 dark:bg-[#090517]/90 backdrop-blur-md border-b border-purple-300/80 dark:border-purple-800/70">
-        <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 pt-safe px-safe bg-[#E5D8FA]/90 dark:bg-[#090517]/90 backdrop-blur-md border-b border-purple-300/80 dark:border-purple-800/70">
+        <div className="max-w-7xl mx-auto h-14 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => handleSelectTab('home')}
@@ -1022,7 +1034,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-3 sm:pt-5 pb-24 lg:pb-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-3 sm:pt-5 pb-main-safe lg:pb-10">
         {activeTab === 'home' && (
           <HomeView
             uiLang={uiLang}

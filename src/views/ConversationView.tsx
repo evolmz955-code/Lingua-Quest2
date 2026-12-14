@@ -1287,7 +1287,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   ) : (
                     <ClipboardCheck className="h-4 w-4 shrink-0" />
                   )}
-                  <span className="truncate">
+                  <span className="sm:hidden">
+                    {uiLang === 'fa'
+                      ? 'گزارش ایرادها'
+                      : uiLang === 'es'
+                        ? 'Analizar'
+                        : 'Review'}
+                  </span>
+                  <span className="hidden sm:inline">
                     {uiLang === 'fa'
                       ? 'پایان و گزارش ایرادها'
                       : uiLang === 'es'
@@ -1300,10 +1307,17 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   <button
                     type="button"
                     onClick={startLiveVoiceSession}
-                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 hover:opacity-95 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-xs"
+                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 hover:opacity-95 text-white px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-xs"
                   >
                     <Radio className="h-4 w-4 shrink-0" />
-                    <span className="truncate">
+                    <span className="sm:hidden">
+                      {uiLang === 'fa'
+                        ? 'تماس صوتی زنده'
+                        : uiLang === 'es'
+                          ? 'Llamada viva'
+                          : 'Live Call'}
+                    </span>
+                    <span className="hidden sm:inline">
                       {uiLang === 'fa'
                         ? 'تماس صوتی زنده (مادرید)'
                         : uiLang === 'es'
@@ -2031,15 +2045,16 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           className="fixed inset-0 z-[75] flex flex-col bg-gradient-to-b from-[#130C27] via-[#1C123A] to-[#0D071B] text-white"
         >
           {/* Top Call Bar */}
-          <header className="shrink-0 border-b border-white/10 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <header className="shrink-0 border-b border-white/10 px-4 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => stopLiveVoiceSession()}
-                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-2 text-xs font-semibold text-white shrink-0"
+                className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-2.5 sm:px-3 py-2 text-xs font-semibold text-white shrink-0"
               >
-                <ArrowRight className="h-4 w-4" />
-                <span>{uiLang === 'fa' ? 'بازگشت و قطع تماس' : 'Back & End'}</span>
+                <ArrowRight className={`h-4 w-4 ${t.dir === 'rtl' ? '' : 'rotate-180'}`} />
+                <span className="sm:hidden">{uiLang === 'fa' ? 'بازگشت' : 'End'}</span>
+                <span className="hidden sm:inline">{uiLang === 'fa' ? 'بازگشت و قطع تماس' : 'Back & End'}</span>
               </button>
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-bold text-white truncate">
@@ -2125,7 +2140,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           })()}
 
           {/* Bottom Controls Dock */}
-          <footer className="shrink-0 border-t border-white/10 bg-[#0D071B]/95 px-4 sm:px-6 py-3.5">
+          <footer className="shrink-0 border-t border-white/10 bg-[#0D071B]/95 px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
             <div className="max-w-4xl mx-auto space-y-3">
               <form onSubmit={handleSendLiveText} className="flex items-center gap-2">
                 <input

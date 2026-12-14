@@ -1288,23 +1288,24 @@ const handleCrosswordCheck = () => {
           className="fixed inset-0 z-[65] flex flex-col bg-[#FBF9FF] dark:bg-[#0D081D] overflow-y-auto"
         >
           {/* Sticky Top Bar */}
-          <header className="sticky top-0 z-20 shrink-0 border-b border-purple-200/80 dark:border-purple-800/70 bg-white/95 dark:bg-[#140E29]/95 backdrop-blur-md px-3.5 sm:px-6 py-3">
-            <div className="max-w-4xl mx-auto flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
+          <header className="sticky top-0 z-20 shrink-0 border-b border-purple-200/80 dark:border-purple-800/70 bg-white/95 dark:bg-[#140E29]/95 backdrop-blur-md px-3.5 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3">
+            <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 <button
                   type="button"
                   onClick={closeGameScreen}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#1E1638] hover:bg-purple-100 dark:hover:bg-purple-900/50 px-3 text-xs font-bold text-purple-900 dark:text-white shrink-0"
+                  className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1 sm:gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#1E1638] hover:bg-purple-100 dark:hover:bg-purple-900/50 px-2.5 sm:px-3 text-xs font-bold text-purple-900 dark:text-white shrink-0"
                 >
                   <ArrowRight className={`h-4 w-4 ${t.dir === 'rtl' ? '' : 'rotate-180'}`} />
-                  <span>{uiLang === 'fa' ? 'بازگشت به بازی‌ها' : 'Back to Games'}</span>
+                  <span className="sm:hidden">{uiLang === 'fa' ? 'بازگشت' : uiLang === 'es' ? 'Volver' : 'Back'}</span>
+                  <span className="hidden sm:inline">{uiLang === 'fa' ? 'بازگشت به بازی‌ها' : 'Back to Games'}</span>
                 </button>
                 <div className="min-w-0">
                   <h2 className="text-sm sm:text-base font-extrabold text-purple-950 dark:text-white truncate">
                     {activeGameMeta.title}
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-purple-300/80 truncate">
-                    {activeGameMeta.meta} · Streak: {streak}
+                    {activeGameMeta.meta} · {uiLang === 'fa' ? `پیاپی: ${streak}` : `Streak: ${streak}`}
                   </p>
                 </div>
               </div>
@@ -1314,7 +1315,7 @@ const handleCrosswordCheck = () => {
                   type="button"
                   onClick={() => resetQuiz(mode)}
                   aria-label={t.common.startOver}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1638] px-3 text-xs font-semibold text-purple-900 dark:text-purple-100 hover:border-purple-500"
+                  className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1638] px-2.5 sm:px-3 text-xs font-semibold text-purple-900 dark:text-purple-100 hover:border-purple-500"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">{t.common.startOver}</span>
@@ -1323,7 +1324,7 @@ const handleCrosswordCheck = () => {
                   type="button"
                   onClick={closeGameScreen}
                   aria-label={t.controls.closeError}
-                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1638] text-slate-600 dark:text-purple-200 hover:text-red-600"
+                  className="hidden sm:inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1638] text-slate-600 dark:text-purple-200 hover:text-red-600"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1331,7 +1332,7 @@ const handleCrosswordCheck = () => {
             </div>
           </header>
 
-          <div className="flex-1 max-w-4xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-4">
+          <div className="flex-1 max-w-4xl w-full mx-auto px-3.5 sm:px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:py-6 space-y-4">
             {/* Compact Fox Coach Strip */}
             {mascotFeedbackText && (
               <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-r from-purple-50 to-amber-50/70 dark:from-[#1A1235] dark:to-[#24163D] px-4 py-3 flex items-center gap-3">
@@ -1577,7 +1578,8 @@ const handleCrosswordCheck = () => {
                       className="min-h-[38px] sm:min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-1 rounded-xl border border-amber-300 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/40 px-1.5 sm:px-3 text-[11px] sm:text-xs font-bold text-amber-800 dark:text-amber-200 disabled:opacity-40 whitespace-nowrap"
                     >
                       <Lightbulb className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{uiLang === 'fa' ? 'نمایش ۱ حرف' : 'Reveal Letter'}</span>
+                      <span className="sm:hidden">{uiLang === 'fa' ? '۱ حرف' : 'Letter'}</span>
+                      <span className="hidden sm:inline">{uiLang === 'fa' ? 'نمایش ۱ حرف' : 'Reveal Letter'}</span>
                     </button>
                     <button
                       type="button"
@@ -1586,7 +1588,8 @@ const handleCrosswordCheck = () => {
                       className="min-h-[38px] sm:min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-1.5 sm:px-3.5 text-[11px] sm:text-xs font-bold disabled:opacity-40 whitespace-nowrap"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{uiLang === 'fa' ? 'بررسی جدول' : 'Check Grid'}</span>
+                      <span className="sm:hidden">{uiLang === 'fa' ? 'بررسی' : 'Check'}</span>
+                      <span className="hidden sm:inline">{uiLang === 'fa' ? 'بررسی جدول' : 'Check Grid'}</span>
                     </button>
                     <button
                       type="button"
@@ -1594,7 +1597,8 @@ const handleCrosswordCheck = () => {
                       className="min-h-[38px] sm:min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-1 rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap"
                     >
                       <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{uiLang === 'fa' ? 'جدول جدید' : 'New Grid'}</span>
+                      <span className="sm:hidden">{uiLang === 'fa' ? 'جدول نو' : 'New'}</span>
+                      <span className="hidden sm:inline">{uiLang === 'fa' ? 'جدول جدید' : 'New Grid'}</span>
                     </button>
                   </div>
                 </div>

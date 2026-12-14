@@ -32,7 +32,7 @@ export const ReadingQuizPage: React.FC<ReadingQuizPageProps> = ({ story, uiLang,
 
   return (
     <div className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[#F8F5FF] dark:bg-[#10091F]" dir={isFa ? 'rtl' : 'ltr'}>
-      <header className="shrink-0 border-b border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-l from-[#241343] via-[#3F246D] to-[#6B3C87] px-4 py-4 text-white sm:px-6 sm:py-5">
+      <header className="shrink-0 border-b border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-l from-[#241343] via-[#3F246D] to-[#6B3C87] px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 text-white sm:px-6 sm:py-5">
         <div className="mx-auto flex w-full max-w-4xl items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 text-amber-200">
@@ -50,7 +50,7 @@ export const ReadingQuizPage: React.FC<ReadingQuizPageProps> = ({ story, uiLang,
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
+      <main className="flex-1 overflow-y-auto px-3 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
         <div className="mx-auto max-w-3xl space-y-4 pb-8">
           {submitted && (
             <section className="rounded-3xl border border-amber-300/70 bg-gradient-to-br from-[#FFF8E6] via-white to-[#F2E9FF] p-4 shadow-sm dark:border-amber-700/50 dark:from-[#30213A] dark:via-[#1A1230] dark:to-[#352343] sm:p-5">

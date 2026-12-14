@@ -341,7 +341,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
       aria-label={activeLesson.titleFa}
       className="w-full h-full max-w-5xl sm:rounded-3xl overflow-hidden bg-white dark:bg-[#17112E] border border-purple-200/80 dark:border-purple-800/70 shadow-2xl flex flex-col"
     >
-      <header className="shrink-0 p-3.5 sm:p-5 border-b border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-l from-purple-50/95 via-white to-amber-50/70 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838]">
+      <header className="shrink-0 px-3.5 pt-[calc(0.875rem+env(safe-area-inset-top))] pb-3.5 sm:p-5 border-b border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-l from-purple-50/95 via-white to-amber-50/70 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-purple-300/80">
@@ -425,7 +425,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
           </span>
         </div>
       </header>
-      <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-6">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-3.5 pt-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
         <div className="max-w-4xl mx-auto space-y-5">
 
             <div className="space-y-2 pb-4 border-b border-purple-200/70 dark:border-purple-800/60">

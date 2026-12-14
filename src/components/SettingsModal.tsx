@@ -142,45 +142,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       className="fixed inset-0 z-[75] flex flex-col bg-[#FBF9FF] dark:bg-[#090517] overflow-y-auto"
     >
       {/* Dedicated Full-Screen Settings Top Bar */}
-      <header className="sticky top-0 z-20 h-14 bg-[#E5D8FA]/95 dark:bg-[#0D0820]/95 backdrop-blur-md border-b border-purple-300/80 dark:border-purple-800/70 px-3 sm:px-6 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2.5">
+      <header className="sticky top-0 z-20 pt-safe px-safe bg-[#E5D8FA]/95 dark:bg-[#0D0820]/95 backdrop-blur-md border-b border-purple-300/80 dark:border-purple-800/70 shrink-0">
+        <div className="h-14 px-3 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('pop');
+                onClose();
+              }}
+              aria-label={isFa ? 'بازگشت به برنامه' : 'Back'}
+              className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-purple-300/80 dark:border-purple-700/80 bg-white/95 dark:bg-[#17112E] px-3 text-xs sm:text-sm font-bold text-purple-900 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-900/50 transition-colors"
+            >
+              <ArrowRight className={`h-4 w-4 ${t.dir === 'ltr' ? 'rotate-180' : ''}`} />
+              <span>{isFa ? 'بازگشت' : uiLang === 'es' ? 'Volver' : 'Back'}</span>
+            </button>
+
+            <div className="flex items-center gap-2">
+              <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-purple-700 via-fuchsia-600 to-amber-500 text-white inline-flex items-center justify-center shadow-xs">
+                <Settings className="h-4 w-4" />
+              </span>
+              <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white">
+                {t.controls.settingsLabel}
+              </h1>
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={() => {
               playSfx('pop');
               onClose();
             }}
-            aria-label={isFa ? 'بازگشت به برنامه' : 'Back'}
-            className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-purple-300/80 dark:border-purple-700/80 bg-white/95 dark:bg-[#17112E] px-3 text-xs sm:text-sm font-bold text-purple-900 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-900/50 transition-colors"
+            aria-label={isFa ? 'بستن تنظیمات' : 'Close settings'}
+            className="min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white/90 dark:bg-[#17112E] text-slate-600 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/50"
           >
-            <ArrowRight className={`h-4 w-4 ${t.dir === 'ltr' ? 'rotate-180' : ''}`} />
-            <span>{isFa ? 'بازگشت' : uiLang === 'es' ? 'Volver' : 'Back'}</span>
+            <X className="h-4 w-4" />
           </button>
-
-          <div className="flex items-center gap-2">
-            <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-purple-700 via-fuchsia-600 to-amber-500 text-white inline-flex items-center justify-center shadow-xs">
-              <Settings className="h-4 w-4" />
-            </span>
-            <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white">
-              {t.controls.settingsLabel}
-            </h1>
-          </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            playSfx('pop');
-            onClose();
-          }}
-          aria-label={isFa ? 'بستن تنظیمات' : 'Close settings'}
-          className="min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white/90 dark:bg-[#17112E] text-slate-600 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/50"
-        >
-          <X className="h-4 w-4" />
-        </button>
       </header>
 
-      <div className="max-w-4xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5 pb-14">
+      <div className="max-w-4xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5 pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
         {/* Section 1: Learning Level, Language & Theme */}
         <section className="rounded-3xl border border-purple-300/75 dark:border-purple-700/60 bg-white dark:bg-[#150F2D] p-4 sm:p-6 space-y-5 shadow-2xs">
           <div className="flex items-center gap-3">

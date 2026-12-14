@@ -526,7 +526,7 @@ if (fs.existsSync(javaMain)) {
   if (!main.includes("setAcceptThirdPartyCookies")) {
     main = main.replace(
       /super\.onCreate\(savedInstanceState\);/,
-      "super.onCreate(savedInstanceState);\n        if (getBridge() != null && getBridge().getWebView() != null) {\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\n        }"
+      "super.onCreate(savedInstanceState);\n        if (getBridge() != null && getBridge().getWebView() != null) {\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\n            android.webkit.WebSettings ws = getBridge().getWebView().getSettings();\n            ws.setTextZoom(100);\n            ws.setSupportZoom(false);\n            ws.setBuiltInZoomControls(false);\n        }"
     );
   }
   fs.writeFileSync(javaMain, main);
@@ -564,7 +564,7 @@ if (fs.existsSync(javaMain)) {
   if (!main.includes("setAcceptThirdPartyCookies")) {
     main = main.replace(
       /super\.onCreate\(savedInstanceState\)/,
-      "super.onCreate(savedInstanceState)\n        getBridge()?.webView?.let { android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(it, true) }"
+      "super.onCreate(savedInstanceState)\n        getBridge()?.webView?.let { wv ->\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)\n            wv.settings.textZoom = 100\n            wv.settings.setSupportZoom(false)\n            wv.settings.builtInZoomControls = false\n        }"
     );
   }
   fs.writeFileSync(kotlinMain, main);

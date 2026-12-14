@@ -164,7 +164,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
     <div
       role="dialog"
       aria-label="Word Lookup"
-      className="fixed bottom-20 lg:bottom-6 left-3 right-3 sm:left-auto sm:right-6 sm:w-[420px] max-h-[75vh] overflow-y-auto z-[85] rounded-3xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-2xl p-4 sm:p-5 space-y-3"
+      className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-6 left-3 right-3 sm:left-auto sm:right-6 sm:w-[420px] max-h-[calc(78dvh-env(safe-area-inset-bottom))] overflow-y-auto z-[85] rounded-3xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-2xl p-4 sm:p-5 space-y-3"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
