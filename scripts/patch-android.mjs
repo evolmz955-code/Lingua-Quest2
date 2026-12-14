@@ -141,6 +141,32 @@ const widgetBtnAccentXml = `<?xml version="1.0" encoding="utf-8"?>
 </shape>
 `;
 
+const widgetMagicEmblemXml = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M24,1 L27.2,8.2 L35,11.3 L27.2,14.4 L24,22 L20.8,14.4 L13,11.3 L20.8,8.2 Z" />
+    <path
+        android:fillColor="#C4B5FD"
+        android:pathData="M24,13 L37,23 L32,38 L24,45 L16,38 L11,23 Z" />
+    <path
+        android:fillColor="#8B5CF6"
+        android:pathData="M24,13 L24,45 L16,38 L11,23 Z" />
+    <path
+        android:fillColor="#E9D5FF"
+        android:pathData="M24,17 L31,23 L27.5,35 L24,39 Z" />
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M40,20 L41.5,23.5 L45,25 L41.5,26.5 L40,30 L38.5,26.5 L35,25 L38.5,23.5 Z" />
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M8,29 L9.3,32 L12,33.2 L9.3,34.4 L8,37 L6.7,34.4 L4,33.2 L6.7,32 Z" />
+</vector>`;
+ 
 const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -165,6 +191,16 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:textColor="#FDE68A"
             android:textSize="11sp"
             android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/widget_magic_emblem"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@null"
+            android:padding="1dp"
+            android:src="@drawable/widget_magic_emblem" />
 
         <TextView
             android:id="@+id/widget_counter"
@@ -335,6 +371,7 @@ for (const th of widgetThemeDefs) {
   );
 }
 fs.writeFileSync(path.join(resDir, "drawable/widget_card_glass.xml"), widgetCardGlassXml);
+fs.writeFileSync(path.join(resDir, "drawable/widget_magic_emblem.xml"), widgetMagicEmblemXml);
 fs.writeFileSync(path.join(resDir, "drawable/widget_btn_bg.xml"), widgetBtnBgXml);
 fs.writeFileSync(path.join(resDir, "drawable/widget_btn_accent.xml"), widgetBtnAccentXml);
 fs.writeFileSync(path.join(resDir, "layout/widget_flashcard.xml"), widgetLayoutXml);
