@@ -392,6 +392,27 @@ test('buildWordSudokuPuzzle and buildSpanishCrosswordPuzzle produce structurally
   }
 });
 
+test('core grammar lessons use the intended B1 level for object pronouns, simple conditional and present subjunctive', () => {
+  const b1Ids = new Set(['gr-b2-pronombres', 'gr-b2-condicional', 'gr-b2-subjuntivo']);
+  for (const lesson of INITIAL_GRAMMAR_LESSONS.filter((item) => b1Ids.has(item.id))) {
+    assert.equal(lesson.level, 'B1', lesson.id + ' should be B1');
+  }
+});
+
+test('reading question builder expands built-in stories to five questions where text allows', async () => {
+  const { getReadingQuestionsForStory } = await import('../data/readingQuestions');
+  const { EXTENDED_STORIES } = await import('../data/extendedStories');
+  const allStories = [...INITIAL_STORIES, ...EXTENDED_STORIES];
+  const checkable = allStories.filter((story) => story.paragraphs.filter((p) => p.es.trim() && p.fa.trim()).length >= 3);
+  assert.ok(checkable.length > 0);
+  for (const story of checkable) {
+    const questions = getReadingQuestionsForStory(story);
+    assert.equal(questions.length, 5, story.id + ' should have five reading questions');
+    assert.ok(questions.every((q) => q.options.length >= 3));
+    assert.ok(questions.every((q) => q.correctIndex >= 0 && q.correctIndex < q.options.length));
+  }
+});
+
 test('buildWidgetCards selects daily word & grammar cards matching the requested CEFR level', async () => {
   const { buildWidgetCards } = await import('./flashcardWidget');
 
