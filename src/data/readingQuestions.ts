@@ -115,7 +115,7 @@ export function getReadingQuestionsForStory(story: Pick<StoryItem, 'id' | 'parag
   const paragraphs = story.paragraphs
     .map((paragraph, index) => ({
       index,
-      es: paragraph.es.trim().split(/(?<=[.!?])\\s+/)[0]?.trim().slice(0, 180) || '',
+      es: paragraph.es.trim().split(/(?<=[.!?])\s+/)[0]?.trim().slice(0, 180) || '',
       fa: paragraph.fa.trim(),
     }))
     .filter((paragraph) => paragraph.es && paragraph.fa);
