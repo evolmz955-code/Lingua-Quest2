@@ -229,7 +229,7 @@ test('parseBulkDialogue detects speaker labels, alternates unlabeled lines, and 
   assert.equal(numberedLines[1].speaker, 'female');
 });
 
-test('reading comprehension helper supplies at least five grounded questions per multi-paragraph story', () => {
+test('reading comprehension helper supplies eight grounded questions per multi-paragraph story', () => {
   const story = {
     id: 'test-reading-story',
     paragraphs: [
@@ -241,7 +241,7 @@ test('reading comprehension helper supplies at least five grounded questions per
     ],
   };
   const questions = getReadingQuestionsForStory(story);
-  assert.ok(questions.length >= 5);
+  assert.equal(questions.length, 8);
   for (const question of questions) {
     assert.ok(question.questionFa.length > 0);
     assert.ok(question.questionEs.length > 0);
