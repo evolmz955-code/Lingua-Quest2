@@ -95,6 +95,7 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
   const [awardedForCurrentPrompt, setAwardedForCurrentPrompt] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const skipNextTopicReloadRef = useRef(false);
   const currentFingerprint = evaluation && promptData
     ? JSON.stringify([draft, promptData.topicTitleFa, evaluation.score, evaluation.correctedVersionEs])
     : null;
@@ -123,6 +124,10 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
 
   const handleOpenSavedWriting = (entry: SavedWritingEntry) => {
     setPromptData(entry.promptData);
+    if (level !== entry.level) {
+      skipNextTopicReloadRef.current = true;
+      setLevel(entry.level);
+    }
     setDraft(entry.originalText);
     setEvaluation(entry.evaluation);
     setEvalError(null);
@@ -165,6 +170,10 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
   );
 
   useEffect(() => {
+    if (skipNextTopicReloadRef.current) {
+      skipNextTopicReloadRef.current = false;
+      return;
+    }
     void loadTopic(level, topicSeed);
     // Only reload automatically when level or manual topicSeed changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
