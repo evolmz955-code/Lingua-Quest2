@@ -267,6 +267,17 @@ export interface WritingEvaluationResult {
   xpEarned: number;
 }
 
+export interface SavedWritingEntry {
+  id: string;
+  createdAt: string;
+  topicTitleFa: string;
+  topicTitleEs: string;
+  level: CefrLevel;
+  promptData: WritingPromptData;
+  originalText: string;
+  evaluation: WritingEvaluationResult;
+}
+
 export interface UserStats {
   xp: number;
   streakDays: number;

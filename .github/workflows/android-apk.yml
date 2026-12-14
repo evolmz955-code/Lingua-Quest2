@@ -6,6 +6,7 @@ on:
       - main
       - fix/aistudio-layout-stability
       - improve/reading-verbs-covers-upload
+      - fix/writing-evaluation-completeness
   pull_request:
     branches:
       - main

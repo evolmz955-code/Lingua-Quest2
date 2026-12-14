@@ -92,6 +92,43 @@ for (const fileName of requiredNativeFiles) {
   fs.copyFileSync(source, path.join(pluginsDir, fileName));
 }
 
+// Install the Lingua Quest fantasy launcher icon as an Android adaptive icon.
+const iconDrawableDir = path.join(root, "app/src/main/res/drawable");
+const iconAdaptiveDir = path.join(root, "app/src/main/res/mipmap-anydpi-v26");
+fs.mkdirSync(iconDrawableDir, { recursive: true });
+fs.mkdirSync(iconAdaptiveDir, { recursive: true });
+const launcherForeground = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#70152F" android:pathData="M12,53 Q32,32 54,51 Q76,32 96,53 L96,88 Q75,76 54,96 Q33,76 12,88 Z" />
+    <path android:fillColor="#FFF3AD" android:pathData="M54,9 L59,23 L74,28 L59,33 L54,48 L49,33 L34,28 L49,23 Z" />
+    <path android:fillColor="#FDE68A" android:pathData="M20,23 L22,29 L29,31 L22,33 L20,40 L18,33 L11,31 L18,29 Z" />
+    <path android:fillColor="#FDE68A" android:pathData="M88,36 L90,42 L97,44 L90,46 L88,53 L86,46 L79,44 L86,42 Z" />
+    <path android:fillColor="#FBBF24" android:pathData="M22,51 Q39,41 54,58 Q69,41 86,51 L86,79 Q69,69 54,88 Q39,69 22,79 Z" />
+    <path android:fillColor="#FFF8E7" android:pathData="M25,54 Q40,47 52,61 L52,82 Q39,68 25,75 Z" />
+    <path android:fillColor="#F4DCA3" android:pathData="M56,61 Q68,47 83,54 L83,75 Q69,68 56,82 Z" />
+    <path android:fillColor="#B45309" android:pathData="M52,59 L56,59 L56,87 L54,91 L52,87 Z" />
+    <path android:fillColor="#7C2D12" android:pathData="M67,44 L74,47 L52,76 L47,79 L49,72 Z" />
+    <path android:fillColor="#FDE68A" android:pathData="M71,42 L79,46 L74,51 L67,47 Z" />
+    <path android:fillColor="#C084FC" android:pathData="M38,61 L43,63 L46,69 L40,67 Z" />
+    <path android:fillColor="#C084FC" android:pathData="M68,61 L73,63 L76,69 L70,67 Z" />
+    <path android:fillColor="#FBBF24" android:pathData="M54,82 L61,89 L54,105 L47,89 Z" />
+</vector>`;
+const adaptiveIcon = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/lingua_icon_background" />
+    <foreground android:drawable="@drawable/lingua_launcher_foreground" />
+</adaptive-icon>`;
+const iconColors = `<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="lingua_icon_background">#24104B</color></resources>`;
+fs.writeFileSync(path.join(iconDrawableDir, "lingua_launcher_foreground.xml"), launcherForeground);
+fs.writeFileSync(path.join(iconAdaptiveDir, "ic_launcher.xml"), adaptiveIcon);
+fs.writeFileSync(path.join(iconAdaptiveDir, "ic_launcher_round.xml"), adaptiveIcon);
+const valuesDir = path.join(root, "app/src/main/res/values");
+fs.mkdirSync(valuesDir, { recursive: true });
+fs.writeFileSync(path.join(valuesDir, "lingua_icon_colors.xml"), iconColors);
+
 // Install widget XML resources (background drawables, layout, and AppWidgetProviderInfo metadata)
 const resDir = path.join(root, "app/src/main/res");
 fs.mkdirSync(path.join(resDir, "drawable"), { recursive: true });
@@ -504,6 +541,16 @@ if (!hasPocket || !hasWidget) {
 
 const manifest = path.join(root, "app/src/main/AndroidManifest.xml");
 let xml = fs.readFileSync(manifest, "utf8");
+xml = xml.replace(
+  /<application\b([^>]*)>/,
+  (match, attributes) => {
+    let next = attributes;
+    if (!/android:icon=/.test(next)) next += ' android:icon="@mipmap/ic_launcher"';
+    if (!/android:roundIcon=/.test(next)) next += ' android:roundIcon="@mipmap/ic_launcher_round"';
+    if (!/android:label=/.test(next)) next += ' android:label="Lingua Quest"';
+    return `<application${next}>`;
+  }
+);
 const requiredPermissions = [
   "android.permission.INTERNET",
   "android.permission.RECORD_AUDIO",

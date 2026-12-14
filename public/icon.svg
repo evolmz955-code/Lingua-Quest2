@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#11104c"/><stop offset=".55" stop-color="#4c1d95"/><stop offset="1" stop-color="#160b35"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3ad"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#b45309"/></linearGradient>
+ <linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffdf2"/><stop offset="1" stop-color="#f4dca3"/></linearGradient>
+ <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e11d48"/><stop offset="1" stop-color="#70152f"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<circle cx="256" cy="198" r="118" fill="#fbbf24" opacity=".12" filter="url(#glow)"/>
+<g fill="#fde68a"><path d="M256 48l13 36 36 13-36 13-13 36-13-36-36-13 36-13z"/><circle cx="105" cy="133" r="5"/><circle cx="405" cy="114" r="6"/><circle cx="430" cy="252" r="4"/><circle cx="78" cy="290" r="4"/></g>
+<path d="M256 174c-50-65-111-77-166-57 18 42 21 86 14 131 57-21 108-10 152 39 44-49 95-60 152-39-7-45-4-89 14-131-55-20-116-8-166 57z" fill="none" stroke="url(#gold)" stroke-width="8" opacity=".8"/>
+<path d="M256 204l20 48 52 4-40 34 13 51-45-28-45 28 13-51-40-34 52-4z" fill="url(#gold)" stroke="#fff1b8" stroke-width="5" filter="url(#glow)"/>
+<path d="M73 331q90-56 183 15 93-71 183-15v95q-92-53-183 18-91-71-183-18z" fill="url(#cover)" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round"/>
+<path d="M256 346q-84-64-156-15v84q73-43 156 29z" fill="url(#page)" stroke="#fef3c7" stroke-width="5"/>
+<path d="M256 346q84-64 156-15v84q-73-43-156 29z" fill="url(#page)" stroke="#fef3c7" stroke-width="5"/>
+<path d="M256 348v96" stroke="#b45309" stroke-width="6"/>
+<g fill="none" stroke="#c084fc" stroke-width="7" stroke-linecap="round"><path d="M130 384q55-25 99 10"/><path d="M382 384q-55-25-99 10"/></g>
+<path d="M220 431l36 20 36-20v64l-36-18-36 18z" fill="#fbbf24" stroke="#fff1b8" stroke-width="4"/>
+<path d="M196 376h120q24 0 24 22t-24 22h-51l-20 18v-18h-49q-24 0-24-22t24-22z" fill="#7c2d12" stroke="url(#gold)" stroke-width="7"/>
+<g fill="#fde68a"><circle cx="228" cy="398" r="7"/><circle cx="256" cy="398" r="7"/><circle cx="284" cy="398" r="7"/></g>
+</svg>

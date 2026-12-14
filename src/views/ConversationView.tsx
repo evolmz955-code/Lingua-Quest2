@@ -111,6 +111,54 @@ const SCENARIOS: Array<{ id: string; label: Record<UiLanguage, string> }> = [
       es: 'Entrevista de trabajo en España',
     },
   },
+  {
+    id: 'Visita a una farmacia en España',
+    label: { fa: 'خرید دارو و صحبت با داروساز', en: 'At a pharmacy in Spain', es: 'En una farmacia en España' },
+  },
+  {
+    id: 'Buscar piso y hablar con el casero',
+    label: { fa: 'بازدید خانه و صحبت با صاحب‌خانه', en: 'Viewing a flat and talking to the landlord', es: 'Buscar piso y hablar con el casero' },
+  },
+  {
+    id: 'Matrícula y admisión en una universidad española',
+    label: { fa: 'ثبت‌نام و پرس‌وجو در دانشگاه اسپانیایی', en: 'Enrolling at a Spanish university', es: 'Matrícula y admisión en una universidad española' },
+  },
+  {
+    id: 'Visita a un museo o una galería de arte',
+    label: { fa: 'بازدید از موزه و گالری هنری', en: 'Visiting a museum or art gallery', es: 'Visita a un museo o una galería de arte' },
+  },
+  {
+    id: 'Hacer planes con amigos para el fin de semana',
+    label: { fa: 'برنامه‌ریزی برای آخر هفته با دوستان', en: 'Making weekend plans with friends', es: 'Hacer planes con amigos para el fin de semana' },
+  },
+  {
+    id: 'Devolver una compra y reclamar en una tienda',
+    label: { fa: 'پس دادن کالا و اعتراض به فروشگاه', en: 'Returning an item and making a complaint', es: 'Devolver una compra y reclamar en una tienda' },
+  },
+  {
+    id: 'Facturar en el aeropuerto y resolver un problema de equipaje',
+    label: { fa: 'چک‌این فرودگاه و حل مشکل بار', en: 'Airport check-in and a luggage problem', es: 'Facturar en el aeropuerto y resolver un problema de equipaje' },
+  },
+  {
+    id: 'Registrarse en un hotel y pedir recomendaciones',
+    label: { fa: 'ورود به هتل و پرسیدن پیشنهادهای محلی', en: 'Checking into a hotel and asking for recommendations', es: 'Registrarse en un hotel y pedir recomendaciones' },
+  },
+  {
+    id: 'Una reunión de trabajo y organizar un proyecto',
+    label: { fa: 'جلسه کاری و هماهنگی یک پروژه', en: 'A work meeting and organising a project', es: 'Una reunión de trabajo y organizar un proyecto' },
+  },
+  {
+    id: 'Conocer a gente nueva en una fiesta',
+    label: { fa: 'آشنایی با آدم‌های جدید در مهمانی', en: 'Meeting new people at a party', es: 'Conocer a gente nueva en una fiesta' },
+  },
+  {
+    id: 'Pedir cita en el centro de salud',
+    label: { fa: 'گرفتن وقت از مرکز درمانی', en: 'Booking an appointment at a health centre', es: 'Pedir cita en el centro de salud' },
+  },
+  {
+    id: 'Hablar con un compañero de piso sobre la convivencia',
+    label: { fa: 'صحبت با هم‌خانه درباره مسائل زندگی مشترک', en: 'Discussing flat-sharing with a roommate', es: 'Hablar con un compañero de piso sobre la convivencia' },
+  }
 ];
 
 function resampleTo16k(input: Float32Array, sourceRate: number): Float32Array {
@@ -1572,14 +1620,19 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-3.5 space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-0.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => { playSfx('pop'); setSelectedSavedChat(chat); }}
+                        className="min-w-0 flex-1 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                        aria-label={uiLang === 'fa' ? `باز کردن مکالمه ${chat.title}` : `Open conversation ${chat.title}`}
+                      >
                         <h3 className="text-sm font-bold text-purple-950 dark:text-white truncate">
                           {chat.title}
                         </h3>
                         <p className="text-[11px] text-slate-500 dark:text-purple-300/80 tabular-nums">
                           {chat.level} · {chat.turns.length} {uiLang === 'fa' ? 'پیام' : 'turns'} · {chat.createdAt}
                         </p>
-                      </div>
+                      </button>
                       <button
                         type="button"
                         aria-label={`Delete ${chat.title}`}
@@ -1589,14 +1642,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => { playSfx('pop'); setSelectedSavedChat(chat); }}
-                      className="min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200 dark:border-purple-800 text-xs font-semibold text-purple-700 dark:text-amber-300 hover:border-purple-500"
-                    >
-                      <ArrowRight className="h-3.5 w-3.5" />
-                      <span>{uiLang === 'fa' ? 'مشاهده در صفحهٔ جداگانه' : 'Open conversation'}</span>
-                    </button>
                   </div>
                 ))}
               </div>
