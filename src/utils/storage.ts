@@ -45,6 +45,7 @@ export const STORAGE_KEYS = {
   hiddenStoryIds: 'lq_hidden_stories_v1',
   savedDialogues: 'lq_saved_dialogues_v1',
   savedAiChats: 'lq_saved_ai_chats_v1',
+  savedWritings: 'lq_saved_writings_v1',
   savedClips: 'lq_saved_clips_v1',
   learnedVocabIds: 'lq_learned_vocab_v1',
   learnedSlangIds: 'lq_learned_slang_v1',
