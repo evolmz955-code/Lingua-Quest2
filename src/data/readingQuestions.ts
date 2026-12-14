@@ -179,76 +179,171 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
   const supplied = Array.isArray(story.readingQuestions)
     ? story.readingQuestions.filter((item) =>
         item &&
-        typeof item.questionFa === 'string' &&
-        item.questionFa.trim() &&
-        typeof item.questionEs === 'string' &&
-        item.questionEs.trim() &&
-        Array.isArray(item.options) &&
-        item.options.length >= 2 &&
+        typeof item.questionFa === 'string' && item.questionFa.trim() &&
+        typeof item.questionEs === 'string' && item.questionEs.trim() &&
+        Array.isArray(item.options) && item.options.length >= 2 &&
         item.options.every((option) => typeof option === 'string' && option.trim()) &&
         new Set(item.options).size === item.options.length &&
-        Number.isInteger(item.correctIndex) &&
-        item.correctIndex >= 0 &&
+        Number.isInteger(item.correctIndex) && item.correctIndex >= 0 &&
         item.correctIndex < item.options.length
       )
     : [];
-  const selected = supplied.length ? supplied : BANK[story.id] || [];
-  if (selected.length >= 2) {
-    return selected.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
-  }
-
+  const existing: QuestionDraft[] = supplied.length
+    ? supplied.map(({ id: _id, ...item }) => item)
+    : BANK[story.id] || [];
+  const targetQuestionCount = 8;
+  const needed = Math.max(0, targetQuestionCount - existing.length);
   const paragraphs = story.paragraphs
-    .map((item) => ({ es: item.es.trim(), fa: item.fa.trim() }))
-    .filter((item) => item.es.length > 0);
-  if (!paragraphs.length) return [];
+    .map((paragraph, index) => ({
+      index,
+      es: paragraph.es.trim().split(/(?<=[.!?¿¡])\s+/)[0]?.trim().slice(0, 180) || '',
+      fa: paragraph.fa.trim(),
+    }))
+    .filter((paragraph) => paragraph.es && paragraph.fa);
 
-  // Use real sentence segments when available; for a single short sentence,
-  // divide its words into three ordered excerpts without inventing story facts.
-  const segments = paragraphs.flatMap((paragraph, paragraphIndex) =>
-    paragraph.es
-      .split(/(?<=[.!?¿¡])\s+/)
-      .map((es) => es.trim())
-      .filter(Boolean)
-      .map((es) => ({ es, fa: paragraph.fa, paragraphIndex }))
-  );
-
-  let excerpts = segments;
-  if (excerpts.length < 3) {
-    const source = paragraphs.map((item) => item.es).join(' ').replace(/\s+/g, ' ').trim();
-    const words = source.split(' ').filter(Boolean);
-    if (words.length < 3) return [];
-    const chunkSize = Math.ceil(words.length / 3);
-    excerpts = [0, 1, 2].map((index) => ({
-      es: words.slice(index * chunkSize, index === 2 ? words.length : (index + 1) * chunkSize).join(' '),
-      fa: paragraphs[Math.min(index, paragraphs.length - 1)].fa,
-      paragraphIndex: Math.min(index, paragraphs.length - 1),
-    })).filter((item) => item.es.length > 0);
+  if (needed === 0) {
+    return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
   }
-  if (excerpts.length < 3) return [];
 
-  const positions = [
-    0,
-    Math.floor((excerpts.length - 1) / 2),
-    excerpts.length - 1,
-  ];
-  const selectedExcerpts = positions.map((position) => excerpts[position]);
-  const options = selectedExcerpts.map((item) =>
-    item.es.length > 138 ? item.es.slice(0, 135).trimEnd() + '…' : item.es
+  // Very short or user-imported stories still get three grounded checks.
+  if (paragraphs.length < 3) {
+    const shortParagraphs = story.paragraphs
+      .map((item) => ({ es: item.es.trim(), fa: item.fa.trim() }))
+      .filter((item) => item.es.length > 0);
+    if (!shortParagraphs.length) return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
+
+    const segments = shortParagraphs.flatMap((paragraph, paragraphIndex) =>
+      paragraph.es
+        .split(/(?<=[.!?¿¡])\s+/)
+        .map((es) => es.trim())
+        .filter(Boolean)
+        .map((es) => ({ es, fa: paragraph.fa, paragraphIndex }))
+    );
+    let excerpts = segments;
+    if (excerpts.length < 3) {
+      const source = shortParagraphs.map((item) => item.es).join(' ').replace(/\s+/g, ' ').trim();
+      const words = source.split(' ').filter(Boolean);
+      if (words.length < 3) return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
+      const chunkSize = Math.ceil(words.length / 3);
+      excerpts = [0, 1, 2].map((index) => ({
+        es: words.slice(index * chunkSize, index === 2 ? words.length : (index + 1) * chunkSize).join(' '),
+        fa: shortParagraphs[Math.min(index, shortParagraphs.length - 1)].fa,
+        paragraphIndex: Math.min(index, shortParagraphs.length - 1),
+      })).filter((item) => item.es.length > 0);
+    }
+    if (excerpts.length < 3) return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
+
+    const positions = [0, Math.floor((excerpts.length - 1) / 2), excerpts.length - 1];
+    const selected = positions.map((position) => excerpts[position]);
+    const options = selected.map((item) =>
+      item.es.length > 138 ? item.es.slice(0, 135).trimEnd() + '…' : item.es
+    );
+    if (new Set(options).size !== 3) return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
+
+    const prompts = [
+      { fa: 'کدام عبارت از آغاز داستان آمده است؟', es: '¿Qué fragmento pertenece al comienzo de la historia?' },
+      { fa: 'کدام عبارت به بخش میانی داستان مربوط است؟', es: '¿Qué fragmento corresponde a la parte central?' },
+      { fa: 'کدام عبارت پایان داستان را نشان می‌دهد؟', es: '¿Qué fragmento corresponde al final de la historia?' },
+    ];
+    return prompts.map((prompt, index) => ({
+      id: `${story.id}-reading-${index + 1}`,
+      questionFa: prompt.fa,
+      questionEs: prompt.es,
+      options,
+      correctIndex: index,
+      explanationFa: selected[index].fa || 'این عبارت مستقیماً از متن داستان انتخاب شده است.',
+    }));
+  }
+
+  const generatedPool: QuestionDraft[] = [];
+  const buildOptions = (
+    questionFa: string,
+    questionEs: string,
+    correct: string,
+    distractors: string[],
+    explanationFa: string,
+    rotation: number
+  ): QuestionDraft | null => {
+    const wrong = [...new Set(distractors.filter((item) => item && item !== correct))].slice(0, 2);
+    if (!correct || wrong.length < 2) return null;
+    const choices = [
+      { text: correct, correct: true },
+      ...wrong.map((text) => ({ text, correct: false })),
+    ];
+    const offset = rotation % choices.length;
+    const rotated = [...choices.slice(offset), ...choices.slice(0, offset)];
+    return {
+      questionFa,
+      questionEs,
+      options: rotated.map((choice) => choice.text),
+      correctIndex: rotated.findIndex((choice) => choice.correct),
+      explanationFa,
+    };
+  };
+
+  paragraphs.forEach((target, index) => {
+    const excerpt = target.fa.length > 150 ? target.fa.slice(0, 147) + '…' : target.fa;
+    const distractors = paragraphs
+      .filter((paragraph) => paragraph.index !== target.index)
+      .map((paragraph) => paragraph.es);
+    const question = buildOptions(
+      'این بخش از داستان را بخوان: «' + excerpt + '»؛ کدام جملهٔ اسپانیایی با آن مطابقت دارد؟',
+      '¿Qué frase corresponde a este fragmento?',
+      target.es,
+      distractors,
+      'این جمله با ترجمهٔ فارسی همان بخش از داستان هماهنگ است. به شخصیت و رویداد اصلی دقت کن.',
+      index
+    );
+    if (question) generatedPool.push(question);
+  });
+
+  for (let index = 0; index < paragraphs.length - 1; index++) {
+    const current = paragraphs[index];
+    const next = paragraphs[index + 1];
+    const distractors = [
+      current.es,
+      paragraphs[index + 2]?.es || paragraphs[Math.max(0, index - 1)]?.es || '',
+    ];
+    const excerpt = current.fa.length > 115 ? current.fa.slice(0, 112) + '…' : current.fa;
+    const question = buildOptions(
+      'پس از این بخش داستان چه اتفاقی می‌افتد؟ «' + excerpt + '»',
+      '¿Qué ocurre después en la historia?',
+      next.es,
+      distractors,
+      'این رویداد در پاراگراف بعدی داستان می‌آید؛ ترتیب رخدادها را دنبال کن.',
+      index + 1
+    );
+    if (question) generatedPool.push(question);
+  }
+
+  for (let index = 1; index < paragraphs.length; index++) {
+    const current = paragraphs[index];
+    const previous = paragraphs[index - 1];
+    const distractors = [
+      current.es,
+      paragraphs[index + 1]?.es || paragraphs[Math.max(0, index - 2)]?.es || '',
+    ];
+    const excerpt = current.fa.length > 115 ? current.fa.slice(0, 112) + '…' : current.fa;
+    const question = buildOptions(
+      'پیش از این بخش چه اتفاقی افتاده بود؟ «' + excerpt + '»',
+      '¿Qué había ocurrido justo antes?',
+      previous.es,
+      distractors,
+      'این جمله، رویداد پاراگراف قبلی است و پیش از بخش انتخاب‌شده رخ می‌دهد.',
+      index + 2
+    );
+    if (question) generatedPool.push(question);
+  }
+
+  if (generatedPool.length === 0) {
+    return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
+  }
+  const count = Math.min(needed, generatedPool.length);
+  const selected = Array.from({ length: count }, (_, index) =>
+    generatedPool[Math.min(generatedPool.length - 1, Math.floor(((index + 0.5) * generatedPool.length) / count))]
   );
-  if (new Set(options).size !== 3) return [];
-
-  const prompts = [
-    { fa: 'کدام عبارت از آغاز داستان آمده است؟', es: '¿Qué fragmento pertenece al comienzo de la historia?' },
-    { fa: 'کدام عبارت به بخش میانی داستان مربوط است؟', es: '¿Qué fragmento corresponde a la parte central?' },
-    { fa: 'کدام عبارت پایان داستان را نشان می‌دهد؟', es: '¿Qué fragmento corresponde al final de la historia?' },
-  ];
-
-  return prompts.map((prompt, index) => ({
+  return [...existing, ...selected].map((item, index) => ({
+    ...item,
     id: `${story.id}-reading-${index + 1}`,
-    questionFa: prompt.fa,
-    questionEs: prompt.es,
-    options,
-    correctIndex: index,
-    explanationFa: selectedExcerpts[index].fa || 'این عبارت مستقیماً از متن داستان انتخاب شده است.',
   }));
 }

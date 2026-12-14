@@ -1098,6 +1098,74 @@ const handleCrosswordCheck = () => {
     },
   ];
 
+  const renderGamePreview = (id: GameMode) => {
+    if (id === 'crossword') return (
+      <div dir="ltr" className="grid grid-cols-6 gap-1 w-fit">
+        {['A','M','I','G','O','✦','R','E','Y','✦','✦','✦'].map((letter, index) => (
+          <span key={index} className={`h-6 w-6 rounded-md border text-[10px] font-extrabold flex items-center justify-center ${letter === '✦' ? 'border-white/10 bg-slate-950/20 text-amber-100/70' : 'border-white/70 bg-white/90 text-[#4C236E] shadow-sm'}`}>{letter}</span>
+        ))}
+      </div>
+    );
+    if (id === 'writing') return (
+      <div className="w-full max-w-[390px] rounded-xl border border-white/35 bg-white/15 backdrop-blur-sm p-3 space-y-2">
+        <div className="flex items-center justify-between text-[10px] font-bold text-white/90"><span>✦ MI HISTORIA</span><span> A2 · B1</span></div>
+        <div className="h-1.5 rounded-full bg-white/20 overflow-hidden"><div className="h-full w-3/4 rounded-full bg-amber-300" /></div>
+        <div className="space-y-1.5 opacity-90"><div className="h-1.5 rounded bg-white/75 w-full" /><div className="h-1.5 rounded bg-white/65 w-5/6" /><div className="h-1.5 rounded bg-white/55 w-2/3" /></div>
+      </div>
+    );
+    if (id === 'exam') return (
+      <div className="flex items-center gap-2.5">
+        <div className="h-12 w-12 rounded-full border-[5px] border-white/25 border-t-amber-300 border-r-amber-300 flex items-center justify-center text-xs font-extrabold text-white">B2</div>
+        <div className="space-y-1.5"><div className="h-2 w-24 rounded bg-white/75" /><div className="h-2 w-16 rounded bg-white/40" /><div className="text-[10px] font-bold text-amber-100">CEFR · SCORE · REVIEW</div></div>
+      </div>
+    );
+    if (id === 'listening') return (
+      <div className="h-12 flex items-center gap-1.5" dir="ltr">
+        {[12,24,34,19,40,26,15,32,22,12,28,17].map((height,index)=><span key={index} style={{height:`${height}px`}} className="w-1.5 rounded-full bg-gradient-to-t from-white/60 to-amber-200" />)}
+      </div>
+    );
+    if (id === 'match') return (
+      <div dir="ltr" className="flex items-center gap-2">
+        <div className="rounded-lg border border-white/60 bg-white/90 px-3 py-2 text-[10px] font-bold text-purple-900">CASA</div>
+        <span className="text-amber-100 text-lg">↔</span>
+        <div className="rounded-lg border border-white/50 bg-purple-950/20 px-3 py-2 text-[10px] font-bold text-white">خانه</div>
+      </div>
+    );
+    if (id === 'scramble') return (
+      <div dir="ltr" className="flex flex-wrap gap-1.5">
+        {['La','casa','es','bonita'].map((token,index)=><span key={index} className="rounded-lg bg-white/90 px-2.5 py-1.5 text-[10px] font-bold text-violet-950 shadow-sm">{token}</span>)}
+      </div>
+    );
+    if (id === 'typing') return (
+      <div dir="ltr" className="rounded-xl border border-white/60 bg-white/15 px-3 py-2.5 space-y-1.5 w-full max-w-[250px]">
+        <div className="font-es text-sm font-bold text-white">¡Hola, España!</div>
+        <div className="h-px bg-white/30" /><div className="text-[9px] text-white/80">á · é · í · ó · ú · ñ · ü</div>
+      </div>
+    );
+    if (id === 'cloze') return (
+      <div dir="ltr" className="rounded-xl border border-white/40 bg-white/15 px-3 py-3 font-es text-xs font-bold text-white">
+        Ayer ___ al museo.
+        <span className="ml-2 inline-block w-12 border-b-2 border-amber-200 align-middle" />
+      </div>
+    );
+    if (id === 'grammar') return (
+      <div dir="ltr" className="space-y-1.5 w-full max-w-[230px]">
+        <div className="rounded-lg bg-white/90 px-3 py-1.5 font-es text-xs font-bold text-purple-950">ser ≠ estar</div>
+        <div className="rounded-lg bg-white/20 px-3 py-1.5 text-[10px] font-semibold text-white">Contexto · uso · excepciones</div>
+      </div>
+    );
+    if (id === 'verb') return (
+      <div dir="ltr" className="grid grid-cols-3 gap-1.5 text-[10px] font-bold text-white">
+        {['soy','eres','es','somos','sois','son'].map((form,index)=><span key={index} className="rounded-lg border border-white/30 bg-white/15 px-2 py-1.5 text-center">{form}</span>)}
+      </div>
+    );
+    return (
+      <div className="flex items-center gap-2">
+        {[<BookOpen key="book" className="h-6 w-6" />,<Award key="award" className="h-6 w-6" />,<Headphones key="listen" className="h-6 w-6" />].map((icon,index)=><span key={index} className="h-10 w-10 rounded-xl border border-white/40 bg-white/15 text-white flex items-center justify-center">{icon}</span>)}
+      </div>
+    );
+  };
+
   const activeGameMeta = gameCatalog.find((g) => g.id === mode) || gameCatalog[0];
 
   return (
@@ -1171,44 +1239,52 @@ const handleCrosswordCheck = () => {
       </section>
 
       {/* Games Hub Card Grid */}
+      {/* Distinct game cards with a visual preview of each activity */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {gameCatalog.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => launchGame(item.id)}
-            className={`group rounded-2xl border border-purple-200/90 dark:border-purple-800/70 bg-white dark:bg-[#17112E] hover:border-purple-600 dark:hover:border-amber-400/80 p-4 flex flex-col justify-between gap-3 transition-all hover:shadow-sm min-h-[120px] ${
-              t.dir === 'rtl' ? 'text-right' : 'text-left'
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3 w-full">
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`h-11 w-11 rounded-xl ${item.accentBg} flex items-center justify-center shrink-0`}
-                >
-                  {item.icon}
+        {gameCatalog.map((item) => {
+          const featured = item.id === 'writing';
+          const examCard = item.id === 'exam';
+          const crosswordCard = item.id === 'crossword';
+          const cardTone = featured
+            ? 'from-fuchsia-800 via-purple-800 to-indigo-900 border-fuchsia-500/50'
+            : examCard
+              ? 'from-[#20184B] via-[#39286D] to-[#6B3977] border-amber-400/40'
+              : crosswordCard
+                ? 'from-[#743F24] via-[#9C5C3C] to-[#5C3B70] border-amber-300/50'
+                : item.id === 'listening'
+                  ? 'from-[#153E5B] via-[#315D83] to-[#5D4C86] border-sky-300/40'
+                  : item.id === 'match'
+                    ? 'from-[#2F275E] via-[#4B3B7A] to-[#80547E] border-indigo-300/40'
+                    : 'from-[#312052] via-[#4B3371] to-[#6D477E] border-purple-300/30';
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => launchGame(item.id)}
+              className={`group relative overflow-hidden rounded-3xl border bg-gradient-to-br ${cardTone} p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl min-h-[178px] text-white ${featured ? 'sm:col-span-2 lg:col-span-2' : ''} ${t.dir === 'rtl' ? 'text-right' : 'text-left'}`}
+            >
+              <div aria-hidden="true" className="pointer-events-none absolute -top-12 -end-10 h-40 w-40 rounded-full border border-white/10 bg-white/[0.04]" />
+              <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 -start-10 h-36 w-36 rounded-full border border-white/10" />
+              <div className="relative z-10 flex items-start justify-between gap-3 w-full">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`h-12 w-12 rounded-2xl border border-white/30 ${item.accentBg} bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0 shadow-lg`}>
+                    {item.icon}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-sm sm:text-base font-extrabold text-white group-hover:text-amber-100 transition-colors">{item.title}</h2>
+                    <p className="text-[10px] font-bold text-white/75 tabular-nums">{item.meta}</p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white group-hover:text-purple-700 dark:group-hover:text-amber-300 transition-colors">
-                    {item.title}
-                  </h2>
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80 tabular-nums">
-                    {item.meta}
-                  </p>
-                </div>
+                <ArrowRight className={`h-4 w-4 text-white/70 group-hover:text-amber-200 shrink-0 mt-1 transition-transform ${t.dir === 'rtl' ? 'rotate-180 group-hover:-translate-x-1' : 'group-hover:translate-x-1'}`} />
               </div>
-              <ArrowRight
-                className={`h-4 w-4 text-purple-400 group-hover:text-purple-700 dark:group-hover:text-amber-300 shrink-0 mt-1 transition-transform ${
-                  t.dir === 'rtl' ? 'rotate-180 group-hover:-translate-x-0.5' : 'group-hover:translate-x-0.5'
-                }`}
-              />
-            </div>
 
-            <p className="text-xs text-slate-600 dark:text-purple-200/80 leading-relaxed">
-              {item.subtitle}
-            </p>
-          </button>
-        ))}
+              <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <p className="text-xs text-white/85 leading-relaxed max-w-sm">{item.subtitle}</p>
+                <div className="shrink-0 flex items-center justify-start sm:justify-end min-h-[48px]">{renderGamePreview(item.id)}</div>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Dedicated Full-Screen Game Workspace */}

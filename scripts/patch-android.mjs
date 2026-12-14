@@ -26,6 +26,63 @@ for (const gradlePath of [
   }
 }
 
+// Capacitor's Android module has its own buildscript repositories under node_modules.
+ // Patch those too: the Android Gradle Plugin resolves its classpath before project-level
+ // dependency repositories are considered, so patching only android/*.gradle is insufficient.
+const capacitorGradleRoots = [
+  path.resolve("node_modules/@capacitor"),
+  path.resolve("node_modules/@capacitor-community"),
+  path.resolve("node_modules/@capawesome"),
+];
+function collectGradleFiles(directory, found = []) {
+  if (!fs.existsSync(directory)) return found;
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      collectGradleFiles(fullPath, found);
+    } else if (entry.isFile() && /\.gradle$/.test(entry.name)) {
+      found.push(fullPath);
+    }
+  }
+  return found;
+}
+const dependencyGradleFiles = capacitorGradleRoots.flatMap((directory) => collectGradleFiles(directory));
+for (const gradlePath of dependencyGradleFiles) {
+  let gradleText = fs.readFileSync(gradlePath, "utf8");
+  if (gradleText.includes("maven-central.storage-download.googleapis.com")) continue;
+  const before = gradleText;
+  gradleText = gradleText.replace(
+    /repositories\s*\{/g,
+    (match) => `${match}\n        ${mavenCentralMirror}`
+  );
+  if (gradleText !== before) {
+    fs.writeFileSync(gradlePath, gradleText);
+    console.log(`Added Maven Central mirror to dependency build file: ${path.relative(process.cwd(), gradlePath)}`);
+  }
+}
+
+// Capacitor's Android module resolves some buildscript dependencies from its own
+// repositories block. Patch that module too; patching only the app/settings repositories
+// does not affect plugin buildscript resolution.
+const mavenFallbacks = `
+        maven { url "https://maven.aliyun.com/repository/central" }
+        maven { url "https://repo.huaweicloud.com/repository/maven" }
+        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+`;
+const capacitorModuleGradle = path.resolve("node_modules/@capacitor/android/capacitor/build.gradle");
+if (fs.existsSync(capacitorModuleGradle)) {
+  let moduleGradle = fs.readFileSync(capacitorModuleGradle, "utf8");
+  if (!moduleGradle.includes("maven.aliyun.com")) {
+    if (!/repositories\s*\{/.test(moduleGradle)) {
+      throw new Error("Could not locate repositories block in Capacitor Android build.gradle.");
+    }
+    moduleGradle = moduleGradle.replace(/repositories\s*\{/, match => match + "\n" + mavenFallbacks);
+    fs.writeFileSync(capacitorModuleGradle, moduleGradle);
+  }
+} else {
+  throw new Error("Could not locate node_modules/@capacitor/android/capacitor/build.gradle for Maven mirror patching.");
+}
+
 const pluginsDir = path.join(root, "app/src/main/java/com/linguaquest/app/plugins");
 fs.mkdirSync(pluginsDir, { recursive: true });
 
@@ -70,20 +127,46 @@ const buildWidgetBgXml = (start, end, stroke) => `<?xml version="1.0" encoding="
 
 const widgetBtnBgXml = `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="135" android:startColor="#44FFFFFF" android:endColor="#22120A35" android:type="linear" />
-    <corners android:radius="12dp" />
-    <stroke android:width="1dp" android:color="#55E9D5FF" />
+    <solid android:color="#33FFFFFF" />
+    <corners android:radius="11dp" />
+    <stroke android:width="1dp" android:color="#33FDE68A" />
 </shape>
 `;
 
 const widgetBtnAccentXml = `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="0" android:startColor="#E7A321" android:centerColor="#C45AD8" android:endColor="#7435C8" android:type="linear" />
-    <corners android:radius="12dp" />
-    <stroke android:width="1dp" android:color="#99FDE68A" />
+    <gradient android:angle="0" android:startColor="#D97706" android:endColor="#9333EA" android:type="linear" />
+    <corners android:radius="11dp" />
+    <stroke android:width="0.8dp" android:color="#66FDE68A" />
 </shape>
 `;
 
+const widgetMagicEmblemXml = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M24,1 L27.2,8.2 L35,11.3 L27.2,14.4 L24,22 L20.8,14.4 L13,11.3 L20.8,8.2 Z" />
+    <path
+        android:fillColor="#C4B5FD"
+        android:pathData="M24,13 L37,23 L32,38 L24,45 L16,38 L11,23 Z" />
+    <path
+        android:fillColor="#8B5CF6"
+        android:pathData="M24,13 L24,45 L16,38 L11,23 Z" />
+    <path
+        android:fillColor="#E9D5FF"
+        android:pathData="M24,17 L31,23 L27.5,35 L24,39 Z" />
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M40,20 L41.5,23.5 L45,25 L41.5,26.5 L40,30 L38.5,26.5 L35,25 L38.5,23.5 Z" />
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M8,29 L9.3,32 L12,33.2 L9.3,34.4 L8,37 L6.7,34.4 L4,33.2 L6.7,32 Z" />
+</vector>`;
+ 
 const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -91,7 +174,7 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
     android:layout_height="match_parent"
     android:background="@drawable/widget_flashcard_bg"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="15dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -104,55 +187,50 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:maxLines="1"
-            android:text="✦ LINGUA QUEST"
+            android:text="✧ LINGUA QUEST · واژهٔ جادویی امروز ✧"
             android:textColor="#FDE68A"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.08" />
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/widget_magic_emblem"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@null"
+            android:padding="1dp"
+            android:src="@drawable/widget_magic_emblem" />
 
         <TextView
             android:id="@+id/widget_counter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_counter_bg"
-            android:gravity="center"
-            android:minWidth="42dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="9dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
             android:text="1 / 4"
-            android:textColor="#FFF7D6"
-            android:textSize="10sp"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <TextView
-        android:id="@+id/widget_tag"
+        android:id="@+id/widget_ornament"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="کلمه امروز · A2"
-        android:textColor="#E9D5FF"
-        android:textSize="10sp"
-        android:textStyle="bold" />
+        android:gravity="center"
+        android:letterSpacing="0.16"
+        android:text="✦   ✧   ✦   ✧   ✦"
+        android:textColor="#FDE68A"
+        android:textSize="11sp" />
 
     <LinearLayout
         android:id="@+id/widget_card_area"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_card_panel"
+        android:background="@drawable/widget_card_glass"
         android:gravity="center"
         android:orientation="vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:paddingTop="7dp"
-        android:paddingBottom="7dp">
+        android:padding="10dp">
 
         <TextView
             android:id="@+id/widget_es"
@@ -160,53 +238,44 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:layout_height="wrap_content"
             android:gravity="center"
             android:maxLines="2"
-            android:ellipsize="end"
             android:text="¿Qué tal?"
             android:textColor="#FFFFFF"
-            android:textSize="21sp"
+            android:textSize="20sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_pron"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
+            android:layout_marginTop="2dp"
             android:gravity="center"
             android:maxLines="1"
-            android:ellipsize="end"
             android:text=""
-            android:textColor="#DDD6FE"
-            android:textSize="10sp"
+            android:textColor="#E2E8F0"
+            android:textSize="12sp"
             android:visibility="gone" />
-
-        <View
-            android:layout_width="42dp"
-            android:layout_height="1dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginBottom="3dp"
-            android:background="#66FDE68A" />
 
         <TextView
             android:id="@+id/widget_flip_hint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:gravity="center"
             android:maxLines="1"
-            android:text="✧ برای دیدن معنی لمس کن ✧"
-            android:textColor="#E9D5FF"
+            android:text="✦ برای دیدن ترجمه لمس کنید ✦"
+            android:textColor="#CBD5E1"
             android:textSize="10sp" />
 
         <TextView
             android:id="@+id/widget_fa"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="5dp"
             android:gravity="center"
             android:maxLines="2"
-            android:ellipsize="end"
             android:text="چطوری؟"
             android:textColor="#FDE68A"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -214,20 +283,18 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:id="@+id/widget_ex"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="4dp"
             android:gravity="center"
-            android:maxLines="2"
-            android:ellipsize="end"
+            android:maxLines="3"
             android:text=""
-            android:textColor="#F5F3FF"
-            android:textSize="9sp"
+            android:textColor="#F1F5F9"
+            android:textSize="11sp"
             android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
         android:gravity="center"
         android:orientation="horizontal">
 
@@ -235,26 +302,26 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:id="@+id/widget_btn_prev"
             android:layout_width="0dp"
             android:layout_height="34dp"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_bg"
             android:gravity="center"
-            android:text="‹ قبلی"
+            android:text="قبلی"
             android:textColor="#FFFFFF"
-            android:textSize="10sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_btn_flip"
             android:layout_width="0dp"
             android:layout_height="34dp"
-            android:layout_marginEnd="5dp"
-            android:layout_weight="1.25"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1.3"
             android:background="@drawable/widget_btn_accent"
             android:gravity="center"
-            android:text="ترجمه"
+            android:text="چرخاندن کارت"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
@@ -264,38 +331,19 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:layout_weight="1"
             android:background="@drawable/widget_btn_bg"
             android:gravity="center"
-            android:text="بعدی ›"
+            android:text="بعدی"
             android:textColor="#FFFFFF"
-            android:textSize="10sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>
 `;
 
-const widgetCardPanelXml = `<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <gradient android:angle="135" android:startColor="#33210F4D" android:endColor="#2211082B" android:type="linear" />
-            <corners android:radius="18dp" />
-            <stroke android:width="1dp" android:color="#55E9D5FF" />
-        </shape>
-    </item>
-    <item android:left="4dp" android:top="4dp" android:right="4dp" android:bottom="4dp">
-        <shape android:shape="rectangle">
-            <solid android:color="#00000000" />
-            <corners android:radius="14dp" />
-            <stroke android:width="0.6dp" android:color="#33FDE68A" />
-        </shape>
-    </item>
-</layer-list>
-`;
-
-const widgetCounterBgXml = `<?xml version="1.0" encoding="utf-8"?>
+const widgetCardGlassXml = `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#33FFFFFF" />
-    <corners android:radius="30dp" />
-    <stroke android:width="0.8dp" android:color="#66FDE68A" />
+    <solid android:color="#20FFFFFF" />
+    <corners android:radius="17dp" />
+    <stroke android:width="0.8dp" android:color="#66FFFFFF" />
 </shape>
 `;
 
@@ -304,17 +352,13 @@ const widgetInfoXml = `<?xml version="1.0" encoding="utf-8"?>
     android:description="@string/app_name"
     android:initialLayout="@layout/widget_flashcard"
     android:minWidth="250dp"
-    android:minHeight="170dp"
-    android:minResizeWidth="220dp"
-    android:minResizeHeight="150dp"
+    android:minHeight="130dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />
 `;
-
-
 
 fs.writeFileSync(
   path.join(resDir, "drawable/widget_flashcard_bg.xml"),
@@ -326,9 +370,9 @@ for (const th of widgetThemeDefs) {
     buildWidgetBgXml(th.start, th.end, th.stroke)
   );
 }
+fs.writeFileSync(path.join(resDir, "drawable/widget_card_glass.xml"), widgetCardGlassXml);
+fs.writeFileSync(path.join(resDir, "drawable/widget_magic_emblem.xml"), widgetMagicEmblemXml);
 fs.writeFileSync(path.join(resDir, "drawable/widget_btn_bg.xml"), widgetBtnBgXml);
-fs.writeFileSync(path.join(resDir, "drawable/widget_card_panel.xml"), widgetCardPanelXml);
-fs.writeFileSync(path.join(resDir, "drawable/widget_counter_bg.xml"), widgetCounterBgXml);
 fs.writeFileSync(path.join(resDir, "drawable/widget_btn_accent.xml"), widgetBtnAccentXml);
 fs.writeFileSync(path.join(resDir, "layout/widget_flashcard.xml"), widgetLayoutXml);
 fs.writeFileSync(path.join(resDir, "xml/flashcard_widget_info.xml"), widgetInfoXml);
@@ -344,34 +388,6 @@ gradle = gradle.replace(/minSdkVersion\s+\d+/, "minSdkVersion 28");
 gradle = gradle.replace(/minSdk\s*=\s*\d+/, "minSdk = 28");
 fs.writeFileSync(gradleFile, gradle);
 
-// Maven Central can return HTTP 429 on shared CI runners. Add Google's
-// read-through mirror before Maven Central in every generated repository block,
-// while keeping google() and Maven Central as fallbacks.
-const mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/";
-const ensureMavenMirror = (source, mirrorLine) =>
-  source.replace(/repositories\s*\{([\s\S]*?)\}/g, (block, body) => {
-    if (body.includes("maven-central.storage-download.googleapis.com")) return block;
-    if (body.includes("mavenCentral()")) {
-      return block.replace("mavenCentral()", mirrorLine + "\n        mavenCentral()");
-    }
-    return block.replace("{", "{\n        " + mirrorLine);
-  });
-
-for (const gradlePath of [
-  path.join(root, "settings.gradle"),
-  path.join(root, "settings.gradle.kts"),
-  path.join(root, "build.gradle"),
-  path.join(root, "build.gradle.kts"),
-]) {
-  if (!fs.existsSync(gradlePath)) continue;
-  const original = fs.readFileSync(gradlePath, "utf8");
-  const mirrorLine = gradlePath.endsWith(".kts")
-    ? `maven { url = uri("${mirrorUrl}") }`
-    : `maven { url '${mirrorUrl}' }`;
-  const mirrored = ensureMavenMirror(original, mirrorLine);
-  if (mirrored !== original) fs.writeFileSync(gradlePath, mirrored);
-}
-
 const variablesGradle = path.join(root, "variables.gradle");
 if (fs.existsSync(variablesGradle)) {
   let variables = fs.readFileSync(variablesGradle, "utf8");
@@ -381,75 +397,79 @@ if (fs.existsSync(variablesGradle)) {
 
 const javaMain = path.join(root, "app/src/main/java/com/linguaquest/app/MainActivity.java");
 const kotlinMain = path.join(root, "app/src/main/java/com/linguaquest/app/MainActivity.kt");
-
 if (fs.existsSync(javaMain)) {
   let main = fs.readFileSync(javaMain, "utf8");
-  const ensureImport = (className) => {
-    const importLine = "import com.linguaquest.app.plugins." + className + ";";
-    if (!main.includes(importLine)) {
-      main = main.replace(
-        /import com\.getcapacitor\.BridgeActivity;/,
-        (line) => line + "\n" + importLine
-      );
-    }
-  };
-  ensureImport("PocketTtsPlugin");
-  ensureImport("FlashcardWidgetPlugin");
+  if (!main.includes("import com.linguaquest.app.plugins.PocketTtsPlugin;")) {
+    main = main.replace(
+      /import com\.getcapacitor\.BridgeActivity;/,
+      "import com.getcapacitor.BridgeActivity;\nimport com.linguaquest.app.plugins.PocketTtsPlugin;\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
+    );
+  } else if (!main.includes("import com.linguaquest.app.plugins.FlashcardWidgetPlugin;")) {
+    main = main.replace(
+      /import com\.linguaquest\.app\.plugins\.PocketTtsPlugin;/,
+      "import com.linguaquest.app.plugins.PocketTtsPlugin;\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin;"
+    );
+  }
 
-  if (!main.includes("PocketTtsPlugin.class")) {
-    const registerLines =
-      "        registerPlugin(PocketTtsPlugin.class);\n" +
-      "        registerPlugin(FlashcardWidgetPlugin.class);";
-    const onCreateHeader = /(public|protected)\s+void\s+onCreate\s*\(\s*(?:(?:android\.os)\.)?Bundle\s+[A-Za-z_$][\w$]*\s*\)\s*\{/;
-    if (onCreateHeader.test(main)) {
-      // Capacitor 9 may generate onCreate already; add registrations to it.
-      main = main.replace(onCreateHeader, (match) => match + "\n" + registerLines);
+  if (!main.includes("registerPlugin(PocketTtsPlugin.class);")) {
+    const onCreate = /(public|protected)\s+void\s+onCreate\s*\([^)]*\)\s*\{/;
+    if (onCreate.test(main)) {
+      main = main.replace(onCreate, match => match + "\n        registerPlugin(PocketTtsPlugin.class);\n        registerPlugin(FlashcardWidgetPlugin.class);");
     } else {
       main = main.replace(
         /public class MainActivity extends BridgeActivity\s*\{/,
-        (match) => match + "\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n" +
-          registerLines + "\n        super.onCreate(savedInstanceState);\n    }"
+        "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(PocketTtsPlugin.class);\n        registerPlugin(FlashcardWidgetPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
       );
     }
-  } else if (!main.includes("FlashcardWidgetPlugin.class")) {
+  } else if (!main.includes("registerPlugin(FlashcardWidgetPlugin.class);")) {
     main = main.replace(
       /registerPlugin\(PocketTtsPlugin\.class\);/,
       "registerPlugin(PocketTtsPlugin.class);\n        registerPlugin(FlashcardWidgetPlugin.class);"
     );
   }
+
+  if (!main.includes("setAcceptThirdPartyCookies")) {
+    main = main.replace(
+      /super\.onCreate\(savedInstanceState\);/,
+      "super.onCreate(savedInstanceState);\n        if (getBridge() != null && getBridge().getWebView() != null) {\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\n        }"
+    );
+  }
   fs.writeFileSync(javaMain, main);
 } else if (fs.existsSync(kotlinMain)) {
   let main = fs.readFileSync(kotlinMain, "utf8");
-  const ensureImport = (className) => {
-    const importLine = "import com.linguaquest.app.plugins." + className;
-    if (!main.includes(importLine)) {
-      main = main.replace(
-        /import com\.getcapacitor\.BridgeActivity/,
-        (line) => line + "\n" + importLine
-      );
-    }
-  };
-  ensureImport("PocketTtsPlugin");
-  ensureImport("FlashcardWidgetPlugin");
+  if (!main.includes("import com.linguaquest.app.plugins.PocketTtsPlugin")) {
+    main = main.replace(
+      /import com\.getcapacitor\.BridgeActivity/,
+      "import com.getcapacitor.BridgeActivity\nimport com.linguaquest.app.plugins.PocketTtsPlugin\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
+    );
+  } else if (!main.includes("import com.linguaquest.app.plugins.FlashcardWidgetPlugin")) {
+    main = main.replace(
+      /import com\.linguaquest\.app\.plugins\.PocketTtsPlugin/,
+      "import com.linguaquest.app.plugins.PocketTtsPlugin\nimport com.linguaquest.app.plugins.FlashcardWidgetPlugin"
+    );
+  }
 
-  if (!main.includes("PocketTtsPlugin::class.java")) {
-    const registerLines =
-      "        registerPlugin(PocketTtsPlugin::class.java)\n" +
-      "        registerPlugin(FlashcardWidgetPlugin::class.java)";
-    const onCreateHeader = /override\s+fun\s+onCreate\s*\(\s*savedInstanceState\s*:\s*android\.os\.Bundle\?\s*\)\s*\{/;
-    if (onCreateHeader.test(main)) {
-      main = main.replace(onCreateHeader, (match) => match + "\n" + registerLines);
+  if (!main.includes("registerPlugin(PocketTtsPlugin::class.java)")) {
+    const onCreate = /override\s+fun\s+onCreate\s*\([^)]*\)\s*\{/;
+    if (onCreate.test(main)) {
+      main = main.replace(onCreate, match => match + "\n        registerPlugin(PocketTtsPlugin::class.java)\n        registerPlugin(FlashcardWidgetPlugin::class.java)");
     } else {
       main = main.replace(
         /class MainActivity\s*:\s*BridgeActivity\(\)\s*\{/,
-        (match) => match + "\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n" +
-          registerLines + "\n        super.onCreate(savedInstanceState)\n    }"
+        "class MainActivity : BridgeActivity() {\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(PocketTtsPlugin::class.java)\n        registerPlugin(FlashcardWidgetPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }"
       );
     }
-  } else if (!main.includes("FlashcardWidgetPlugin::class.java")) {
+  } else if (!main.includes("registerPlugin(FlashcardWidgetPlugin::class.java)")) {
     main = main.replace(
       /registerPlugin\(PocketTtsPlugin::class\.java\)/,
       "registerPlugin(PocketTtsPlugin::class.java)\n        registerPlugin(FlashcardWidgetPlugin::class.java)"
+    );
+  }
+
+  if (!main.includes("setAcceptThirdPartyCookies")) {
+    main = main.replace(
+      /super\.onCreate\(savedInstanceState\)/,
+      "super.onCreate(savedInstanceState)\n        getBridge()?.webView?.let { android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(it, true) }"
     );
   }
   fs.writeFileSync(kotlinMain, main);

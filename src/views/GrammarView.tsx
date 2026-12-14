@@ -142,32 +142,54 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                 uiLang={uiLang}
                 flat={true}
                 onImported={(payload) => {
-                  const data = payload as Omit<GrammarLesson, 'id'>;
-                  if (!data || !data.titleFa?.trim() || !data.titleEs?.trim() ||
-                      !Array.isArray(data.examples) || data.examples.length === 0 ||
-                      !Array.isArray(data.rules) || data.rules.length === 0) {
-                    throw new Error('درس گرامر کامل نیست و ذخیره نشد.');
+                  const data = payload as Partial<GrammarLesson> | null;
+                  if (!data || typeof data.titleFa !== 'string' || !data.titleFa.trim()) {
+                    onAudioError(uiLang === 'fa' ? 'از فایل درس گرامری قابل‌استفاده‌ای استخراج نشد.' : 'No usable grammar lesson was extracted.');
+                    return;
                   }
-                  const safeQuiz = Array.isArray(data.quiz)
-                    ? data.quiz.filter((q) => q && q.questionFa && q.promptEs &&
-                        Array.isArray(q.options) && q.options.length >= 2 &&
-                        q.correctIndex >= 0 && q.correctIndex < q.options.length)
-                    : [];
-                  if (safeQuiz.length === 0) {
-                    throw new Error('برای این درس سؤال تمرینی معتبر ساخته نشد؛ فایل واضح‌تری انتخاب کن.');
-                  }
+
+                  const cleanRules = (Array.isArray(data.rules) ? data.rules : [])
+                    .filter((rule) => rule && typeof rule.formulaEs === 'string' && typeof rule.meaningFa === 'string')
+                    .map((rule) => ({
+                      label: typeof rule.label === 'string' && rule.label.trim() ? rule.label.trim() : 'الگوی گرامری',
+                      formulaEs: rule.formulaEs.trim(),
+                      meaningFa: rule.meaningFa.trim(),
+                    }));
+                  const cleanExamples = (Array.isArray(data.examples) ? data.examples : [])
+                    .filter((example) => example && typeof example.es === 'string' && example.es.trim())
+                    .map((example) => ({
+                      es: example.es.trim(),
+                      fa: typeof example.fa === 'string' ? example.fa.trim() : '',
+                      noteFa: typeof example.noteFa === 'string' ? example.noteFa.trim() : '',
+                    }));
+                  const cleanQuiz = (Array.isArray(data.quiz) ? data.quiz : [])
+                    .filter((question) => question && typeof question.promptEs === 'string' && Array.isArray(question.options) && question.options.length >= 2)
+                    .map((question) => ({
+                      questionFa: typeof question.questionFa === 'string' ? question.questionFa : 'کدام گزینه درست است؟',
+                      promptEs: question.promptEs,
+                      options: question.options.filter((option): option is string => typeof option === 'string' && option.trim().length > 0),
+                      correctIndex: Math.max(0, Math.min(question.options.length - 1, Number(question.correctIndex) || 0)),
+                      explanationFa: typeof question.explanationFa === 'string' ? question.explanationFa : '',
+                    }));
+
+                  const rawLevel = data.level;
+                  const lessonLevel = (['A1', 'A2', 'B1', 'B2'].includes(rawLevel || '') ? rawLevel : 'A2') as CefrLevel;
                   const newLesson: GrammarLesson = {
-                    ...data,
-                    quiz: safeQuiz,
-                    level: (['A1', 'A2', 'B1', 'B2'].includes(data.level) ? data.level : 'A2') as CefrLevel,
                     id: `custom-gr-${Date.now()}`,
+                    level: lessonLevel,
+                    titleFa: data.titleFa.trim(),
+                    titleEs: typeof data.titleEs === 'string' && data.titleEs.trim() ? data.titleEs.trim() : data.titleFa.trim(),
+                    summaryFa: typeof data.summaryFa === 'string' && data.summaryFa.trim() ? data.summaryFa.trim() : data.titleFa.trim(),
+                    explanationFa: typeof data.explanationFa === 'string' ? data.explanationFa.trim() : '',
+                    rules: cleanRules,
+                    examples: cleanExamples,
+                    quiz: cleanQuiz,
                     isCustom: true,
                   };
                   onAddGrammarLesson(newLesson);
                   setSelectedId(newLesson.id);
                   setLessonOpen(true);
                   setQuizAnswers({});
-                  return 1;
                 }}
               />
             </div>

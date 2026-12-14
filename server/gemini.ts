@@ -202,13 +202,69 @@ function wrapPcm16ToWavBase64(pcmBase64: string, sampleRate = 24000): string {
   return Buffer.concat([header, pcmBuf]).toString('base64');
 }
 
+function preparePersianNarrationForSpanish(text: string): string {
+  const pronunciationMap: Array<[RegExp, string]> = [
+    [/\bpluscuamperfecto\b/gi, 'پلاسکوآمپِرفِکتو'],
+    [/\bimperfecto\b/gi, 'ایمپِرفِکتو'],
+    [/\bsubjuntivo\b/gi, 'سوبخونتیوو'],
+    [/\bindicativo\b/gi, 'ایندیکاتیوو'],
+    [/\bpretérito\b/gi, 'پِرِتِریتو'],
+    [/\bvosotros\b/gi, 'بوسوتروس'],
+    [/\bvosotras\b/gi, 'بوسوتراس'],
+    [/\bnosotros\b/gi, 'نوسوتروس'],
+    [/\bestábamos\b/gi, 'اِستاباموس'],
+    [/\bestaban\b/gi, 'اِستابان'],
+    [/\bestaba\b/gi, 'اِستابا'],
+    [/\bestaremos\b/gi, 'اِستارموس'],
+    [/\bestarás\b/gi, 'اِستاراس'],
+    [/\bestará\b/gi, 'اِستارا'],
+    [/\bestarán\b/gi, 'اِستاران'],
+    [/\bestamos\b/gi, 'اِستاموس'],
+    [/\bestáis\b/gi, 'اِستایس'],
+    [/\bestán\b/gi, 'اِستان'],
+    [/\bestás\b/gi, 'اِستاس'],
+    [/\bestá\b/gi, 'اِستا'],
+    [/\bestoy\b/gi, 'اِستوی'],
+    [/\bestar\b/gi, 'اِستار'],
+    [/\bestuve\b/gi, 'اِستووِه'],
+    [/\bestuvo\b/gi, 'اِستووو'],
+    [/\bserán\b/gi, 'سِران'],
+    [/\bsomos\b/gi, 'سوموس'],
+    [/\bsois\b/gi, 'سویس'],
+    [/\bsoy\b/gi, 'سوی'],
+    [/\bser\b/gi, 'سِر'],
+    [/\bhablando\b/gi, 'اَبلاندو'],
+    [/\bhablar\b/gi, 'اَبلار'],
+    [/\bhecho\b/gi, 'اِچو'],
+    [/\bhacer\b/gi, 'اَثِر'],
+    [/\bhace\b/gi, 'آثه'],
+    [/\bhay\b/gi, 'آی'],
+    [/\bhaber\b/gi, 'آوِر'],
+    [/\bhemos\b/gi, 'اِموس'],
+    [/\bhabéis\b/gi, 'آبِیس'],
+    [/\bhan\b/gi, 'آن'],
+    [/\bha\b/gi, 'آ'],
+    [/\bhabía\b/gi, 'آبیا'],
+    [/\bhabían\b/gi, 'آبیان'],
+    [/\bhola\b/gi, 'اولا'],
+    [/\bhoy\b/gi, 'اوی'],
+    [/\bhora\b/gi, 'اُرا'],
+    [/\bhasta\b/gi, 'آستا'],
+    [/\bhombre\b/gi, 'اُمبره'],
+    [/\bhistoria\b/gi, 'ایستوریا'],
+    [/\bhotel\b/gi, 'اُتِل'],
+    [/\bintentar\b/gi, 'اینتِنتار'],
+  ];
+  return pronunciationMap.reduce((result, [pattern, phonetic]) => result.replace(pattern, phonetic), text);
+}
+
 export async function generatePersianTts(text: string): Promise<CachedAudioEntry> {
-  const cleaned = text.replace(/\s+/g, ' ').trim();
+  const cleaned = preparePersianNarrationForSpanish(text).replace(/\s+/g, ' ').trim();
   if (!cleaned) {
     throw new Error('متن فارسی برای پخش خالی است.');
   }
   const capped = cleaned.slice(0, 4500);
-  const cacheKey = `fa-IR-v2::${capped}`;
+  const cacheKey = `fa-IR-v3::${capped}`;
   const cached = getCachedTts(cacheKey);
   if (cached) return cached;
 
@@ -224,7 +280,7 @@ export async function generatePersianTts(text: string): Promise<CachedAudioEntry
               {
                 text: capped,
                 speechMetadata: {
-                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher narrating a grammar lesson.',
+                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher. Spanish words must use Castilian pronunciation; Spanish h is silent and must never be pronounced as an English h.',
                 },
               },
             ],
@@ -245,7 +301,7 @@ export async function generatePersianTts(text: string): Promise<CachedAudioEntry
               {
                 text: capped,
                 speechMetadata: {
-                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher narrating a grammar lesson.',
+                  style: 'Clear, calm, natural Tehran Persian (fa-IR) teacher. Spanish words must use Castilian pronunciation; Spanish h is silent and must never be pronounced as an English h.',
                 },
               },
             ],
@@ -1343,6 +1399,69 @@ export async function reviewConversationMistakes(params: {
   };
 }
 
+function resolveImportedGrammarLevel(source: string, proposed: string): 'A1' | 'A2' | 'B1' | 'B2' {
+  const normalized = source.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const rank = { A1: 1, A2: 2, B1: 3, B2: 4 } as const;
+  const raw = proposed.toUpperCase();
+  const proposedLevel = raw === 'A1' || raw === 'A2' || raw === 'B1' || raw === 'B2' ? raw : 'A2';
+  let minimum: 'A1' | 'A2' | 'B1' | 'B2' = 'A1';
+  const b2Patterns = [
+    /imperfecto.{0,32}subjuntivo/,
+    /pluscuamperfecto.{0,32}subjuntivo/,
+    /subjuntivo.{0,48}(imperfecto|pluscuamperfecto|indicativo)/,
+    /condicionales?.{0,32}(irreales|hipoteticas|hipoteticos)/,
+    /subordinadas?.{0,35}(sustantivas|adverbiales|relativas)/,
+    /estilo indirecto/,
+    /concordancia.{0,24}(tiempos|temporal)/,
+    /pasiva refleja/,
+    /voz pasiva/,
+    /oraciones relativas.{0,35}subjuntivo/,
+    /perifrasis verbales avanzadas/,
+    /regimen preposicional/,
+  ];
+  const b1Patterns = [
+    /preterito imperfecto/,
+    /imperfecto.{0,32}indefinido/,
+    /indefinido.{0,32}imperfecto/,
+    /preterito pluscuamperfecto/,
+    /futuro perfecto/,
+    /condicional simple/,
+    /por.{0,18}para/,
+    /estilo indirecto basico/,
+    /presente de subjuntivo/,
+    /se impersonal/,
+    /contraste de pasados/,
+  ];
+  const a2Patterns = [
+    /preterito perfecto/,
+    /preterito indefinido/,
+    /imperativo/,
+    /verbos reflexivos/,
+    /pronombres reflexivos/,
+    /verbo gustar/,
+    /estar.{0,18}gerundio/,
+    /gerundio/,
+    /futuro proximo/,
+    /ir.{0,12}a.{0,12}infinitivo/,
+    /tener que/,
+    /hay que/,
+    /deber.{0,12}obligacion/,
+    /poder.{0,12}permiso/,
+    /comparativos/,
+    /superlativos/,
+    /objeto directo/,
+    /objeto indirecto/,
+    /preposiciones de tiempo/,
+    /preposiciones de lugar/,
+    /tan.{0,12}como/,
+    /tanto.{0,12}como/,
+  ];
+  if (b2Patterns.some((pattern) => pattern.test(normalized))) minimum = 'B2';
+  else if (b1Patterns.some((pattern) => pattern.test(normalized))) minimum = 'B1';
+  else if (a2Patterns.some((pattern) => pattern.test(normalized))) minimum = 'A2';
+  return rank[proposedLevel] >= rank[minimum] ? proposedLevel : minimum;
+}
+
 async function importPlainTextFallback(params: {
   targetModule: 'vocab' | 'slang' | 'grammar' | 'library';
   text: string;
@@ -1388,40 +1507,40 @@ async function importPlainTextFallback(params: {
     .split(/\r?\n\s*\r?\n+/)
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-  const paras = (rawParagraphs.length > 0 ? rawParagraphs : lines).slice(0, 6);
+  const paras = (rawParagraphs.length > 0 ? rawParagraphs : lines).slice(0, 40);
   const translatedParas = await translateDialogueBatch({ lines: paras });
 
   if (params.targetModule === 'grammar') {
     const cleanTitle = params.fileName.replace(/\.[^.]+$/, '') || 'نکته گرامری واردشده';
+    const inferredLevel = resolveImportedGrammarLevel(params.fileName + '\n' + params.text, 'A1');
     return {
-      level: 'A2',
+      level: inferredLevel,
       titleFa: cleanTitle,
       titleEs: cleanTitle,
       summaryFa: translatedParas[0] || 'درس گرامری ساخته‌شده از فایل متنی.',
       explanationFa: translatedParas.join('\n\n'),
-      rules: paras.slice(0, 4).map((p, idx) => ({
-        label: `الگو ${idx + 1}`,
-        formulaEs: p.slice(0, 120),
-        meaningFa: translatedParas[idx] || '',
+      rules: paras.slice(0, 20).map((p, idx) => ({
+        label: 'بخش ' + (idx + 1) + ' از جزوه',
+        formulaEs: p.slice(0, 360),
+        meaningFa: translatedParas[idx] || 'این بخش در متن اصلی نگهداری شده است.',
       })),
-      examples: paras.slice(0, 5).map((p, idx) => ({
+      examples: paras.slice(0, 16).map((p, idx) => ({
         es: p,
         fa: translatedParas[idx] || '',
-        noteFa: 'استخراج‌شده از متن فایل',
+        noteFa: 'از محتوای فایل اصلی استخراج شده است؛ متن و ترتیب جزوه تا حد امکان حفظ شده.',
       })),
-      quiz: [
-        {
-          questionFa: 'ترجمه درست جمله زیر چیست؟',
-          promptEs: paras[0],
-          options: [
-            translatedParas[0] || 'گزینه اول',
-            translatedParas[1] || 'عبارت متضاد',
-            'هیچ‌کدام',
-          ],
+      quiz: paras.slice(0, Math.min(6, paras.length)).map((source, idx) => {
+        const correct = translatedParas[idx] || 'معنی مطابق متن اصلی';
+        const alternatives = translatedParas.filter((translation, otherIdx) => otherIdx !== idx && translation && translation !== correct).slice(0, 2);
+        while (alternatives.length < 2) alternatives.push('این گزینه در متن به این بخش مربوط نیست.');
+        return {
+          questionFa: 'معنی یا نکتهٔ اصلی بخش ' + (idx + 1) + ' چیست؟',
+          promptEs: source.slice(0, 240),
+          options: [correct, ...alternatives],
           correctIndex: 0,
-          explanationFa: translatedParas[0] || '',
-        },
-      ],
+          explanationFa: correct,
+        };
+      }),
     };
   }
 
@@ -1568,7 +1687,7 @@ export async function importPdfToModule(params: {
             parts: [
               docPart,
               {
-                text: `Transform the uploaded Spanish grammar document ("${params.fileName}") into a structured interactive Peninsular Castilian Spanish (Spain, es-ES, including vosotros) grammar lesson for a Persian speaker. Include CEFR level (A1, A2, B1, or B2), title in Persian and Spanish, clear Persian summary and detailed rules, 4-6 bilingual Spanish/Persian examples, key pattern rows, and 3 multiple-choice quiz questions.`,
+                text: `Transform the ENTIRE uploaded Spanish grammar document ("${params.fileName}") into a comprehensive structured interactive Peninsular Castilian Spanish (Spain, es-ES, including vosotros) grammar lesson for a Persian speaker. Preserve all useful rules, exceptions, tables, examples and explanations from the full source; do not reduce it to a short summary. Include an evidence-based CEFR level (A1, A2, B1, or B2), title in Persian and Spanish, clear detailed Persian explanation, organized rules, 4-8 bilingual examples, key pattern rows, and 4-6 multiple-choice practice questions with concise Persian explanations.`,
               },
             ],
           },
@@ -1626,7 +1745,26 @@ export async function importPdfToModule(params: {
           },
         })
       );
-      return parseModelJson(response.text, 'ساخت درس گرامر از فایل با خطا مواجه شد.');
+      const parsed = parseModelJson<Record<string, unknown>>(response.text, 'ساخت درس گرامر از فایل با خطا مواجه شد.');
+      const rulesText = Array.isArray(parsed.rules)
+        ? parsed.rules.map((rule) => {
+            if (!rule || typeof rule !== 'object') return '';
+            const item = rule as Record<string, unknown>;
+            return [item.formulaEs, item.meaningFa, item.label].filter(Boolean).join(' ');
+          }).join(' ')
+        : '';
+      const levelSource = [
+        params.fileName,
+        parsed.titleFa,
+        parsed.titleEs,
+        parsed.summaryFa,
+        parsed.explanationFa,
+        rulesText,
+      ].filter((value) => typeof value === 'string').join(' ');
+      return {
+        ...parsed,
+        level: resolveImportedGrammarLevel(levelSource, String(parsed.level || 'A2')),
+      };
     }
 
     // library story
@@ -1843,60 +1981,40 @@ function buildFallbackWritingPrompt(params: {
   const seed = Math.abs(params.seed || 0);
   const topicsByLevel: Record<string, Array<{ fa: string; es: string; instr: string; starter: string; min: number; max: number }>> = {
     A1: [
-      {
-        fa: 'معرفی خود و برنامه امروز در مادرید',
-        es: 'Mi presentación y mis planes de hoy',
-        instr: 'خودتان را به زبان اسپانیایی معرفی کنید و بنویسید امروز قصد دارید چه کارهایی انجام دهید.',
-        starter: 'Hola, me llamo ... Hoy estoy en Madrid y ...',
-        min: 3,
-        max: 5,
-      },
-      {
-        fa: 'سفارش صبحانه و نوشیدنی در کافه اسپانیایی',
-        es: 'En una cafetería de Madrid',
-        instr: 'بنویسید وارد یک کافه در اسپانیا می‌شوید، با گارسون احوالپرسی می‌کنید و صبحانه سفارش می‌دهید.',
-        starter: '¡Buenos días! Quiero pedir un café con leche y ...',
-        min: 3,
-        max: 5,
-      },
+      { fa: 'معرفی خود و برنامه امروز', es: 'Mi presentación y mis planes de hoy', instr: 'خودتان را معرفی کنید و درباره برنامه امروزتان بنویسید.', starter: 'Me llamo ... y hoy quiero ...', min: 3, max: 5 },
+      { fa: 'یک روز در پارک و دیدار با دوست', es: 'Una tarde en el parque', instr: 'توضیح دهید در پارک چه می‌بینید و با چه کسی صحبت می‌کنید.', starter: 'Esta tarde voy al parque con ...', min: 3, max: 5 },
+      { fa: 'خانه و اتاق مورد علاقه من', es: 'Mi habitación favorita', instr: 'اتاق مورد علاقه‌تان را توصیف کنید و دلیل علاقه خود را بگویید.', starter: 'Mi habitación favorita es ...', min: 3, max: 5 },
+      { fa: 'یک حیوان خانگی خیالی', es: 'Mi mascota ideal', instr: 'حیوانی را توصیف کنید که دوست دارید داشته باشید و بگویید چطور از آن مراقبت می‌کنید.', starter: 'Me gustaría tener ...', min: 3, max: 5 },
+      { fa: 'مسیر خانه تا مکان مورد علاقه', es: 'El camino a mi lugar favorito', instr: 'مسیر رسیدن به مکان مورد علاقه‌تان را با جهت‌ها توضیح دهید.', starter: 'Para llegar a ... voy ...', min: 3, max: 5 },
+      { fa: 'آب‌وهوا و لباس مناسب', es: 'El tiempo y mi ropa', instr: 'آب‌وهوای امروز و لباس مناسب آن را توصیف کنید.', starter: 'Hoy hace ... y llevo ...', min: 3, max: 5 },
+      { fa: 'سرگرمی و اوقات فراغت', es: 'Mi tiempo libre', instr: 'درباره دو سرگرمی و زمانی که برای آن‌ها می‌گذارید بنویسید.', starter: 'En mi tiempo libre suelo ...', min: 3, max: 5 },
     ],
     A2: [
-      {
-        fa: 'تعریف کردن خاطره آخر هفته گذشته',
-        es: 'Lo que hice el fin de semana pasado',
-        instr: 'توضیح دهید آخر هفته گذشته کجا رفتید، با چه کسی بودید و چه چیزی بیشتر خوش گذشت.',
-        starter: 'El sábado pasado fui con mis amigos a ...',
-        min: 4,
-        max: 6,
-      },
-      {
-        fa: 'توصیف محله و خانه ایده‌آل شما',
-        es: 'Mi barrio y mi casa ideal',
-        instr: 'درباره محله، امکانات اطراف خانه و دلیل علاقه یا تغییر مورد نظرتان بنویسید.',
-        starter: 'Vivo en un barrio tranquilo donde hay ...',
-        min: 4,
-        max: 6,
-      },
+      { fa: 'خاطره آخر هفته گذشته', es: 'Lo que hice el fin de semana pasado', instr: 'بگویید آخر هفته گذشته کجا رفتید و چه اتفاقی افتاد.', starter: 'El sábado pasado fui ...', min: 4, max: 6 },
+      { fa: 'محله و خانه ایده‌آل', es: 'Mi barrio y mi casa ideal', instr: 'محله فعلی و خانه ایده‌آل خود را مقایسه کنید.', starter: 'En mi barrio hay ...', min: 4, max: 6 },
+      { fa: 'بازدید از یک موزه یا نمایشگاه', es: 'Una visita a un museo', instr: 'یک بازدید خیالی یا واقعی از نمایشگاه را شرح دهید.', starter: 'El otro día visité ...', min: 4, max: 6 },
+      { fa: 'دوستی تازه در سفر', es: 'Un encuentro durante un viaje', instr: 'داستان آشنایی با فردی تازه در سفر را تعریف کنید.', starter: 'Durante mi viaje conocí a ...', min: 4, max: 6 },
+      { fa: 'تغییر ناگهانی برنامه', es: 'Cuando los planes cambiaron', instr: 'شرح دهید چگونه تغییر برنامه روزتان را عوض کرد و چه راه‌حلی یافتید.', starter: 'Todo iba bien hasta que ...', min: 4, max: 6 },
+      { fa: 'یک جشن فرهنگی', es: 'Una fiesta que recuerdo', instr: 'یک رویداد فرهنگی و تجربه خود را توصیف کنید.', starter: 'Hace poco participé en ...', min: 4, max: 6 },
+      { fa: 'عادت سالمی که می‌خواهم بسازم', es: 'Un hábito que quiero mejorar', instr: 'عادت روزمره‌ای را که می‌خواهید تغییر دهید شرح دهید.', starter: 'Me gustaría cambiar ...', min: 4, max: 6 },
     ],
     B1: [
-      {
-        fa: 'تجربه سفر به یک شهر جدید یا برنامه تعطیلات آینده',
-        es: 'Un viaje inolvidable por España',
-        instr: 'درباره یک سفر واقعی یا خیالی به اسپانیا بنویسید و تجربه‌ها و برنامه‌های آینده خود را مقایسه کنید.',
-        starter: 'Cuando visité Sevilla por primera vez, me encantó ...',
-        min: 5,
-        max: 7,
-      },
+      { fa: 'سفر فراموش‌نشدنی', es: 'Un viaje inolvidable', instr: 'تجربه سفر را روایت کنید و احساس خود را توضیح دهید.', starter: 'Cuando llegué a ...', min: 5, max: 7 },
+      { fa: 'یک پروژه هنری یا خلاقانه', es: 'Un proyecto creativo', instr: 'ایده، روند اجرا، مشکل اصلی و نتیجه پروژه را شرح دهید.', starter: 'Hace unos meses empecé ...', min: 5, max: 7 },
+      { fa: 'مشکلی در محیط کار یا دانشگاه', es: 'Un problema que tuvimos que resolver', instr: 'مشکل گروهی و راه‌حل‌های پیشنهادی را مقایسه کنید.', starter: 'Al principio parecía imposible, pero ...', min: 5, max: 7 },
+      { fa: 'حفاظت از طبیعت در شهر', es: 'Cómo mejorar el medio ambiente en mi ciudad', instr: 'مشکلی محیط‌زیستی و چند راهکار عملی پیشنهاد کنید.', starter: 'En mi ciudad uno de los problemas es ...', min: 5, max: 7 },
+      { fa: 'اختلاف نظر میان دو دوست', es: 'Un desacuerdo entre amigos', instr: 'اختلاف نظر را روایت کنید و توضیح دهید چطور می‌توان به توافق رسید.', starter: 'Aunque éramos buenos amigos, ...', min: 5, max: 7 },
+      { fa: 'فناوری در زندگی روزمره', es: 'La tecnología en nuestra vida cotidiana', instr: 'مزایا و معایب یک فناوری را با مثال بررسی کنید.', starter: 'Hoy en día dependemos mucho de ...', min: 5, max: 7 },
+      { fa: 'فعالیت داوطلبانه در جامعه', es: 'Una iniciativa para ayudar a los demás', instr: 'یک فعالیت داوطلبانه و اثر آن بر جامعه را توضیح دهید.', starter: 'Me gustaría organizar ...', min: 5, max: 7 },
     ],
     B2: [
-      {
-        fa: 'نظر شما درباره زندگی در شهر بزرگ در برابر زندگی آرام‌تر',
-        es: '¿Vivir en una gran ciudad o en un pueblo tranquilo?',
-        instr: 'دیدگاه خود را با ذکر مزایا، معایب و مثال‌های ملموس به اسپانیایی استدلالی بیان کنید.',
-        starter: 'Aunque las grandes ciudades ofrecen muchas oportunidades, creo que ...',
-        min: 6,
-        max: 8,
-      },
+      { fa: 'زندگی در شهر بزرگ یا شهر کوچک', es: '¿Vivir en una gran ciudad o en un pueblo?', instr: 'با استدلال، مثال و اشاره به دیدگاه مخالف از موضع خود دفاع کنید.', starter: 'Aunque las grandes ciudades ofrecen ..., considero que ...', min: 6, max: 8 },
+      { fa: 'هنر و نقش آن در جامعه', es: 'El papel del arte en la sociedad', instr: 'درباره نقش هنر در تغییر نگاه جامعه بحث کنید.', starter: 'El arte no solo representa la realidad, sino que ...', min: 6, max: 8 },
+      { fa: 'هوش مصنوعی و آینده مشاغل', es: 'La inteligencia artificial y el futuro del trabajo', instr: 'فرصت‌ها، خطرها و مسئولیت‌های اجتماعی هوش مصنوعی را تحلیل کنید.', starter: 'A pesar de las ventajas evidentes, ...', min: 6, max: 8 },
+      { fa: 'حفظ میراث فرهنگی', es: 'La memoria histórica y el patrimonio cultural', instr: 'اهمیت حفظ میراث فرهنگی و تعارض‌های احتمالی را استدلال کنید.', starter: 'Conservar el patrimonio implica ...', min: 6, max: 8 },
+      { fa: 'شبکه‌های اجتماعی و سلامت جامعه', es: 'Las redes sociales y el bienestar', instr: 'تأثیر شبکه‌های اجتماعی را از چند زاویه بررسی کنید.', starter: 'Aunque las redes facilitan ..., también ...', min: 6, max: 8 },
+      { fa: 'آینده شهرهای پایدار', es: 'El futuro de las ciudades sostenibles', instr: 'درباره حمل‌ونقل، فضاهای سبز و خدمات شهری پیشنهاد بدهید.', starter: 'Para que una ciudad sea sostenible, ...', min: 6, max: 8 },
+      { fa: 'آزادی خلاقیت در برابر فشار اجتماعی', es: 'La libertad creativa y las expectativas sociales', instr: 'تعارض میان خواسته شخصی و فشار اجتماعی را تحلیل کنید.', starter: 'A menudo se espera que las personas ..., sin embargo ...', min: 6, max: 8 },
     ],
   };
 
@@ -1948,6 +2066,22 @@ export async function generateWritingPrompt(params: {
   const wordsSample = params.learnedWords.slice(0, 14);
   const grammarSample = params.learnedGrammar.slice(0, 8);
 
+  const writingDomains = [
+    'art, creativity and personal projects',
+    'travel, city exploration and unexpected encounters',
+    'friendship, family and human relationships',
+    'nature, animals and environmental choices',
+    'education, work and personal goals',
+    'technology, digital life and society',
+    'mystery, imagination and storytelling',
+    'culture, history and local traditions',
+    'wellbeing, routines and lifestyle',
+    'community, volunteering and social change',
+    'architecture, public spaces and urban life',
+    'books, cinema and visual arts',
+  ];
+  const requiredDomain = writingDomains[Math.abs(params.seed || 0) % writingDomains.length];
+
   try {
     const ai = getAiClient();
     const minSentences = level === 'A1' ? 3 : level === 'A2' ? 4 : level === 'B1' ? 5 : 6;
@@ -1955,6 +2089,7 @@ export async function generateWritingPrompt(params: {
 
     const promptText = `Design an engaging Peninsular Castilian Spanish (Spain es-ES) writing exercise for a Persian-speaking learner at CEFR level ${level}.
 Variation seed: ${params.seed || 0}.
+MANDATORY TOPIC DOMAIN FOR THIS ROUND: ${requiredDomain}. Create a fresh assignment strictly within this domain. Do not choose cooking, baking, pizza, dough, bread-making or recipe topics. Changing the seed MUST change the topic domain. Do not let the learner\'s vocabulary list override this domain.
 ${
   wordsSample.length > 0
     ? `The learner has already studied these words/phrases/verbs — prioritize picking 4 or 5 from this list as required targetWords (and give their Persian meanings): ${wordsSample

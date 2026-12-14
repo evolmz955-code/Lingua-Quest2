@@ -436,83 +436,105 @@ export function buildScrambleItems(
 
 export function parseBulkDialogue(rawText: string): DialogueLine[] {
   const normalizedInput = rawText
-    .replace(/\s+(?=(?:Carlos|Luc[ií]a|Hombre|Mujer|[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,14}|کارلوس|لوسیا|مرد|زن)\s*[:：])/g, '\n')
+    .replace(/\r/g, '')
+    .replace(/\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/g, '')
+    .replace(/(?<=[.!?؟])\s+(?=(?:Carlos|Luc[ií]a|Hombre|Mujer|Speaker\s*[12]|Persona\s*[12]|Narrador|Narradora|[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,14}|کارلوس|لوسیا|مرد|زن)\s*[:：])/g, '\n')
     .trim();
 
   if (!normalizedInput) return [];
 
   let rawLines = normalizedInput
-    .split(/\r?\n/)
-    .map((l) => l.trim())
+    .split(/\n+/)
+    .map((line) => line.trim())
     .filter(Boolean);
 
-  // If pasted as a single long multi-sentence paragraph without explicit newlines or speaker labels,
-  // split cleanly on sentence boundaries so Carlos & Lucía alternate turns naturally.
-  if (rawLines.length === 1 && !/[:：]/.test(rawLines[0])) {
+  // Split a plain paragraph into sentences only when it has no explicit speaker labels.
+  if (rawLines.length === 1 && !/[:：]\s*\S/.test(rawLines[0])) {
     const sentenceChunks = rawLines[0]
       .split(/(?<=[.!?؟])\s+/)
-      .map((s) => s.trim())
+      .map((sentence) => sentence.trim())
       .filter(Boolean);
-    if (sentenceChunks.length >= 2) {
-      rawLines = sentenceChunks;
-    }
+    if (sentenceChunks.length >= 2) rawLines = sentenceChunks;
   }
 
-  const maleSpeakerRegex = /^(carlos|hombre|el|él|man|m|h|a|1|مرد|کارلوس)\s*[:：\-]\s*(.+)$/i;
-  const femaleSpeakerRegex = /^(luc[ií]a|mujer|ella|woman|w|f|b|2|زن|لوسیا)\s*[:：\-]\s*(.+)$/i;
-  const genericNamedPrefixRegex = /^([A-Za-zÁÉÍÓÚÑáéíóúñ\u0600-\u06FF]{2,18})\s*[:：]\s*(.+)$/;
+  const prefix = '^(?:\\[[0-9:.]+\\]\\s*)?';
+  const maleSpeakerRegex = new RegExp(
+    prefix + '(carlos|hombre|él|el|man|male|speaker\\s*1|persona\\s*1|m|h|a|1|مرد|کارلوس)\\s*[:：-]\\s*(.+)$',
+    'i'
+  );
+  const femaleSpeakerRegex = new RegExp(
+    prefix + '(luc[ií]a|mujer|ella|woman|female|speaker\\s*2|persona\\s*2|w|f|b|2|زن|لوسیا)\\s*[:：-]\\s*(.+)$',
+    'i'
+  );
+  const genericNamedPrefixRegex = /^(?:\[[0-9:.]+\]\s*)?([A-Za-zÁÉÍÓÚÑáéíóúñ\u0600-\u06FF]{2,18})\s*[:：]\s*(.+)$/;
 
+  const knownFemaleNames = new Set([
+    'ana', 'maría', 'maria', 'lucía', 'lucia', 'laura', 'carmen', 'elena',
+    'sofia', 'sofía', 'paula', 'marta', 'ines', 'inés', 'irene', 'alba',
+    'nora', 'clara', 'elvira', 'marina', 'isabel', 'andrea',
+  ]);
+  const knownMaleNames = new Set([
+    'carlos', 'juan', 'josé', 'jose', 'pablo', 'daniel', 'andrés', 'andres',
+    'mateo', 'miguel', 'antonio', 'luis', 'pedro', 'javier', 'tomás', 'tomas',
+    'alberto', 'diego', 'rafael', 'marco', 'marcos',
+  ]);
   const namedSpeakerGender = new Map<string, 'male' | 'female'>();
   let nextAlternating: 'male' | 'female' = 'male';
 
-  return rawLines.map((line, idx) => {
-    let speaker: 'male' | 'female' | null = null;
-    let content = line;
+  return rawLines
+    .map((line, idx) => {
+      let speaker: 'male' | 'female' | null = null;
+      let content = line;
 
-    const maleMatch = line.match(maleSpeakerRegex);
-    const femaleMatch = line.match(femaleSpeakerRegex);
+      const maleMatch = line.match(maleSpeakerRegex);
+      const femaleMatch = line.match(femaleSpeakerRegex);
 
-    if (maleMatch) {
-      speaker = 'male';
-      content = maleMatch[2].trim();
-    } else if (femaleMatch) {
-      speaker = 'female';
-      content = femaleMatch[2].trim();
-    } else {
-      const genericMatch = line.match(genericNamedPrefixRegex);
-      if (genericMatch) {
-        const key = genericMatch[1].trim().toLowerCase();
-        if (!namedSpeakerGender.has(key)) {
-          namedSpeakerGender.set(key, nextAlternating);
-          nextAlternating = nextAlternating === 'male' ? 'female' : 'male';
+      if (maleMatch) {
+        speaker = 'male';
+        content = maleMatch[2].trim();
+      } else if (femaleMatch) {
+        speaker = 'female';
+        content = femaleMatch[2].trim();
+      } else {
+        const genericMatch = line.match(genericNamedPrefixRegex);
+        if (genericMatch) {
+          const key = genericMatch[1].trim().toLocaleLowerCase();
+          if (!namedSpeakerGender.has(key)) {
+            const knownGender = knownFemaleNames.has(key)
+              ? 'female'
+              : knownMaleNames.has(key)
+                ? 'male'
+                : nextAlternating;
+            namedSpeakerGender.set(key, knownGender);
+          }
+          speaker = namedSpeakerGender.get(key) || nextAlternating;
+          content = genericMatch[2].trim();
         }
-        speaker = namedSpeakerGender.get(key) || 'male';
-        content = genericMatch[2].trim();
       }
-    }
 
-    if (!speaker) {
-      speaker = nextAlternating;
-      nextAlternating = nextAlternating === 'male' ? 'female' : 'male';
-    } else {
-      nextAlternating = speaker === 'male' ? 'female' : 'male';
-    }
+      if (!speaker) {
+        speaker = nextAlternating;
+        nextAlternating = nextAlternating === 'male' ? 'female' : 'male';
+      } else {
+        nextAlternating = speaker === 'male' ? 'female' : 'male';
+      }
 
-    let textEs = content;
-    let textFa = '';
-    const sepMatch = content.match(/^(.+?)\s*(?:\||::|—)\s*(.+)$/);
-    if (sepMatch) {
-      textEs = sepMatch[1].trim();
-      textFa = sepMatch[2].trim();
-    }
+      let textEs = content;
+      let textFa = '';
+      const sepMatch = content.match(/^(.+?)\s*(?:\||::|—)\s*(.+)$/);
+      if (sepMatch) {
+        textEs = sepMatch[1].trim();
+        textFa = sepMatch[2].trim();
+      }
 
-    return {
-      id: `bulk-${Date.now()}-${idx}`,
-      speaker,
-      textEs,
-      textFa,
-    };
-  });
+      return {
+        id: `bulk-${Date.now()}-${idx}`,
+        speaker,
+        textEs,
+        textFa,
+      };
+    })
+    .filter((line) => line.textEs.length > 0);
 }
 
 export function buildMatchPairs(vocab: VocabItem[], count = 6, seed = 0): MatchPair[] {
