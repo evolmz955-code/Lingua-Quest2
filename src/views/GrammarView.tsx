@@ -301,10 +301,10 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={activeLesson.titleFa}
-      className="w-full h-full max-w-5xl sm:rounded-3xl overflow-hidden bg-white dark:bg-[#17112E] border border-purple-200/80 dark:border-purple-800/70 shadow-2xl flex flex-col"
+      className="w-full h-full min-h-0 min-w-0 max-w-5xl sm:rounded-3xl overflow-hidden bg-white dark:bg-[#17112E] border border-purple-200/80 dark:border-purple-800/70 shadow-2xl flex flex-col"
     >
       <header className="shrink-0 p-3.5 sm:p-5 border-b border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-l from-purple-50/95 via-white to-amber-50/70 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838]">
-        <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-purple-300/80">
               <span>{activeLesson.level}</span>
@@ -314,7 +314,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
             <h2 className="text-base sm:text-xl font-extrabold text-purple-950 dark:text-white leading-snug">{activeLesson.titleFa}</h2>
             <p dir="ltr" className="font-es text-xs sm:text-sm text-purple-700 dark:text-amber-300">{activeLesson.titleEs}</p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 max-w-[48%] sm:max-w-none">
             <button
               type="button"
               onClick={() => onToggleLessonLearned(activeLesson.id)}
@@ -387,8 +387,8 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
           </span>
         </div>
       </header>
-      <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-6">
-        <div className="max-w-4xl mx-auto space-y-5">
+      <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3.5 sm:p-6">
+        <div className="max-w-4xl min-w-0 mx-auto space-y-5">
 
             <div className="space-y-2 pb-4 border-b border-purple-200/70 dark:border-purple-800/60">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -423,7 +423,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
               <h2 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
                 {activeLesson.titleFa}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/90 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/90 leading-7 whitespace-pre-line break-words [overflow-wrap:anywhere]">
                 {activeLesson.explanationFa}
               </p>
             </div>
@@ -435,16 +435,16 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                   <h3 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
                     {uiLang === 'fa' ? 'آموزش کامل و مرحله‌به‌مرحله' : uiLang === 'es' ? 'Explicación completa' : 'Full step-by-step lesson'}
                   </h3>
-                  <p className="text-xs text-slate-600 dark:text-purple-200/80">
+                  <p className="text-xs text-slate-600 dark:text-purple-200/80 break-words [overflow-wrap:anywhere]">
                     {uiLang === 'fa' ? 'مفهوم، ساختار، تفاوت‌ها و نکته‌های مهم را به‌ترتیب بخوان؛ بعد تمرین‌ها را بدون دیدن جواب حل کن.' : 'Study the concept, structure and common contrasts, then solve the exercises before revealing the answers.'}
                   </p>
                 </div>
                 {activeDeepDive.sections.map((section, index) => (
                   <div key={index} className="rounded-xl bg-white/80 dark:bg-[#17112E] border border-purple-100 dark:border-purple-900/70 p-3.5 space-y-2">
                     <h4 className="text-xs sm:text-sm font-bold text-purple-800 dark:text-amber-300">{index + 1}. {section.title}</h4>
-                    <p className="text-xs sm:text-sm leading-7 text-slate-700 dark:text-purple-100/90 whitespace-pre-line">{section.body}</p>
+                    <p className="min-w-0 text-xs sm:text-sm leading-7 text-slate-700 dark:text-purple-100/90 whitespace-pre-line break-words [overflow-wrap:anywhere]">{section.body}</p>
                     {section.pattern && (
-                      <p dir="ltr" className="font-es text-sm font-bold text-purple-900 dark:text-amber-200 bg-purple-50 dark:bg-purple-950/50 rounded-lg p-2">{section.pattern}</p>
+                      <p dir="ltr" className="min-w-0 font-es text-sm font-bold text-purple-900 dark:text-amber-200 bg-purple-50 dark:bg-purple-950/50 rounded-lg p-2 break-words [overflow-wrap:anywhere]">{section.pattern}</p>
                     )}
                   </div>
                 ))}
@@ -506,11 +506,11 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     key={i}
                     className="p-3.5 bg-purple-50/40 dark:bg-[#1E1638]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <div className="space-y-0.5">
+                    <div className="min-w-0 flex-1 space-y-0.5">
                       <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                         {r.label}
                       </span>
-                      <p dir="ltr" className="font-es text-sm sm:text-base font-bold text-purple-950 dark:text-white text-start">
+                      <p dir="ltr" className="min-w-0 break-words [overflow-wrap:anywhere] font-es text-sm sm:text-base font-bold text-purple-950 dark:text-white text-start">
                         <ClickableSpanishText
                           text={r.formulaEs}
                           onTapWord={onTapWord}
@@ -539,10 +539,10 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                 {lessonExamples.map((ex, i) => (
                   <div
                     key={i}
-                    className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-1.5"
+                    className="min-w-0 rounded-2xl border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-1.5"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <p dir="ltr" className="font-es text-sm sm:text-base font-semibold text-purple-950 dark:text-white text-start">
+                      <p dir="ltr" className="min-w-0 break-words [overflow-wrap:anywhere] font-es text-sm sm:text-base font-semibold text-purple-950 dark:text-white text-start">
                         <ClickableSpanishText
                           text={ex.es}
                           onTapWord={onTapWord}
