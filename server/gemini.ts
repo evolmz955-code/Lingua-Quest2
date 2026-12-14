@@ -1798,60 +1798,40 @@ function buildFallbackWritingPrompt(params: {
   const seed = Math.abs(params.seed || 0);
   const topicsByLevel: Record<string, Array<{ fa: string; es: string; instr: string; starter: string; min: number; max: number }>> = {
     A1: [
-      {
-        fa: 'معرفی خود و برنامه امروز در مادرید',
-        es: 'Mi presentación y mis planes de hoy',
-        instr: 'خودتان را به زبان اسپانیایی معرفی کنید و بنویسید امروز قصد دارید چه کارهایی انجام دهید.',
-        starter: 'Hola, me llamo ... Hoy estoy en Madrid y ...',
-        min: 3,
-        max: 5,
-      },
-      {
-        fa: 'سفارش صبحانه و نوشیدنی در کافه اسپانیایی',
-        es: 'En una cafetería de Madrid',
-        instr: 'بنویسید وارد یک کافه در اسپانیا می‌شوید، با گارسون احوالپرسی می‌کنید و صبحانه سفارش می‌دهید.',
-        starter: '¡Buenos días! Quiero pedir un café con leche y ...',
-        min: 3,
-        max: 5,
-      },
+      { fa: 'معرفی خود و برنامه امروز', es: 'Mi presentación y mis planes de hoy', instr: 'خودتان را معرفی کنید و درباره برنامه امروزتان بنویسید.', starter: 'Me llamo ... y hoy quiero ...', min: 3, max: 5 },
+      { fa: 'یک روز در پارک و دیدار با دوست', es: 'Una tarde en el parque', instr: 'توضیح دهید در پارک چه می‌بینید و با چه کسی صحبت می‌کنید.', starter: 'Esta tarde voy al parque con ...', min: 3, max: 5 },
+      { fa: 'خانه و اتاق مورد علاقه من', es: 'Mi habitación favorita', instr: 'اتاق مورد علاقه‌تان را توصیف کنید و دلیل علاقه خود را بگویید.', starter: 'Mi habitación favorita es ...', min: 3, max: 5 },
+      { fa: 'یک حیوان خانگی خیالی', es: 'Mi mascota ideal', instr: 'حیوانی را توصیف کنید که دوست دارید داشته باشید و بگویید چطور از آن مراقبت می‌کنید.', starter: 'Me gustaría tener ...', min: 3, max: 5 },
+      { fa: 'مسیر خانه تا مکان مورد علاقه', es: 'El camino a mi lugar favorito', instr: 'مسیر رسیدن به مکان مورد علاقه‌تان را با جهت‌ها توضیح دهید.', starter: 'Para llegar a ... voy ...', min: 3, max: 5 },
+      { fa: 'آب‌وهوا و لباس مناسب', es: 'El tiempo y mi ropa', instr: 'آب‌وهوای امروز و لباس مناسب آن را توصیف کنید.', starter: 'Hoy hace ... y llevo ...', min: 3, max: 5 },
+      { fa: 'سرگرمی و اوقات فراغت', es: 'Mi tiempo libre', instr: 'درباره دو سرگرمی و زمانی که برای آن‌ها می‌گذارید بنویسید.', starter: 'En mi tiempo libre suelo ...', min: 3, max: 5 },
     ],
     A2: [
-      {
-        fa: 'تعریف کردن خاطره آخر هفته گذشته',
-        es: 'Lo que hice el fin de semana pasado',
-        instr: 'توضیح دهید آخر هفته گذشته کجا رفتید، با چه کسی بودید و چه چیزی بیشتر خوش گذشت.',
-        starter: 'El sábado pasado fui con mis amigos a ...',
-        min: 4,
-        max: 6,
-      },
-      {
-        fa: 'توصیف محله و خانه ایده‌آل شما',
-        es: 'Mi barrio y mi casa ideal',
-        instr: 'درباره محله، امکانات اطراف خانه و دلیل علاقه یا تغییر مورد نظرتان بنویسید.',
-        starter: 'Vivo en un barrio tranquilo donde hay ...',
-        min: 4,
-        max: 6,
-      },
+      { fa: 'خاطره آخر هفته گذشته', es: 'Lo que hice el fin de semana pasado', instr: 'بگویید آخر هفته گذشته کجا رفتید و چه اتفاقی افتاد.', starter: 'El sábado pasado fui ...', min: 4, max: 6 },
+      { fa: 'محله و خانه ایده‌آل', es: 'Mi barrio y mi casa ideal', instr: 'محله فعلی و خانه ایده‌آل خود را مقایسه کنید.', starter: 'En mi barrio hay ...', min: 4, max: 6 },
+      { fa: 'بازدید از یک موزه یا نمایشگاه', es: 'Una visita a un museo', instr: 'یک بازدید خیالی یا واقعی از نمایشگاه را شرح دهید.', starter: 'El otro día visité ...', min: 4, max: 6 },
+      { fa: 'دوستی تازه در سفر', es: 'Un encuentro durante un viaje', instr: 'داستان آشنایی با فردی تازه در سفر را تعریف کنید.', starter: 'Durante mi viaje conocí a ...', min: 4, max: 6 },
+      { fa: 'تغییر ناگهانی برنامه', es: 'Cuando los planes cambiaron', instr: 'شرح دهید چگونه تغییر برنامه روزتان را عوض کرد و چه راه‌حلی یافتید.', starter: 'Todo iba bien hasta que ...', min: 4, max: 6 },
+      { fa: 'یک جشن فرهنگی', es: 'Una fiesta que recuerdo', instr: 'یک رویداد فرهنگی و تجربه خود را توصیف کنید.', starter: 'Hace poco participé en ...', min: 4, max: 6 },
+      { fa: 'عادت سالمی که می‌خواهم بسازم', es: 'Un hábito que quiero mejorar', instr: 'عادت روزمره‌ای را که می‌خواهید تغییر دهید شرح دهید.', starter: 'Me gustaría cambiar ...', min: 4, max: 6 },
     ],
     B1: [
-      {
-        fa: 'تجربه سفر به یک شهر جدید یا برنامه تعطیلات آینده',
-        es: 'Un viaje inolvidable por España',
-        instr: 'درباره یک سفر واقعی یا خیالی به اسپانیا بنویسید و تجربه‌ها و برنامه‌های آینده خود را مقایسه کنید.',
-        starter: 'Cuando visité Sevilla por primera vez, me encantó ...',
-        min: 5,
-        max: 7,
-      },
+      { fa: 'سفر فراموش‌نشدنی', es: 'Un viaje inolvidable', instr: 'تجربه سفر را روایت کنید و احساس خود را توضیح دهید.', starter: 'Cuando llegué a ...', min: 5, max: 7 },
+      { fa: 'یک پروژه هنری یا خلاقانه', es: 'Un proyecto creativo', instr: 'ایده، روند اجرا، مشکل اصلی و نتیجه پروژه را شرح دهید.', starter: 'Hace unos meses empecé ...', min: 5, max: 7 },
+      { fa: 'مشکلی در محیط کار یا دانشگاه', es: 'Un problema que tuvimos que resolver', instr: 'مشکل گروهی و راه‌حل‌های پیشنهادی را مقایسه کنید.', starter: 'Al principio parecía imposible, pero ...', min: 5, max: 7 },
+      { fa: 'حفاظت از طبیعت در شهر', es: 'Cómo mejorar el medio ambiente en mi ciudad', instr: 'مشکلی محیط‌زیستی و چند راهکار عملی پیشنهاد کنید.', starter: 'En mi ciudad uno de los problemas es ...', min: 5, max: 7 },
+      { fa: 'اختلاف نظر میان دو دوست', es: 'Un desacuerdo entre amigos', instr: 'اختلاف نظر را روایت کنید و توضیح دهید چطور می‌توان به توافق رسید.', starter: 'Aunque éramos buenos amigos, ...', min: 5, max: 7 },
+      { fa: 'فناوری در زندگی روزمره', es: 'La tecnología en nuestra vida cotidiana', instr: 'مزایا و معایب یک فناوری را با مثال بررسی کنید.', starter: 'Hoy en día dependemos mucho de ...', min: 5, max: 7 },
+      { fa: 'فعالیت داوطلبانه در جامعه', es: 'Una iniciativa para ayudar a los demás', instr: 'یک فعالیت داوطلبانه و اثر آن بر جامعه را توضیح دهید.', starter: 'Me gustaría organizar ...', min: 5, max: 7 },
     ],
     B2: [
-      {
-        fa: 'نظر شما درباره زندگی در شهر بزرگ در برابر زندگی آرام‌تر',
-        es: '¿Vivir en una gran ciudad o en un pueblo tranquilo?',
-        instr: 'دیدگاه خود را با ذکر مزایا، معایب و مثال‌های ملموس به اسپانیایی استدلالی بیان کنید.',
-        starter: 'Aunque las grandes ciudades ofrecen muchas oportunidades, creo que ...',
-        min: 6,
-        max: 8,
-      },
+      { fa: 'زندگی در شهر بزرگ یا شهر کوچک', es: '¿Vivir en una gran ciudad o en un pueblo?', instr: 'با استدلال، مثال و اشاره به دیدگاه مخالف از موضع خود دفاع کنید.', starter: 'Aunque las grandes ciudades ofrecen ..., considero que ...', min: 6, max: 8 },
+      { fa: 'هنر و نقش آن در جامعه', es: 'El papel del arte en la sociedad', instr: 'درباره نقش هنر در تغییر نگاه جامعه بحث کنید.', starter: 'El arte no solo representa la realidad, sino que ...', min: 6, max: 8 },
+      { fa: 'هوش مصنوعی و آینده مشاغل', es: 'La inteligencia artificial y el futuro del trabajo', instr: 'فرصت‌ها، خطرها و مسئولیت‌های اجتماعی هوش مصنوعی را تحلیل کنید.', starter: 'A pesar de las ventajas evidentes, ...', min: 6, max: 8 },
+      { fa: 'حفظ میراث فرهنگی', es: 'La memoria histórica y el patrimonio cultural', instr: 'اهمیت حفظ میراث فرهنگی و تعارض‌های احتمالی را استدلال کنید.', starter: 'Conservar el patrimonio implica ...', min: 6, max: 8 },
+      { fa: 'شبکه‌های اجتماعی و سلامت جامعه', es: 'Las redes sociales y el bienestar', instr: 'تأثیر شبکه‌های اجتماعی را از چند زاویه بررسی کنید.', starter: 'Aunque las redes facilitan ..., también ...', min: 6, max: 8 },
+      { fa: 'آینده شهرهای پایدار', es: 'El futuro de las ciudades sostenibles', instr: 'درباره حمل‌ونقل، فضاهای سبز و خدمات شهری پیشنهاد بدهید.', starter: 'Para que una ciudad sea sostenible, ...', min: 6, max: 8 },
+      { fa: 'آزادی خلاقیت در برابر فشار اجتماعی', es: 'La libertad creativa y las expectativas sociales', instr: 'تعارض میان خواسته شخصی و فشار اجتماعی را تحلیل کنید.', starter: 'A menudo se espera que las personas ..., sin embargo ...', min: 6, max: 8 },
     ],
   };
 
@@ -1902,6 +1882,15 @@ export async function generateWritingPrompt(params: {
   const level = ['A1', 'A2', 'B1', 'B2'].includes(params.level) ? params.level : 'A2';
   const wordsSample = params.learnedWords.slice(0, 14);
   const grammarSample = params.learnedGrammar.slice(0, 8);
+  const writingDomains = [
+    'art, creativity and personal projects', 'travel, city exploration and unexpected encounters',
+    'friendship, family and human relationships', 'nature, animals and environmental choices',
+    'education, work and personal goals', 'technology, digital life and society',
+    'mystery, imagination and storytelling', 'culture, history and local traditions',
+    'wellbeing, routines and lifestyle', 'community, volunteering and social change',
+    'architecture, public spaces and urban life', 'books, cinema and visual arts',
+  ];
+  const requiredDomain = writingDomains[Math.abs(params.seed || 0) % writingDomains.length];
 
   try {
     const ai = getAiClient();
@@ -1909,7 +1898,7 @@ export async function generateWritingPrompt(params: {
     const maxSentences = minSentences + 2;
 
     const promptText = `Design an engaging Peninsular Castilian Spanish (Spain es-ES) writing exercise for a Persian-speaking learner at CEFR level ${level}.
-Variation seed: ${params.seed || 0}.
+Variation seed: ${params.seed || 0}.\nMANDATORY TOPIC DOMAIN FOR THIS ROUND: ${requiredDomain}. Create a fresh assignment strictly within this domain. Do not choose cooking, baking, pizza, dough, bread-making or recipe topics. Changing the seed MUST change the topic domain. Do not let the learner's vocabulary list override this domain.
 ${
   wordsSample.length > 0
     ? `The learner has already studied these words/phrases/verbs — prioritize picking 4 or 5 from this list as required targetWords (and give their Persian meanings): ${wordsSample
