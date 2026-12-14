@@ -92,6 +92,34 @@ for (const fileName of requiredNativeFiles) {
   fs.copyFileSync(source, path.join(pluginsDir, fileName));
 }
 
+// Install the Lingua Quest fantasy launcher icon as an Android adaptive icon.
+const iconDrawableDir = path.join(root, "app/src/main/res/drawable");
+const iconAdaptiveDir = path.join(root, "app/src/main/res/mipmap-anydpi-v26");
+fs.mkdirSync(iconDrawableDir, { recursive: true });
+fs.mkdirSync(iconAdaptiveDir, { recursive: true });
+const launcherForeground = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#70152F" android:pathData="M12,52 Q31,32 54,54 Q77,32 96,52 L96,88 Q76,74 54,96 Q32,74 12,88 Z" />
+    <path android:fillColor="#FFF3AD" android:pathData="M54,18 L61,38 L82,40 L66,54 L71,75 L54,64 L37,75 L42,54 L26,40 L47,38 Z" />
+    <path android:fillColor="#FBBF24" android:pathData="M54,68 L54,100 L46,95 L46,72 Z" />
+    <path android:fillColor="#FDE68A" android:pathData="M22,64 Q37,50 54,66 Q71,50 86,64 L86,76 Q70,65 54,81 Q38,65 22,76 Z" />
+</vector>`;
+const adaptiveIcon = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/lingua_icon_background" />
+    <foreground android:drawable="@drawable/lingua_launcher_foreground" />
+</adaptive-icon>`;
+const iconColors = `<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="lingua_icon_background">#24104B</color></resources>`;
+fs.writeFileSync(path.join(iconDrawableDir, "lingua_launcher_foreground.xml"), launcherForeground);
+fs.writeFileSync(path.join(iconAdaptiveDir, "ic_launcher.xml"), adaptiveIcon);
+fs.writeFileSync(path.join(iconAdaptiveDir, "ic_launcher_round.xml"), adaptiveIcon);
+const valuesDir = path.join(root, "app/src/main/res/values");
+fs.mkdirSync(valuesDir, { recursive: true });
+fs.writeFileSync(path.join(valuesDir, "lingua_icon_colors.xml"), iconColors);
+
 // Install widget XML resources (background drawables, layout, and AppWidgetProviderInfo metadata)
 const resDir = path.join(root, "app/src/main/res");
 fs.mkdirSync(path.join(resDir, "drawable"), { recursive: true });
