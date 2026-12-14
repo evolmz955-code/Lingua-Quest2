@@ -67,9 +67,9 @@ function StoryCoverArt({ story }: { story: StoryItem }) {
     { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-[#722E53] via-[#C45A52] to-[#F0B66A]', accent: 'text-[#FFF1D6]', glow: 'bg-[#FFE0A4]', icon: Palette },
     { test: /mar|faro|puerto|costa|olas|barcelona|barco|acantilado/, title: 'Mar & misterio', bg: 'from-[#062E48] via-[#176A8A] to-[#79C5CF]', accent: 'text-[#E9FCFF]', glow: 'bg-[#A4F0EC]', icon: Waves },
     { test: /estrella|noche|luna|cielo|mapa|decisi|astr/, title: 'Viaje interior', bg: 'from-[#191B4B] via-[#4D4385] to-[#C17CB6]', accent: 'text-[#F7EFFF]', glow: 'bg-[#E8BCFF]', icon: Compass },
-    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua|verde/, title: 'Naturaleza', bg: 'from-[#123D36] via-[#397A60] to-[#C1A66D]', accent: 'text-[#F1FFE9]', glow: 'bg-[#D1F2AC]', icon: CloudRain },
-    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare/, title: 'Misterio', bg: 'from-[#11172B] via-[#3D456D] to-[#9A79A9]', accent: 'text-[#F1F1FF]', glow: 'bg-[#D6C8FF]', icon: MoonStar },
-    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón/, title: 'Fábula', bg: 'from-[#6F3C22] via-[#B77A42] to-[#E8C486]', accent: 'text-[#FFF6DF]', glow: 'bg-[#FFE6A5]', icon: Feather },
+    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua|verde|zorro/, title: 'Naturaleza', bg: 'from-[#123D36] via-[#397A60] to-[#C1A66D]', accent: 'text-[#F1FFE9]', glow: 'bg-[#D1F2AC]', icon: CloudRain },
+    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare|espejo/, title: 'Misterio', bg: 'from-[#11172B] via-[#3D456D] to-[#9A79A9]', accent: 'text-[#F1F1FF]', glow: 'bg-[#D6C8FF]', icon: MoonStar },
+    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón|bosque/, title: 'Fábula', bg: 'from-[#6F3C22] via-[#B77A42] to-[#E8C486]', accent: 'text-[#FFF6DF]', glow: 'bg-[#FFE6A5]', icon: Feather },
   ];
   const matchedTheme = themes.find((item) => item.test?.test(context));
   const fallback: CoverTheme[] = [
@@ -83,25 +83,108 @@ function StoryCoverArt({ story }: { story: StoryItem }) {
   const composition = seed % 3;
   const titleAlign = composition === 1 ? 'items-start text-left' : composition === 2 ? 'items-end text-right' : 'items-center text-center';
   const titleWidth = composition === 0 ? 'max-w-[92%]' : 'max-w-[82%]';
+  const artScene = theme.title === 'Mar & misterio' ? (
+    <g>
+      <path d="M0 265 Q55 245 105 265 T215 265 T330 258 V390 H0Z" fill="#06334B" opacity=".72"/>
+      <path d="M0 292 Q45 275 90 292 T180 292 T270 286 T360 292" fill="none" stroke="#C8F5F5" strokeWidth="3" opacity=".8"/>
+      <path d="M220 88 L242 88 L252 220 L208 220Z" fill="#FFF1D4"/>
+      <path d="M214 120 L248 120 L244 145 L214 145Z" fill="#D8795F"/>
+      <path d="M207 220 L254 220 L266 236 L195 236Z" fill="#F6D59D"/>
+      <path d="M220 86 L242 86 L237 66 L225 66Z" fill="#F6D59D"/>
+      <path d="M225 63 L237 63 L237 54 L225 54Z" fill="#E9FBFF"/>
+      <path d="M25 280 L105 280 L89 307 L43 307Z" fill="#3C243D"/>
+      <path d="M64 166 V278 M65 175 L65 235 L104 235Z" fill="#FFF4D8"/>
+      <path d="M65 177 L65 241 L32 241Z" fill="#E8B16F"/>
+      <path d="M17 310 Q80 297 140 312 T270 310 T370 315" fill="none" stroke="#8CE0DE" strokeWidth="2" opacity=".8"/>
+    </g>
+  ) : theme.title === 'Naturaleza' ? (
+    <g>
+      <path d="M0 270 Q70 220 140 275 T280 260 T360 270 V390 H0Z" fill="#153F39" opacity=".8"/>
+      <path d="M30 310 Q85 268 142 300 Q195 330 260 290 L330 325 V390 H0Z" fill="#102F2D" opacity=".72"/>
+      <path d="M52 255 L64 115 L77 255Z M42 190 L64 80 L86 190Z" fill="#163E36"/>
+      <path d="M95 266 L113 134 L131 266Z M84 205 L113 94 L141 205Z" fill="#225A48"/>
+      <path d="M260 264 L276 108 L293 264Z M249 185 L276 70 L304 185Z" fill="#194B3D"/>
+      <path d="M0 340 Q85 300 150 333 T300 330 T380 325" fill="none" stroke="#D2E7A8" strokeWidth="3" opacity=".7"/>
+      <path d="M154 302 Q165 280 187 292 L201 305 L188 322 L163 321Z" fill="#C77B43"/>
+      <path d="M160 295 L165 279 L177 293 M184 294 L197 283 L198 305" fill="#C77B43"/>
+      <circle cx="191" cy="301" r="2.5" fill="#1C1A28"/>
+      <path d="M154 315 Q137 322 130 315" fill="none" stroke="#F0C48C" strokeWidth="4" strokeLinecap="round"/>
+    </g>
+  ) : theme.title === 'Fábula' ? (
+    <g>
+      <path d="M0 292 Q90 242 165 287 T330 280 V390 H0Z" fill="#573421" opacity=".72"/>
+      <path d="M46 270 V180 H84 V148 H104 V180 H135 V270Z" fill="#F5D29A"/>
+      <path d="M65 148 L94 112 L123 148Z" fill="#9A4F3F"/>
+      <path d="M151 270 V155 H181 V126 H203 V155 H233 V270Z" fill="#FFE3B3"/>
+      <path d="M145 155 L191 100 L239 155Z" fill="#8C3D54"/>
+      <path d="M255 270 V196 H291 V270Z" fill="#E7C38E"/>
+      <path d="M248 197 L273 165 L300 197Z" fill="#A64D49"/>
+      <path d="M175 270 V218 Q191 186 208 218 V270Z" fill="#593044"/>
+      <path d="M90 390 Q106 325 155 307 Q211 290 261 390" fill="#B56B56"/>
+      <path d="M103 390 Q125 332 163 321 Q206 313 239 390" fill="none" stroke="#F8D49C" strokeWidth="3" opacity=".8"/>
+      <path d="M30 300 Q18 266 38 253 Q59 249 65 282 M285 302 Q288 263 309 250 Q329 266 317 302" fill="#28483B"/>
+    </g>
+  ) : theme.title === 'Misterio' || theme.title === 'Viaje interior' ? (
+    <g>
+      <path d="M0 286 Q80 235 156 280 T310 270 V390 H0Z" fill="#211A3F" opacity=".78"/>
+      <path d="M117 285 V130 Q160 78 203 130 V285Z" fill="#24203E" stroke="#D9C5E8" strokeWidth="3"/>
+      <path d="M132 285 V151 Q160 114 188 151 V285Z" fill="#4B3A68"/>
+      <path d="M143 178 H177 V217 H143Z" fill="#F3D28B" opacity=".88"/>
+      <path d="M151 178 V217 M169 178 V217 M143 197 H177" stroke="#70516C" strokeWidth="3"/>
+      <path d="M151 285 V239 Q160 220 169 239 V285Z" fill="#17152E"/>
+      <circle cx="257" cy="91" r="31" fill="#F7E8C4" opacity=".9"/>
+      <circle cx="270" cy="78" r="30" fill="#67518D"/>
+      <path d="M0 320 Q72 290 126 316 T251 317 T355 310" stroke="#D6B6E9" strokeWidth="2" fill="none" opacity=".5"/>
+      <path d="M30 350 Q100 310 150 342 T260 344 T340 330" stroke="#EACB9D" strokeWidth="2" fill="none" opacity=".55"/>
+    </g>
+  ) : theme.title === 'Arte & memoria' ? (
+    <g>
+      <path d="M0 292 Q80 254 163 292 T320 280 V390 H0Z" fill="#542841" opacity=".78"/>
+      <path d="M76 100 L244 100 L244 288 L76 288Z" fill="#EAD2B0" stroke="#8D4B4F" strokeWidth="10"/>
+      <path d="M92 116 L228 116 L228 270 L92 270Z" fill="#29485B"/>
+      <path d="M96 247 Q130 164 160 206 T224 152 V270 H96Z" fill="#D97860"/>
+      <circle cx="148" cy="165" r="28" fill="#F4C86F"/>
+      <path d="M110 252 Q150 217 184 244 T228 238 V270 H110Z" fill="#4E8C74"/>
+      <path d="M57 290 L82 82 L95 82 L83 290 M238 290 L252 82 L265 82 L251 290" stroke="#F2D09A" strokeWidth="7" strokeLinecap="round"/>
+      <path d="M44 300 H274" stroke="#F3D19A" strokeWidth="5" strokeLinecap="round"/>
+    </g>
+  ) : (
+    <g>
+      <path d="M0 292 Q80 245 154 288 T320 278 V390 H0Z" fill="#25234D" opacity=".78"/>
+      <path d="M41 292 Q70 250 111 247 Q155 246 176 289" fill="none" stroke="#F1D49E" strokeWidth="5" strokeLinecap="round"/>
+      <path d="M78 260 L98 210 L118 260 M188 283 L219 208 L252 283" fill="#9DC8BE" opacity=".8"/>
+      <path d="M112 292 Q145 265 174 292" fill="none" stroke="#FBE8C3" strokeWidth="4"/>
+      <path d="M128 291 L160 272 L191 291 L160 314Z" fill="#EED9B8" stroke="#7D5B77" strokeWidth="3"/>
+      <path d="M160 273 V313" stroke="#A77D83" strokeWidth="2"/>
+    </g>
+  );
   return (
     <div className={`relative w-full h-full overflow-hidden bg-gradient-to-br ${theme.bg} text-white isolate`}>
-      <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 18% 16%, rgba(255,255,255,.9), transparent 25%), radial-gradient(circle at 88% 78%, rgba(255,255,255,.65), transparent 28%)' }} />
-      <div className={`absolute -top-10 ${composition === 2 ? '-left-10' : '-right-10'} h-32 w-32 rounded-full border border-white/25`} />
-      <div className="absolute inset-[7px] rounded-[14px] border border-white/35 pointer-events-none" />
-      <div className={`absolute top-[12%] ${composition === 1 ? 'left-[8%]' : composition === 2 ? 'right-[8%]' : 'left-1/2 -translate-x-1/2'} opacity-[0.14] ${theme.accent}`}>
-        <Icon className="h-24 w-24" strokeWidth={0.8} />
-      </div>
-      <div className="absolute top-2.5 inset-x-3 flex items-center justify-between gap-1.5">
-        <span className="text-[8px] uppercase tracking-[0.2em] font-extrabold text-white/85 truncate">{theme.title}</span>
+      <div className="absolute inset-0 opacity-25" style={{ backgroundImage: 'radial-gradient(circle at 16% 12%, rgba(255,255,255,.9), transparent 25%), radial-gradient(circle at 88% 78%, rgba(255,255,255,.7), transparent 28%)' }} />
+      <div className={`absolute -top-8 ${composition === 2 ? '-left-8' : '-right-8'} h-28 w-28 rounded-full blur-2xl opacity-30 ${theme.glow}`} />
+      <div className="absolute inset-[7px] rounded-[14px] border border-white/35 pointer-events-none z-20" />
+      <div className="absolute top-2.5 inset-x-3 z-10 flex items-center justify-between gap-1.5">
+        <span className="text-[8px] uppercase tracking-[0.2em] font-extrabold text-white/85 truncate">✦ {theme.title} ✦</span>
         <span className="rounded-md border border-white/35 bg-black/20 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-bold tracking-wider">{story.level}</span>
       </div>
-      <div className="absolute inset-x-0 top-[23%] flex justify-center">
-        <div className="relative h-14 w-14 sm:h-16 sm:w-16 rounded-full border border-white/60 bg-white/15 backdrop-blur-md shadow-lg flex items-center justify-center">
-          <div className="absolute inset-1.5 rounded-full border border-white/30" />
-          <Icon className={`relative h-7 w-7 sm:h-8 sm:w-8 ${theme.accent}`} strokeWidth={1.3} />
-        </div>
-      </div>
-      <div className={`absolute bottom-0 inset-x-0 p-2.5 sm:p-3 bg-gradient-to-t from-black/65 via-black/20 to-transparent flex flex-col gap-0.5 ${titleAlign}`}>
+      <svg viewBox="0 0 320 390" preserveAspectRatio="xMidYMid slice" role="img" aria-label={`Illustrated cover for ${story.titleEs}`} className="absolute inset-0 h-full w-full">
+        <defs>
+          <linearGradient id={`cover-shade-${story.id}`} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity=".08" />
+            <stop offset="100%" stopColor="#110A24" stopOpacity=".3" />
+          </linearGradient>
+        </defs>
+        <g opacity=".56" fill="#FFF4D8">
+          <circle cx="42" cy="76" r="2.5" /><circle cx="274" cy="76" r="2" />
+          <circle cx="83" cy="129" r="1.7" /><circle cx="228" cy="117" r="2.2" />
+          <path d="M160 45 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z" />
+          <path d="M38 169 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2Z" />
+          <path d="M275 180 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2Z" />
+        </g>
+        {artScene}
+        <rect x="0" y="0" width="320" height="390" fill={`url(#cover-shade-${story.id})`} />
+      </svg>
+      <div className={`absolute bottom-0 inset-x-0 z-10 p-2.5 sm:p-3 bg-gradient-to-t from-black/75 via-black/25 to-transparent flex flex-col gap-0.5 ${titleAlign}`}>
         <h3 dir="ltr" className={`font-display-es text-xs sm:text-sm font-extrabold leading-tight drop-shadow text-white line-clamp-2 ${titleWidth}`}>{story.titleEs}</h3>
       </div>
     </div>
