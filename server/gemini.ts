@@ -1512,7 +1512,7 @@ async function importPlainTextFallback(params: {
 
   if (params.targetModule === 'grammar') {
     const cleanTitle = params.fileName.replace(/\.[^.]+$/, '') || 'نکته گرامری واردشده';
-    const inferredLevel = resolveImportedGrammarLevel(params.fileName + '\n' + params.text, 'A2');
+    const inferredLevel = resolveImportedGrammarLevel(params.fileName + '\n' + params.text, 'A1');
     return {
       level: inferredLevel,
       titleFa: cleanTitle,
