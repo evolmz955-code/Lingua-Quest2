@@ -2200,22 +2200,40 @@ export async function evaluateWritingResponse(params: {
   }
 
   const ai = getAiClient();
-  const prompt = `You are a supportive native Castilian Spanish teacher from Madrid, Spain (es-ES) evaluating a Persian learner's writing task at CEFR level ${params.level}.
-Topic assigned: "${params.topicTitleFa}"
-Required sentence count: ${params.minSentences} to ${params.maxSentences} sentences.
-Target words to include: ${params.targetWords.join(', ') || 'None specified'}
-Target grammar focus: ${params.targetGrammarTitle}
+  const prompt = `You are an expert, meticulous but fair native teacher of Peninsular Spanish (Spain, es-ES). You are assessing a Persian-speaking learner's writing at CEFR ${params.level}.
+Assignment: "${params.topicTitleFa}"
+Expected length: ${params.minSentences}–${params.maxSentences} sentences.
+Target vocabulary: ${params.targetWords.join(', ') || 'None specified'}
+Target grammar: ${params.targetGrammarTitle}
 
-Learner's Spanish submission:
+LEARNER'S ORIGINAL TEXT (preserve it exactly while analysing):
 """
 ${cleanedText}
 """
 
-Carefully check:
-1) Grammar, verb conjugation, gender/number agreement, prepositions, spelling & Spanish accents (á, é, í, ó, ú, ñ, ¿, ¡).
-2) Whether the learner used the target words naturally (check conjugated forms too!) and applied the target grammar focus.
-3) Give a fair score (0-100), count the sentences written, list EVERY mistake cleanly with the exact wrong fragment, the corrected Castilian Spanish fragment, mistake category in Persian (e.g. گرامر، املا، صرف فعل، کاربرد واژه), and clear Persian explanation.
-4) Provide a complete polished Castilian Spanish (es-ES) version of the learner's text (` + '`correctedVersionEs`' + `) preserving their personal ideas, plus its fluent Persian translation (` + '`correctedTranslationFa`' + `).`;
+NON-NEGOTIABLE REVIEW METHOD:
+- Read the ENTIRE submission from beginning to end. Review every sentence and every clause; do not stop after finding a few errors.
+- Inspect each word and construction for: verb tense/person/number and irregular forms; subject–verb agreement; noun/adjective/article gender and number; ser/estar/hay; por/para; prepositions and contractions; direct/indirect object and reflexive pronouns; word order; infinitive/gerund/participle; articles and determiners; connectors; vocabulary choice, collocations and natural Spain-Spanish phrasing; spelling, capitalisation, punctuation and all required written accents (á, é, í, ó, ú, ü, ñ, ¿, ¡).
+- Check meaning and context, not just isolated grammar. Do not assume a sentence is correct because it is understandable.
+- Record EVERY genuine error, including repeated errors each time they occur. Do not combine different errors into one vague item. Each item must quote the smallest useful exact incorrect fragment from the learner's text, provide its corrected fragment, name the category in Persian, and explain in Persian WHY it is wrong, the relevant rule, and how/when to use the corrected form. Explanations must be specific to this learner's sentence, not generic one-liners.
+- Also flag unnatural or incorrect word choice and literal translations when a more natural es-ES expression is needed. Clearly distinguish a true error from an optional stylistic improvement; never invent mistakes or penalise a valid alternative.
+- If a sentence is fully correct, do not manufacture an error for it.
+- Compare the submission with the assignment: relevance, clarity, completeness, requested length, target words (including correctly inflected forms), and target grammar. State what is missing and how to improve it.
+- Score honestly for the stated CEFR level. Do not give a high score merely because the text is understandable. Consider accuracy, range, task completion, coherence and naturalness.
+- correctedVersionEs must rewrite the WHOLE submission, sentence by sentence, preserving all of the learner's intended ideas and details. Fix every identified error and make only necessary naturalness improvements; do not shorten, omit, or add new ideas.
+- correctedTranslationFa must be a complete, faithful Persian translation of that corrected Spanish version.
+- overallFeedbackFa should give a useful overview: strengths, main recurring weaknesses, and the 2–3 most important next steps.
+- grammarFeedbackFa must explicitly say whether the target grammar was used correctly, incorrectly, or not used; quote the relevant evidence and explain the rule in Persian.
+- usedTargetWords must include only target words actually present in a correct or contextually valid inflected form. Do not count unrelated substrings.
+
+OUTPUT QUALITY CHECK BEFORE RETURNING JSON:
+1. Re-read the original text and verify every sentence has been checked.
+2. Verify each mistake's original fragment appears verbatim in the learner's text.
+3. Verify every corrected fragment is grammatically sound Spanish from Spain.
+4. Verify no real error was omitted and no correct construction was falsely marked wrong.
+5. Ensure explanations are detailed enough that a learner can understand the rule without asking what it means.
+
+Return only the requested JSON matching the schema.
 
   const response = await callModelsWithFallback(
     TEXT_MODEL_FALLBACKS,
@@ -2224,7 +2242,7 @@ Carefully check:
         model,
         contents: prompt,
         config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
