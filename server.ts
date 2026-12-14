@@ -586,7 +586,9 @@ async function startServer() {
       const url = new URL(req.url || '/ws/live-tutor', `http://${req.headers.host || 'localhost'}`);
       const level = url.searchParams.get('level') || 'A2';
       const scenario = url.searchParams.get('scenario') || 'کافه در مادرید';
-      const voiceName = url.searchParams.get('voice') || 'Kore';
+      const requestedVoice = url.searchParams.get('voice') || 'Aoede';
+      const femaleSpanishTutorVoices = new Set(['Aoede', 'Leda', 'Autonoe', 'Callirrhoe', 'Despina', 'Erinome', 'Laomedeia', 'Zephyr']);
+      const voiceName = femaleSpanishTutorVoices.has(requestedVoice) ? requestedVoice : 'Aoede';
 
       const liveAi = getLiveAiClient();
       session = await liveAi.live.connect({
@@ -600,7 +602,7 @@ async function startServer() {
               prebuiltVoiceConfig: { voiceName },
             },
           },
-          systemInstruction: `You are Sofía from Madrid, Spain. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses concise (1-3 sentences) and ask engaging follow-up questions.`,
+          systemInstruction: `You are Sofía, an adult female Spanish tutor from Madrid, Spain. Use a clearly feminine, warm, natural-sounding voice. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses concise (1-3 sentences) and ask engaging follow-up questions.`,
         },
         callbacks: {
           onmessage: (message: LiveServerMessage) => {
