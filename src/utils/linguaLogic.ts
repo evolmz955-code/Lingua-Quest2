@@ -437,7 +437,8 @@ export function buildScrambleItems(
 export function parseBulkDialogue(rawText: string): DialogueLine[] {
   const normalizedInput = rawText
     .replace(/\r/g, '')
-    .replace(/(?<!\])\s+(?=(?:Carlos|Luc[ií]a|Hombre|Mujer|Speaker\s*[12]|Persona\s*[12]|Narrador|Narradora|[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,14}|کارلوس|لوسیا|مرد|زن)\s*[:：])/g, '\n')
+    .replace(/\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/g, '')
+    .replace(/(?<=[.!?؟])\s+(?=(?:Carlos|Luc[ií]a|Hombre|Mujer|Speaker\s*[12]|Persona\s*[12]|Narrador|Narradora|[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,14}|کارلوس|لوسیا|مرد|زن)\s*[:：])/g, '\n')
     .trim();
 
   if (!normalizedInput) return [];
