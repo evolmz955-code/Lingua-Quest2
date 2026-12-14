@@ -739,7 +739,7 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
   },
   {
     id: 'gr-b2-pronombres',
-    level: 'B2',
+    level: 'B1',
     titleFa: 'ضمایر مفعولی مستقیم و غیرمستقیم',
     titleEs: 'Pronombres de Objeto (lo, la, le, se)',
     summaryFa: 'جایگزینی مفعول در جمله و قانون طلایی تبدیل le به se.',
@@ -765,7 +765,7 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
   },
   {
     id: 'gr-b2-condicional',
-    level: 'B2',
+    level: 'B1',
     titleFa: 'وجه شرطی و درخواست مؤدبانه (Condicional)',
     titleEs: 'Condicional Simple',
     summaryFa: 'ساخت جملات فرضی و درخواست‌های بسیار محترمانه در اسپانیایی.',
@@ -791,7 +791,7 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
   },
   {
     id: 'gr-b2-subjuntivo',
-    level: 'B2',
+    level: 'B1',
     titleFa: 'وجه‌التزامی (Subjuntivo) در بیان آرزو و تردید',
     titleEs: 'Presente de Subjuntivo',
     summaryFa: 'تسلط بر جملات مرکب با عباراتی مثل Espero que، Quiero que و No creo que.',
