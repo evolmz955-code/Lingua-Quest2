@@ -794,7 +794,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col text-[#1B1230] dark:text-[#F3EFFD]">
+    <div className="min-h-[100dvh] flex flex-col text-[#1B1230] dark:text-[#F3EFFD]">
       {/* Shared SVG purple-to-gold gradient definition for bottom navigation icons */}
       <svg className="w-0 h-0 absolute pointer-events-none" aria-hidden="true" focusable="false">
         <defs>
