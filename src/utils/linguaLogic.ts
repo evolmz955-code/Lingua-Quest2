@@ -134,9 +134,8 @@ export function buildGameDeck(params: {
   const buildClozeItems = (): GameQuizItem[] => {
     const out: GameQuizItem[] = [];
     for (const word of rotatedVocab) {
-      const distractors = params.vocab
-        .filter((v) => v.id !== word.id)
-        .pipe
+      const distractors = seededShuffle(params.vocab.filter((v) => v.id !== word.id), seed + word.es.length)
+        .slice(0, 3)
         .map((v) => v.es);
       if (distractors.length < 3) continue;
       const options = [word.es, ...distractors];
@@ -191,8 +190,7 @@ export function buildGameDeck(params: {
   const buildListeningItems = (): GameQuizItem[] => {
     const out: GameQuizItem[] = [];
     for (const word of rotatedVocab) {
-      const distractors = params.vocab
-        .filter((v) => v.id !== word.id)
+      const distractors = seededShuffle(params.vocab.filter((v) => v.id !== word.id), seed + word.es.length + 1)
         .slice(0, 3)
         .map((v) => v.fa);
       if (distractors.length < 3) continue;
