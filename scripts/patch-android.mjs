@@ -40,7 +40,7 @@ function collectGradleFiles(directory, found = []) {
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       collectGradleFiles(fullPath, found);
-    } else if (entry.isFile() && /\\.gradle$/.test(entry.name)) {
+    } else if (entry.isFile() && /\.gradle$/.test(entry.name)) {
       found.push(fullPath);
     }
   }
@@ -52,8 +52,8 @@ for (const gradlePath of dependencyGradleFiles) {
   if (gradleText.includes("maven-central.storage-download.googleapis.com")) continue;
   const before = gradleText;
   gradleText = gradleText.replace(
-    /repositories\\s*\\{/g,
-    (match) => `${match}\\n        ${mavenCentralMirror}`
+    /repositories\s*\{/g,
+    (match) => `${match}\n        ${mavenCentralMirror}`
   );
   if (gradleText !== before) {
     fs.writeFileSync(gradlePath, gradleText);
