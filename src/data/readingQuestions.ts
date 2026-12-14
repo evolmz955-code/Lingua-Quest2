@@ -1,3 +1,5 @@
+import type { StoryItem } from '../types';
+
 export interface ReadingQuestion {
   questionFa: string;
   questionEs: string;
@@ -6,7 +8,7 @@ export interface ReadingQuestion {
   explanationFa: string;
 }
 
-// Two factual comprehension checks per graded reader; options stay in Spanish.
+// Each built-in reader starts with factual questions; the helper adds paragraph-based comprehension checks so every story has a substantial quiz.
 export const READING_QUESTIONS: Record<string, ReadingQuestion[]> = {
   'st-madrid-cafe': [
     { questionFa: 'سوفیا در کدام میدان قدم می‌زند؟', questionEs: '¿Dónde camina Sofía?', options: ['En la Plaza Mayor', 'En el puerto', 'En un museo'], correctIndex: 0, explanationFa: 'در متن آمده است که سوفیا در میدان پلاسا مایور قدم می‌زند.' },
@@ -105,3 +107,43 @@ export const READING_QUESTIONS: Record<string, ReadingQuestion[]> = {
     { questionFa: 'الویرا در نهایت با خانه چه می‌کند؟', questionEs: '¿Qué decide hacer Elvira con la casa?', options: ['Restaurarla y abrirla al público', 'Venderla inmediatamente', 'Convertirla en una tienda'], correctIndex: 0, explanationFa: 'او تصمیم می‌گیرد خانه را مرمت کند و برای بازدید عموم باز کند.' },
   ],
 };
+
+export function getReadingQuestionsForStory(story: Pick<StoryItem, 'id' | 'paragraphs'>): ReadingQuestion[] {
+  const existing = READING_QUESTIONS[story.id] || [];
+  const needed = Math.max(0, 5 - existing.length);
+  const paragraphs = story.paragraphs.filter((paragraph) => paragraph.es.trim() && paragraph.fa.trim());
+  if (needed === 0 || paragraphs.length < 3) return existing;
+
+  const generated: ReadingQuestion[] = [];
+  const chosenIndices = Array.from({ length: Math.min(needed, paragraphs.length) }, (_, index) =>
+    Math.min(paragraphs.length - 1, Math.floor(((index + 0.5) * paragraphs.length) / Math.min(needed, paragraphs.length)))
+  );
+
+  for (const [questionIndex, paragraphIndex] of chosenIndices.entries()) {
+    const target = paragraphs[paragraphIndex];
+    const distractors = paragraphs
+      .filter((_, index) => index !== paragraphIndex)
+      .sort((left, right) => left.es.length - right.es.length)
+      .slice(0, 2);
+    if (distractors.length < 2) continue;
+
+    const choices = [
+      { text: target.es.trim().slice(0, 190), correct: true },
+      ...distractors.map((paragraph) => ({ text: paragraph.es.trim().slice(0, 190), correct: false })),
+    ];
+    const rotation = (questionIndex + paragraphIndex) % choices.length;
+    const rotated = [...choices.slice(rotation), ...choices.slice(0, rotation)];
+    const correctIndex = rotated.findIndex((choice) => choice.correct);
+    const excerpt = target.fa.trim().length > 180 ? target.fa.trim().slice(0, 177) + '…' : target.fa.trim();
+
+    generated.push({
+      questionFa: 'کدام جملهٔ اسپانیایی با این بخش داستان مطابقت دارد؟ «' + excerpt + '»',
+      questionEs: '¿Qué frase corresponde a este fragmento?',
+      options: rotated.map((choice) => choice.text),
+      correctIndex,
+      explanationFa: 'این جمله، متن اسپانیایی همان بخش از داستان است. برای پیدا کردن پاسخ، به فاعل و رویداد اصلی جمله دقت کن.',
+    });
+  }
+
+  return [...existing, ...generated];
+}
