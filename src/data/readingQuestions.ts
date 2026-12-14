@@ -188,7 +188,9 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
         item.correctIndex < item.options.length
       )
     : [];
-  const existing = supplied.length ? supplied : BANK[story.id] || [];
+  const existing: QuestionDraft[] = supplied.length
+    ? supplied.map(({ id: _id, ...item }) => item)
+    : BANK[story.id] || [];
   const targetQuestionCount = 8;
   const needed = Math.max(0, targetQuestionCount - existing.length);
   const paragraphs = story.paragraphs
@@ -208,7 +210,7 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
     const shortParagraphs = story.paragraphs
       .map((item) => ({ es: item.es.trim(), fa: item.fa.trim() }))
       .filter((item) => item.es.length > 0);
-    if (!shortParagraphs.length) return existing;
+    if (!shortParagraphs.length) return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
 
     const segments = shortParagraphs.flatMap((paragraph, paragraphIndex) =>
       paragraph.es
@@ -221,7 +223,7 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
     if (excerpts.length < 3) {
       const source = shortParagraphs.map((item) => item.es).join(' ').replace(/\s+/g, ' ').trim();
       const words = source.split(' ').filter(Boolean);
-      if (words.length < 3) return existing;
+      if (words.length < 3) return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
       const chunkSize = Math.ceil(words.length / 3);
       excerpts = [0, 1, 2].map((index) => ({
         es: words.slice(index * chunkSize, index === 2 ? words.length : (index + 1) * chunkSize).join(' '),
@@ -229,14 +231,14 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
         paragraphIndex: Math.min(index, shortParagraphs.length - 1),
       })).filter((item) => item.es.length > 0);
     }
-    if (excerpts.length < 3) return existing;
+    if (excerpts.length < 3) return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
 
     const positions = [0, Math.floor((excerpts.length - 1) / 2), excerpts.length - 1];
     const selected = positions.map((position) => excerpts[position]);
     const options = selected.map((item) =>
       item.es.length > 138 ? item.es.slice(0, 135).trimEnd() + '…' : item.es
     );
-    if (new Set(options).size !== 3) return existing;
+    if (new Set(options).size !== 3) return existing.map((item, index) => ({ ...item, id: `${story.id}-reading-${index + 1}` }));
 
     const prompts = [
       { fa: 'کدام عبارت از آغاز داستان آمده است؟', es: '¿Qué fragmento pertenece al comienzo de la historia?' },
@@ -253,7 +255,7 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
     }));
   }
 
-  const generatedPool: ReadingQuestion[] = [];
+  const generatedPool: QuestionDraft[] = [];
   const buildOptions = (
     questionFa: string,
     questionEs: string,
@@ -261,7 +263,7 @@ export function getReadingQuestionsForStory(story: StoryItem): ReadingQuestion[]
     distractors: string[],
     explanationFa: string,
     rotation: number
-  ): ReadingQuestion | null => {
+  ): QuestionDraft | null => {
     const wrong = [...new Set(distractors.filter((item) => item && item !== correct))].slice(0, 2);
     if (!correct || wrong.length < 2) return null;
     const choices = [
