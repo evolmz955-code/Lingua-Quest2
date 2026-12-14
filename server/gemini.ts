@@ -1288,8 +1288,7 @@ export async function reviewConversationMistakes(params: {
 }> {
   const ai = getAiClient();
   const cleanHistory = (params.history || [])
-    .filter((m) => m && typeof m.text === 'string' && m.text.trim().length > 0)
-    .slice(-30);
+    .filter((m) => m && typeof m.text === 'string' && m.text.trim().length > 0);
 
   const userMessages = cleanHistory.filter((m) => m.role === 'user');
   if (userMessages.length === 0) {
@@ -1309,7 +1308,7 @@ export async function reviewConversationMistakes(params: {
   const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
     ai.models.generateContent({
       model,
-      contents: `Review this Castilian Spanish (Spain es-ES) practice conversation (Scenario: ${params.scenario}, Level: ${params.level}). Examine ONLY the Learner messages for grammar, verb conjugation, gender/number agreement, spelling, or Spain-Spanish phrasing improvements (using Madrid es-ES standard). Explain everything clearly in Persian. If the learner wrote well without errors, return an empty mistakes array and praise them.\n\nTranscript:\n${transcript}`,
+      contents: `Review this complete Castilian Spanish (Spain es-ES) practice conversation (Scenario: ${params.scenario}, Level: ${params.level}). Examine EVERY Learner message from beginning to end; do not review Tutor messages as learner output. Be exhaustive, not selective: report every distinct, meaningful error you can identify in each learner message, including grammar, verb tense/conjugation, articles, gender/number agreement, pronouns, prepositions, word order, spelling, accents, and unnatural or non-Spain-Spanish phrasing. Do not stop after one or two examples and do not return only the most important mistakes. If one sentence contains multiple independent errors, list each separately when useful; if a message is correct, do not invent an error. For each item, quote the exact original phrase, provide a natural corrected version, and explain the reason in clear Persian with a concise rule tip. Keep the learner's CEFR level in mind and distinguish actual errors from optional stylistic improvements.\n\nTranscript:\n${transcript}`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         systemInstruction:
