@@ -2233,7 +2233,7 @@ OUTPUT QUALITY CHECK BEFORE RETURNING JSON:
 4. Verify no real error was omitted and no correct construction was falsely marked wrong.
 5. Ensure explanations are detailed enough that a learner can understand the rule without asking what it means.
 
-Return only the requested JSON matching the schema.
+Return only the requested JSON matching the schema.`;
 
   const response = await callModelsWithFallback(
     TEXT_MODEL_FALLBACKS,
