@@ -26,6 +26,41 @@ for (const gradlePath of [
   }
 }
 
+// Capacitor's Android module has its own buildscript repositories under node_modules.
+ // Patch those too: the Android Gradle Plugin resolves its classpath before project-level
+ // dependency repositories are considered, so patching only android/*.gradle is insufficient.
+const capacitorGradleRoots = [
+  path.resolve("node_modules/@capacitor"),
+  path.resolve("node_modules/@capacitor-community"),
+  path.resolve("node_modules/@capawesome"),
+];
+function collectGradleFiles(directory, found = []) {
+  if (!fs.existsSync(directory)) return found;
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      collectGradleFiles(fullPath, found);
+    } else if (entry.isFile() && /\\.gradle$/.test(entry.name)) {
+      found.push(fullPath);
+    }
+  }
+  return found;
+}
+const dependencyGradleFiles = capacitorGradleRoots.flatMap((directory) => collectGradleFiles(directory));
+for (const gradlePath of dependencyGradleFiles) {
+  let gradleText = fs.readFileSync(gradlePath, "utf8");
+  if (gradleText.includes("maven-central.storage-download.googleapis.com")) continue;
+  const before = gradleText;
+  gradleText = gradleText.replace(
+    /repositories\\s*\\{/g,
+    (match) => `${match}\\n        ${mavenCentralMirror}`
+  );
+  if (gradleText !== before) {
+    fs.writeFileSync(gradlePath, gradleText);
+    console.log(`Added Maven Central mirror to dependency build file: ${path.relative(process.cwd(), gradlePath)}`);
+  }
+}
+
 const pluginsDir = path.join(root, "app/src/main/java/com/linguaquest/app/plugins");
 fs.mkdirSync(pluginsDir, { recursive: true });
 
