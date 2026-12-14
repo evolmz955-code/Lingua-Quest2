@@ -386,7 +386,6 @@ export const INITIAL_SLANGS: SlangItem[] = [
     exampleEs: '¿En serio nevó en julio o me estás tomando el pelo?',
     exampleFa: 'جدی تیرماه برف اومد یا داری سر به سرم می‌ذاری؟',
   },
-,
   {
     id: 'sl-23',
     es: '¡Menudo planazo!',
