@@ -13,6 +13,7 @@ import {
   Mic,
   Settings,
   Sparkles,
+  UserRound,
   X,
 } from 'lucide-react';
 import type {
@@ -62,6 +63,8 @@ import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
 import { SettingsModal } from './components/SettingsModal';
 import { WordLookupModal } from './components/WordLookupModal';
+import { AccountModal } from './components/AccountModal';
+import { getCurrentLocalAccount, logoutLocalAccount, type LocalAccount } from './utils/localAccount';
 import { HomeView } from './views/HomeView';
 import { GamesView } from './views/GamesView';
 import { VocabView } from './views/VocabView';
@@ -91,6 +94,8 @@ export default function App() {
   );
   const [widgetNotice, setWidgetNotice] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [account, setAccount] = useState<LocalAccount | null>(() => getCurrentLocalAccount());
 
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() =>
     loadStorage<VocabItem[]>(STORAGE_KEYS.customVocab, [])
@@ -909,6 +914,16 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => { playSfx('pop'); setAccountOpen(true); }}
+              aria-label={uiLang === 'fa' ? 'حساب کاربری' : uiLang === 'es' ? 'Cuenta' : 'Account'}
+              title={uiLang === 'fa' ? 'حساب کاربری' : 'Account'}
+              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-purple-300/80 dark:border-purple-700/80 bg-white/95 dark:bg-[#17112E] text-purple-900 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 shadow-2xs transition-colors shrink-0"
+            >
+              {account ? <span className="text-xs font-extrabold">{account.displayName.slice(0, 1).toLocaleUpperCase()}</span> : <UserRound className="h-4.5 w-4.5 shrink-0" />}
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 playSfx('pop');
                 setSettingsOpen(true);
@@ -1125,6 +1140,18 @@ export default function App() {
         }}
         onAddToVerbs={handleAddVerbEntry}
         onAudioError={setToastError}
+      />
+
+      <AccountModal
+        isOpen={accountOpen}
+        uiLang={uiLang}
+        account={account}
+        onClose={() => setAccountOpen(false)}
+        onAuthenticated={setAccount}
+        onLogout={() => {
+          logoutLocalAccount();
+          setAccount(null);
+        }}
       />
 
       <SettingsModal
