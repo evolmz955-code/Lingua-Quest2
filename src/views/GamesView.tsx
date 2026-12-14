@@ -1239,52 +1239,44 @@ const handleCrosswordCheck = () => {
       </section>
 
       {/* Games Hub Card Grid */}
-      {/* Distinct game cards with a visual preview of each activity */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {gameCatalog.map((item) => {
-          const featured = item.id === 'writing';
-          const examCard = item.id === 'exam';
-          const crosswordCard = item.id === 'crossword';
-          const cardTone = featured
-            ? 'from-fuchsia-800 via-purple-800 to-indigo-900 border-fuchsia-500/50'
-            : examCard
-              ? 'from-[#20184B] via-[#39286D] to-[#6B3977] border-amber-400/40'
-              : crosswordCard
-                ? 'from-[#743F24] via-[#9C5C3C] to-[#5C3B70] border-amber-300/50'
-                : item.id === 'listening'
-                  ? 'from-[#153E5B] via-[#315D83] to-[#5D4C86] border-sky-300/40'
-                  : item.id === 'match'
-                    ? 'from-[#2F275E] via-[#4B3B7A] to-[#80547E] border-indigo-300/40'
-                    : 'from-[#312052] via-[#4B3371] to-[#6D477E] border-purple-300/30';
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => launchGame(item.id)}
-              className={`group relative overflow-hidden rounded-3xl border bg-gradient-to-br ${cardTone} p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl min-h-[178px] text-white ${featured ? 'sm:col-span-2 lg:col-span-2' : ''} ${t.dir === 'rtl' ? 'text-right' : 'text-left'}`}
-            >
-              <div aria-hidden="true" className="pointer-events-none absolute -top-12 -end-10 h-40 w-40 rounded-full border border-white/10 bg-white/[0.04]" />
-              <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 -start-10 h-36 w-36 rounded-full border border-white/10" />
-              <div className="relative z-10 flex items-start justify-between gap-3 w-full">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className={`h-12 w-12 rounded-2xl border border-white/30 ${item.accentBg} bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0 shadow-lg`}>
-                    {item.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-extrabold text-white group-hover:text-amber-100 transition-colors">{item.title}</h2>
-                    <p className="text-[10px] font-bold text-white/75 tabular-nums">{item.meta}</p>
-                  </div>
+        {gameCatalog.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => launchGame(item.id)}
+            className={`group rounded-2xl border border-purple-200/90 dark:border-purple-800/70 bg-white dark:bg-[#17112E] hover:border-purple-600 dark:hover:border-amber-400/80 p-4 flex flex-col justify-between gap-3 transition-all hover:shadow-sm min-h-[120px] ${
+              t.dir === 'rtl' ? 'text-right' : 'text-left'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3 w-full">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`h-11 w-11 rounded-xl ${item.accentBg} flex items-center justify-center shrink-0`}
+                >
+                  {item.icon}
                 </div>
-                <ArrowRight className={`h-4 w-4 text-white/70 group-hover:text-amber-200 shrink-0 mt-1 transition-transform ${t.dir === 'rtl' ? 'rotate-180 group-hover:-translate-x-1' : 'group-hover:translate-x-1'}`} />
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white group-hover:text-purple-700 dark:group-hover:text-amber-300 transition-colors">
+                    {item.title}
+                  </h2>
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80 tabular-nums">
+                    {item.meta}
+                  </p>
+                </div>
               </div>
+              <ArrowRight
+                className={`h-4 w-4 text-purple-400 group-hover:text-purple-700 dark:group-hover:text-amber-300 shrink-0 mt-1 transition-transform ${
+                  t.dir === 'rtl' ? 'rotate-180 group-hover:-translate-x-0.5' : 'group-hover:translate-x-0.5'
+                }`}
+              />
+            </div>
 
-              <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                <p className="text-xs text-white/85 leading-relaxed max-w-sm">{item.subtitle}</p>
-                <div className="shrink-0 flex items-center justify-start sm:justify-end min-h-[48px]">{renderGamePreview(item.id)}</div>
-              </div>
-            </button>
-          );
-        })}
+            <p className="text-xs text-slate-600 dark:text-purple-200/80 leading-relaxed">
+              {item.subtitle}
+            </p>
+          </button>
+        ))}
       </div>
 
       {/* Dedicated Full-Screen Game Workspace */}
