@@ -35,7 +35,7 @@ import {
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 import { getApiBaseUrl } from '../utils/apiBase';
-import { READING_QUESTIONS } from '../data/readingQuestions';
+import { getReadingQuestionsForStory } from '../data/readingQuestions';
 
 interface LibraryViewProps {
   uiLang: UiLanguage;
@@ -219,6 +219,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const activeStory =
     filteredStories.find((s) => s.id === selectedStoryId) || filteredStories[0] || stories[0];
+  const activeReadingQuestions = activeStory ? getReadingQuestionsForStory(activeStory) : [];
 
   const requestStoryCover = async (input: {
     titleEs: string;
@@ -900,7 +901,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     )}
                   </div>
                 ))}
-                {READING_QUESTIONS[activeStory.id]?.length ? (
+                {activeReadingQuestions.length ? (
                   <section className="rounded-2xl border border-amber-300/80 dark:border-amber-700/70 bg-gradient-to-br from-amber-50 via-white to-purple-50 dark:from-amber-950/25 dark:via-[#1E1638] dark:to-purple-950/30 p-4 sm:p-5 space-y-3">
                     <div className="flex items-center gap-2 text-purple-950 dark:text-amber-200">
                       <CircleHelp className="h-5 w-5" />
@@ -943,7 +944,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </header>
           <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
             <div className="max-w-3xl mx-auto space-y-4 pb-10">
-              {READING_QUESTIONS[activeStory.id]?.map((question, qIndex) => (
+              {activeReadingQuestions.map((question, qIndex) => (
                 <section key={qIndex} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1B1431] p-4 sm:p-5 space-y-3 shadow-sm">
                   <div className="flex items-start gap-2">
                     <span className="h-7 w-7 shrink-0 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-amber-200 flex items-center justify-center text-xs font-extrabold">{qIndex + 1}</span>
@@ -973,13 +974,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               {readingQuizSubmitted && (
                 <div className="rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 p-4 text-center space-y-1">
                   <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">{uiLang === 'fa' ? 'نتیجهٔ تو' : 'Your score'}</p>
-                  <p className="text-2xl font-extrabold text-purple-950 dark:text-white tabular-nums">{READING_QUESTIONS[activeStory.id].filter((q, i) => readingAnswers[i] === q.correctIndex).length} / {READING_QUESTIONS[activeStory.id].length}</p>
+                  <p className="text-2xl font-extrabold text-purple-950 dark:text-white tabular-nums">{activeReadingQuestions.filter((q, i) => readingAnswers[i] === q.correctIndex).length} / {activeReadingQuestions.length}</p>
                   <p className="text-xs text-slate-600 dark:text-purple-200/80">{uiLang === 'fa' ? 'پاسخ‌های درست با سبز مشخص شده‌اند. توضیح هر سؤال را بخوان.' : 'Review the correct answers and explanations above.'}</p>
                 </div>
               )}
               <div className="flex flex-col sm:flex-row gap-2">
                 {!readingQuizSubmitted ? (
-                  <button type="button" disabled={Object.keys(readingAnswers).length !== READING_QUESTIONS[activeStory.id].length} onClick={() => { setReadingQuizSubmitted(true); playSfx('correct'); }} className="min-h-[46px] flex-1 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-40 text-white font-bold text-sm px-4 py-3">
+                  <button type="button" disabled={Object.keys(readingAnswers).length !== activeReadingQuestions.length} onClick={() => { setReadingQuizSubmitted(true); playSfx('correct'); }} className="min-h-[46px] flex-1 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-40 text-white font-bold text-sm px-4 py-3">
                     {uiLang === 'fa' ? 'ثبت پاسخ‌ها و دیدن نتیجه' : 'Submit answers'}
                   </button>
                 ) : (
