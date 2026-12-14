@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookmarkPlus,
   CheckCircle2,
   FileCheck2,
+  History,
   Loader2,
   PenLine,
   RefreshCw,
   Send,
   Sparkles,
+  Trash2,
   Wand2,
 } from 'lucide-react';
 import type {
@@ -15,9 +18,11 @@ import type {
   UiLanguage,
   WritingEvaluationResult,
   WritingPromptData,
+  SavedWritingEntry,
 } from '../types';
 import { normalizeClientErrorMessage, safeFetchJson } from '../utils/audioPlayer';
 import { playSfx } from '../utils/soundEffects';
+import { loadStorage, saveStorage, STORAGE_KEYS } from '../utils/storage';
 import { ClickableSpanishText, type TapWordHandler } from './ClickableSpanishText';
 import { SpeakButton } from './SpeakButton';
 
@@ -83,15 +88,55 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
   const [evaluating, setEvaluating] = useState(false);
   const [evalError, setEvalError] = useState<string | null>(null);
   const [evaluation, setEvaluation] = useState<WritingEvaluationResult | null>(null);
+  const [savedWritings, setSavedWritings] = useState<SavedWritingEntry[]>(() =>
+    loadStorage<SavedWritingEntry[]>(STORAGE_KEYS.savedWritings, [])
+  );
+  const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
   const [awardedForCurrentPrompt, setAwardedForCurrentPrompt] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const currentFingerprint = evaluation && promptData
+    ? JSON.stringify([draft, promptData.topicTitleFa, evaluation.score, evaluation.correctedVersionEs])
+    : null;
+  const currentAlreadySaved = Boolean(currentFingerprint && savedFingerprint === currentFingerprint);
+
+  useEffect(() => {
+    saveStorage(STORAGE_KEYS.savedWritings, savedWritings);
+  }, [savedWritings]);
+
+  const handleSaveWriting = () => {
+    if (!promptData || !evaluation || !draft.trim() || currentAlreadySaved) return;
+    const entry: SavedWritingEntry = {
+      id: `writing-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      topicTitleFa: promptData.topicTitleFa,
+      topicTitleEs: promptData.topicTitleEs,
+      level: promptData.level || level,
+      promptData,
+      originalText: draft,
+      evaluation,
+    };
+    setSavedWritings((previous) => [entry, ...previous]);
+    setSavedFingerprint(currentFingerprint);
+    playSfx('correct');
+  };
+
+  const handleOpenSavedWriting = (entry: SavedWritingEntry) => {
+    setPromptData(entry.promptData);
+    setLevel(entry.level);
+    setDraft(entry.originalText);
+    setEvaluation(entry.evaluation);
+    setEvalError(null);
+    setSavedFingerprint(JSON.stringify([entry.originalText, entry.topicTitleFa, entry.evaluation.score, entry.evaluation.correctedVersionEs]));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const loadTopic = useCallback(
     async (targetLevel: CefrLevel, nextSeed: number) => {
       setPromptLoading(true);
       setPromptError(null);
       setEvaluation(null);
+      setSavedFingerprint(null);
       setEvalError(null);
       setAwardedForCurrentPrompt(false);
       try {
@@ -175,6 +220,7 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
         'تحلیل متن رایتینگ ناموفق بود.'
       );
       setEvaluation(result);
+      setSavedFingerprint(null);
       if (!awardedForCurrentPrompt) {
         setAwardedForCurrentPrompt(true);
         onEarnXp(result.xpEarned || 50);
@@ -487,6 +533,17 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
                     </p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleSaveWriting}
+                  disabled={currentAlreadySaved}
+                  className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 text-xs font-bold text-emerald-800 dark:text-emerald-200 disabled:opacity-60"
+                >
+                  <BookmarkPlus className="h-4 w-4" />
+                  {currentAlreadySaved
+                    ? (uiLang === 'fa' ? 'ذخیره شد' : 'Saved')
+                    : (uiLang === 'fa' ? 'ذخیره این رایتینگ' : 'Save writing')}
+                </button>
               </div>
 
               <p className="text-xs sm:text-sm text-slate-700 dark:text-purple-100 leading-relaxed">
@@ -607,6 +664,40 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
               </div>
             </section>
           )}
+
+          <section className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-extrabold text-purple-950 dark:text-white">
+                <History className="h-4 w-4 text-purple-700 dark:text-amber-300" />
+                {uiLang === 'fa' ? 'دفترچه رایتینگ‌های ذخیره‌شده' : 'Saved Writing Journal'}
+              </h3>
+              <span className="text-[11px] text-slate-500 dark:text-purple-300/80">{savedWritings.length}</span>
+            </div>
+            {savedWritings.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-purple-300/80">
+                {uiLang === 'fa' ? 'بعد از بررسی متن، روی «ذخیره این رایتینگ» بزن تا متن اصلی، اصلاح‌شده و تمام توضیحات در اینجا بمانند.' : 'Save an evaluated writing to keep the original, corrected version and full feedback here.'}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {savedWritings.map((entry) => (
+                  <div key={entry.id} className="flex items-center gap-2 rounded-2xl border border-purple-200/70 dark:border-purple-800/60 bg-purple-50/50 dark:bg-[#1E1638] p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-purple-950 dark:text-white">{entry.topicTitleFa}</p>
+                      <p className="mt-1 text-[11px] text-slate-500 dark:text-purple-300/80">
+                        {entry.level} · {entry.evaluation.score}/100 · {new Date(entry.createdAt).toLocaleDateString(uiLang === 'fa' ? 'fa-IR' : 'en-GB')}
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => handleOpenSavedWriting(entry)} className="min-h-[36px] rounded-lg bg-purple-700 px-3 text-[11px] font-bold text-white">
+                      {uiLang === 'fa' ? 'بازکردن' : 'Open'}
+                    </button>
+                    <button type="button" aria-label={uiLang === 'fa' ? 'حذف رایتینگ ذخیره‌شده' : 'Delete saved writing'} onClick={() => setSavedWritings((previous) => previous.filter((item) => item.id !== entry.id))} className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-300">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       ) : null}
     </div>
