@@ -1070,3 +1070,69 @@ test('custom non-Firebase account service registers, authenticates, updates prof
   }
 });
 
+test('live transcript helpers guard interruptions, stream model translations, and map saved audio turns', async () => {
+  const {
+    buildSavedConversationAudioLines,
+    DEFAULT_LIVE_FEMALE_VOICE,
+    FEMALE_SPAIN_LIVE_VOICES,
+    getStreamingTranslationPlan,
+    mergeLiveTranscriptChunk,
+    shouldInterruptModelTurnWithUserChunk,
+  } = await import('./liveTranscriptLogic');
+
+  assert.equal(DEFAULT_LIVE_FEMALE_VOICE, 'Kore');
+  assert.ok(FEMALE_SPAIN_LIVE_VOICES.some((v) => v.id === DEFAULT_LIVE_FEMALE_VOICE));
+
+  assert.equal(mergeLiveTranscriptChunk('¡Hola', 'amigo!'), '¡Hola amigo!');
+  assert.equal(mergeLiveTranscriptChunk('Hola', ', Sofía.'), 'Hola, Sofía.');
+
+  // Ambient single-char or short echo bursts during tutor audio should not split Sofía's turn
+  assert.equal(shouldInterruptModelTurnWithUserChunk('...', true), false);
+  assert.equal(shouldInterruptModelTurnWithUserChunk('sí', true), false);
+  assert.equal(shouldInterruptModelTurnWithUserChunk('pero quiero café', true), true);
+  assert.equal(shouldInterruptModelTurnWithUserChunk('hola', false), true);
+
+  // User turns translate after sealing so translation never interrupts mid-sentence
+  assert.deepEqual(
+    getStreamingTranslationPlan({
+      role: 'user',
+      textEs: 'Hola Sofía quiero pedir un café',
+      lastTranslatedLen: 0,
+      simultaneousEnabled: true,
+      isSealed: false,
+    }),
+    { shouldTranslate: false, delayMs: 0 }
+  );
+  assert.deepEqual(
+    getStreamingTranslationPlan({
+      role: 'user',
+      textEs: 'Hola Sofía quiero pedir un café',
+      lastTranslatedLen: 0,
+      simultaneousEnabled: true,
+      isSealed: true,
+    }),
+    { shouldTranslate: true, delayMs: 30 }
+  );
+
+  // Model turns stream Persian translation incrementally as clauses arrive
+  const modelPlan = getStreamingTranslationPlan({
+    role: 'model',
+    textEs: '¡Claro que sí!',
+    lastTranslatedLen: 0,
+    simultaneousEnabled: true,
+    isSealed: false,
+  });
+  assert.equal(modelPlan.shouldTranslate, true);
+
+  const mappedLines = buildSavedConversationAudioLines([
+    { id: '1', role: 'model', textEs: '¡Hola! ¿Qué tal?' },
+    { id: '2', role: 'user', textEs: '   ' },
+    { id: '3', role: 'user', textEs: 'Muy bien, gracias.' },
+  ]);
+  assert.deepEqual(mappedLines, [
+    { speaker: 'female', text: '¡Hola! ¿Qué tal?' },
+    { speaker: 'male', text: 'Muy bien, gracias.' },
+  ]);
+});
+
+

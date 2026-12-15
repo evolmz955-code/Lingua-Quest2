@@ -433,7 +433,7 @@ function playSingleAudioInternal(params: {
   onEnded?: () => void;
   onWordBoundary?: (wordIndex: number) => void;
   wordOffset?: number;
-}): Promise<void> {
+}): Promise<boolean> {
   return new Promise((resolve) => {
     try {
       const blob = base64ToBlob(params.base64, params.mimeType || 'audio/wav');
@@ -470,7 +470,7 @@ function playSingleAudioInternal(params: {
       });
 
       let finished = false;
-      const finish = () => {
+      const finish = (ok: boolean) => {
         if (finished) return;
         finished = true;
         if (activeAudio === audio) {
@@ -483,7 +483,7 @@ function playSingleAudioInternal(params: {
           notifyState({ status: 'idle' });
         }
         params.onEnded?.();
-        resolve();
+        resolve(ok);
       };
 
       const wordMatches = [...(params.activeText || '').matchAll(/\S+/g)]
@@ -515,10 +515,10 @@ function playSingleAudioInternal(params: {
       audio.addEventListener('canplay', applyCurrentRate);
       audio.addEventListener('playing', applyCurrentRate);
       audio.addEventListener('timeupdate', updateWordHighlight);
-      audio.addEventListener('ended', finish, { once: true });
-      audio.addEventListener('error', finish, { once: true });
+      audio.addEventListener('ended', () => finish(true), { once: true });
+      audio.addEventListener('error', () => finish(false), { once: true });
       audio.play().catch(() => {
-        finish();
+        finish(false);
       });
     } catch {
       if (params.notifyOnEnd !== false) {
@@ -526,7 +526,7 @@ function playSingleAudioInternal(params: {
         notifyState({ status: 'idle' });
       }
       params.onEnded?.();
-      resolve();
+      resolve(false);
     }
   });
 }
@@ -1144,13 +1144,22 @@ async function playDialogueOfflineSequentially(params: {
       if (sequenceCancelled) break;
 
       if (audioEntry) {
-        await playSingleAudioInternal({
+        const played = await playSingleAudioInternal({
           base64: audioEntry.audioBase64,
           mimeType: audioEntry.mimeType || 'audio/wav',
           activeText: activeTextAll,
           activeKey,
           notifyOnEnd: false,
         });
+        if (!played && !sequenceCancelled) {
+          await speakGenderedSpainBrowserAsync({
+            text: cleanLine,
+            gender,
+            activeKey,
+            notifyOnEnd: false,
+            stopPrevious: false,
+          });
+        }
       } else {
         await speakGenderedSpainBrowserAsync({
           text: cleanLine,
@@ -1223,10 +1232,28 @@ export async function playDialogueTts(params: {
     );
 
     if (data.audioBase64) {
-      playAudioBase64(data.audioBase64, data.mimeType || 'audio/wav', params.onEnded, {
-        activeText: params.lines.map((l) => l.text).join(' '),
-        activeKey: params.activeKey || 'dialogue',
-      });
+      stopActiveAudio();
+      sequenceCancelled = false;
+      activeStopCallback = params.onEnded || null;
+
+      void (async () => {
+        const played = await playSingleAudioInternal({
+          base64: data.audioBase64!,
+          mimeType: data.mimeType || 'audio/wav',
+          activeText: params.lines.map((l) => l.text).join(' '),
+          activeKey: params.activeKey || 'dialogue',
+          notifyOnEnd: true,
+          onEnded: params.onEnded,
+        });
+        if (!played && !sequenceCancelled) {
+          await playDialogueOfflineSequentially({
+            lines: params.lines,
+            activeKey: params.activeKey,
+            allowFetchNeuralIfOnline: true,
+            onEnded: params.onEnded,
+          });
+        }
+      })();
       return { ok: true, audioBase64: data.audioBase64, mimeType: data.mimeType || 'audio/wav' };
     }
 
@@ -1249,7 +1276,7 @@ export async function playDialogueTts(params: {
               mimeType: seg.mimeType || 'audio/mpeg',
             });
           }
-          await playSingleAudioInternal({
+          const played = await playSingleAudioInternal({
             base64: seg.audioBase64,
             mimeType: seg.mimeType || 'audio/mpeg',
             rateMultiplier: seg.speaker === 'male' ? 0.93 : 1.0,
@@ -1258,6 +1285,15 @@ export async function playDialogueTts(params: {
             activeKey: params.activeKey || 'dialogue',
             notifyOnEnd: false,
           });
+          if (!played && sourceLine && !sequenceCancelled) {
+            await speakGenderedSpainBrowserAsync({
+              text: sourceLine,
+              gender: seg.speaker,
+              activeKey: params.activeKey || 'dialogue',
+              notifyOnEnd: false,
+              stopPrevious: false,
+            });
+          }
         }
         if (!sequenceCancelled) {
           activeStopCallback = null;

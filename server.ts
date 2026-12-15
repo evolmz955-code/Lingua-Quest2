@@ -4,7 +4,7 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
-import { LiveServerMessage, Modality } from '@google/genai';
+import { EndSensitivity, LiveServerMessage, Modality } from '@google/genai';
 import {
   conjugateSpanishVerb,
   evaluateWritingResponse,
@@ -441,7 +441,7 @@ async function startServer() {
 
   app.post('/api/translate', async (req, res) => {
     try {
-      const { text, targetLang } = req.body ?? {};
+      const { text, targetLang, streamPreview } = req.body ?? {};
       if (!text || typeof text !== 'string') {
         res.status(400).json({ error: 'متن برای ترجمه خالی است.' });
         return;
@@ -449,6 +449,7 @@ async function startServer() {
       const result = await translateText({
         text,
         targetLang: targetLang === 'es' ? 'es' : 'fa',
+        streamPreview: Boolean(streamPreview),
       });
       res.json(result);
     } catch (err) {
@@ -778,108 +779,254 @@ async function startServer() {
   });
 
   wss.on('connection', async (clientWs: WebSocket, req) => {
-    let session: Awaited<ReturnType<ReturnType<typeof getLiveAiClient>['live']['connect']>> | null =
-      null;
-    try {
-      const url = new URL(req.url || '/ws/live-tutor', `http://${req.headers.host || 'localhost'}`);
-      const level = url.searchParams.get('level') || 'A2';
-      const scenario = url.searchParams.get('scenario') || 'کافه در مادرید';
-      const requestedVoice = url.searchParams.get('voice') || 'Aoede';
-      const femaleSpanishTutorVoices = new Set(['Aoede', 'Leda', 'Autonoe', 'Callirrhoe', 'Despina', 'Erinome', 'Laomedeia', 'Zephyr']);
-      const voiceName = femaleSpanishTutorVoices.has(requestedVoice) ? requestedVoice : 'Aoede';
+    type LiveSession = Awaited<ReturnType<ReturnType<typeof getLiveAiClient>['live']['connect']>>;
+    let session: LiveSession | null = null;
+    let clientClosed = false;
+    let latestResumptionHandle: string | undefined;
+    let resumptionAttempts = 0;
+    let reconnectingUpstream = false;
+    let missedPongs = 0;
 
-      const liveAi = getLiveAiClient();
-      session = await liveAi.live.connect({
+    const sendJsonToClient = (payload: Record<string, unknown>) => {
+      if (clientWs.readyState === WebSocket.OPEN) {
+        try {
+          clientWs.send(JSON.stringify(payload));
+        } catch {
+          // ignore send errors on closing sockets
+        }
+      }
+    };
+
+    const url = new URL(req.url || '/ws/live-tutor', `http://${req.headers.host || 'localhost'}`);
+    const level = url.searchParams.get('level') || 'A2';
+    const scenario = url.searchParams.get('scenario') || 'کافه در مادرید';
+    const resumeContext = (url.searchParams.get('resumeContext') || '').trim().slice(0, 600);
+    const requestedVoice = (url.searchParams.get('voice') || 'Kore').trim().toLowerCase();
+    const femaleSpanishTutorVoices = new Map<string, string>([
+      ['kore', 'Kore'],
+      ['leda', 'Leda'],
+      ['zephyr', 'Zephyr'],
+      ['aoede', 'Aoede'],
+      ['es-es-commercial-3', 'es-es-commercial-3'],
+      ['es-es-concierge-3', 'es-es-concierge-3'],
+      ['es-es-csagent-5', 'es-es-csagent-5'],
+      ['es-es-training-12', 'es-es-training-12'],
+    ]);
+    const voiceName = femaleSpanishTutorVoices.get(requestedVoice) || 'Kore';
+    const liveAi = getLiveAiClient();
+
+    // Keep WebSocket alive across Cloud Run / mobile WebView / Capacitor idle proxy timeouts
+    clientWs.on('pong', () => {
+      missedPongs = 0;
+    });
+    const pingInterval = setInterval(() => {
+      if (clientWs.readyState !== WebSocket.OPEN) return;
+      missedPongs += 1;
+      if (missedPongs >= 4) {
+        clientWs.terminate();
+        return;
+      }
+      try {
+        clientWs.ping();
+      } catch {
+        // ignore
+      }
+      sendJsonToClient({ type: 'heartbeat' });
+    }, 18000);
+
+    const contextAppendix = resumeContext
+      ? `\n\nRecent conversation context to continue seamlessly without repeating introductions:\n${resumeContext}`
+      : '';
+
+    const connectUpstreamSession = async (resumeHandle?: string, isResume = false) => {
+      const nextSession = await liveAi.live.connect({
         model: 'gemini-4-live',
         config: {
           responseModalities: [Modality.AUDIO],
           inputAudioTranscription: {},
           outputAudioTranscription: {},
+          sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
+          contextWindowCompression: { slidingWindow: {} },
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+              silenceDurationMs: 1850,
+              prefixPaddingMs: 300,
+            },
+          },
           speechConfig: {
             voiceConfig: {
               prebuiltVoiceConfig: { voiceName },
             },
           },
-          systemInstruction: `You are Sofía, an adult female Spanish tutor from Madrid, Spain. Use a clearly feminine, warm, natural-sounding voice. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses concise (1-3 sentences) and ask engaging follow-up questions.`,
+          systemInstruction: `You are Sofía, a young adult female Spanish tutor from Madrid, Spain. Always speak with an unmistakably feminine female voice. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses natural and concise (1-3 sentences) and ask engaging follow-up questions. Be patient with learner pauses and never interrupt mid-thought.${contextAppendix}`,
         },
         callbacks: {
           onmessage: (message: LiveServerMessage) => {
-            if (clientWs.readyState !== WebSocket.OPEN) return;
+            if (clientClosed || clientWs.readyState !== WebSocket.OPEN) return;
+
+            if (message.sessionResumptionUpdate?.resumable && message.sessionResumptionUpdate.newHandle) {
+              latestResumptionHandle = message.sessionResumptionUpdate.newHandle;
+            }
+            if (message.goAway && !reconnectingUpstream && !clientClosed) {
+              reconnectingUpstream = true;
+              const oldSess = session;
+              void (async () => {
+                try {
+                  sendJsonToClient({ type: 'reconnecting' });
+                  let fresh: LiveSession;
+                  try {
+                    fresh = await connectUpstreamSession(latestResumptionHandle, true);
+                  } catch {
+                    latestResumptionHandle = undefined;
+                    fresh = await connectUpstreamSession(undefined, true);
+                  }
+                  session = fresh;
+                  resumptionAttempts = 0;
+                  sendJsonToClient({ type: 'resumed' });
+                  try {
+                    oldSess?.close();
+                  } catch {
+                    // ignore
+                  }
+                } catch {
+                  // let onclose handle final error if needed
+                } finally {
+                  reconnectingUpstream = false;
+                }
+              })();
+            }
+
             const content = message.serverContent;
             if (content?.inputTranscription?.text) {
-              clientWs.send(
-                JSON.stringify({ type: 'inputTranscript', text: content.inputTranscription.text })
-              );
+              sendJsonToClient({ type: 'inputTranscript', text: content.inputTranscription.text });
             }
             if (content?.outputTranscription?.text) {
-              clientWs.send(
-                JSON.stringify({ type: 'outputTranscript', text: content.outputTranscription.text })
-              );
+              sendJsonToClient({ type: 'outputTranscript', text: content.outputTranscription.text });
             }
             for (const part of content?.modelTurn?.parts ?? []) {
               if (part.inlineData?.data) {
-                clientWs.send(JSON.stringify({ type: 'audio', data: part.inlineData.data }));
+                sendJsonToClient({ type: 'audio', data: part.inlineData.data });
               }
             }
             if (content?.interrupted) {
-              clientWs.send(JSON.stringify({ type: 'interrupted' }));
+              sendJsonToClient({ type: 'interrupted' });
             }
             if (content?.turnComplete) {
-              clientWs.send(JSON.stringify({ type: 'turnComplete' }));
+              sendJsonToClient({ type: 'turnComplete' });
             }
           },
           onerror: (err) => {
-            if (clientWs.readyState === WebSocket.OPEN) {
-              const info = formatServerError(err, 'خطا در اتصال مکالمه زنده');
-              clientWs.send(
-                JSON.stringify({
-                  type: 'error',
-                  message: info.error,
-                })
-              );
+            if (clientClosed || reconnectingUpstream) return;
+            const info = formatServerError(err, 'خطا در اتصال مکالمه زنده');
+            if (info.status === 403 || resumptionAttempts >= 5) {
+              sendJsonToClient({ type: 'error', message: info.error });
+            }
+          },
+          onclose: () => {
+            if (clientClosed || clientWs.readyState !== WebSocket.OPEN || reconnectingUpstream) return;
+            if (session && resumptionAttempts < 5) {
+              reconnectingUpstream = true;
+              resumptionAttempts += 1;
+              sendJsonToClient({ type: 'reconnecting' });
+              setTimeout(() => {
+                if (clientClosed || clientWs.readyState !== WebSocket.OPEN) {
+                  reconnectingUpstream = false;
+                  return;
+                }
+                const tryResumeOrFresh = async () => {
+                  try {
+                    return await connectUpstreamSession(latestResumptionHandle, true);
+                  } catch {
+                    latestResumptionHandle = undefined;
+                    return await connectUpstreamSession(undefined, true);
+                  }
+                };
+                void tryResumeOrFresh()
+                  .then((fresh) => {
+                    session = fresh;
+                    resumptionAttempts = 0;
+                    sendJsonToClient({ type: 'resumed' });
+                  })
+                  .catch((err) => {
+                    const info = formatServerError(err, 'اتصال مکالمه زنده قطع شد.');
+                    sendJsonToClient({ type: 'error', message: info.error });
+                    clientWs.close();
+                  })
+                  .finally(() => {
+                    reconnectingUpstream = false;
+                  });
+              }, 350);
+            } else {
+              sendJsonToClient({
+                type: 'error',
+                message: 'جلسه مکالمه زنده به پایان رسید؛ برای ادامه دوباره متصل شوید.',
+              });
+              clientWs.close();
             }
           },
         },
       });
-
-      if (clientWs.readyState === WebSocket.OPEN) {
-        clientWs.send(JSON.stringify({ type: 'ready' }));
+      if (!isResume) {
+        sendJsonToClient({ type: 'ready' });
       }
+      return nextSession;
+    };
 
-      clientWs.on('message', (raw) => {
+    clientWs.on('message', (raw) => {
+      try {
+        missedPongs = 0;
+        const msg = JSON.parse(raw.toString());
+        if (msg.type === 'ping') {
+          sendJsonToClient({ type: 'pong' });
+          return;
+        }
         if (!session) return;
-        try {
-          const msg = JSON.parse(raw.toString());
-          if (msg.type === 'audio' && msg.data) {
-            session.sendRealtimeInput({
-              audio: { data: msg.data, mimeType: 'audio/pcm;rate=16000' },
-            });
-          } else if (msg.type === 'text' && msg.text) {
-            session.sendRealtimeInput({
-              text: msg.text,
-            });
-          }
-        } catch {
-          // Ignore malformed client message
+        if (msg.type === 'audio' && msg.data) {
+          session.sendRealtimeInput({
+            audio: { data: msg.data, mimeType: 'audio/pcm;rate=16000' },
+          });
+        } else if (msg.type === 'text' && msg.text) {
+          session.sendRealtimeInput({
+            text: msg.text,
+          });
         }
-      });
+      } catch {
+        // Ignore malformed client message
+      }
+    });
 
-      clientWs.on('close', () => {
-        try {
-          session?.close();
-        } catch {
-          // ignore
-        }
-      });
+    clientWs.on('close', () => {
+      clientClosed = true;
+      clearInterval(pingInterval);
+      try {
+        session?.close();
+      } catch {
+        // ignore
+      }
+      session = null;
+    });
+
+    try {
+      session = await connectUpstreamSession(undefined, false);
     } catch (err) {
-      if (clientWs.readyState === WebSocket.OPEN) {
+      // Transient startup retry once after 600ms before surfacing error
+      const firstInfo = formatServerError(err, '');
+      if (firstInfo.status !== 403 && !clientClosed) {
+        try {
+          await new Promise((r) => setTimeout(r, 600));
+          session = await connectUpstreamSession(undefined, false);
+          return;
+        } catch (retryErr) {
+          err = retryErr;
+        }
+      }
+      if (!clientClosed && clientWs.readyState === WebSocket.OPEN) {
         const info = formatServerError(err, 'امکان اتصال به مکالمه زنده وجود ندارد.');
-        clientWs.send(
-          JSON.stringify({
-            type: 'error',
-            message: info.error,
-          })
-        );
+        sendJsonToClient({
+          type: 'error',
+          message: info.error,
+        });
         clientWs.close();
       }
     }

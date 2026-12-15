@@ -45,17 +45,26 @@ import {
   safeFetchJson,
   sanitizeBase64,
   setPlaybackRate,
+  stopActiveAudio,
   subscribePlaybackRate,
   type WavMicRecorder,
 } from '../utils/audioPlayer';
 import { getUiStrings } from '../utils/i18n';
 import { parseBulkDialogue, validateDialogueDraft } from '../utils/linguaLogic';
+import {
+  buildSavedConversationAudioLines,
+  DEFAULT_LIVE_FEMALE_VOICE,
+  getStreamingTranslationPlan,
+  mergeLiveTranscriptChunk,
+  shouldInterruptModelTurnWithUserChunk,
+} from '../utils/liveTranscriptLogic';
 import { playSfx } from '../utils/soundEffects';
 import {
   ClickableSpanishText,
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
+import { LiveCallModal } from '../components/LiveCallModal';
 import { getApiWebSocketUrl } from '../utils/apiBase';
 
 interface ConversationViewProps {
@@ -270,14 +279,24 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   // Live WebSocket voice state
   const [liveCallOpen, setLiveCallOpen] = useState(false);
   const [liveActive, setLiveActive] = useState(false);
+  const [liveReconnecting, setLiveReconnecting] = useState(false);
+  const [liveModelSpeaking, setLiveModelSpeaking] = useState(false);
+  const liveModelSpeakingRef = useRef(false);
   const [liveMuted, setLiveMuted] = useState(false);
   const liveMutedRef = useRef(false);
   const [liveElapsedSec, setLiveElapsedSec] = useState(0);
   const [liveDraftText, setLiveDraftText] = useState('');
   const [liveStatus, setLiveStatus] = useState<string>('');
+  const [liveVoice, setLiveVoice] = useState<string>(DEFAULT_LIVE_FEMALE_VOICE);
+  const liveVoiceRef = useRef<string>(DEFAULT_LIVE_FEMALE_VOICE);
+  const [simultaneousTranslate, setSimultaneousTranslate] = useState(true);
+  const simultaneousTranslateRef = useRef(true);
   const [livePlaybackRate, setLivePlaybackRate] = useState<number>(() => getPlaybackRate());
   const playbackRateRef = useRef<number>(getPlaybackRate());
   const wsRef = useRef<WebSocket | null>(null);
+  const wsPingIntervalRef = useRef<number | null>(null);
+  const userEndedCallRef = useRef(false);
+  const liveReconnectAttemptsRef = useRef(0);
   const inputCtxRef = useRef<AudioContext | null>(null);
   const outputCtxRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -292,9 +311,15 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const sealedTurnIdsRef = useRef<Set<string>>(new Set());
   const liveTurnTextsRef = useRef<Record<string, string>>({});
   const liveTranslateTimerRef = useRef<number | null>(null);
+  const liveTranslatePendingTurnRef = useRef<string | null>(null);
   const liveTranslateSeqRef = useRef<Record<string, number>>({});
   const lastTranslatedLenRef = useRef<Record<string, number>>({});
+  const turnsSnapshotRef = useRef<ChatTurn[]>(turns);
+  turnsSnapshotRef.current = turns;
+  const liveTranscriptScrollRef = useRef<HTMLDivElement | null>(null);
   const liveTranscriptEndRef = useRef<HTMLDivElement | null>(null);
+  const [playingSavedChatId, setPlayingSavedChatId] = useState<string | null>(null);
+  const [playingSavedDialogueId, setPlayingSavedDialogueId] = useState<string | null>(null);
 
   // Voice note turn recorder (cross-platform 16kHz WAV)
   const [recordingTurn, setRecordingTurn] = useState(false);
@@ -330,7 +355,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         : 'گفت‌وگوی آزاد (Free Conversation on any topic)'
       : scenario;
 
-  const translateTurnToFa = async (turnId: string, spanishText: string, manual = false) => {
+  const translateTurnToFa = async (
+    turnId: string,
+    spanishText: string,
+    manual = false,
+    streamPreview = false
+  ) => {
     const cleanEs = spanishText.trim();
     if (!cleanEs) return;
     const mySeq = (liveTranslateSeqRef.current[turnId] || 0) + 1;
@@ -342,11 +372,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: cleanEs, targetLang: 'fa' }),
+          body: JSON.stringify({ text: cleanEs, targetLang: 'fa', streamPreview }),
         },
         'خطا در ترجمه جمله'
       );
       if (data.translation && liveTranslateSeqRef.current[turnId] === mySeq) {
+        lastTranslatedLenRef.current[turnId] = cleanEs.length;
         setTurns((prev) =>
           prev.map((turn) =>
             turn.id === turnId ? { ...turn, textFa: data.translation!.trim() } : turn
@@ -362,72 +393,98 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
   };
 
-  const scheduleStreamingTranslation = (turnId: string, fullText: string) => {
+  const scheduleStreamingTranslation = (
+    role: 'user' | 'model',
+    turnId: string,
+    fullText: string,
+    isSealed = false
+  ) => {
     const clean = fullText.trim();
-    if (!clean || !/[a-záéíóúüñ]{2,}/i.test(clean)) return;
-    const prevLen = lastTranslatedLenRef.current[turnId] || 0;
-    const endsSentence = /[.!?؟]\s*$/.test(clean);
-    if (!endsSentence && clean.length - prevLen < 16) return;
-    lastTranslatedLenRef.current[turnId] = clean.length;
+    const plan = getStreamingTranslationPlan({
+      role,
+      textEs: clean,
+      lastTranslatedLen: lastTranslatedLenRef.current[turnId] || 0,
+      simultaneousEnabled: simultaneousTranslateRef.current,
+      isSealed,
+    });
+    if (!plan.shouldTranslate) return;
+
+    if (plan.delayMs === 0) {
+      if (liveTranslateTimerRef.current !== null) {
+        window.clearTimeout(liveTranslateTimerRef.current);
+        liveTranslateTimerRef.current = null;
+        liveTranslatePendingTurnRef.current = null;
+      }
+      void translateTurnToFa(turnId, clean, false, role === 'model' && !isSealed);
+      return;
+    }
+
+    // Throttle instead of debouncing: if a live preview timer is already ticking for this turn,
+    // let it fire on schedule with the freshest text so continuous speech never starves captions.
+    if (
+      liveTranslateTimerRef.current !== null &&
+      liveTranslatePendingTurnRef.current === turnId
+    ) {
+      return;
+    }
 
     if (liveTranslateTimerRef.current !== null) {
       window.clearTimeout(liveTranslateTimerRef.current);
+      liveTranslateTimerRef.current = null;
     }
-    const delay = endsSentence ? 120 : 420;
+
+    liveTranslatePendingTurnRef.current = turnId;
     liveTranslateTimerRef.current = window.setTimeout(() => {
       liveTranslateTimerRef.current = null;
+      liveTranslatePendingTurnRef.current = null;
       const latestText = (liveTurnTextsRef.current[turnId] || clean).trim();
       if (latestText) {
-        void translateTurnToFa(turnId, latestText, false);
+        void translateTurnToFa(turnId, latestText, false, role === 'model' && !isSealed);
       }
-    }, delay);
+    }, plan.delayMs);
   };
 
-  const sealAndTranslateActiveModelTurn = () => {
-    const modelId = liveTurnIdsRef.current.model;
-    if (!modelId) return;
-    if (liveTranslateTimerRef.current !== null) {
+  const sealAndTranslateActiveTurn = (role: 'user' | 'model') => {
+    const turnId = liveTurnIdsRef.current[role];
+    if (!turnId) return;
+    if (role === 'model' && liveTranslateTimerRef.current !== null) {
       window.clearTimeout(liveTranslateTimerRef.current);
       liveTranslateTimerRef.current = null;
+      liveTranslatePendingTurnRef.current = null;
     }
-    sealedTurnIdsRef.current.add(modelId);
-    liveTurnIdsRef.current.model = null;
-    const accumulated = (liveTurnTextsRef.current[modelId] || '').trim();
+    sealedTurnIdsRef.current.add(turnId);
+    liveTurnIdsRef.current[role] = null;
+    const accumulated = (liveTurnTextsRef.current[turnId] || '').trim();
     if (accumulated) {
-      void translateTurnToFa(modelId, accumulated, false);
+      scheduleStreamingTranslation(role, turnId, accumulated, true);
     }
   };
 
   const appendLiveChunk = (role: 'user' | 'model', chunk: string) => {
     const hasLexical = /[\p{L}\p{N}]/u.test(chunk);
-    // Ignore stray ambient punctuation/noise chunks from mic while tutor is speaking
     if (role === 'user' && !hasLexical) {
       return;
     }
 
     if (role === 'user' && liveTurnIdsRef.current.model) {
-      // Only break AI speech bubble if real user words (at least 2 letters) arrive
-      if (/[\p{L}]{2,}/u.test(chunk)) {
-        sealAndTranslateActiveModelTurn();
+      if (shouldInterruptModelTurnWithUserChunk(chunk, liveModelSpeakingRef.current)) {
+        sealAndTranslateActiveTurn('model');
       } else {
         return;
       }
     } else if (role === 'model' && liveTurnIdsRef.current.user) {
-      sealedTurnIdsRef.current.add(liveTurnIdsRef.current.user);
-      liveTurnIdsRef.current.user = null;
+      sealAndTranslateActiveTurn('user');
     }
 
     const existingId = liveTurnIdsRef.current[role];
     if (existingId && !sealedTurnIdsRef.current.has(existingId)) {
       const prevText = liveTurnTextsRef.current[existingId] || '';
-      const merged = mergeTranscriptText(prevText, chunk);
+      const merged = mergeLiveTranscriptChunk(prevText, chunk);
       liveTurnTextsRef.current[existingId] = merged;
       setTurns((prev) =>
         prev.map((turn) => (turn.id === existingId ? { ...turn, textEs: merged } : turn))
       );
-      if (role === 'model') {
-        scheduleStreamingTranslation(existingId, merged);
-      }
+      scheduleStreamingTranslation(role, existingId, merged, false);
       return;
     }
 
@@ -443,9 +500,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         textEs: initial,
       },
     ]);
-    if (role === 'model') {
-      scheduleStreamingTranslation(newId, initial);
-    }
+    scheduleStreamingTranslation(role, newId, initial, false);
   };
 
   const handleResetChat = (nextScenario?: string) => {
@@ -628,22 +683,57 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     );
   };
 
-  const startLiveVoiceSession = async () => {
-    if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) return;
+  const startLiveVoiceSession = async (opts?: { preserveTurns?: boolean; voiceOverride?: string }) => {
+    if (
+      wsRef.current &&
+      (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
+    const preserveTurns = Boolean(opts?.preserveTurns);
+    const selectedVoice = opts?.voiceOverride || liveVoiceRef.current || DEFAULT_LIVE_FEMALE_VOICE;
+    userEndedCallRef.current = false;
     setChatError(null);
-    setLiveStatus(uiLang === 'fa' ? 'در حال اتصال...' : 'Connecting...');
-    setTurns((prev) => prev.filter((turn) => !turn.id.startsWith('live-')));
+    setLiveReconnecting(preserveTurns);
+    setLiveStatus(uiLang === 'fa' ? 'در حال اتصال به استودیوی صوتی...' : 'Connecting...');
+    if (!preserveTurns) {
+      setTurns((prev) => prev.filter((turn) => !turn.id.startsWith('live-')));
+      setLiveElapsedSec(0);
+      liveReconnectAttemptsRef.current = 0;
+    }
     setLiveMuted(false);
-    setLiveElapsedSec(0);
+    liveMutedRef.current = false;
     setLiveCallOpen(true);
     liveTurnIdsRef.current = { user: null, model: null };
+
     try {
       const socketUrl = new URL(getApiWebSocketUrl('/ws/live-tutor'));
       socketUrl.searchParams.set('level', level);
       socketUrl.searchParams.set('scenario', effectiveScenario);
-      socketUrl.searchParams.set('voice', 'Aoede');
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      socketUrl.searchParams.set('voice', selectedVoice);
+      if (preserveTurns) {
+        const recentContext = turnsSnapshotRef.current
+          .filter((t) => t.id.startsWith('live-') && t.textEs.trim())
+          .slice(-4)
+          .map((t) => `${t.role === 'user' ? 'Learner' : 'Sofía'}: ${t.textEs.trim()}`)
+          .join(' | ');
+        if (recentContext) {
+          socketUrl.searchParams.set('resumeContext', recentContext.slice(0, 580));
+        }
+      }
+
+      const stream =
+        streamRef.current ||
+        (await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+          },
+        }));
       streamRef.current = stream;
+
       const ws = new WebSocket(socketUrl.toString());
       wsRef.current = ws;
 
@@ -651,72 +741,118 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
 
-      let inputCtx: AudioContext;
-      try {
-        inputCtx = new AudioCtx({ sampleRate: 16000 });
-      } catch {
-        inputCtx = new AudioCtx();
+      let inputCtx = inputCtxRef.current;
+      if (!inputCtx || inputCtx.state === 'closed') {
+        try {
+          inputCtx = new AudioCtx({ sampleRate: 16000 });
+        } catch {
+          inputCtx = new AudioCtx();
+        }
       }
-      let outputCtx: AudioContext;
-      try {
-        outputCtx = new AudioCtx({ sampleRate: 24000 });
-      } catch {
-        outputCtx = new AudioCtx();
+      let outputCtx = outputCtxRef.current;
+      if (!outputCtx || outputCtx.state === 'closed') {
+        try {
+          outputCtx = new AudioCtx({ sampleRate: 24000 });
+        } catch {
+          outputCtx = new AudioCtx();
+        }
       }
       if (inputCtx.state === 'suspended') await inputCtx.resume().catch(() => {});
       if (outputCtx.state === 'suspended') await outputCtx.resume().catch(() => {});
+
+      inputCtx.onstatechange = () => {
+        if (inputCtx && inputCtx.state === 'suspended' && !userEndedCallRef.current && wsRef.current) {
+          void inputCtx.resume().catch(() => {});
+        }
+      };
+      outputCtx.onstatechange = () => {
+        if (outputCtx && outputCtx.state === 'suspended' && !userEndedCallRef.current && wsRef.current) {
+          void outputCtx.resume().catch(() => {});
+        }
+      };
 
       inputCtxRef.current = inputCtx;
       outputCtxRef.current = outputCtx;
       nextPlayTimeRef.current = outputCtx.currentTime;
 
-      setLiveStatus(
-        uiLang === 'fa'
-          ? 'در حال اتصال به مکالمه زنده اسپانیا (es-ES)...'
-          : 'Connecting live Madrid Spanish tutor...'
-      );
+      const attachMicPipeline = () => {
+        if (!processorRef.current && inputCtx && streamRef.current) {
+          const source = inputCtx.createMediaStreamSource(streamRef.current);
+          const processor = inputCtx.createScriptProcessor(4096, 1, 1);
+          const muteGain = inputCtx.createGain();
+          muteGain.gain.value = 0;
+          source.connect(processor);
+          processor.connect(muteGain);
+          muteGain.connect(inputCtx.destination);
+          micSourceRef.current = source;
+          processorRef.current = processor;
+          processor.onaudioprocess = (e) => {
+            const sock = wsRef.current;
+            if (sock && sock.readyState === WebSocket.OPEN && !liveMutedRef.current) {
+              const rawPcm = e.inputBuffer.getChannelData(0);
+              const resampled = resampleTo16k(rawPcm, inputCtx!.sampleRate);
+              const b64 = floatTo16BitPcmBase64(resampled);
+              sock.send(JSON.stringify({ type: 'audio', data: b64 }));
+            }
+          };
+        }
+      };
+
+      if (wsPingIntervalRef.current !== null) {
+        window.clearInterval(wsPingIntervalRef.current);
+      }
+      wsPingIntervalRef.current = window.setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.send(JSON.stringify({ type: 'ping' }));
+          } catch {
+            // ignore
+          }
+        }
+      }, 15000);
 
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
-          if (msg.type === 'ready') {
-            playSfx('correct');
+          if (msg.type === 'pong' || msg.type === 'heartbeat') {
+            return;
+          }
+          if (msg.type === 'ready' || msg.type === 'resumed') {
+            if (msg.type === 'ready' && !preserveTurns) {
+              playSfx('correct');
+            }
+            liveReconnectAttemptsRef.current = 0;
+            setLiveReconnecting(false);
             setLiveActive(true);
             setLiveStatus(
               uiLang === 'fa'
                 ? 'تماس برقرار شد — به اسپانیایی صحبت کنید'
                 : 'Connected — speak in Spanish'
             );
-            const source = inputCtx.createMediaStreamSource(stream);
-            const processor = inputCtx.createScriptProcessor(4096, 1, 1);
-            const muteGain = inputCtx.createGain();
-            muteGain.gain.value = 0;
-            source.connect(processor);
-            processor.connect(muteGain);
-            muteGain.connect(inputCtx.destination);
-            micSourceRef.current = source;
-            processorRef.current = processor;
-            processor.onaudioprocess = (e) => {
-              if (ws.readyState === WebSocket.OPEN && !liveMutedRef.current) {
-                const rawPcm = e.inputBuffer.getChannelData(0);
-                const resampled = resampleTo16k(rawPcm, inputCtx.sampleRate);
-                const b64 = floatTo16BitPcmBase64(resampled);
-                ws.send(JSON.stringify({ type: 'audio', data: b64 }));
-              }
-            };
-          } else if (msg.type === 'audio' && msg.data) {
-            const buf = base64PcmToAudioBuffer(outputCtx, msg.data);
+            attachMicPipeline();
+          } else if (msg.type === 'reconnecting') {
+            setLiveReconnecting(true);
+            setLiveStatus(uiLang === 'fa' ? 'در حال بازیابی خودکار ارتباط...' : 'Reconnecting...');
+          } else if (msg.type === 'audio' && msg.data && outputCtxRef.current) {
+            const activeOut = outputCtxRef.current;
+            const buf = base64PcmToAudioBuffer(activeOut, msg.data);
             if (buf) {
               const rate = Math.min(1.5, Math.max(0.5, playbackRateRef.current || 1));
-              const src = outputCtx.createBufferSource();
+              const src = activeOut.createBufferSource();
               src.buffer = buf;
               src.playbackRate.value = rate;
-              src.connect(outputCtx.destination);
+              src.connect(activeOut.destination);
               activeAudioSourcesRef.current.add(src);
+              liveModelSpeakingRef.current = true;
+              setLiveModelSpeaking(true);
               src.onended = () => {
                 activeAudioSourcesRef.current.delete(src);
+                if (activeAudioSourcesRef.current.size === 0) {
+                  liveModelSpeakingRef.current = false;
+                  setLiveModelSpeaking(false);
+                }
               };
-              const startAt = Math.max(outputCtx.currentTime, nextPlayTimeRef.current);
+              const startAt = Math.max(activeOut.currentTime, nextPlayTimeRef.current);
               src.start(startAt);
               nextPlayTimeRef.current = startAt + buf.duration / rate;
             }
@@ -734,21 +870,19 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               }
             });
             activeAudioSourcesRef.current.clear();
-            nextPlayTimeRef.current = outputCtx.currentTime;
-            sealAndTranslateActiveModelTurn();
-            if (liveTurnIdsRef.current.user) {
-              sealedTurnIdsRef.current.add(liveTurnIdsRef.current.user);
-              liveTurnIdsRef.current.user = null;
+            liveModelSpeakingRef.current = false;
+            setLiveModelSpeaking(false);
+            if (outputCtxRef.current) {
+              nextPlayTimeRef.current = outputCtxRef.current.currentTime;
             }
+            sealAndTranslateActiveTurn('model');
+            sealAndTranslateActiveTurn('user');
           } else if (msg.type === 'turnComplete') {
-            sealAndTranslateActiveModelTurn();
-            if (liveTurnIdsRef.current.user) {
-              sealedTurnIdsRef.current.add(liveTurnIdsRef.current.user);
-              liveTurnIdsRef.current.user = null;
-            }
+            sealAndTranslateActiveTurn('user');
+            sealAndTranslateActiveTurn('model');
           } else if (msg.type === 'error') {
             setChatError(msg.message || 'خطا در مکالمه زنده');
-            stopLiveVoiceSession(false);
+            stopLiveVoiceSession(false, true);
           }
         } catch {
           // Ignore malformed WS message
@@ -756,18 +890,69 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       };
 
       ws.onerror = () => {
-        setChatError('برقراری اتصال زنده صوتی ممکن نشد. می‌توانید دوباره تلاش کنید یا از چت متنی استفاده کنید.');
-        stopLiveVoiceSession(false);
+        // Wait for onclose to decide whether auto-reconnect should run
       };
+
       ws.onclose = () => {
         if (wsRef.current !== ws) return;
-        setChatError('اتصال مکالمه زنده قطع شد. پنجره باز مانده؛ می‌توانید دوباره متصل شوید.');
-        stopLiveVoiceSession(false);
+        wsRef.current = null;
+        if (wsPingIntervalRef.current !== null) {
+          window.clearInterval(wsPingIntervalRef.current);
+          wsPingIntervalRef.current = null;
+        }
+        const canAutoRecover =
+          !userEndedCallRef.current &&
+          liveReconnectAttemptsRef.current < 6;
+
+        if (canAutoRecover) {
+          const attempt = liveReconnectAttemptsRef.current + 1;
+          liveReconnectAttemptsRef.current = attempt;
+          setLiveActive(false);
+          setLiveReconnecting(true);
+          setLiveStatus(uiLang === 'fa' ? 'در حال برقراری مجدد اتصال...' : 'Reconnecting call...');
+          window.setTimeout(() => {
+            if (!userEndedCallRef.current) {
+              void startLiveVoiceSession({ preserveTurns: true, voiceOverride: selectedVoice });
+            }
+          }, Math.min(2400, 500 * attempt));
+          return;
+        }
+
+        if (!userEndedCallRef.current) {
+          setChatError('اتصال مکالمه زنده قطع شد. می‌توانید دوباره متصل شوید.');
+          stopLiveVoiceSession(false, true);
+        }
       };
     } catch (err) {
       setChatError(normalizeClientErrorMessage(err, 'دسترسی به میکروفون در مرورگر مجاز نیست.'));
-      stopLiveVoiceSession(false);
+      stopLiveVoiceSession(false, true);
     }
+  };
+
+  const handleChangeLiveVoice = (nextVoice: string) => {
+    liveVoiceRef.current = nextVoice;
+    setLiveVoice(nextVoice);
+    playSfx('pop');
+    if (liveActive || liveReconnecting || wsRef.current) {
+      userEndedCallRef.current = true;
+      const oldSock = wsRef.current;
+      wsRef.current = null;
+      try {
+        oldSock?.close(1000, 'switch-voice');
+      } catch {
+        // ignore
+      }
+      window.setTimeout(() => {
+        void startLiveVoiceSession({ preserveTurns: true, voiceOverride: nextVoice });
+      }, 150);
+    }
+  };
+
+  const handleToggleSimultaneousTranslate = () => {
+    const next = !simultaneousTranslate;
+    simultaneousTranslateRef.current = next;
+    setSimultaneousTranslate(next);
+    playSfx('pop');
   };
 
   const toggleLiveMute = () => {
@@ -796,26 +981,43 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     ]);
     wsRef.current.send(JSON.stringify({ type: 'text', text: clean }));
     setLiveDraftText('');
-    void translateTurnToFa(userTurnId, clean, false);
+    if (simultaneousTranslateRef.current) {
+      void translateTurnToFa(userTurnId, clean, false, true);
+    }
   };
 
-  const stopLiveVoiceSession = (closeDialog = true) => {
-    sealAndTranslateActiveModelTurn();
+  const stopLiveVoiceSession = (closeDialog = true, fromUnexpectedDrop = false) => {
+    userEndedCallRef.current = !fromUnexpectedDrop;
+    sealAndTranslateActiveTurn('model');
+    sealAndTranslateActiveTurn('user');
     if (liveTranslateTimerRef.current !== null) {
       window.clearTimeout(liveTranslateTimerRef.current);
       liveTranslateTimerRef.current = null;
     }
+    if (wsPingIntervalRef.current !== null) {
+      window.clearInterval(wsPingIntervalRef.current);
+      wsPingIntervalRef.current = null;
+    }
     liveMutedRef.current = false;
+    liveModelSpeakingRef.current = false;
+    setLiveModelSpeaking(false);
+    setLiveReconnecting(false);
     setLiveActive(false);
-    setLiveCallOpen(closeDialog ? false : true);
+    setLiveCallOpen(!closeDialog);
     setLiveMuted(false);
     setLiveDraftText('');
-    setLiveStatus(closeDialog ? '' : (uiLang === 'fa' ? 'اتصال قطع شده است؛ برای ادامه دوباره وصل شوید.' : 'Connection ended; reconnect to continue.'));
+    setLiveStatus(
+      closeDialog
+        ? ''
+        : uiLang === 'fa'
+          ? 'اتصال قطع شده است؛ برای ادامه دوباره وصل شوید.'
+          : 'Connection ended; reconnect to continue.'
+    );
     liveTurnIdsRef.current = { user: null, model: null };
     const socket = wsRef.current;
     wsRef.current = null;
     try {
-      socket?.close();
+      socket?.close(1000, 'user-ended');
     } catch {
       // ignore
     }
@@ -865,8 +1067,17 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
   useEffect(() => {
     if (!liveCallOpen) return;
-    liveTranscriptEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [liveCallOpen, turns]);
+    const container = liveTranscriptScrollRef.current;
+    if (!container) {
+      liveTranscriptEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      return;
+    }
+    const distanceFromBottom =
+      container.scrollHeight - container.scrollTop - container.clientHeight;
+    if (distanceFromBottom < 140) {
+      liveTranscriptEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [liveCallOpen, turns.length]);
 
   useEffect(() => {
     return () => {
@@ -875,6 +1086,62 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       wavRecRef.current = null;
     };
   }, []);
+
+  const handlePlaySavedChat = async (chat: SavedAiConversation) => {
+    if (playingSavedChatId === chat.id) {
+      stopActiveAudio();
+      setPlayingSavedChatId(null);
+      return;
+    }
+    const lines = buildSavedConversationAudioLines(chat.turns);
+    if (lines.length === 0) {
+      onAudioError('متنی برای پخش در این مکالمه وجود ندارد.');
+      return;
+    }
+    playSfx('pop');
+    setPlayingSavedDialogueId(null);
+    setPlayingSavedChatId(chat.id);
+    const result = await playDialogueTts({
+      lines,
+      maleVoice: 'Puck',
+      femaleVoice: 'Kore',
+      activeKey: `saved-ai-${chat.id}`,
+      onEnded: () => setPlayingSavedChatId(null),
+    });
+    if (!result.ok) {
+      setPlayingSavedChatId(null);
+      onAudioError(result.error || 'پخش صوتی مکالمه ذخیره‌شده انجام نشد.');
+    }
+  };
+
+  const handlePlaySavedDialogue = async (dialogue: SavedDialogue) => {
+    if (playingSavedDialogueId === dialogue.id) {
+      stopActiveAudio();
+      setPlayingSavedDialogueId(null);
+      return;
+    }
+    const lines = dialogue.lines
+      .filter((l) => l.textEs.trim())
+      .map((l) => ({ speaker: l.speaker, text: l.textEs }));
+    if (lines.length === 0) {
+      onAudioError('متنی برای پخش وجود ندارد.');
+      return;
+    }
+    playSfx('pop');
+    setPlayingSavedChatId(null);
+    setPlayingSavedDialogueId(dialogue.id);
+    const result = await playDialogueTts({
+      lines,
+      maleVoice: 'Puck',
+      femaleVoice: 'Kore',
+      activeKey: `saved-dlg-${dialogue.id}`,
+      onEnded: () => setPlayingSavedDialogueId(null),
+    });
+    if (!result.ok) {
+      setPlayingSavedDialogueId(null);
+      onAudioError(result.error || 'خطا در پخش مکالمه ذخیره‌شده');
+    }
+  };
 
   const toggleVoiceNoteTurn = async () => {
     if (recordingTurn) {
@@ -1084,6 +1351,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
   if (selectedSavedChat) {
     const saved = selectedSavedChat;
+    const isPlayingThisChat = playingSavedChatId === saved.id;
     return (
       <div className="min-h-[70vh] space-y-4 rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-purple-200/70 dark:border-purple-800/60 pb-4">
@@ -1092,16 +1360,58 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <h1 className="mt-1 text-xl font-bold text-purple-950 dark:text-white break-words">{saved.title}</h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-purple-300/80">{saved.level} · {saved.turns.length} {uiLang === 'fa' ? 'پیام' : 'turns'} · {saved.createdAt}</p>
           </div>
-          <button type="button" onClick={() => setSelectedSavedChat(null)} className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-white/80 dark:bg-[#17112E] px-4 text-sm font-semibold text-purple-800 dark:text-amber-300">
-            <ArrowRight className="h-4 w-4" />{uiLang === 'fa' ? 'بازگشت به فهرست' : 'Back to list'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handlePlaySavedChat(saved)}
+              className={`min-h-[42px] inline-flex items-center gap-2 rounded-xl px-4 text-sm font-semibold shadow-xs ${
+                isPlayingThisChat
+                  ? 'bg-red-600 hover:bg-red-700 text-white'
+                  : 'bg-purple-700 hover:bg-purple-800 text-white'
+              }`}
+            >
+              {isPlayingThisChat ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              <span>
+                {isPlayingThisChat
+                  ? uiLang === 'fa'
+                    ? 'توقف پخش مکالمه'
+                    : 'Stop Audio'
+                  : uiLang === 'fa'
+                    ? 'پخش کل مکالمه'
+                    : 'Play Full Chat'}
+              </span>
+            </button>
+            <AudioPauseBar uiLang={uiLang} showWhenIdle compact />
+            <button
+              type="button"
+              onClick={() => {
+                if (isPlayingThisChat) {
+                  stopActiveAudio();
+                  setPlayingSavedChatId(null);
+                }
+                setSelectedSavedChat(null);
+              }}
+              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-white/80 dark:bg-[#17112E] px-4 text-sm font-semibold text-purple-800 dark:text-amber-300"
+            >
+              <ArrowRight className={`h-4 w-4 ${t.dir === 'rtl' ? '' : 'rotate-180'}`} />
+              {uiLang === 'fa' ? 'بازگشت به فهرست' : 'Back to list'}
+            </button>
+          </div>
         </header>
         <section className="space-y-3">
           <h2 className="text-base font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'متن کامل مکالمه' : 'Full conversation'}</h2>
           {saved.turns.map((turn, index) => (
             <div key={turn.id || index} className={turn.role === 'user' ? 'flex justify-start' : 'flex justify-end'}>
               <div className={'max-w-[95%] sm:max-w-[82%] rounded-2xl border p-3.5 space-y-2 ' + (turn.role === 'user' ? 'bg-purple-100/80 dark:bg-purple-900/40 border-purple-200 dark:border-purple-700' : 'bg-white/90 dark:bg-[#17112E] border-amber-200 dark:border-amber-800/70')}>
-                <p className="text-[11px] font-bold text-purple-700 dark:text-amber-300">{turn.role === 'user' ? (uiLang === 'fa' ? 'شما' : 'You') : 'Sofía'}</p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[11px] font-bold text-purple-700 dark:text-amber-300">{turn.role === 'user' ? (uiLang === 'fa' ? 'شما' : 'You') : 'Sofía'}</p>
+                  <SpeakButton
+                    text={turn.textEs}
+                    voiceName={turn.role === 'model' ? 'Kore' : 'Puck'}
+                    compact
+                    onError={onAudioError}
+                  />
+                </div>
                 <p dir="ltr" className="font-es text-sm leading-7 text-purple-950 dark:text-white"><ClickableSpanishText text={turn.textEs} onTapWord={onTapWord} sourceLabel={saved.title} /></p>
                 {turn.textFa && <p className="border-t border-purple-200/70 dark:border-purple-800/60 pt-2 text-xs leading-6 text-slate-700 dark:text-purple-100">{turn.textFa}</p>}
                 {turn.quickTipFa && <p className="text-[11px] text-slate-500 dark:text-purple-300/80">{turn.quickTipFa}</p>}
@@ -1113,11 +1423,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           <section className="space-y-3 border-t border-purple-200/70 dark:border-purple-800/60 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'گزارش تحلیل و اصلاح اشتباه‌ها' : 'Conversation review'}</h2>
-              <span className="rounded-xl bg-amber-100 dark:bg-amber-950/60 px-3 py-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">{saved.reviewReport.overallScore}/100</span>
+              <span className="rounded-xl bg-amber-100 dark:bg-amber-950/60 px-3 py-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">{saved.reviewReport.overallScore ?? 90}/100</span>
             </div>
             <p className="text-sm leading-7 text-slate-700 dark:text-purple-100">{saved.reviewReport.summaryFa}</p>
-            {saved.reviewReport.strengthsFa.length > 0 && <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3 text-sm leading-7 text-emerald-900 dark:text-emerald-200"><p className="font-bold">{uiLang === 'fa' ? 'نقاط قوت' : 'Strengths'}</p><ul className="list-disc pr-5">{saved.reviewReport.strengthsFa.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
-            {saved.reviewReport.mistakes.length > 0 ? saved.reviewReport.mistakes.map((mistake, i) => (
+            {(saved.reviewReport.strengthsFa?.length ?? 0) > 0 && <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3 text-sm leading-7 text-emerald-900 dark:text-emerald-200"><p className="font-bold">{uiLang === 'fa' ? 'نقاط قوت' : 'Strengths'}</p><ul className="list-disc pr-5">{saved.reviewReport.strengthsFa.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
+            {(saved.reviewReport.mistakes?.length ?? 0) > 0 ? saved.reviewReport.mistakes.map((mistake, i) => (
               <article key={i} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#17112E] p-3.5 space-y-2">
                 <p dir="ltr" className="font-es text-sm text-red-700 dark:text-red-300 line-through">{mistake.original}</p>
                 <p dir="ltr" className="font-es text-sm font-bold text-purple-800 dark:text-amber-300">{mistake.corrected}</p>
@@ -1125,7 +1435,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 {mistake.ruleTipFa && <p className="text-xs text-slate-500 dark:text-purple-300/80">{mistake.ruleTipFa}</p>}
               </article>
             )) : <p className="rounded-xl bg-purple-50 dark:bg-purple-950/40 p-3 text-sm text-purple-900 dark:text-amber-200">{uiLang === 'fa' ? 'برای این مکالمه خطای مهمی ثبت نشده است.' : 'No significant errors were recorded.'}</p>}
-            {saved.reviewReport.suggestedVocab.length > 0 && <div className="rounded-xl border border-amber-200 dark:border-amber-800 p-3 space-y-2"><h3 className="text-sm font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'واژگان پیشنهادی' : 'Suggested vocabulary'}</h3>{saved.reviewReport.suggestedVocab.map((item, i) => <p key={i} dir="ltr" className="text-sm font-es text-purple-900 dark:text-amber-200">{item.es}<span dir="rtl" className="mr-2 font-sans text-slate-600 dark:text-purple-200">— {item.fa}</span></p>)}</div>}
+            {(saved.reviewReport.suggestedVocab?.length ?? 0) > 0 && <div className="rounded-xl border border-amber-200 dark:border-amber-800 p-3 space-y-2"><h3 className="text-sm font-bold text-purple-950 dark:text-white">{uiLang === 'fa' ? 'واژگان پیشنهادی' : 'Suggested vocabulary'}</h3>{saved.reviewReport.suggestedVocab.map((item, i) => <p key={i} dir="ltr" className="text-sm font-es text-purple-900 dark:text-amber-200">{item.es}<span dir="rtl" className="mr-2 font-sans text-slate-600 dark:text-purple-200">— {item.fa}</span></p>)}</div>}
           </section>
         )}
       </div>
@@ -1306,8 +1616,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 {!liveActive ? (
                   <button
                     type="button"
-                    onClick={startLiveVoiceSession}
-                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 hover:opacity-95 text-white px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-xs"
+                    onClick={() => void startLiveVoiceSession()}
+                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-700 to-teal-600 hover:from-teal-800 hover:to-teal-700 text-white px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-xs"
                   >
                     <Radio className="h-4 w-4 shrink-0" />
                     <span className="sm:hidden">
@@ -1615,11 +1925,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           )}
 
           <section className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 space-y-3.5">
-            <h2 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
-              {uiLang === 'fa'
-                ? `مکالمه‌های ذخیره‌شده با AI (${savedAiChats.length})`
-                : `Saved AI Chats (${savedAiChats.length})`}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white">
+                {uiLang === 'fa'
+                  ? `مکالمه‌های ذخیره‌شده با AI (${savedAiChats.length})`
+                  : `Saved AI Chats (${savedAiChats.length})`}
+              </h2>
+              {savedAiChats.length > 0 && <AudioPauseBar uiLang={uiLang} showWhenIdle compact />}
+            </div>
             {savedAiChats.length === 0 ? (
               <p className="text-xs text-slate-500 dark:text-purple-300/80">
                 {uiLang === 'fa'
@@ -1628,36 +1941,70 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {savedAiChats.map((chat) => (
-                  <div
-                    key={chat.id}
-                    className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-3.5 space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => { playSfx('pop'); setSelectedSavedChat(chat); }}
-                        className="min-w-0 flex-1 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                        aria-label={uiLang === 'fa' ? `باز کردن مکالمه ${chat.title}` : `Open conversation ${chat.title}`}
-                      >
-                        <h3 className="text-sm font-bold text-purple-950 dark:text-white truncate">
-                          {chat.title}
-                        </h3>
-                        <p className="text-[11px] text-slate-500 dark:text-purple-300/80 tabular-nums">
-                          {chat.level} · {chat.turns.length} {uiLang === 'fa' ? 'پیام' : 'turns'} · {chat.createdAt}
-                        </p>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${chat.title}`}
-                        onClick={() => onDeleteAiChat(chat.id)}
-                        className="min-h-[34px] min-w-[34px] shrink-0 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                {savedAiChats.map((chat) => {
+                  const isPlaying = playingSavedChatId === chat.id;
+                  return (
+                    <div
+                      key={chat.id}
+                      className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#1E1638] p-3.5 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { playSfx('pop'); setSelectedSavedChat(chat); }}
+                          className="min-w-0 flex-1 text-start rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                          aria-label={uiLang === 'fa' ? `باز کردن مکالمه ${chat.title}` : `Open conversation ${chat.title}`}
+                        >
+                          <h3 className="text-sm font-bold text-purple-950 dark:text-white truncate">
+                            {chat.title}
+                          </h3>
+                          <p className="text-[11px] text-slate-500 dark:text-purple-300/80 tabular-nums">
+                            {chat.level} · {chat.turns.length} {uiLang === 'fa' ? 'پیام' : 'turns'} · {chat.createdAt}
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${chat.title}`}
+                          onClick={() => onDeleteAiChat(chat.id)}
+                          className="min-h-[38px] min-w-[38px] shrink-0 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handlePlaySavedChat(chat)}
+                          className={`min-h-[40px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                            isPlaying
+                              ? 'bg-red-600 hover:bg-red-700 text-white'
+                              : 'bg-purple-700 hover:bg-purple-800 text-white'
+                          }`}
+                        >
+                          {isPlaying ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                          <span>
+                            {isPlaying
+                              ? uiLang === 'fa'
+                                ? 'توقف صدا'
+                                : 'Stop'
+                              : uiLang === 'fa'
+                                ? 'پخش مکالمه'
+                                : 'Play Audio'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { playSfx('pop'); setSelectedSavedChat(chat); }}
+                          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#17112E] px-3 text-xs font-semibold text-purple-800 dark:text-amber-300"
+                        >
+                          <Play className="h-3.5 w-3.5" />
+                          <span>{uiLang === 'fa' ? 'مشاهده متن' : 'Open'}</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -2020,186 +2367,81 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSfx('pop');
-                    setDlgTitle(d.title);
-                    setDlgLines(d.lines);
-                  }}
-                  className="min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200 dark:border-purple-800 text-xs font-semibold text-purple-700 dark:text-amber-300"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  <span>{uiLang === 'fa' ? 'بارگذاری' : 'Load'}</span>
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handlePlaySavedDialogue(d)}
+                    className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold ${
+                      playingSavedDialogueId === d.id
+                        ? 'bg-red-600 text-white'
+                        : 'bg-purple-700 hover:bg-purple-800 text-white'
+                    }`}
+                  >
+                    {playingSavedDialogueId === d.id ? (
+                      <Square className="h-3.5 w-3.5" />
+                    ) : (
+                      <Volume2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {playingSavedDialogueId === d.id
+                        ? uiLang === 'fa'
+                          ? 'توقف'
+                          : 'Stop'
+                        : uiLang === 'fa'
+                          ? 'پخش صدا'
+                          : 'Play'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx('pop');
+                      setDlgTitle(d.title);
+                      setDlgLines(d.lines);
+                    }}
+                    className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200 dark:border-purple-800 text-xs font-semibold text-purple-700 dark:text-amber-300"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    <span>{uiLang === 'fa' ? 'بارگذاری' : 'Load'}</span>
+                  </button>
+                </div>
               </div>
             ))}
           </aside>
         </div>
       )}
       {liveCallOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={uiLang === 'fa' ? 'تماس صوتی زنده با سوفیا' : 'Live Voice Call with Sofía'}
-          className="fixed inset-0 z-[75] flex flex-col bg-gradient-to-b from-[#130C27] via-[#1C123A] to-[#0D071B] text-white"
-        >
-          {/* Top Call Bar */}
-          <header className="shrink-0 border-b border-white/10 px-4 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => stopLiveVoiceSession()}
-                className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-2.5 sm:px-3 py-2 text-xs font-semibold text-white shrink-0"
-              >
-                <ArrowRight className={`h-4 w-4 ${t.dir === 'rtl' ? '' : 'rotate-180'}`} />
-                <span className="sm:hidden">{uiLang === 'fa' ? 'بازگشت' : 'End'}</span>
-                <span className="hidden sm:inline">{uiLang === 'fa' ? 'بازگشت و قطع تماس' : 'Back & End'}</span>
-              </button>
-              <div className="min-w-0">
-                <h2 className="text-sm sm:text-base font-bold text-white truncate">
-                  {uiLang === 'fa' ? 'تماس زنده با سوفیا (مادرید)' : 'Live Call · Sofía (Madrid)'}
-                </h2>
-                <p className="text-[11px] text-purple-200/80 truncate">
-                  {level} · {effectiveScenario}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <span
-                dir="ltr"
-                className="font-mono text-xs sm:text-sm font-bold text-amber-300 tabular-nums px-2.5 py-1 rounded-lg bg-white/10"
-              >
-                {String(Math.floor(liveElapsedSec / 60)).padStart(2, '0')}:
-                {String(liveElapsedSec % 60).padStart(2, '0')}
-              </span>
-            </div>
-          </header>
-
-          {/* Single bilingual transcript: avoids showing the same assistant turn twice. */}
-          {(() => {
-            const displayTurns = turns.filter((item) => item.id.startsWith('live-'));
-            return (
-              <>
-                <section className="shrink-0 px-4 sm:px-6 py-3 border-b border-white/10 bg-white/[0.04]">
-                  <div className="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative h-12 w-12 rounded-2xl border-2 border-amber-400/70 bg-[#26194B] p-1 shrink-0">
-                        <img src="/mascots/dragon.png" alt="Sofía" className={`h-full w-full rounded-xl object-cover ${liveActive ? 'animate-pulse' : ''}`} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
-                          <Radio className={`h-3.5 w-3.5 ${liveActive ? 'animate-pulse text-emerald-400' : 'text-amber-300'}`} />
-                          <span>{liveStatus || (liveActive ? (uiLang === 'fa' ? 'تماس برقرار است — صحبت کنید' : 'Connected — speak now') : (uiLang === 'fa' ? 'در انتظار اتصال...' : 'Waiting to connect...'))}</span>
-                        </div>
-                        <p className="text-[11px] text-purple-200/75">{uiLang === 'fa' ? 'گفت‌وگو و ترجمه فارسی در یک مسیر نمایش داده می‌شوند.' : 'Spanish turns and Persian translations appear together below.'}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-xl px-3 py-2 self-start sm:self-auto">
-                      <Volume2 className="h-4 w-4 text-amber-300 shrink-0" />
-                      <span className="text-[11px] font-semibold text-purple-100 whitespace-nowrap">{uiLang === 'fa' ? 'سرعت:' : 'Speed:'}</span>
-                      <input type="range" min={0.5} max={1.5} step={0.05} value={livePlaybackRate} aria-label={uiLang === 'fa' ? 'سرعت صدای تماس زنده' : 'Live call speed'} onChange={(e) => setPlaybackRate(Number(e.target.value))} className="w-24 accent-amber-400 cursor-pointer" />
-                      <span dir="ltr" className="text-xs font-bold text-amber-300 tabular-nums w-11 text-right">{livePlaybackRate.toFixed(2)}×</span>
-                    </div>
-                  </div>
-                  {chatError && (
-                    <div role="alert" className="max-w-4xl mx-auto mt-3 rounded-xl border border-rose-300/50 bg-rose-500/10 px-3.5 py-2.5 text-xs leading-6 text-rose-100">
-                      {chatError}
-                      {!liveActive && (
-                        <button type="button" onClick={() => void startLiveVoiceSession()} className="mt-2 min-h-[38px] rounded-lg bg-amber-400 px-3.5 font-bold text-purple-950">
-                          {uiLang === 'fa' ? 'تلاش دوباره برای اتصال' : 'Reconnect'}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </section>
-
-                <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4">
-                  <div className="max-w-4xl mx-auto space-y-3">
-                    {displayTurns.length === 0 ? (
-                      <p className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 text-center text-sm text-purple-200/80">
-                        {uiLang === 'fa' ? 'هنوز گفت‌وگویی ثبت نشده؛ پس از اتصال شروع به صحبت کن.' : 'No turns yet. Start speaking once connected.'}
-                      </p>
-                    ) : displayTurns.map((turn) => (
-                      <div key={turn.id} className={`flex flex-col ${turn.role === 'user' ? 'items-start' : 'items-end'}`}>
-                        <div className={`max-w-[92%] sm:max-w-[80%] rounded-2xl p-3.5 space-y-1.5 ${turn.role === 'user' ? 'bg-purple-700/85 text-white border border-purple-400/30' : 'bg-white/10 text-white border border-white/15'}`}>
-                          <div className="text-[11px] font-bold text-amber-200/90">{turn.role === 'user' ? (uiLang === 'fa' ? 'شما' : 'You') : 'Sofía'}</div>
-                          <p dir="ltr" className="font-es text-sm sm:text-base font-medium leading-relaxed">
-                            <ClickableSpanishText text={turn.textEs} onTapWord={onTapWord} inverted sourceLabel={uiLang === 'fa' ? 'تماس زنده' : 'Live Call'} />
-                          </p>
-                          {turn.textFa && <p className="text-xs sm:text-sm text-amber-100/95 pt-1.5 border-t border-white/15 leading-relaxed">{turn.textFa}</p>}
-                        </div>
-                      </div>
-                    ))}
-                    <div ref={liveTranscriptEndRef} />
-                  </div>
-                </div>
-              </>
-            );
-          })()}
-
-          {/* Bottom Controls Dock */}
-          <footer className="shrink-0 border-t border-white/10 bg-[#0D071B]/95 px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
-            <div className="max-w-4xl mx-auto space-y-3">
-              <form onSubmit={handleSendLiveText} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={liveDraftText}
-                  onChange={(e) => setLiveDraftText(e.target.value)}
-                  disabled={!liveActive}
-                  placeholder={
-                    uiLang === 'fa'
-                      ? 'یا پیام اسپانیایی بنویسید...'
-                      : 'Or type a Spanish message...'
-                  }
-                  className="flex-1 min-h-[44px] rounded-xl border border-white/15 bg-white/10 px-3.5 text-sm font-es text-white placeholder:text-purple-200/50 focus:outline-2 focus:outline-amber-400"
-                />
-                <button
-                  type="submit"
-                  disabled={!liveActive || !liveDraftText.trim()}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-purple-950 font-bold px-4 text-xs sm:text-sm"
-                >
-                  <Send className="h-4 w-4" />
-                  <span>{t.common.send}</span>
-                </button>
-              </form>
-
-              <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
-                <button
-                  type="button"
-                  onClick={toggleLiveMute}
-                  className={`min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-xs sm:text-sm font-bold border transition-colors ${
-                    liveMuted
-                      ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                      : 'bg-white/10 hover:bg-white/15 border-white/20 text-white'
-                  }`}
-                >
-                  {liveMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-                  <span>
-                    {liveMuted
-                      ? uiLang === 'fa'
-                        ? 'میکروفون بسته است'
-                        : 'Mic Muted'
-                      : uiLang === 'fa'
-                        ? 'میکروفون روشن است'
-                        : 'Mic Active'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => stopLiveVoiceSession()}
-                  className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 text-xs sm:text-sm font-bold shadow-md"
-                >
-                  <PhoneOff className="h-5 w-5" />
-                  <span>{uiLang === 'fa' ? 'پایان تماس' : 'End Call'}</span>
-                </button>
-              </div>
-            </div>
-          </footer>
-        </div>
+        <LiveCallModal
+          uiLang={uiLang}
+          dir={t.dir}
+          level={level}
+          scenarioLabel={effectiveScenario}
+          liveActive={liveActive}
+          liveReconnecting={liveReconnecting}
+          liveModelSpeaking={liveModelSpeaking}
+          liveMuted={liveMuted}
+          liveElapsedSec={liveElapsedSec}
+          liveStatus={liveStatus}
+          livePlaybackRate={livePlaybackRate}
+          liveVoice={liveVoice}
+          simultaneousTranslate={simultaneousTranslate}
+          liveDraftText={liveDraftText}
+          chatError={chatError}
+          turns={turns}
+          sendLabel={t.common.send}
+          transcriptScrollRef={liveTranscriptScrollRef}
+          transcriptEndRef={liveTranscriptEndRef}
+          onChangePlaybackRate={(rate) => setPlaybackRate(rate)}
+          onChangeVoice={handleChangeLiveVoice}
+          onToggleSimultaneousTranslate={handleToggleSimultaneousTranslate}
+          onToggleMute={toggleLiveMute}
+          onChangeDraftText={setLiveDraftText}
+          onSendLiveText={handleSendLiveText}
+          onRetryConnect={() => void startLiveVoiceSession({ preserveTurns: true })}
+          onEndCall={() => stopLiveVoiceSession()}
+          onTapWord={onTapWord}
+          onAudioError={onAudioError}
+        />
       )}
     </div>
   );
