@@ -1217,3 +1217,46 @@ test('newly entered vocabulary is automatically routed to an appropriate existin
   assert.equal(inferVocabularyCategory('el andén', DEFAULT_VOCAB_CATEGORIES), 'حمل‌ونقل');
   assert.equal(inferVocabularyCategory('el boceto', DEFAULT_VOCAB_CATEGORIES), 'هنر و سرگرمی');
 });
+
+
+test('automatic vocabulary categorization uses the headword and meaning, not incidental example words', () => {
+  const samples = [
+    ['la farmacia', 'داروخانه', 'سلامت و بدن'],
+    ['el teclado', 'صفحه‌کلید', 'فناوری و ارتباطات'],
+    ['la mudanza', 'اسباب‌کشی', 'خانه و فضا'],
+    ['el probador', 'اتاق پرو', 'پوشاک و خرید'],
+    ['el zumo', 'آب‌میوه', 'خوراکی و کافه'],
+    ['la tostada', 'نان تست', 'خوراکی و کافه'],
+    ['el descuento', 'تخفیف', 'پول و امور مالی'],
+    ['el sueldo', 'حقوق / دستمزد', 'پول و امور مالی'],
+    ['la nómina', 'فیش حقوقی', 'پول و امور مالی'],
+    ['el senderismo', 'طبیعت‌گردی', 'ورزش و فعالیت بدنی'],
+    ['el paisaje', 'منظره', 'طبیعت و آب‌وهوا'],
+    ['de todas formas', 'در هر صورت', 'اتصال‌دهنده‌ها'],
+  ] as const;
+
+  for (const [spanish, persian, expected] of samples) {
+    assert.equal(
+      inferVocabularyCategory(spanish, DEFAULT_VOCAB_CATEGORIES, persian),
+      expected,
+      `Unexpected category for ${spanish}`
+    );
+  }
+});
+
+test('every expanded vocabulary entry is classified into its curated category', () => {
+  for (const word of EXPANDED_VOCAB) {
+    assert.equal(
+      inferVocabularyCategory(word.es, DEFAULT_VOCAB_CATEGORIES, word.fa),
+      word.category,
+      `Wrong automatic category for ${word.es}`
+    );
+  }
+});
+
+test('Persian category matching does not use accidental partial-word matches', () => {
+  assert.equal(
+    inferVocabularyCategory('', DEFAULT_VOCAB_CATEGORIES, 'اسباب‌کشی'),
+    'خانه و فضا'
+  );
+});

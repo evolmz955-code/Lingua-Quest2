@@ -335,10 +335,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
             data.suggestedCategory &&
             allCategories.includes(data.suggestedCategory.trim())
           ) {
-            const localCategory = inferVocabularyCategory(
-              [cleanedEs, data.fa || '', data.exampleEs || '', data.exampleFa || ''].join(' '),
-              allCategories
-            );
+            const localCategory = inferVocabularyCategory(cleanedEs, allCategories, data.fa || '');
             setNewCategory(localCategory || data.suggestedCategory.trim());
           }
           if (
@@ -363,27 +360,38 @@ export const VocabView: React.FC<VocabViewProps> = ({
   // Keep the category in sync with the word being entered. A manual category choice always wins.
   useEffect(() => {
     if (!showAddForm || addKind !== 'word' || manualEditedRef.current.category) return;
-    const raw = [newEs, newFa, newExampleEs, newExampleFa].filter(Boolean).join(' ');
-    const inferred = inferVocabularyCategory(raw, allCategories);
+    const inferred = inferVocabularyCategory(newEs, allCategories, newFa);
     if (inferred) {
       setNewCategory(inferred);
     } else {
       setNewCategory((current) =>
-        allCategories.includes(current) ? current : suggestVocabularyCategory(raw, allCategories)
+        allCategories.includes(current) ? current : suggestVocabularyCategory(newEs, allCategories, 'اسم‌ها', newFa)
       );
     }
   }, [showAddForm, addKind, newEs, newFa, newExampleEs, newExampleFa, allCategories]);
 
-  // Automatic lookup ONLY while manually adding words or slang (never triggers on PDF/file import)
+  // Automatic lookup ONLY while manually adding words or slang (never triggers on PDF/file import).
+  // Invalidate in-flight responses when the form closes or the source word changes.
   useEffect(() => {
-    if (!showAddForm) return;
+    if (!showAddForm) {
+      autoFillSeqRef.current += 1;
+      setAutoFillingEntry(false);
+      return;
+    }
     const trimmed = newEs.trim();
-    if (trimmed.length < 2) return;
+    if (trimmed.length < 2) {
+      autoFillSeqRef.current += 1;
+      setAutoFillingEntry(false);
+      return;
+    }
     if (manualEditedRef.current.fa && manualEditedRef.current.exampleEs) return;
     const timer = window.setTimeout(() => {
       void runManualAutoFill(trimmed, addKind, false);
     }, 650);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      autoFillSeqRef.current += 1;
+    };
   }, [showAddForm, newEs, addKind, runManualAutoFill]);
 
   const handleCreateCategory = (e: React.FormEvent) => {
@@ -417,7 +425,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
     } else {
       const chosenCat = allCategories.includes(newCategory.trim())
         ? newCategory.trim()
-        : suggestVocabularyCategory([newEs, newFa, newExampleEs, newExampleFa].join(' '), allCategories);
+        : suggestVocabularyCategory(newEs, allCategories, 'اسم‌ها', newFa);
       onAddCategory?.(chosenCat);
       onImportVocabItems([
         {
@@ -643,10 +651,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                           pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
                           level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
                           category:
-                            inferVocabularyCategory(
-                              [item.es, item.fa, item.exampleEs || '', item.exampleFa || ''].join(' '),
-                              allCategories
-                            ) ||
+                            inferVocabularyCategory(item.es, allCategories, item.fa) ||
                             (allCategories.includes(item.category?.trim() || '') &&
                             !['واژه واردشده', 'واژه‌های من'].includes(item.category?.trim() || '')
                               ? item.category!.trim()

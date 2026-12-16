@@ -265,6 +265,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [selectedSavedChat, setSelectedSavedChat] = useState<SavedAiConversation | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
   const [aiSaveMessage, setAiSaveMessage] = useState<string | null>(null);
+  const chatRequestSequenceRef = useRef(0);
 
   // Live WebSocket voice state
   const [liveCallOpen, setLiveCallOpen] = useState(false);
@@ -494,6 +495,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   };
 
   const handleResetChat = (_nextScenario?: string) => {
+    // Invalidate any reply that is still in flight so it cannot appear in the new chat.
+    chatRequestSequenceRef.current += 1;
+    setSendingTurn(false);
+    setUserInput('');
+    stopActiveAudio();
     playSfx('pop');
     setReviewReport(null);
     setChatError(null);
@@ -505,6 +511,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const sendTurnMessage = async (textToSend: string) => {
     const trimmed = textToSend.trim();
     if (!trimmed || sendingTurn) return;
+    const requestSequence = ++chatRequestSequenceRef.current;
     playSfx('pop');
     setChatError(null);
     const userTurn: ChatTurn = {
@@ -542,6 +549,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         'خطا در پاسخ مربی هوشمند'
       );
 
+      if (requestSequence !== chatRequestSequenceRef.current) return;
+
       const modelTurn: ChatTurn = {
         id: `m-${Date.now()}`,
         role: 'model',
@@ -562,10 +571,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         }
       }
     } catch (err) {
+      if (requestSequence !== chatRequestSequenceRef.current) return;
       playSfx('wrong');
       setChatError(normalizeClientErrorMessage(err, 'خطا در ارتباط با مربی هوشمند'));
     } finally {
-      setSendingTurn(false);
+      if (requestSequence === chatRequestSequenceRef.current) {
+        setSendingTurn(false);
+      }
     }
   };
 
@@ -1046,6 +1058,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
   useEffect(() => {
     return () => {
+      chatRequestSequenceRef.current += 1;
       stopLiveVoiceSession();
       wavRecRef.current?.cancel();
       wavRecRef.current = null;
