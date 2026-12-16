@@ -1162,7 +1162,9 @@ export async function conjugateSpanishVerb(params: {
     (model) =>
       ai.models.generateContent({
         model,
-        contents: `Conjugate the Castilian Spanish verb "${cleanVerb}" (Peninsular Spain standard, es-ES) in the tense "${params.tense}". Provide all 6 standard Spain Spanish pronouns (yo, tú, él/ella/usted, nosotros/as, vosotros/as, ellos/ellas/ustedes) with natural Persian translations for each conjugated form, PLUS exactly ONE short natural Peninsular Castilian Spanish example sentence using this verb in the "${params.tense}" tense (exampleEs) and its Persian translation (exampleFa).`,
+        contents: `Conjugate the Castilian Spanish verb "${cleanVerb}" (Peninsular Spain standard, es-ES) in the tense "${params.tense}". Provide all 6 standard Spain Spanish pronouns (yo, tú, él/ella/usted, nosotros/as, vosotros/as, ellos/ellas/ustedes) with natural Persian translations for each conjugated form, PLUS exactly ONE short natural Peninsular Castilian Spanish example sentence using this verb in the "${params.tense}" tense (exampleEs) and its Persian translation (exampleFa).
+
+REFLEXIVE VERB REQUIREMENT: If the infinitive ends in -se (for example levantarse, ducharse, vestirse, dormirse, irse), conjugate the lexical base and include the correct clitic for EVERY person: me, te, se, nos, os, se. Place clitics before finite verbs and before haber in compound tenses (me he levantado); attach them to the infinitive after "ir a" (voy a levantarme); attach them to affirmative imperatives with correct Spanish accentuation (levántate, levantémonos, levantaos, levántense); and place them before negative imperatives (no te levantes). Never return non-reflexive forms for a reflexive infinitive.`,
         config: {
           thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.MINIMAL) },
           responseMimeType: 'application/json',
