@@ -9,6 +9,7 @@ import { getApiBaseUrl } from '../utils/apiBase';
 
 interface PdfImportCardProps {
   targetModule: 'vocab' | 'slang' | 'grammar' | 'library';
+  availableCategories?: string[];
   title?: string;
   description?: string;
   uiLang?: UiLanguage;
@@ -21,6 +22,7 @@ interface PdfImportCardProps {
 
 export const PdfImportCard: React.FC<PdfImportCardProps> = ({
   targetModule,
+  availableCategories = [],
   title = '',
   description = '',
   uiLang = 'fa',
@@ -121,6 +123,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
             fileBase64,
             mimeType: resolvedMime,
             fileName: file.name,
+            ...(targetModule === 'vocab' ? { existingCategories: availableCategories } : {}),
           }),
         },
         'پردازش فایل ناموفق بود.'
