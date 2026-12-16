@@ -175,7 +175,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const [newFa, setNewFa] = useState('');
   const [newPron, setNewPron] = useState('');
   const [newLevel, setNewLevel] = useState<CefrLevel>('A2');
-  const [newCategory, setNewCategory] = useState<string>('اسم‌ها');
+  const [newCategory, setNewCategory] = useState<string>('واژه‌های من');
   const [newExampleEs, setNewExampleEs] = useState('');
   const [newExampleFa, setNewExampleFa] = useState('');
   const [autoFillingEntry, setAutoFillingEntry] = useState(false);
@@ -222,9 +222,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
       seen.add(clean);
       list.push(clean);
     };
-    for (const c of DEFAULT_VOCAB_CATEGORIES) pushUnique(c);
-    for (const c of customCategories) pushUnique(c);
-    for (const item of vocab) pushUnique(item.category);
+    for (const c of DEFAULT_VOCAB_CATEGORIES) if (c !== 'اسم‌ها' && c !== 'افعال پرکاربرد') pushUnique(c);
+    for (const c of customCategories) if (c !== 'اسم‌ها' && c !== 'افعال پرکاربرد') pushUnique(c);
+    for (const item of vocab) if (item.category !== 'اسم‌ها' && item.category !== 'افعال پرکاربرد') pushUnique(item.category);
     return list;
   }, [customCategories, vocab]);
 
@@ -365,7 +365,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
       setNewCategory(inferred);
     } else {
       setNewCategory((current) =>
-        allCategories.includes(current) ? current : suggestVocabularyCategory(newEs, allCategories, 'اسم‌ها', newFa)
+        allCategories.includes(current) ? current : suggestVocabularyCategory(newEs, allCategories, 'واژه‌های من', newFa)
       );
     }
   }, [showAddForm, addKind, newEs, newFa, newExampleEs, newExampleFa, allCategories]);
@@ -425,7 +425,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
     } else {
       const chosenCat = allCategories.includes(newCategory.trim())
         ? newCategory.trim()
-        : suggestVocabularyCategory(newEs, allCategories, 'اسم‌ها', newFa);
+        : suggestVocabularyCategory(newEs, allCategories, 'واژه‌های من', newFa);
       onAddCategory?.(chosenCat);
       onImportVocabItems([
         {
@@ -588,7 +588,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       setAddKind(subTab === 'slang' ? 'slang' : 'word');
                       manualEditedRef.current = {};
                       if (!showAddForm) {
-                        setNewCategory(categoryFilter !== 'ALL' ? categoryFilter : 'اسم‌ها');
+                        setNewCategory(categoryFilter !== 'ALL' ? categoryFilter : 'واژه‌های من');
                       }
                       setShowAddForm((s) => !s);
                     }}
@@ -653,9 +653,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
                           category:
                             inferVocabularyCategory(item.es, allCategories, item.fa) ||
                             (allCategories.includes(item.category?.trim() || '') &&
-                            !['واژه واردشده', 'واژه‌های من'].includes(item.category?.trim() || '')
+                            !['واژه واردشده', 'واژه‌های من', 'اسم‌ها', 'افعال پرکاربرد'].includes(item.category?.trim() || '')
                               ? item.category!.trim()
-                              : 'اسم‌ها'),
+                              : 'واژه‌های من'),
                           exampleEs: item.exampleEs?.trim() || item.es.trim(),
                           exampleFa: item.exampleFa?.trim() || item.fa.trim(),
                           id: 'custom-v-' + batchId + '-' + idx,
@@ -754,6 +754,30 @@ export const VocabView: React.FC<VocabViewProps> = ({
             }`}
           />
         </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-100/70 dark:bg-[#21183B] p-1.5">
+        {([
+          { id: 'words', label: t.tabs.vocab.words },
+          { id: 'slang', label: t.tabs.vocab.slang },
+          { id: 'verbs', label: t.tabs.vocab.verbs },
+        ] as const).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              playSfx('pop');
+              setSubTab(tab.id);
+              setShowAddForm(false);
+              setCategoryFilter('ALL');
+            }}
+            aria-pressed={subTab === tab.id}
+            className={`min-h-[42px] rounded-xl px-2 py-2 text-xs sm:text-sm font-bold transition-colors ${subTab === tab.id ? 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white shadow-sm' : 'text-purple-900 dark:text-purple-200 hover:bg-white/70 dark:hover:bg-[#30234F]'}`}
+          >
+            {tab.label}
+            <span className="ms-1 text-[10px] opacity-80">({tab.id === 'words' ? vocab.length : tab.id === 'slang' ? slangs.length : verbs.length})</span>
+          </button>
+        ))}
       </div>
 
       {showAddForm && (

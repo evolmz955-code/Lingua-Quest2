@@ -1659,8 +1659,12 @@ async function importPlainTextFallback(params: {
   }
 
   if (params.targetModule === 'vocab' || params.targetModule === 'slang') {
-    const picked = lines.slice(0, 15);
-    const translations = await translateDialogueBatch({ lines: picked });
+    const picked = lines.slice(0, 100);
+    const translations: string[] = [];
+    for (let offset = 0; offset < picked.length; offset += 40) {
+      const batch = await translateDialogueBatch({ lines: picked.slice(offset, offset + 40) });
+      translations.push(...batch);
+    }
     return {
       items: picked.map((es, idx) => {
         const fa = translations[idx] || es;
@@ -1788,7 +1792,7 @@ export async function importPdfToModule(params: {
             parts: [
               docPart,
               {
-                text: `Extract up to 15 conversational Peninsular Castilian Spanish (Spain, Madrid / es-ES) slang expressions, idioms, or colloquial phrases from this uploaded file ("${params.fileName}"). Use Persian phonetic pronunciation with ث for z/ce/ci. For each item, provide the Spanish phrase, natural Persian meaning, Castilian Persian phonetic pronunciation, region/context in Persian (e.g. "اسپانیا / مادرید"), a natural Spanish example sentence, and its Persian translation.`,
+                text: `Extract up to 60 conversational Peninsular Castilian Spanish (Spain, Madrid / es-ES) slang expressions, idioms, or colloquial phrases from this uploaded file ("${params.fileName}"). Use Persian phonetic pronunciation with ث for z/ce/ci. For each item, provide the Spanish phrase, natural Persian meaning, Castilian Persian phonetic pronunciation, region/context in Persian (e.g. "اسپانیا / مادرید"), a natural Spanish example sentence, and its Persian translation.`,
               },
             ],
           },
@@ -1829,7 +1833,7 @@ export async function importPdfToModule(params: {
             parts: [
               docPart,
               {
-                text: `Extract up to 15 useful Spanish vocabulary items from this uploaded file ("${params.fileName}"). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide the Spanish item, natural Persian meaning, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), a semantic category chosen from this exact list [${(params.existingCategories?.length ? params.existingCategories : ['غذاها و میوه‌ها','حیوانات','توصیف ظاهر و شخصیت','خوراکی و کافه','سفر','احساسات و ارتباط','زمان و روزمرگی','خانه و فضا','کار و زندگی','مکان و جهت','افعال پرکاربرد','اسم‌ها','اتصال‌دهنده‌ها','توصیف و نظر','پوشاک و خرید','سلامت و بدن','تحصیل و آموزش','فناوری و ارتباطات','طبیعت و آب‌وهوا','حمل‌ونقل','شهر و خدمات','هنر و سرگرمی','پول و امور مالی','محیط‌زیست و جامعه','ورزش و فعالیت بدنی','واژه‌های من']).slice(0,40).join('، ')}]. Do not put grammatical part of speech (such as noun or adjective) in the category field. Also provide a natural Spain Spanish example sentence and its fluent Persian translation.`,
+                text: `Extract up to 60 useful Spanish vocabulary items from this uploaded file ("${params.fileName}"). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide the Spanish item, natural Persian meaning, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), a semantic category chosen from this exact list [${(params.existingCategories?.length ? params.existingCategories : ['غذاها و میوه‌ها','حیوانات','توصیف ظاهر و شخصیت','خوراکی و کافه','سفر','احساسات و ارتباط','زمان و روزمرگی','خانه و فضا','کار و زندگی','مکان و جهت','افعال پرکاربرد','اسم‌ها','اتصال‌دهنده‌ها','توصیف و نظر','پوشاک و خرید','سلامت و بدن','تحصیل و آموزش','فناوری و ارتباطات','طبیعت و آب‌وهوا','حمل‌ونقل','شهر و خدمات','هنر و سرگرمی','پول و امور مالی','محیط‌زیست و جامعه','ورزش و فعالیت بدنی','واژه‌های من']).slice(0,40).join('، ')}]. Do not put grammatical part of speech (such as noun or adjective) in the category field. Also provide a natural Spain Spanish example sentence and its fluent Persian translation.`,
               },
             ],
           },

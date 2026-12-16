@@ -709,7 +709,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                   kind: examScope === 'grammar' ? ('grammar' as const) : ('vocab' as const),
                   questionFa: (q.questionFa || 'گزینه درست را انتخاب کنید:').trim(),
                   promptEs: q.promptEs!.trim(),
-                  promptFa: (q.explanationFa || targetLesson?.titleFa || '').trim(),
+                  promptFa: (q.questionFa || 'گزینه درست را انتخاب کنید:').trim(),
                   translationFa: (q.explanationFa || '').trim(),
                   speakText: (q.speakText || q.promptEs || '').trim(),
                   options: q.options!.slice(0, 4).map((o) => String(o).trim()),
@@ -2729,8 +2729,12 @@ const handleCrosswordCheck = () => {
                         className={`min-h-[48px] rounded-2xl border px-4 py-2.5 text-sm font-semibold flex items-center justify-between gap-3 transition-colors ${
                           t.dir === 'rtl' ? 'text-right' : 'text-left'
                         } ${
-                          !answered
-                            ? 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1C1436] hover:border-purple-600 text-purple-950 dark:text-purple-50'
+                          mode === 'exam'
+                            ? isSelected
+                              ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/40 text-purple-950 dark:text-purple-100'
+                              : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1C1436] text-purple-950 dark:text-purple-50'
+                            : !answered
+                              ? 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1C1436] hover:border-purple-600 text-purple-950 dark:text-purple-50'
                             : isCorrect
                               ? 'border-purple-600 bg-gradient-to-r from-purple-100 to-amber-50 dark:from-purple-950/70 dark:to-amber-950/40 text-purple-950 dark:text-amber-200'
                               : isSelected
@@ -2739,13 +2743,13 @@ const handleCrosswordCheck = () => {
                         }`}
                       >
                         <span>{opt}</span>
-                        {answered && isCorrect && (
+                        {mode !== 'exam' && answered && isCorrect && (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-purple-800 dark:text-amber-300">
                             <CheckCircle2 className="h-4 w-4" />
                             {t.common.correct}
                           </span>
                         )}
-                        {answered && isSelected && !isCorrect && (
+                        {mode !== 'exam' && answered && isSelected && !isCorrect && (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 dark:text-red-300">
                             <XCircle className="h-4 w-4" />
                             {t.common.incorrect}
@@ -2756,7 +2760,7 @@ const handleCrosswordCheck = () => {
                   })}
                 </div>
 
-                {selectedOption !== null && (
+                {selectedOption !== null && mode !== 'exam' && (
                   <div className="rounded-2xl bg-purple-50/70 dark:bg-[#1E1638] border border-purple-200 dark:border-purple-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <p className="text-xs sm:text-sm text-slate-700 dark:text-purple-100 leading-relaxed">
                       {currentQ.explanationFa}
@@ -2765,6 +2769,18 @@ const handleCrosswordCheck = () => {
                       type="button"
                       onClick={handleNextQuestion}
                       className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+                    >
+                      {quizIndex + 1 >= activeDeck.length ? t.common.seeResults : t.common.nextQuestion}
+                    </button>
+                  </div>
+                )}
+
+                {selectedOption !== null && mode === 'exam' && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleNextQuestion}
+                      className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
                     >
                       {quizIndex + 1 >= activeDeck.length ? t.common.seeResults : t.common.nextQuestion}
                     </button>
