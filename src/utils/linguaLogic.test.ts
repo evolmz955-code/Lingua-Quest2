@@ -1317,6 +1317,22 @@ test('reflexive verbs can be conjugated and saved with correctly placed clitics'
     'os dormís',
     'se duermen',
   ]);
+  assert.deepEqual(conjugateSpanishOffline('acostarse', 'Presente'), [
+    'me acuesto',
+    'te acuestas',
+    'se acuesta',
+    'nos acostamos',
+    'os acostáis',
+    'se acuestan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('despertarse', 'Presente'), [
+    'me despierto',
+    'te despiertas',
+    'se despierta',
+    'nos despertamos',
+    'os despertáis',
+    'se despiertan',
+  ]);
   assert.equal(isKnownIrregularVerb('dormirse'), true);
 
   const saved = buildOfflineVerbEntry('levantarse', 'از خواب بلند شدن');
