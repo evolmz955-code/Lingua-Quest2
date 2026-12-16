@@ -331,11 +331,15 @@ export const VocabView: React.FC<VocabViewProps> = ({
         if (data.exampleFa && (force || !edited.exampleFa)) setNewExampleFa(data.exampleFa);
         if (kind === 'word') {
           if (
+            !edited.category &&
             data.suggestedCategory &&
-            allCategories.includes(data.suggestedCategory.trim()) &&
-            (force || !edited.category)
+            allCategories.includes(data.suggestedCategory.trim())
           ) {
-            setNewCategory(data.suggestedCategory.trim());
+            const localCategory = inferVocabularyCategory(
+              [cleanedEs, data.fa || '', data.exampleEs || '', data.exampleFa || ''].join(' '),
+              allCategories
+            );
+            setNewCategory(localCategory || data.suggestedCategory.trim());
           }
           if (
             data.suggestedLevel &&
@@ -600,6 +604,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
 
                   <PdfImportCard
                     targetModule={subTab === 'slang' ? 'slang' : 'vocab'}
+                    availableCategories={allCategories}
                     uiLang={uiLang}
                     flat={true}
                     compact={true}
