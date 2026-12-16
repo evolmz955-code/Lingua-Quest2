@@ -25,6 +25,7 @@ import type {
   VocabItem,
 } from '../types';
 import { DEFAULT_VOCAB_CATEGORIES } from '../data/curriculum';
+import { inferVocabularyCategory, suggestVocabularyCategory } from '../utils/vocabCategorizer';
 import { safeFetchJson } from '../utils/audioPlayer';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
@@ -174,7 +175,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const [newFa, setNewFa] = useState('');
   const [newPron, setNewPron] = useState('');
   const [newLevel, setNewLevel] = useState<CefrLevel>('A2');
-  const [newCategory, setNewCategory] = useState<string>('واژه‌های من');
+  const [newCategory, setNewCategory] = useState<string>('اسم‌ها');
   const [newExampleEs, setNewExampleEs] = useState('');
   const [newExampleFa, setNewExampleFa] = useState('');
   const [autoFillingEntry, setAutoFillingEntry] = useState(false);
@@ -329,9 +330,6 @@ export const VocabView: React.FC<VocabViewProps> = ({
         if (data.exampleEs && (force || !edited.exampleEs)) setNewExampleEs(data.exampleEs);
         if (data.exampleFa && (force || !edited.exampleFa)) setNewExampleFa(data.exampleFa);
         if (kind === 'word') {
-          if (data.suggestedCategory && (force || !edited.category)) {
-            setNewCategory(data.suggestedCategory);
-          }
           if (
             data.suggestedLevel &&
             ['A1', 'A2', 'B1', 'B2'].includes(data.suggestedLevel) &&
@@ -350,6 +348,13 @@ export const VocabView: React.FC<VocabViewProps> = ({
     },
     [allCategories]
   );
+
+  // Keep the category in sync with the word being entered. A manual category choice always wins.
+  useEffect(() => {
+    if (!showAddForm || addKind !== 'word' || manualEditedRef.current.category) return;
+    const raw = [newEs, newFa, newExampleEs, newExampleFa].filter(Boolean).join(' ');
+    setNewCategory(suggestVocabularyCategory(raw, allCategories));
+  }, [showAddForm, addKind, newEs, newFa, newExampleEs, newExampleFa, allCategories]);
 
   // Automatic lookup ONLY while manually adding words or slang (never triggers on PDF/file import)
   useEffect(() => {
@@ -392,7 +397,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
       });
       setSubTab('slang');
     } else {
-      const chosenCat = newCategory.trim() || 'واژه‌های من';
+      const chosenCat = allCategories.includes(newCategory.trim())
+        ? newCategory.trim()
+        : suggestVocabularyCategory([newEs, newFa, newExampleEs, newExampleFa].join(' '), allCategories);
       onAddCategory?.(chosenCat);
       onImportVocabItems([
         {
@@ -616,7 +623,15 @@ export const VocabView: React.FC<VocabViewProps> = ({
                           fa: item.fa.trim(),
                           pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
                           level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
-                          category: item.category?.trim() || 'واژه واردشده',
+                          category:
+                            inferVocabularyCategory(
+                              [item.es, item.fa, item.exampleEs || '', item.exampleFa || ''].join(' '),
+                              allCategories
+                            ) ||
+                            (allCategories.includes(item.category?.trim() || '') &&
+                            !['واژه واردشده', 'واژه‌های من'].includes(item.category?.trim() || '')
+                              ? item.category!.trim()
+                              : 'اسم‌ها'),
                           exampleEs: item.exampleEs?.trim() || item.es.trim(),
                           exampleFa: item.exampleFa?.trim() || item.fa.trim(),
                           id: 'custom-v-' + batchId + '-' + idx,
@@ -677,7 +692,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
       </section>
 
       <div className="space-y-2">
-        <div className="relative w-full max-w-xs sm:max-w-sm">
+        <div className="relative w-full">
           <Search
             className={`h-4 w-4 text-purple-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
               t.dir === 'rtl' ? 'right-3.5' : 'left-3.5'
