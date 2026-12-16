@@ -211,9 +211,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Daily Word of the Day Card (Matched to User's Active Level) */}
       <section
         aria-labelledby="daily-word-heading"
-        className="rounded-3xl border border-amber-300/80 dark:border-amber-500/45 bg-gradient-to-br from-[#FFFDF7] via-[#FDF7FF] to-[#FFF4DF] dark:from-[#17112E] dark:via-[#1F153E] dark:to-[#281A33] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs"
+        className="min-w-0 w-full overflow-hidden rounded-3xl border border-amber-300/80 dark:border-amber-500/45 bg-gradient-to-br from-[#FFFDF7] via-[#FDF7FF] to-[#FFF4DF] dark:from-[#17112E] dark:via-[#1F153E] dark:to-[#281A33] p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs"
       >
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 min-w-0">
             <div className="flex items-center gap-3 min-w-0">
               <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-500 to-purple-700 text-white flex items-center justify-center shrink-0 shadow-xs">
                 <Sun className="h-5 w-5" />
@@ -248,14 +248,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           {dailyWord ? (
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
                   <p className="text-base sm:text-lg font-extrabold text-purple-800 dark:text-amber-300">
                     {dailyWord.fa}
                   </p>
 
-                  <div dir="ltr" className="flex items-center gap-2.5">
+                  <div dir="ltr" className="flex items-center gap-2.5 min-w-0 max-w-full">
                     <SpeakButton text={dailyWord.es} compact onError={onAudioError} />
-                    <h3 className="font-display-es text-2xl sm:text-3xl font-extrabold text-purple-950 dark:text-white leading-tight">
+                    <h3 className="min-w-0 max-w-full break-words [overflow-wrap:anywhere] text-start font-display-es text-2xl sm:text-3xl font-extrabold text-purple-950 dark:text-white leading-tight">
                       <ClickableSpanishText
                         text={dailyWord.es}
                         onTapWord={onTapWord}
