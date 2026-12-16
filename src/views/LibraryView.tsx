@@ -693,7 +693,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       </section>
 
       <div className="space-y-2">
-        <div className="relative w-full">
+        <div className="relative w-full max-w-xs sm:max-w-sm">
           <Search
             className={`h-4 w-4 text-purple-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
               t.dir === 'rtl' ? 'right-3.5' : 'left-3.5'

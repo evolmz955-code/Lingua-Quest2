@@ -510,6 +510,13 @@ export const VocabView: React.FC<VocabViewProps> = ({
     }
   };
 
+  const activeLearnedCount =
+    subTab === 'words'
+      ? learnedVocabIds.length
+      : subTab === 'slang'
+        ? learnedSlangIds.length
+        : learnedVerbInfinitives.length;
+
   return (
     <div className="space-y-2">
       <section className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-4 sm:p-6 shadow-sm">
@@ -535,117 +542,100 @@ export const VocabView: React.FC<VocabViewProps> = ({
               <Sparkles className="h-4 w-4 text-amber-500 absolute -top-1.5 -right-1.5 animate-sparkle pointer-events-none" />
             </button>
 
-            <div className="space-y-1 min-w-0 flex-1">
+            <div className="space-y-1.5 min-w-0 flex-1">
               <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
                 {t.sections.vocabTitle}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
-                {t.sections.vocabSub}
-              </p>
+              {subTab !== 'verbs' && (
+                <div className="flex flex-row items-center gap-2 pt-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx('pop');
+                      setAddKind(subTab === 'slang' ? 'slang' : 'word');
+                      manualEditedRef.current = {};
+                      if (!showAddForm && categoryFilter !== 'ALL') {
+                        setNewCategory(categoryFilter);
+                      }
+                      setShowAddForm((s) => !s);
+                    }}
+                    className="min-h-[32px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-2.5 py-1 text-[11px] font-semibold shadow-2xs whitespace-nowrap"
+                  >
+                    {showAddForm ? <X className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
+                    <span className="truncate">
+                      {showAddForm
+                        ? uiLang === 'fa'
+                          ? 'بستن'
+                          : 'Close'
+                        : subTab === 'slang'
+                          ? uiLang === 'fa'
+                            ? 'افزودن اسلنگ'
+                            : 'Add Slang'
+                          : uiLang === 'fa'
+                            ? 'افزودن واژه'
+                            : 'Add Word'}
+                    </span>
+                  </button>
+
+                  <PdfImportCard
+                    targetModule={subTab === 'slang' ? 'slang' : 'vocab'}
+                    uiLang={uiLang}
+                    flat={true}
+                    compact={true}
+                    onImported={(payload) => {
+                      const data = payload as { items?: Array<Record<string, string>> };
+                      const validItems = Array.isArray(data.items)
+                        ? data.items.filter((item) =>
+                            Boolean(
+                              item &&
+                              typeof item.es === 'string' && item.es.trim() &&
+                              typeof item.fa === 'string' && item.fa.trim()
+                            )
+                          )
+                        : [];
+                      if (validItems.length === 0) {
+                        throw new Error('هیچ واژه یا اصطلاح معتبر و دارای معنی برای افزودن پیدا نشد.');
+                      }
+                      const batchId = Date.now();
+                      if (subTab === 'slang') {
+                        validItems.slice().reverse().forEach((item, idx) => {
+                          onAddSlangItem({
+                            es: item.es.trim(),
+                            fa: item.fa.trim(),
+                            pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
+                            region: item.region?.trim() || 'اسپانیا (PDF)',
+                            exampleEs: item.exampleEs?.trim() || item.es.trim(),
+                            exampleFa: item.exampleFa?.trim() || item.fa.trim(),
+                            id: 'custom-sl-' + batchId + '-' + idx,
+                            isCustom: true,
+                          });
+                        });
+                      } else {
+                        const mapped: VocabItem[] = validItems.map((item, idx) => ({
+                          es: item.es.trim(),
+                          fa: item.fa.trim(),
+                          pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
+                          level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
+                          category: item.category?.trim() || 'واژه واردشده',
+                          exampleEs: item.exampleEs?.trim() || item.es.trim(),
+                          exampleFa: item.exampleFa?.trim() || item.fa.trim(),
+                          id: 'custom-v-' + batchId + '-' + idx,
+                          isCustom: true,
+                        }));
+                        onImportVocabItems(mapped);
+                      }
+                      return validItems.length;
+                    }}
+                  />
+                </div>
+              )}
             </div>
           </div>
 
-          {subTab !== 'verbs' && (
-            <div className="grid grid-cols-2 gap-2.5 w-full lg:w-auto lg:flex lg:flex-row lg:items-center shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('pop');
-                  setAddKind(subTab === 'slang' ? 'slang' : 'word');
-                  manualEditedRef.current = {};
-                  if (!showAddForm && categoryFilter !== 'ALL') {
-                    setNewCategory(categoryFilter);
-                  }
-                  setShowAddForm((s) => !s);
-                }}
-                className="min-h-[40px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-3 sm:px-4 py-2 text-xs font-semibold shadow-2xs whitespace-nowrap"
-              >
-                {showAddForm ? <X className="h-3.5 w-3.5 shrink-0" /> : <Plus className="h-3.5 w-3.5 shrink-0" />}
-                <span className="truncate">
-                  {showAddForm
-                    ? uiLang === 'fa'
-                      ? 'بستن فرم'
-                      : 'Close'
-                    : subTab === 'slang'
-                      ? uiLang === 'fa'
-                        ? 'افزودن اسلنگ'
-                        : uiLang === 'es'
-                          ? 'Añadir argot'
-                          : 'Add Slang'
-                      : uiLang === 'fa'
-                        ? 'افزودن واژه'
-                        : uiLang === 'es'
-                          ? 'Añadir palabra'
-                          : 'Add Word'}
-                </span>
-              </button>
-
-              <PdfImportCard
-                targetModule={subTab === 'slang' ? 'slang' : 'vocab'}
-                uiLang={uiLang}
-                flat={true}
-                onImported={(payload) => {
-                  const data = payload as { items?: Array<Record<string, string>> };
-                  const validItems = Array.isArray(data.items)
-                    ? data.items.filter((item) =>
-                        Boolean(
-                          item &&
-                          typeof item.es === 'string' && item.es.trim() &&
-                          typeof item.fa === 'string' && item.fa.trim()
-                        )
-                      )
-                    : [];
-                  if (validItems.length === 0) {
-                    throw new Error('هیچ واژه یا اصطلاح معتبر و دارای معنی برای افزودن پیدا نشد.');
-                  }
-                  const batchId = Date.now();
-                  if (subTab === 'slang') {
-                    validItems.slice().reverse().forEach((item, idx) => {
-                      onAddSlangItem({
-                        es: item.es.trim(),
-                        fa: item.fa.trim(),
-                        pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
-                        region: item.region?.trim() || 'اسپانیا (PDF)',
-                        exampleEs: item.exampleEs?.trim() || item.es.trim(),
-                        exampleFa: item.exampleFa?.trim() || item.fa.trim(),
-                        id: 'custom-sl-' + batchId + '-' + idx,
-                        isCustom: true,
-                      });
-                    });
-                  } else {
-                    const mapped: VocabItem[] = validItems.map((item, idx) => ({
-                      es: item.es.trim(),
-                      fa: item.fa.trim(),
-                      pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
-                      level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
-                      category: item.category?.trim() || 'واژه واردشده',
-                      exampleEs: item.exampleEs?.trim() || item.es.trim(),
-                      exampleFa: item.exampleFa?.trim() || item.fa.trim(),
-                      id: 'custom-v-' + batchId + '-' + idx,
-                      isCustom: true,
-                    }));
-                    onImportVocabItems(mapped);
-                  }
-                  return validItems.length;
-                }}
-              />
-
-              {hiddenCount > 0 && (
-                <button
-                  type="button"
-                  onClick={onRestoreDefaults}
-                  className="col-span-2 lg:col-span-1 min-h-[40px] w-full lg:w-auto inline-flex items-center justify-center gap-1 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/95 dark:bg-[#1E1638] px-3 py-2 text-xs font-semibold text-purple-800 dark:text-amber-300"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>{uiLang === 'fa' ? `بازیابی (${hiddenCount})` : `Restore (${hiddenCount})`}</span>
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Learned status filter bar shared across Words, Slang & Verbs */}
-        <div className="mt-3 pt-3 border-t border-purple-200/70 dark:border-purple-800/50 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-3 pt-3 border-t border-purple-200/70 dark:border-purple-800/50 flex items-center gap-2">
           <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] border border-purple-200/80 dark:border-purple-700/60 w-full sm:w-auto">
             {(
               [
@@ -661,7 +651,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   playSfx('pop');
                   setLearnedFilter(opt.id);
                 }}
-                className={`min-h-[32px] px-1.5 sm:px-2.5 py-0.5 rounded-lg text-[10.5px] sm:text-[11px] font-semibold transition-colors whitespace-nowrap flex items-center justify-center text-center ${
+                className={`min-h-[32px] px-1.5 sm:px-2.5 py-0.5 rounded-lg text-[10.5px] sm:text-[11px] font-semibold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 text-center ${
                   learnedFilter === opt.id
                     ? 'bg-purple-700 text-white shadow-2xs'
                     : 'text-purple-900 dark:text-purple-200/85 hover:bg-purple-200/60 dark:hover:bg-purple-900/50'
@@ -669,28 +659,25 @@ export const VocabView: React.FC<VocabViewProps> = ({
               >
                 <span className="sm:hidden">{uiLang === 'fa' ? opt.shortFa : opt.label}</span>
                 <span className="hidden sm:inline">{opt.label}</span>
+                {opt.id === 'learned' && (
+                  <span
+                    className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-md font-bold leading-none ${
+                      learnedFilter === opt.id
+                        ? 'bg-white/25 text-white'
+                        : 'bg-purple-200/80 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200'
+                    }`}
+                  >
+                    {activeLearnedCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
-
-          <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 tabular-nums">
-            {subTab === 'words'
-              ? uiLang === 'fa'
-                ? `یادگرفته‌شده: ${learnedVocabIds.length} از ${vocab.length}`
-                : `Learned: ${learnedVocabIds.length}/${vocab.length}`
-              : subTab === 'slang'
-                ? uiLang === 'fa'
-                  ? `یادگرفته‌شده: ${learnedSlangIds.length} از ${slangs.length}`
-                  : `Learned: ${learnedSlangIds.length}/${slangs.length}`
-                : uiLang === 'fa'
-                  ? `یادگرفته‌شده: ${learnedVerbInfinitives.length} از ${verbs.length}`
-                  : `Learned: ${learnedVerbInfinitives.length}/${verbs.length}`}
-          </span>
         </div>
       </section>
 
       <div className="space-y-2">
-        <div className="relative w-full">
+        <div className="relative w-full max-w-xs sm:max-w-sm">
           <Search
             className={`h-4 w-4 text-purple-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
               t.dir === 'rtl' ? 'right-3.5' : 'left-3.5'
@@ -728,40 +715,6 @@ export const VocabView: React.FC<VocabViewProps> = ({
             }`}
           />
         </div>
-
-        <div className="w-full">
-          <div className="grid grid-cols-[1fr_1.15fr_0.85fr] sm:grid-cols-3 gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#221942] w-full">
-            {(
-              [
-                { id: 'words', label: t.tabs.vocab.words },
-                { id: 'slang', label: t.tabs.vocab.slang },
-                { id: 'verbs', label: t.tabs.vocab.verbs },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  playSfx('pop');
-                  setSubTab(item.id);
-                  if (item.id === 'verbs') {
-                    setShowAddForm(false);
-                  } else {
-                    setAddKind(item.id === 'slang' ? 'slang' : 'word');
-                  }
-                }}
-                className={`min-h-[36px] w-full px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors flex items-center justify-center text-center whitespace-nowrap ${
-                  subTab === item.id
-                    ? 'bg-white dark:bg-[#17112E] text-purple-800 dark:text-amber-300 shadow-xs'
-                    : 'text-slate-700 dark:text-purple-200/80 hover:text-purple-900 dark:hover:text-white'
-                }`}
-              >
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
       </div>
 
       {showAddForm && (
@@ -1089,20 +1042,6 @@ export const VocabView: React.FC<VocabViewProps> = ({
                         {item.level} · {item.category}
                         {item.isCustom ? ' · +' : ''}
                       </p>
-                      {onChangeVocabCategory && (
-                        <select
-                          aria-label={`تغییر دسته‌بندی ${item.es}`}
-                          value={item.category}
-                          onChange={(e) => onChangeVocabCategory(item.id, e.target.value)}
-                          className="min-h-[26px] max-w-[175px] rounded-lg border border-purple-200/80 dark:border-purple-700/70 bg-purple-50/70 dark:bg-[#221942] px-2 text-[10.5px] font-semibold text-purple-800 dark:text-purple-200"
-                        >
-                          {allCategories.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                        </select>
-                      )}
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-sm sm:text-base font-semibold text-purple-700 dark:text-amber-300 flex-1 min-w-0">
@@ -1136,6 +1075,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       {item.exampleFa}
                     </p>
                   </div>
+
+
 
                   <div className="pt-0.5 flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">

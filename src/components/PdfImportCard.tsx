@@ -15,6 +15,7 @@ interface PdfImportCardProps {
   extraAction?: React.ReactNode;
   children?: React.ReactNode;
   flat?: boolean;
+  compact?: boolean;
   onImported: (payload: unknown) => number | void;
 }
 
@@ -26,6 +27,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
   extraAction,
   children,
   flat = false,
+  compact = false,
   onImported,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -221,18 +223,22 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
               playSfx('pop');
               inputRef.current?.click();
             }}
-            className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white px-3 sm:px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-60 ${
-              flat ? 'w-full' : 'shrink-0'
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-semibold transition-colors whitespace-nowrap disabled:opacity-60 ${
+              flat
+                ? compact
+                  ? 'min-h-[32px] px-2.5 py-1 text-[11px]'
+                  : 'w-full min-h-[40px] px-3 sm:px-4 py-2 text-xs'
+                : 'shrink-0 min-h-[40px] px-3 sm:px-4 py-2 text-xs'
             }`}
           >
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className={`${compact ? 'h-3 w-3' : 'h-4 w-4'} animate-spin`} />
                 <span>{t.common.buildingFromPdf}</span>
               </>
             ) : (
               <>
-                <FileUp className="h-4 w-4 shrink-0" />
+                <FileUp className={`${compact ? 'h-3 w-3' : 'h-4 w-4'} shrink-0`} />
                 <span className="truncate">{t.common.uploadPdfBtn}</span>
               </>
             )}
