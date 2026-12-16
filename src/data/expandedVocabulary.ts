@@ -103,7 +103,7 @@ const WORD_ROWS: WordRow[] = [
   ['últimamente', 'اخیراً / این اواخر', 'اولتیمامِنتِه', 'B1', 'زمان و روزمرگی', 'Últimamente duermo un poco peor.', 'این اواخر کمی بدتر می‌خوابم.'],
   ['la jornada', 'روز کاری / شیفت کاری', 'خورنادا', 'B1', 'کار و زندگی', 'Mi jornada termina a las cinco.', 'روز کاری من ساعت پنج تمام می‌شود.'],
   ['el horario', 'برنامه زمانی / ساعت کاری', 'اوراریو', 'A1', 'کار و زندگی', '¿Cuál es tu horario esta semana?', 'این هفته ساعت کاری‌ات چطور است؟'],
-  ['la nómina', 'فیش حقوقی / حقوق ماهانه', 'نومینا', 'B2', 'کار و زندگی', 'La nómina llega a final de mes.', 'فیش حقوقی آخر ماه می‌رسد.'],
+  ['la nómina', 'فیش حقوقی / حقوق ماهانه', 'نومینا', 'B2', 'پول و امور مالی', 'La nómina llega a final de mes.', 'فیش حقوقی آخر ماه می‌رسد.'],
   ['la entrevista', 'مصاحبه', 'اِنتِربیستا', 'A2', 'کار و زندگی', 'Mañana tengo una entrevista de trabajo.', 'فردا مصاحبه کاری دارم.'],
   ['el compañero de trabajo', 'همکار', 'کومپانیِرو دِ تراباخو', 'A2', 'کار و زندگی', 'Mi compañero de trabajo habla tres idiomas.', 'همکارم سه زبان صحبت می‌کند.'],
   ['la ilusión', 'شوق / ذوق / امید', 'ایلوْسیون', 'B1', 'احساسات و ارتباط', 'Me hace mucha ilusión empezar este proyecto.', 'شروع این پروژه خیلی ذوق‌زده‌ام می‌کند.'],
