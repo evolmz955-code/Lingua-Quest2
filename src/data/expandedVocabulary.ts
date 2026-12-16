@@ -44,7 +44,7 @@ const WORD_ROWS: WordRow[] = [
   ['la costa', 'ساحل / ناحیه ساحلی', 'کوستا', 'A2', 'طبیعت و آب‌وهوا', 'Pasamos las vacaciones en la costa norte.', 'تعطیلات را در ساحل شمالی گذراندیم.'],
   ['el paisaje', 'منظره / چشم‌انداز', 'پایساخِه', 'A2', 'طبیعت و آب‌وهوا', 'Desde aquí se ve un paisaje precioso.', 'از اینجا منظره بسیار زیبایی دیده می‌شود.'],
   ['el andén', 'سکوی ایستگاه قطار', 'آندِن', 'B1', 'حمل‌ونقل', 'El tren sale del andén número tres.', 'قطار از سکوی شماره سه حرکت می‌کند.'],
-  ['el cercanías', 'قطار حومه‌ای', 'ثِرکانیاس', 'B1', 'حمل‌ونقل', 'Cojo el cercanías para ir al centro.', 'برای رفتن به مرکز شهر قطار حومه‌ای سوار می‌شوم.'],
+  ['el tren de cercanías', 'قطار حومه‌ای', 'اِل تِرِن دِ ثِرکانیاس', 'B1', 'حمل‌ونقل', 'Cojo el tren de Cercanías para ir al centro.', 'برای رفتن به مرکز شهر قطار حومه‌ای سوار می‌شوم.'],
   ['el transbordo', 'تعویض خط / وسیله نقلیه', 'ترانسبوردو', 'B1', 'حمل‌ونقل', 'Para llegar allí hay que hacer un transbordo.', 'برای رسیدن به آنجا باید خط عوض کرد.'],
   ['el atasco', 'ترافیک سنگین / راه‌بندان', 'آتاسکو', 'A2', 'حمل‌ونقل', 'He llegado tarde por culpa de un atasco.', 'به‌خاطر ترافیک دیر رسیدم.'],
   ['el aparcamiento', 'پارکینگ / جای پارک', 'آپارسامیِنتو', 'A2', 'حمل‌ونقل', 'No encuentro aparcamiento cerca del museo.', 'نزدیک موزه جای پارک پیدا نمی‌کنم.'],
