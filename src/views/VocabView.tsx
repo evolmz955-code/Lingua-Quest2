@@ -579,8 +579,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       playSfx('pop');
                       setAddKind(subTab === 'slang' ? 'slang' : 'word');
                       manualEditedRef.current = {};
-                      if (!showAddForm && categoryFilter !== 'ALL') {
-                        setNewCategory(categoryFilter);
+                      if (!showAddForm) {
+                        setNewCategory(categoryFilter !== 'ALL' ? categoryFilter : 'اسم‌ها');
                       }
                       setShowAddForm((s) => !s);
                     }}
