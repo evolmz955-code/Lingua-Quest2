@@ -182,13 +182,13 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
     <div
       className={
         flat
-          ? 'w-full space-y-2'
+          ? 'w-auto shrink-0 space-y-2'
           : 'rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 shadow-xs space-y-3'
       }
     >
       <div
         className={
-          flat ? 'w-full' : 'flex flex-col sm:flex-row sm:items-center justify-between gap-4'
+          flat ? 'w-auto' : 'flex flex-col sm:flex-row sm:items-center justify-between gap-4'
         }
       >
         {(title || description) && (
@@ -205,7 +205,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
             )}
           </div>
         )}
-        <div className={flat ? 'flex flex-row items-center gap-2 w-full' : 'flex flex-row items-center gap-2 shrink-0'}>
+        <div className={flat ? 'flex flex-row items-center gap-2 w-auto' : 'flex flex-row items-center gap-2 shrink-0'}>
           <input
             ref={inputRef}
             type="file"
