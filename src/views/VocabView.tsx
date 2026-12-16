@@ -331,6 +331,13 @@ export const VocabView: React.FC<VocabViewProps> = ({
         if (data.exampleFa && (force || !edited.exampleFa)) setNewExampleFa(data.exampleFa);
         if (kind === 'word') {
           if (
+            data.suggestedCategory &&
+            allCategories.includes(data.suggestedCategory.trim()) &&
+            (force || !edited.category)
+          ) {
+            setNewCategory(data.suggestedCategory.trim());
+          }
+          if (
             data.suggestedLevel &&
             ['A1', 'A2', 'B1', 'B2'].includes(data.suggestedLevel) &&
             (force || !edited.level)
@@ -353,7 +360,14 @@ export const VocabView: React.FC<VocabViewProps> = ({
   useEffect(() => {
     if (!showAddForm || addKind !== 'word' || manualEditedRef.current.category) return;
     const raw = [newEs, newFa, newExampleEs, newExampleFa].filter(Boolean).join(' ');
-    setNewCategory(suggestVocabularyCategory(raw, allCategories));
+    const inferred = inferVocabularyCategory(raw, allCategories);
+    if (inferred) {
+      setNewCategory(inferred);
+    } else {
+      setNewCategory((current) =>
+        allCategories.includes(current) ? current : suggestVocabularyCategory(raw, allCategories)
+      );
+    }
   }, [showAddForm, addKind, newEs, newFa, newExampleEs, newExampleFa, allCategories]);
 
   // Automatic lookup ONLY while manually adding words or slang (never triggers on PDF/file import)
