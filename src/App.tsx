@@ -37,6 +37,7 @@ import type {
   WordLookupResult,
 } from './types';
 import {
+  DEFAULT_VOCAB_CATEGORIES,
   INITIAL_DIALOGUES,
   INITIAL_GRAMMAR_LESSONS,
   INITIAL_SLANGS,
