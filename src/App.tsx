@@ -64,6 +64,7 @@ import {
 } from './utils/flashcardWidget';
 import { getUiStrings } from './utils/i18n';
 import { resolveUserLevel } from './utils/linguaLogic';
+import { suggestVocabularyCategory } from './utils/vocabCategorizer';
 import { normalizeVerbEntry } from './utils/spanishConjugator';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
@@ -336,11 +337,15 @@ export default function App() {
     ...customVocab,
     ...INITIAL_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
     ...EXPANDED_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
-  ].map((item) =>
-    vocabCategoryOverrides[item.id]
+  ].map((item) => {
+    const overridden = vocabCategoryOverrides[item.id]
       ? { ...item, category: vocabCategoryOverrides[item.id] }
-      : item
-  );
+      : item;
+    if (overridden.category === 'اسم‌ها' || overridden.category === 'افعال پرکاربرد') {
+      return { ...overridden, category: suggestVocabularyCategory(overridden.es, DEFAULT_VOCAB_CATEGORIES.filter((category) => category !== 'اسم‌ها' && category !== 'افعال پرکاربرد'), 'واژه‌های من', overridden.fa) };
+    }
+    return overridden;
+  });
   const allSlangs = [
     ...customSlangs,
     ...INITIAL_SLANGS.filter((item) => !hiddenSlangIds.includes(item.id)),
