@@ -14,7 +14,9 @@ import {
   validateDialogueDraft,
 } from './linguaLogic';
 import { buildOfflineVerbEntry, conjugateSpanishOffline, isKnownIrregularVerb, normalizeVerbEntry } from './spanishConjugator';
-import { INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
+import { DEFAULT_VOCAB_CATEGORIES, INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
+import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from '../data/expandedVocabulary';
+import { inferVocabularyCategory } from './vocabCategorizer';
 import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/grammarExtended';
 import { EXTENDED_STORIES } from '../data/extendedStories';
 import { MORE_STORIES } from '../data/moreStories';
@@ -1186,3 +1188,32 @@ test('buildExamDeck rotates questions on repeated imperative grammar exams and c
 
 
 
+
+
+test('expanded Spanish vocabulary, slang and verb collections preserve the three separate modules', () => {
+  assert.ok(EXPANDED_VOCAB.length >= 100, 'the expanded vocabulary collection should add at least 100 words');
+  assert.ok(EXPANDED_SLANGS.length >= 45, 'the expanded slang collection should add at least 45 expressions');
+  assert.ok(EXPANDED_VERBS.length >= 35, 'the expanded verb collection should add at least 35 verbs');
+
+  for (const word of EXPANDED_VOCAB) {
+    assert.ok(word.es.trim() && word.fa.trim(), `Vocabulary item ${word.id} must be bilingual`);
+    assert.ok(word.exampleEs.trim() && word.exampleFa.trim(), `Vocabulary item ${word.id} needs a bilingual example`);
+    assert.ok(DEFAULT_VOCAB_CATEGORIES.includes(word.category), `Unknown category: ${word.category}`);
+  }
+  for (const slang of EXPANDED_SLANGS) {
+    assert.ok(slang.es.trim() && slang.fa.trim() && slang.exampleEs.trim() && slang.exampleFa.trim());
+    assert.equal('category' in slang, false, 'slang items must not carry a category');
+  }
+  for (const verb of EXPANDED_VERBS) {
+    assert.ok(verb.infinitive.trim() && verb.translationFa.trim());
+    assert.equal('category' in verb, false, 'verb items must not carry a category');
+  }
+});
+
+test('newly entered vocabulary is automatically routed to an appropriate existing category', () => {
+  assert.equal(inferVocabularyCategory('la contraseña', DEFAULT_VOCAB_CATEGORIES), 'فناوری و ارتباطات');
+  assert.equal(inferVocabularyCategory('el tobillo', DEFAULT_VOCAB_CATEGORIES), 'سلامت و بدن');
+  assert.equal(inferVocabularyCategory('la beca', DEFAULT_VOCAB_CATEGORIES), 'تحصیل و آموزش');
+  assert.equal(inferVocabularyCategory('el andén', DEFAULT_VOCAB_CATEGORIES), 'حمل‌ونقل');
+  assert.equal(inferVocabularyCategory('el boceto', DEFAULT_VOCAB_CATEGORIES), 'هنر و سرگرمی');
+});

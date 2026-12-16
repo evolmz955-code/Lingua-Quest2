@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { EXTENDED_STORIES } from './data/extendedStories';
+import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from './data/expandedVocabulary';
 import { MORE_STORIES } from './data/moreStories';
 import { EXTENDED_GRAMMAR_LESSONS } from './data/grammarExtended';
 import {
@@ -262,6 +263,7 @@ export default function App() {
     const currentAllVocab = [
       ...customVocab,
       ...INITIAL_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
+      ...EXPANDED_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
     ];
     const currentAllGrammar = [
       ...customGrammar,
@@ -330,10 +332,13 @@ export default function App() {
     { id: 'audio', label: t.nav.audio, shortLabel: t.nav.audioShort, icon: <Mic className="h-4.5 w-4.5" /> },
     { id: 'library', label: t.nav.library, shortLabel: t.nav.libraryShort, icon: <Library className="h-4.5 w-4.5" /> },
   ];
+  // Keep the story library available from Home and desktop navigation, but remove its crowded mobile tab.
+  const mobileNavItems = navItems.filter((item) => item.id !== 'library');
 
   const allVocab = [
     ...customVocab,
     ...INITIAL_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
+    ...EXPANDED_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
   ].map((item) =>
     vocabCategoryOverrides[item.id]
       ? { ...item, category: vocabCategoryOverrides[item.id] }
@@ -342,12 +347,18 @@ export default function App() {
   const allSlangs = [
     ...customSlangs,
     ...INITIAL_SLANGS.filter((item) => !hiddenSlangIds.includes(item.id)),
+    ...EXPANDED_SLANGS.filter((item) => !hiddenSlangIds.includes(item.id)),
   ];
   const allVerbs = [
     ...customVerbs,
     ...INITIAL_VERBS.filter(
       (item) =>
         !customVerbs.some((cv) => cv.infinitive.toLowerCase() === item.infinitive.toLowerCase())
+    ),
+    ...EXPANDED_VERBS.filter(
+      (item) =>
+        !customVerbs.some((cv) => cv.infinitive.toLowerCase() === item.infinitive.toLowerCase()) &&
+        !INITIAL_VERBS.some((base) => base.infinitive.toLowerCase() === item.infinitive.toLowerCase())
     ),
   ];
   const allGrammar = [
@@ -1314,8 +1325,8 @@ export default function App() {
         }
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#17112E]/95 backdrop-blur-md border-t border-purple-200 dark:border-purple-900/70 pb-safe"
       >
-        <div className="grid grid-cols-7 h-[62px]">
-          {navItems.map((item) => {
+        <div className="grid grid-cols-6 h-[62px]">
+          {mobileNavItems.map((item) => {
             const active = activeTab === item.id;
             return (
               <button

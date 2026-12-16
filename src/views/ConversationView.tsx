@@ -254,17 +254,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [scenario, setScenario] = useState(SCENARIOS[0].id);
   const [freeTopic, setFreeTopic] = useState('');
   const [level, setLevel] = useState<CefrLevel>('A2');
-  const [turns, setTurns] = useState<ChatTurn[]>([
-    {
-      id: 'init-1',
-      role: 'model',
-      textEs:
-        '¡Hola! Soy Sofía de Madrid. ¿De qué te gustaría hablar hoy? Puedes preguntarme o contarme lo que quieras.',
-      textFa:
-        'سلام! من سوفیا از مادرید هستم. امروز دوست داری درباره چه موضوعی صحبت کنیم؟ هر چی بخواهی می‌تونی بگی یا بپرسی.',
-      quickTipFa: 'در مکالمه آزاد می‌توانی درباره روزت، فیلم، سفر، کار یا هر موضوع دلخواه صحبت کنی.',
-    },
-  ]);
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [userInput, setUserInput] = useState('');
   const [sendingTurn, setSendingTurn] = useState(false);
   const [translatingTurnId, setTranslatingTurnId] = useState<string | null>(null);
@@ -503,38 +493,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     scheduleStreamingTranslation(role, newId, initial, false);
   };
 
-  const handleResetChat = (nextScenario?: string) => {
-    const activeScen = nextScenario ?? scenario;
+  const handleResetChat = (_nextScenario?: string) => {
     playSfx('pop');
     setReviewReport(null);
     setChatError(null);
     setAiSaveMessage(null);
     liveTurnIdsRef.current = { user: null, model: null };
-    if (activeScen === 'free') {
-      setTurns([
-        {
-          id: `init-${Date.now()}`,
-          role: 'model',
-          textEs: freeTopic.trim()
-            ? `¡Genial! Hablemos libremente sobre «${freeTopic.trim()}». ¿Qué opinas tú?`
-            : '¡Hola! Soy Sofía de Madrid. Podemos hablar de cualquier tema que quieras. ¿Cómo ha ido tu día?',
-          textFa: freeTopic.trim()
-            ? `عالیه! بیا آزادانه درباره «${freeTopic.trim()}» صحبت کنیم. نظر تو چیه؟`
-            : 'سلام! من سوفیا از مادریدم. درباره هر موضوعی بخواهی می‌تونیم گپ بزنیم. روزت چطور گذشت؟',
-          quickTipFa: 'با جملات ساده یا هر ایده‌ای که داری به اسپانیایی پاسخ بده.',
-        },
-      ]);
-    } else {
-      setTurns([
-        {
-          id: `init-${Date.now()}`,
-          role: 'model',
-          textEs: '¡Hola! Bienvenido a Madrid. ¿Qué te gustaría practicar en esta situación?',
-          textFa: 'سلام! به مادرید خوش آمدی. دوست داری در این موقعیت چه چیزی تمرین کنی؟',
-          quickTipFa: 'می‌توانی با سلام و معرفی یا سوال پرسیدن شروع کنی (es-ES).',
-        },
-      ]);
-    }
+    setTurns([]);
   };
 
   const sendTurnMessage = async (textToSend: string) => {

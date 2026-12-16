@@ -639,7 +639,7 @@ async function startServer() {
 
   app.post('/api/import-pdf', async (req, res) => {
     try {
-      const { targetModule, fileBase64, mimeType, fileName } = req.body ?? {};
+      const { targetModule, fileBase64, mimeType, fileName, existingCategories } = req.body ?? {};
       const maxUploadBytes = 15 * 1024 * 1024;
       const cleanFileB64 =
         typeof fileBase64 === 'string'
@@ -674,6 +674,9 @@ async function startServer() {
         fileBase64: cleanFileB64,
         mimeType: typeof mimeType === 'string' ? mimeType : 'application/pdf',
         fileName: typeof fileName === 'string' ? fileName : 'document.pdf',
+        existingCategories: Array.isArray(existingCategories)
+          ? existingCategories.filter((category): category is string => typeof category === 'string').slice(0, 40)
+          : undefined,
       });
       res.json(result);
     } catch (err) {
