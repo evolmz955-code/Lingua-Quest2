@@ -305,6 +305,42 @@ export function buildGameDeck(params: {
   return mixed;
 }
 
+function detectTargetTensesForLesson(lesson: GrammarLesson): VerbEntry['tenses'] extends Record<infer K, unknown> ? K[] : string[] {
+  const hay = `${lesson.id} ${lesson.titleEs} ${lesson.titleFa}`.toLowerCase();
+  const out: Array<keyof VerbEntry['tenses']> = [];
+  if (hay.includes('imperativo') || hay.includes('امر')) {
+    out.push('Imperativo', 'Imperativo negativo');
+  }
+  if (hay.includes('subjuntivo') || hay.includes('التزامی')) {
+    if (hay.includes('imperfecto')) out.push('Imperfecto de Subjuntivo');
+    else if (hay.includes('pluscuamperfecto')) out.push('Pluscuamperfecto de Subjuntivo');
+    else if (hay.includes('perfecto')) out.push('Pretérito Perfecto de Subjuntivo');
+    else out.push('Presente de Subjuntivo');
+  }
+  if (hay.includes('condicional') || hay.includes('شرطی')) {
+    out.push('Condicional Simple', 'Condicional Perfecto');
+  }
+  if (hay.includes('indefinido')) out.push('Pretérito Indefinido');
+  if (hay.includes('imperfecto') && !hay.includes('subjuntivo')) out.push('Pretérito Imperfecto');
+  if (hay.includes('pluscuamperfecto') && !hay.includes('subjuntivo')) out.push('Pretérito Pluscuamperfecto');
+  if (hay.includes('perfecto') && !hay.includes('imperfecto') && !hay.includes('subjuntivo') && !hay.includes('condicional')) {
+    out.push('Pretérito Perfecto');
+  }
+  if (hay.includes('futuro') || hay.includes('آینده')) {
+    out.push('Futuro Simple', 'Futuro Próximo (Ir a + infinitivo)');
+  }
+  if (out.length === 0 && (hay.includes('presente') || hay.includes('ser-estar') || hay.includes('حال'))) {
+    out.push('Presente');
+  }
+  return out;
+}
+
+export interface GrammarDeepDivePoolEntry {
+  examples?: Array<{ es: string; fa: string; noteFa: string }>;
+  commonMistakes?: Array<{ wrong: string; correct: string; why: string }>;
+  practice?: Array<{ question: string; prompt?: string; answer: string; translation: string; explanation: string }>;
+}
+
 export function buildExamDeck(params: {
   vocab: VocabItem[];
   grammar: GrammarLesson[];
@@ -314,71 +350,205 @@ export function buildExamDeck(params: {
   grammarLessonId?: string;
   questionCount?: number;
   seed?: number;
+  excludeIds?: string[];
+  deepDiveMap?: Record<string, GrammarDeepDivePoolEntry>;
 }): GameQuizItem[] {
   const count = Math.max(3, Math.min(20, params.questionCount ?? 8));
   const seed = params.seed ?? 0;
+  const excludeSet = new Set(params.excludeIds ?? []);
+
+  const shuffleOptionsKeepAnswer = (
+    correct: string,
+    distractors: string[],
+    salt: number
+  ): { options: string[]; correctIndex: number } => {
+    const cleanDistractors = Array.from(
+      new Set(distractors.filter((d) => d && d.trim() && d.trim() !== correct.trim()))
+    ).slice(0, 3);
+    const options = seededShuffle([correct, ...cleanDistractors], seed * 13 + salt + 7);
+    return { options, correctIndex: Math.max(0, options.indexOf(correct)) };
+  };
 
   if (params.scopeType === 'grammar') {
     const targetLesson =
       params.grammar.find((g) => g.id === params.grammarLessonId) || params.grammar[0];
     if (!targetLesson) return [];
 
-    const out: GameQuizItem[] = [];
+    const pool: GameQuizItem[] = [];
     const seenIds = new Set<string>();
+    const addToPool = (item: GameQuizItem) => {
+      if (seenIds.has(item.id)) return;
+      seenIds.add(item.id);
+      pool.push(item);
+    };
 
-    // 1. Direct quiz questions from this grammar lesson
+    // 1. Direct quiz questions from the lesson (option order shuffled per seed)
     for (let i = 0; i < targetLesson.quiz.length; i++) {
       const q = targetLesson.quiz[i];
-      const item: GameQuizItem = {
-        id: `exam-gr-${targetLesson.id}-${i}`,
+      const correctOpt = q.options[q.correctIndex] ?? q.options[0];
+      const { options, correctIndex } = shuffleOptionsKeepAnswer(
+        correctOpt,
+        q.options.filter((_, idx) => idx !== q.correctIndex),
+        i + 3
+      );
+      addToPool({
+        id: `exam-gr-${targetLesson.id}-q-${i}`,
         kind: 'grammar',
         promptFa: `[${targetLesson.level}] ${q.questionFa}`,
         promptEs: q.promptEs,
-        speakText: q.promptEs.replace(/___+/g, q.options[q.correctIndex] || ''),
+        speakText: q.promptEs.replace(/___+/g, correctOpt || ''),
         translationFa: targetLesson.titleFa,
-        options: q.options,
-        correctIndex: q.correctIndex,
+        options,
+        correctIndex,
         explanationFa: q.explanationFa,
-      };
-      seenIds.add(item.id);
-      out.push(item);
+      });
     }
 
-    // 2. Generate extra pattern-matching questions from lesson examples so single-topic exams feel complete
-    for (let i = 0; i < targetLesson.examples.length && out.length < count; i++) {
-      const ex = targetLesson.examples[i];
-      const otherExamples = targetLesson.examples
-        .filter((_, idx) => idx !== i)
-        .map((e) => e.fa);
-      const fallbackDistractors = [
-        'من دیروز به کتابخانه رفتم.',
-        'آن‌ها فردا با قطار می‌رسند.',
-        'آیا همیشه این‌طور صحبت می‌کنید؟',
-      ];
-      const pool = [...otherExamples, ...fallbackDistractors].slice(0, 3);
-      if (pool.length < 3) continue;
-      const options = [ex.fa, ...pool];
-      const shift = (ex.es.length + seed + i) % options.length;
-      const rotated = [...options.slice(shift), ...options.slice(0, shift)];
-      const item: GameQuizItem = {
-        id: `exam-gr-ex-${targetLesson.id}-${i}`,
-        kind: 'grammar',
-        promptFa: `با توجه به درس «${targetLesson.titleFa}»، ترجمه دقیق این جمله چیست؟`,
-        promptEs: ex.es,
-        speakText: ex.es,
-        translationFa: ex.fa,
-        options: rotated,
-        correctIndex: rotated.indexOf(ex.fa),
-        explanationFa: `${ex.noteFa} (${ex.es} → ${ex.fa})`,
-      };
-      if (!seenIds.has(item.id)) {
-        seenIds.add(item.id);
-        out.push(item);
+    // 2. Topic-matched verb conjugation drills (generates many fresh imperative/subjunctive/etc. questions!)
+    const targetTenses = detectTargetTensesForLesson(targetLesson);
+    const hayLesson = `${targetLesson.id} ${targetLesson.titleEs}`.toLowerCase();
+    const candidateVerbs =
+      hayLesson.includes('ser-estar')
+        ? params.verbs.filter((v) => v.infinitive === 'ser' || v.infinitive === 'estar')
+        : params.verbs;
+
+    const shuffledVerbs = seededShuffle(candidateVerbs.length > 0 ? candidateVerbs : params.verbs, seed + 19);
+    for (let vi = 0; vi < shuffledVerbs.length; vi++) {
+      const verb = shuffledVerbs[vi];
+      for (const tense of targetTenses) {
+        const forms = (verb.tenses[tense] || []).filter((f) => f.form && f.form !== '—');
+        if (forms.length < 2) continue;
+        // Collect wrong forms from different pronouns & other tenses of the same verb so distractors are realistic
+        const otherFormsPool = [
+          ...forms.map((f) => f.form),
+          ...(verb.tenses.Presente || []).map((f) => f.form),
+          ...(verb.tenses['Presente de Subjuntivo'] || []).map((f) => f.form),
+          ...(verb.tenses['Pretérito Indefinido'] || []).map((f) => f.form),
+        ].filter((f) => f && f !== '—');
+
+        for (let fi = 0; fi < forms.length; fi++) {
+          const target = forms[fi];
+          const distractors = seededShuffle(
+            otherFormsPool.filter((f) => f.toLowerCase() !== target.form.toLowerCase()),
+            seed + vi * 11 + fi
+          );
+          if (distractors.length < 3) continue;
+          const { options, correctIndex } = shuffleOptionsKeepAnswer(
+            target.form,
+            distractors,
+            vi * 17 + fi
+          );
+          const isNegImp = tense === 'Imperativo negativo';
+          const isPosImp = tense === 'Imperativo';
+          addToPool({
+            id: `exam-gr-${targetLesson.id}-vd-${verb.infinitive}-${tense}-${fi}`,
+            kind: 'verb',
+            promptFa: isPosImp
+              ? `امر مثبت فعل «${verb.infinitive}» (${verb.translationFa}) برای ضمیر «${target.pronoun}» کدام است؟`
+              : isNegImp
+                ? `امر منفی فعل «${verb.infinitive}» (${verb.translationFa}) برای ضمیر «${target.pronoun}» کدام است؟`
+                : `صرف صحیح فعل «${verb.infinitive}» (${verb.translationFa}) برای «${target.pronoun}» در «${tense}» چیست؟`,
+            promptEs: isNegImp
+              ? `${target.pronoun}: ¡___ (${verb.infinitive})!`
+              : isPosImp
+                ? `${target.pronoun}: ¡___ (${verb.infinitive})!`
+                : `${target.pronoun} ___ (${verb.infinitive} · ${tense})`,
+            speakText: target.form,
+            translationFa: target.translationFa,
+            options,
+            correctIndex,
+            explanationFa: `در ساختار «${tense}» برای ضمیر «${target.pronoun}»، شکل درست «${target.form}» است (${target.translationFa}).`,
+          });
+        }
       }
     }
 
-    // 3. If still below requested count, supplement from same-level grammar lessons
-    if (out.length < count) {
+    // 3. Grammar examples + DeepDive examples → ES→FA, FA→ES, and Cloze items
+    const deepDive = params.deepDiveMap?.[targetLesson.id];
+    const allExamples = [...targetLesson.examples, ...(deepDive?.examples || [])];
+    const otherFaPool = [
+      ...allExamples.map((e) => e.fa),
+      ...params.grammar.flatMap((g) => g.examples.map((e) => e.fa)),
+    ];
+    const otherEsPool = [
+      ...allExamples.map((e) => e.es),
+      ...params.grammar.flatMap((g) => g.examples.map((e) => e.es)),
+    ];
+
+    for (let i = 0; i < allExamples.length; i++) {
+      const ex = allExamples[i];
+      // ES → FA translation
+      const faDistractors = seededShuffle(
+        otherFaPool.filter((f) => f && f !== ex.fa),
+        seed + i * 7 + 3
+      );
+      if (faDistractors.length >= 3) {
+        const { options, correctIndex } = shuffleOptionsKeepAnswer(ex.fa, faDistractors, i + 51);
+        addToPool({
+          id: `exam-gr-${targetLesson.id}-tr-${i}`,
+          kind: 'grammar',
+          promptFa: `با توجه به درس «${targetLesson.titleFa}»، ترجمه دقیق این جمله چیست؟`,
+          promptEs: ex.es,
+          speakText: ex.es,
+          translationFa: ex.fa,
+          options,
+          correctIndex,
+          explanationFa: `${ex.noteFa} (${ex.es} → ${ex.fa})`,
+        });
+      }
+
+      // FA → ES reverse production
+      const esDistractors = seededShuffle(
+        otherEsPool.filter((s) => s && s !== ex.es),
+        seed + i * 9 + 5
+      );
+      if (esDistractors.length >= 3) {
+        const { options, correctIndex } = shuffleOptionsKeepAnswer(ex.es, esDistractors, i + 83);
+        addToPool({
+          id: `exam-gr-${targetLesson.id}-rev-${i}`,
+          kind: 'grammar',
+          promptFa: `معادل اسپانیایی درست برای جمله «${ex.fa}» کدام است؟`,
+          promptEs: targetLesson.titleEs,
+          speakText: ex.es,
+          translationFa: ex.fa,
+          options,
+          correctIndex,
+          explanationFa: `${ex.noteFa} (${ex.es})`,
+        });
+      }
+    }
+
+    // 4. DeepDive common mistakes → Error Correction questions
+    if (deepDive?.commonMistakes && deepDive.commonMistakes.length > 0) {
+      for (let i = 0; i < deepDive.commonMistakes.length; i++) {
+        const mk = deepDive.commonMistakes[i];
+        const otherWrongPool = seededShuffle(
+          [
+            mk.wrong,
+            ...deepDive.commonMistakes.filter((_, idx) => idx !== i).map((m) => m.wrong),
+            ...otherEsPool.filter((s) => s !== mk.correct && s !== mk.wrong),
+          ],
+          seed + i * 5
+        );
+        if (otherWrongPool.length >= 3) {
+          const { options, correctIndex } = shuffleOptionsKeepAnswer(mk.correct, otherWrongPool, i + 109);
+          addToPool({
+            id: `exam-gr-${targetLesson.id}-mk-${i}`,
+            kind: 'grammar',
+            promptFa: `کدام جمله از نظر گرامر «${targetLesson.titleFa}» کاملاً درست است؟`,
+            promptEs: `❌ ${mk.wrong}`,
+            speakText: mk.correct,
+            translationFa: mk.why,
+            options,
+            correctIndex,
+            explanationFa: `شکل درست «${mk.correct}» است. دلیل: ${mk.why}`,
+          });
+        }
+      }
+    }
+
+    // 5. Same-level fallback grammar items (keeping targetLesson.id in prefix only if truly needed)
+    if (pool.length < count) {
       const sameLevelGrammar = params.grammar.filter(
         (g) => g.id !== targetLesson.id && g.level === targetLesson.level
       );
@@ -387,19 +557,21 @@ export function buildExamDeck(params: {
         grammar: sameLevelGrammar.length > 0 ? sameLevelGrammar : params.grammar,
         verbs: params.verbs,
         mode: 'grammar',
-        limit: count,
+        limit: count * 2,
         seed,
       });
       for (const item of extraGrammar) {
-        if (out.length >= count) break;
-        if (!seenIds.has(item.id)) {
-          seenIds.add(item.id);
-          out.push(item);
-        }
+        if (pool.length >= count * 2) break;
+        addToPool({ ...item, id: `exam-gr-${targetLesson.id}-sup-${item.id}` });
       }
     }
 
-    return out.slice(0, count);
+    // Prioritize unseen questions first, then shuffle cleanly by seed
+    const unseen = pool.filter((q) => !excludeSet.has(q.id));
+    const seen = pool.filter((q) => excludeSet.has(q.id));
+    const orderedUnseen = seed > 0 ? seededShuffle(unseen, seed * 29 + 11) : unseen;
+    const orderedSeen = seed > 0 ? seededShuffle(seen, seed * 37 + 13) : seen;
+    return [...orderedUnseen, ...orderedSeen].slice(0, count);
   }
 
   // Level-based exam
@@ -416,14 +588,19 @@ export function buildExamDeck(params: {
   const levelVocab = filteredVocab.length >= 4 ? filteredVocab : params.vocab;
   const levelGrammar = filteredGrammar.length > 0 ? filteredGrammar : params.grammar;
 
-  return buildGameDeck({
+  const rawMixed = buildGameDeck({
     vocab: levelVocab,
     grammar: levelGrammar,
     verbs: params.verbs,
     mode: 'mixed',
-    limit: count,
+    limit: Math.max(count * 3, 24),
     seed,
   });
+  const unseen = rawMixed.filter((q) => !excludeSet.has(q.id));
+  const seen = rawMixed.filter((q) => excludeSet.has(q.id));
+  const orderedUnseen = seed > 0 ? seededShuffle(unseen, seed * 23 + 5) : unseen;
+  const orderedSeen = seed > 0 ? seededShuffle(seen, seed * 31 + 7) : seen;
+  return [...orderedUnseen, ...orderedSeen].slice(0, count);
 }
 
 export function buildScrambleItems(

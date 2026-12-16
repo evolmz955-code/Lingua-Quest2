@@ -1135,4 +1135,54 @@ test('live transcript helpers guard interruptions, stream model translations, an
   ]);
 });
 
+test('buildExamDeck rotates questions on repeated imperative grammar exams and curriculum includes food/animal/personality categories', async () => {
+  const { GRAMMAR_DEEP_DIVE } = await import('../data/grammarDeepDive');
+  const { DEFAULT_VOCAB_CATEGORIES } = await import('../data/curriculum');
+
+  for (const cat of ['غذاها و میوه‌ها', 'حیوانات', 'توصیف ظاهر و شخصیت']) {
+    assert.ok(DEFAULT_VOCAB_CATEGORIES.includes(cat), `Missing default category: ${cat}`);
+    assert.ok(
+      INITIAL_VOCAB.some((v) => v.category === cat && v.es && v.fa && v.exampleEs && v.exampleFa),
+      `Missing starter vocab item in category: ${cat}`
+    );
+  }
+
+  const attempt1 = buildExamDeck({
+    vocab: INITIAL_VOCAB,
+    grammar: INITIAL_GRAMMAR_LESSONS,
+    verbs: INITIAL_VERBS,
+    scopeType: 'grammar',
+    grammarLessonId: 'gr-b1-imperativo',
+    questionCount: 6,
+    seed: 11,
+    deepDiveMap: GRAMMAR_DEEP_DIVE,
+  });
+  assert.equal(attempt1.length, 6);
+
+  const attempt2 = buildExamDeck({
+    vocab: INITIAL_VOCAB,
+    grammar: INITIAL_GRAMMAR_LESSONS,
+    verbs: INITIAL_VERBS,
+    scopeType: 'grammar',
+    grammarLessonId: 'gr-b1-imperativo',
+    questionCount: 6,
+    seed: 97,
+    excludeIds: attempt1.map((q) => q.id),
+    deepDiveMap: GRAMMAR_DEEP_DIVE,
+  });
+  assert.equal(attempt2.length, 6);
+
+  const ids1 = new Set(attempt1.map((q) => q.id));
+  const unseenInAttempt2 = attempt2.filter((q) => !ids1.has(q.id));
+  assert.ok(
+    unseenInAttempt2.length >= 4,
+    `Expected repeated imperative exam to introduce fresh unseen questions, got ${unseenInAttempt2.length}`
+  );
+  assert.notEqual(
+    attempt1.map((q) => q.promptEs).join('|'),
+    attempt2.map((q) => q.promptEs).join('|')
+  );
+});
+
+
 

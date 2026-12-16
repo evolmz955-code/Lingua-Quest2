@@ -112,21 +112,25 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={uiLang === 'fa' ? 'تماس صوتی زنده با سوفیا' : 'Live Voice Call with Sofía'}
-      className="fixed inset-0 z-[75] flex flex-col bg-gradient-to-b from-[#FBF8FF] via-[#F3EAFF] to-[#EADCFD] text-purple-950"
+      className="fixed inset-0 z-[75] flex flex-col bg-[linear-gradient(145deg,#EDE2FF_0%,#FDE4F2_42%,#E0EEFF_76%,#FFF2DE_100%)] text-purple-950"
     >
-      {/* Ambient Soft Lavender & Sunlit Warmth */}
+      {/* Ambient Bright Pastel Aurora Gradient Glows */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,_rgba(168,85,247,0.16),_rgba(251,191,36,0.1)_55%,_transparent_80%)]"
-      />
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+      >
+        <div className="absolute -top-24 -left-20 h-80 w-80 rounded-full bg-[radial-gradient(circle,_rgba(232,121,249,0.28)_0%,_transparent_70%)] blur-2xl" />
+        <div className="absolute top-12 -right-20 h-96 w-96 rounded-full bg-[radial-gradient(circle,_rgba(129,140,248,0.25)_0%,_transparent_70%)] blur-2xl" />
+        <div className="absolute -bottom-24 left-1/3 h-80 w-96 rounded-full bg-[radial-gradient(circle,_rgba(251,191,36,0.2)_0%,_transparent_70%)] blur-2xl" />
+      </div>
 
       {/* Compact Top Call Header */}
-      <header className="relative z-10 shrink-0 border-b border-purple-200/80 bg-white/85 backdrop-blur-md px-3.5 sm:px-6 pt-[calc(0.6rem+env(safe-area-inset-top))] pb-2.5 flex items-center justify-between gap-2.5">
+      <header className="relative z-10 shrink-0 border-b border-purple-200/70 bg-white/60 backdrop-blur-xl px-3.5 sm:px-6 pt-[calc(0.6rem+env(safe-area-inset-top))] pb-2.5 flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onEndCall}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 px-3 text-xs font-semibold text-purple-900 shrink-0 transition-colors"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/80 hover:bg-white border border-purple-200/80 px-3 text-xs font-semibold text-purple-900 shrink-0 transition-colors shadow-2xs"
           >
             <ArrowRight className={`h-4 w-4 ${dir === 'rtl' ? '' : 'rotate-180'}`} />
             <span className="hidden sm:inline">
@@ -138,7 +142,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
             <h2 className="text-sm sm:text-base font-bold text-purple-950 truncate">
               {uiLang === 'fa' ? 'استودیوی تماس زنده · مادرید' : 'Live Call · Madrid'}
             </h2>
-            <p className="text-[11px] text-purple-700/85 truncate">
+            <p className="text-[11px] text-purple-800/85 truncate">
               {level} · {displayScenarioLabel}
             </p>
           </div>
@@ -147,7 +151,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           <span
             dir="ltr"
-            className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm font-bold text-purple-900 tabular-nums px-2.5 py-1.5 rounded-xl bg-purple-100/90 border border-purple-300/80 shadow-2xs"
+            className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm font-bold text-purple-900 tabular-nums px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-100/90 to-pink-100/90 border border-purple-300/70 shadow-2xs"
           >
             <span
               className={`h-2 w-2 rounded-full ${
@@ -164,7 +168,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
       </header>
 
       {/* Speaker Presence & Compact Acoustic Controls */}
-      <section className="relative z-10 shrink-0 border-b border-purple-200/75 bg-white/70 backdrop-blur-sm px-3.5 sm:px-6 py-2.5">
+      <section className="relative z-10 shrink-0 border-b border-purple-200/60 bg-white/45 backdrop-blur-md px-3.5 sm:px-6 py-2.5">
         <div className="max-w-4xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           {/* Speaker Identity & Reactive Acoustic Halo */}
           <div className="flex items-center gap-3 min-w-0">
@@ -172,10 +176,10 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
               <div
                 className={`h-11 w-11 sm:h-12 sm:w-12 rounded-2xl flex items-center justify-center border-2 transition-all ${
                   liveModelSpeaking
-                    ? 'border-purple-600 bg-gradient-to-br from-purple-600 to-fuchsia-500 text-white shadow-[0_0_20px_rgba(147,51,234,0.35)]'
+                    ? 'border-fuchsia-500 bg-gradient-to-br from-purple-600 via-fuchsia-500 to-pink-500 text-white shadow-[0_0_22px_rgba(217,70,239,0.4)]'
                     : liveActive && !liveMuted
-                      ? 'border-purple-400 bg-gradient-to-br from-purple-100 to-amber-50 text-purple-900'
-                      : 'border-purple-200 bg-purple-50 text-purple-700'
+                      ? 'border-purple-300 bg-gradient-to-br from-white via-purple-50 to-pink-50 text-purple-900'
+                      : 'border-purple-200 bg-white/80 text-purple-700'
                 }`}
               >
                 <span className="font-es text-sm font-extrabold tracking-tight">
@@ -185,20 +189,20 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
               {liveModelSpeaking && (
                 <span
                   aria-hidden="true"
-                  className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-purple-600 border-2 border-white animate-pulse"
+                  className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-fuchsia-600 border-2 border-white animate-pulse"
                 />
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-purple-900">
+              <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-purple-950">
                 {liveReconnecting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600 shrink-0" />
                 ) : (
                   <Radio
                     className={`h-3.5 w-3.5 shrink-0 ${
                       liveModelSpeaking
-                        ? 'text-purple-600 animate-pulse'
+                        ? 'text-fuchsia-600 animate-pulse'
                         : liveActive
                           ? 'text-emerald-600'
                           : 'text-amber-600'
@@ -207,7 +211,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
                 )}
                 <span className="truncate">{stateHeadline}</span>
               </div>
-              <p className="text-[11px] text-purple-700/80 truncate">
+              <p className="text-[11px] text-purple-800/80 truncate">
                 {uiLang === 'fa'
                   ? 'ترجمه هم‌زمان گفتار مربی بدون قطع صحبت شما'
                   : 'Simultaneous Persian captions stream calmly alongside Sofía.'}
@@ -224,7 +228,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
               id="live-voice-select"
               value={liveVoice}
               onChange={(e) => onChangeVoice(e.target.value)}
-              className="min-h-[40px] min-w-0 rounded-xl border border-purple-200 bg-white px-2.5 text-xs font-semibold text-purple-950 shadow-2xs focus:outline-2 focus:outline-purple-500"
+              className="min-h-[40px] min-w-0 rounded-xl border border-purple-200/90 bg-white/85 px-2.5 text-xs font-semibold text-purple-950 shadow-2xs focus:outline-2 focus:outline-purple-500"
             >
               {FEMALE_SPAIN_LIVE_VOICES.map((voice) => (
                 <option key={voice.id} value={voice.id} className="bg-white text-purple-950">
@@ -233,7 +237,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
               ))}
             </select>
 
-            <div className="flex items-center gap-1.5 rounded-xl border border-purple-200 bg-white px-2.5 min-h-[40px] shrink-0 shadow-2xs">
+            <div className="flex items-center gap-1.5 rounded-xl border border-purple-200/90 bg-white/85 px-2.5 min-h-[40px] shrink-0 shadow-2xs">
               <Volume2 className="h-3.5 w-3.5 text-purple-600 shrink-0" />
               <input
                 type="range"
@@ -258,14 +262,14 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
         {chatError && (
           <div
             role="alert"
-            className="max-w-4xl mx-auto mt-2.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs leading-6 text-rose-900"
+            className="max-w-4xl mx-auto mt-2.5 rounded-xl border border-rose-300 bg-rose-50/95 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs leading-6 text-rose-900"
           >
             <span>{chatError}</span>
             {!liveActive && !liveReconnecting && (
               <button
                 type="button"
                 onClick={onRetryConnect}
-                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 px-3 font-bold text-white"
+                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:opacity-95 px-3 font-bold text-white"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>{uiLang === 'fa' ? 'اتصال دوباره' : 'Reconnect'}</span>
@@ -282,7 +286,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
       >
         <div className="max-w-4xl mx-auto space-y-3">
           {displayTurns.length === 0 ? (
-            <div className="rounded-2xl border border-purple-200 bg-white/90 p-5 sm:p-6 text-center space-y-2 shadow-xs">
+            <div className="rounded-2xl border border-white/80 bg-white/70 backdrop-blur-md p-5 sm:p-6 text-center space-y-2 shadow-xs">
               <p className="text-sm font-semibold text-purple-950">
                 {liveActive && !liveReconnecting
                   ? uiLang === 'fa'
@@ -292,7 +296,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
                     ? 'پس از برقراری تماس، مکالمه و ترجمه هم‌زمان این‌جا ظاهر می‌شوند.'
                     : 'Once connected, your live dialogue and Persian subtitles appear here.'}
               </p>
-              <p className="text-xs text-purple-700/80">
+              <p className="text-xs text-purple-800/80">
                 {uiLang === 'fa'
                   ? 'سوفیا با لهجه اسپانیا (مادرید) و صدای خانم با شما صحبت می‌کند و وسط جمله‌تان نمی‌پرد.'
                   : 'Sofía speaks Castilian Spanish with a female voice and waits patiently while you speak.'}
@@ -305,10 +309,10 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
                 className={`flex flex-col ${turn.role === 'user' ? 'items-start' : 'items-end'}`}
               >
                 <div
-                  className={`max-w-[94%] sm:max-w-[82%] rounded-2xl p-3.5 space-y-2 shadow-xs ${
+                  className={`max-w-[94%] sm:max-w-[82%] rounded-2xl p-3.5 space-y-2 shadow-xs backdrop-blur-sm ${
                     turn.role === 'user'
-                      ? 'bg-gradient-to-br from-[#F3E8FF] to-[#FAF5FF] border border-purple-300/80 text-purple-950'
-                      : 'bg-white/95 border border-purple-200 text-purple-950'
+                      ? 'bg-gradient-to-br from-[#F3E8FF]/95 via-[#FCE7F3]/90 to-white/95 border border-purple-300/75 text-purple-950'
+                      : 'bg-gradient-to-br from-white/95 via-[#EFF6FF]/95 to-[#F5F3FF]/95 border border-indigo-200/80 text-purple-950'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -340,7 +344,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
                       className={`text-xs sm:text-sm pt-2 border-t leading-relaxed ${
                         turn.role === 'user'
                           ? 'text-purple-900 border-purple-200/90'
-                          : 'text-slate-700 border-purple-100'
+                          : 'text-slate-700 border-indigo-100'
                       }`}
                     >
                       {turn.textFa}
@@ -355,7 +359,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
       </div>
 
       {/* Ergonomic Thumb-Zone Footer Dock */}
-      <footer className="relative z-10 shrink-0 border-t border-purple-200/85 bg-white/90 backdrop-blur-md px-3.5 sm:px-6 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <footer className="relative z-10 shrink-0 border-t border-purple-200/70 bg-white/65 backdrop-blur-xl px-3.5 sm:px-6 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <div className="max-w-4xl mx-auto space-y-2.5">
           <form onSubmit={onSendLiveText} className="flex items-center gap-2">
             <input

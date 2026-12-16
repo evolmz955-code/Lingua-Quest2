@@ -35,6 +35,8 @@ export const STORAGE_KEYS = {
   mascot: 'lq_mascot_v1',
   playbackRate: 'lq_playback_rate_v1',
   customVocab: 'lq_custom_vocab_v1',
+  customVocabCategories: 'lq_custom_vocab_categories_v1',
+  vocabCategoryOverrides: 'lq_vocab_category_overrides_v1',
   customSlangs: 'lq_custom_slangs_v1',
   customVerbs: 'lq_custom_verbs_v1',
   customGrammar: 'lq_custom_grammar_v1',

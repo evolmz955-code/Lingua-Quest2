@@ -111,6 +111,12 @@ export default function App() {
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() =>
     loadStorage<VocabItem[]>(STORAGE_KEYS.customVocab, [])
   );
+  const [customVocabCategories, setCustomVocabCategories] = useState<string[]>(() =>
+    loadStorage<string[]>(STORAGE_KEYS.customVocabCategories, [])
+  );
+  const [vocabCategoryOverrides, setVocabCategoryOverrides] = useState<Record<string, string>>(() =>
+    loadStorage<Record<string, string>>(STORAGE_KEYS.vocabCategoryOverrides, {})
+  );
   const [customSlangs, setCustomSlangs] = useState<SlangItem[]>(() =>
     loadStorage<SlangItem[]>(STORAGE_KEYS.customSlangs, [])
   );
@@ -283,6 +289,14 @@ export default function App() {
     widgetTheme,
   ]);
   useEffect(() => saveStorage(STORAGE_KEYS.customVocab, customVocab), [customVocab]);
+  useEffect(
+    () => saveStorage(STORAGE_KEYS.customVocabCategories, customVocabCategories),
+    [customVocabCategories]
+  );
+  useEffect(
+    () => saveStorage(STORAGE_KEYS.vocabCategoryOverrides, vocabCategoryOverrides),
+    [vocabCategoryOverrides]
+  );
   useEffect(() => saveStorage(STORAGE_KEYS.customSlangs, customSlangs), [customSlangs]);
   useEffect(() => saveStorage(STORAGE_KEYS.customVerbs, customVerbs), [customVerbs]);
   useEffect(() => saveStorage(STORAGE_KEYS.customGrammar, customGrammar), [customGrammar]);
@@ -320,7 +334,11 @@ export default function App() {
   const allVocab = [
     ...customVocab,
     ...INITIAL_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
-  ];
+  ].map((item) =>
+    vocabCategoryOverrides[item.id]
+      ? { ...item, category: vocabCategoryOverrides[item.id] }
+      : item
+  );
   const allSlangs = [
     ...customSlangs,
     ...INITIAL_SLANGS.filter((item) => !hiddenSlangIds.includes(item.id)),
@@ -851,6 +869,28 @@ export default function App() {
     });
   };
 
+  const handleAddVocabCategory = (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setCustomVocabCategories((prev) =>
+      prev.some((c) => c.toLowerCase() === clean.toLowerCase()) ? prev : [...prev, clean]
+    );
+  };
+
+  const handleChangeVocabCategory = (vocabId: string, category: string) => {
+    const clean = category.trim();
+    if (!clean) return;
+    playSfx('pop');
+    handleAddVocabCategory(clean);
+    if (customVocab.some((v) => v.id === vocabId)) {
+      setCustomVocab((prev) =>
+        prev.map((v) => (v.id === vocabId ? { ...v, category: clean } : v))
+      );
+    } else {
+      setVocabCategoryOverrides((prev) => ({ ...prev, [vocabId]: clean }));
+    }
+  };
+
   const handleDeleteVerbEntry = (infinitive: string) => {
     playSfx('pop');
     setCustomVerbs((prev) =>
@@ -1083,6 +1123,9 @@ export default function App() {
             learnedSlangIds={learnedSlangIds}
             learnedVerbInfinitives={learnedVerbInfinitives}
             hiddenCount={hiddenVocabIds.length + hiddenSlangIds.length}
+            customCategories={customVocabCategories}
+            onAddCategory={handleAddVocabCategory}
+            onChangeVocabCategory={handleChangeVocabCategory}
             onToggleLearnedVocab={handleToggleLearnedVocab}
             onToggleLearnedSlang={handleToggleLearnedSlang}
             onToggleLearnedVerb={handleToggleLearnedVerb}

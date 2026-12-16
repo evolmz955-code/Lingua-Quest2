@@ -15,6 +15,7 @@ import {
   Keyboard,
   Layers,
   Lightbulb,
+  Loader2,
   PenLine,
   Puzzle,
   RotateCcw,
@@ -33,6 +34,8 @@ import type {
   VerbEntry,
   VocabItem,
 } from '../types';
+import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
+import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
 import {
@@ -42,6 +45,7 @@ import {
   buildScrambleItems,
   checkTypedAnswer,
   scoreGameRound,
+  type GrammarDeepDivePoolEntry,
 } from '../utils/linguaLogic';
 import {
   buildSpanishCrosswordPuzzle,
@@ -56,6 +60,11 @@ import {
 } from '../components/ClickableSpanishText';
 import { GamesWritingWorkspace } from '../components/GamesWritingWorkspace';
 import { SpeakButton } from '../components/SpeakButton';
+
+const ALL_GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDivePoolEntry> = {
+  ...GRAMMAR_DEEP_DIVE,
+  ...EXTENDED_GRAMMAR_DEEP_DIVE,
+};
 
 interface GamesViewProps {
   uiLang: UiLanguage;
@@ -372,8 +381,12 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [examGrammarId, setExamGrammarId] = useState<string>(grammar[0]?.id || '');
   const [examQuestionCount, setExamQuestionCount] = useState<number>(8);
   const [examStarted, setExamStarted] = useState(false);
+  const [examLoading, setExamLoading] = useState(false);
   const [examAnswers, setExamAnswers] = useState<Record<string, number>>({});
   const [examDeck, setExamDeck] = useState<GameQuizItem[]>([]);
+  const seenExamHistoryRef = useRef<
+    Record<string, { ids: string[]; prompts: string[]; attempts: number }>
+  >({});
 
   const typingDeck = useMemo(() => {
     if (effectiveVocab.length === 0) return [];
@@ -617,21 +630,129 @@ export const GamesView: React.FC<GamesViewProps> = ({
     }
   };
 
-  const handleStartExam = () => {
-    const built = buildExamDeck({
+  const handleStartExam = async () => {
+    if (examLoading) return;
+    const targetGrammarId = examGrammarId || effectiveGrammar[0]?.id;
+    const targetLesson = effectiveGrammar.find((g) => g.id === targetGrammarId) || effectiveGrammar[0];
+    const scopeKey = `${examScope}:${examScope === 'grammar' ? targetLesson?.id || 'gr' : examLevel}`;
+    const prevHistory = seenExamHistoryRef.current[scopeKey] || {
+      ids: [],
+      prompts: [],
+      attempts: 0,
+    };
+    const nextAttempt = prevHistory.attempts + 1;
+    const nextSeed = Date.now() + nextAttempt * 97 + roundSeed;
+
+    setExamLoading(true);
+    let finalDeck: GameQuizItem[] = [];
+
+    const offlineDeck = buildExamDeck({
       vocab: effectiveVocab,
       grammar: effectiveGrammar,
       verbs: effectiveVerbs,
       scopeType: examScope,
       level: examLevel,
-      grammarLessonId: examGrammarId || effectiveGrammar[0]?.id,
+      grammarLessonId: targetLesson?.id,
       questionCount: examQuestionCount,
-      seed: roundSeed + 1,
+      seed: nextSeed,
+      excludeIds: prevHistory.ids,
+      deepDiveMap: ALL_GRAMMAR_DEEP_DIVE,
     });
-    if (built.length === 0) return;
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 5500);
+      try {
+        const res = await fetch('/api/exam/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            scopeType: examScope,
+            level: examLevel,
+            grammarTitleFa: targetLesson?.titleFa,
+            grammarTitleEs: targetLesson?.titleEs,
+            grammarExplanationFa: targetLesson?.explanationFa,
+            questionCount: examQuestionCount,
+            attemptIndex: nextAttempt,
+            excludePrompts: prevHistory.prompts.slice(-24),
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            questions?: Array<{
+              questionFa?: string;
+              promptEs?: string;
+              speakText?: string;
+              options?: string[];
+              correctIndex?: number;
+              explanationFa?: string;
+            }>;
+          };
+          const seenPromptSet = new Set(prevHistory.prompts.map((p) => p.trim().toLowerCase()));
+          const aiItems: GameQuizItem[] = Array.isArray(data.questions)
+            ? data.questions
+                .filter(
+                  (q) =>
+                    q &&
+                    typeof q.promptEs === 'string' &&
+                    q.promptEs.trim() &&
+                    Array.isArray(q.options) &&
+                    q.options.length >= 2 &&
+                    typeof q.correctIndex === 'number' &&
+                    q.correctIndex >= 0 &&
+                    q.correctIndex < q.options.length &&
+                    !seenPromptSet.has(q.promptEs.trim().toLowerCase())
+                )
+                .map((q, idx) => ({
+                  id: `exam-ai-${scopeKey}-${nextAttempt}-${idx}`,
+                  kind: examScope === 'grammar' ? ('grammar' as const) : ('vocab' as const),
+                  questionFa: (q.questionFa || 'گزینه درست را انتخاب کنید:').trim(),
+                  promptEs: q.promptEs!.trim(),
+                  promptFa: (q.explanationFa || targetLesson?.titleFa || '').trim(),
+                  translationFa: (q.explanationFa || '').trim(),
+                  speakText: (q.speakText || q.promptEs || '').trim(),
+                  options: q.options!.slice(0, 4).map((o) => String(o).trim()),
+                  correctIndex: Math.min(q.correctIndex!, Math.min(4, q.options!.length) - 1),
+                  explanationFa: (q.explanationFa || targetLesson?.explanationFa || '').trim(),
+                }))
+            : [];
+
+          if (aiItems.length > 0) {
+            const aiPrompts = new Set(aiItems.map((i) => i.promptEs.trim().toLowerCase()));
+            const supplement = offlineDeck.filter(
+              (item) => !aiPrompts.has(item.promptEs.trim().toLowerCase())
+            );
+            finalDeck = [...aiItems, ...supplement].slice(0, examQuestionCount);
+          }
+        }
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    } catch {
+      // Seamless offline fallback below
+    }
+
+    if (finalDeck.length === 0) {
+      finalDeck = offlineDeck;
+    }
+
+    if (finalDeck.length === 0) {
+      setExamLoading(false);
+      return;
+    }
+
+    const updatedIds = [...prevHistory.ids, ...finalDeck.map((q) => q.id)];
+    const updatedPrompts = [...prevHistory.prompts, ...finalDeck.map((q) => q.promptEs)];
+    seenExamHistoryRef.current[scopeKey] = {
+      ids: updatedIds.slice(-36),
+      prompts: updatedPrompts.slice(-36),
+      attempts: nextAttempt,
+    };
+
     playSfx('pop');
     setRoundSeed((s) => s + 1);
-    setExamDeck(built);
+    setExamDeck(finalDeck);
     setExamAnswers({});
     setQuizIndex(0);
     setSelectedOption(null);
@@ -641,6 +762,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
     setBestStreak(0);
     setFinished(false);
     setExamStarted(true);
+    setExamLoading(false);
   };
 
   const handleMatchFaTap = (pairId: string) => {
@@ -1959,16 +2081,25 @@ const handleCrosswordCheck = () => {
 
                     <button
                       type="button"
-                      onClick={handleStartExam}
-                      className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-violet-600 to-amber-600 hover:opacity-95 text-white px-5 py-2.5 text-sm font-bold shadow-sm"
+                      disabled={examLoading}
+                      onClick={() => void handleStartExam()}
+                      className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-violet-600 to-amber-600 hover:opacity-95 disabled:opacity-70 text-white px-5 py-2.5 text-sm font-bold shadow-sm"
                     >
-                      <Award className="h-4 w-4" />
+                      {examLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Award className="h-4 w-4" />
+                      )}
                       <span>
-                        {uiLang === 'fa'
-                          ? 'شروع امتحان رسمی'
-                          : uiLang === 'es'
-                            ? 'Comenzar Examen'
-                            : 'Start Exam'}
+                        {examLoading
+                          ? uiLang === 'fa'
+                            ? 'در حال آماده‌سازی سؤالات جدید...'
+                            : 'Generating fresh questions...'
+                          : uiLang === 'fa'
+                            ? 'شروع امتحان رسمی'
+                            : uiLang === 'es'
+                              ? 'Comenzar Examen'
+                              : 'Start Exam'}
                       </span>
                     </button>
                   </div>

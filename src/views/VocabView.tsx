@@ -1,16 +1,19 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import rabbitImage from '../assets/images/mascot_rabbit_vocab_1796706762220.jpg';
 import {
   Bookmark,
   BookmarkCheck,
   Check,
   CheckCircle2,
+  FolderPlus,
   Loader2,
   Plus,
   RotateCcw,
   Search,
   Sparkles,
+  Tag,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -21,6 +24,7 @@ import type {
   VerbTenseKey,
   VocabItem,
 } from '../types';
+import { DEFAULT_VOCAB_CATEGORIES } from '../data/curriculum';
 import { safeFetchJson } from '../utils/audioPlayer';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
@@ -45,6 +49,9 @@ interface VocabViewProps {
   learnedSlangIds: string[];
   learnedVerbInfinitives: string[];
   hiddenCount: number;
+  customCategories?: string[];
+  onAddCategory?: (name: string) => void;
+  onChangeVocabCategory?: (vocabId: string, category: string) => void;
   onToggleLearnedVocab: (id: string) => void;
   onToggleLearnedSlang: (id: string) => void;
   onToggleLearnedVerb: (infinitive: string) => void;
@@ -135,6 +142,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
   learnedSlangIds,
   learnedVerbInfinitives,
   hiddenCount,
+  customCategories = [],
+  onAddCategory,
+  onChangeVocabCategory,
   onToggleLearnedVocab,
   onToggleLearnedSlang,
   onToggleLearnedVerb,
@@ -151,6 +161,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const t = getUiStrings(uiLang);
   const [subTab, setSubTab] = useState<'words' | 'slang' | 'verbs'>('words');
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [showNewCatInput, setShowNewCatInput] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
   const [learnedFilter, setLearnedFilter] = useState<'all' | 'learned' | 'unlearned'>('all');
   const [query, setQuery] = useState('');
 
@@ -161,8 +174,24 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const [newFa, setNewFa] = useState('');
   const [newPron, setNewPron] = useState('');
   const [newLevel, setNewLevel] = useState<CefrLevel>('A2');
+  const [newCategory, setNewCategory] = useState<string>('واژه‌های من');
   const [newExampleEs, setNewExampleEs] = useState('');
   const [newExampleFa, setNewExampleFa] = useState('');
+  const [autoFillingEntry, setAutoFillingEntry] = useState(false);
+  const manualEditedRef = useRef<{
+    fa?: boolean;
+    pron?: boolean;
+    exampleEs?: boolean;
+    exampleFa?: boolean;
+    category?: boolean;
+    level?: boolean;
+  }>({});
+  const autoFillSeqRef = useRef(0);
+  const verbManualEditedRef = useRef<{
+    translationFa?: boolean;
+    exampleEs?: boolean;
+    exampleFa?: boolean;
+  }>({});
 
   // Verb Conjugator state
   const [selectedVerbIdx, setSelectedVerbIdx] = useState(0);
@@ -183,10 +212,35 @@ export const VocabView: React.FC<VocabViewProps> = ({
     return learnedVerbInfinitives.some((v) => v.trim().toLowerCase() === key);
   };
 
+  const allCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const pushUnique = (raw?: string) => {
+      const clean = (raw || '').trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      list.push(clean);
+    };
+    for (const c of DEFAULT_VOCAB_CATEGORIES) pushUnique(c);
+    for (const c of customCategories) pushUnique(c);
+    for (const item of vocab) pushUnique(item.category);
+    return list;
+  }, [customCategories, vocab]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of vocab) {
+      if (levelFilter !== 'ALL' && item.level !== levelFilter) continue;
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, [vocab, levelFilter]);
+
   const filteredVocab = useMemo(() => {
     const q = query.trim().toLowerCase();
     return vocab.filter((item) => {
       if (levelFilter !== 'ALL' && item.level !== levelFilter) return false;
+      if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
       const learned = learnedVocabIds.includes(item.id);
       if (learnedFilter === 'learned' && !learned) return false;
       if (learnedFilter === 'unlearned' && learned) return false;
@@ -197,7 +251,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
         item.category.toLowerCase().includes(q)
       );
     });
-  }, [vocab, levelFilter, learnedFilter, learnedVocabIds, query]);
+  }, [vocab, levelFilter, categoryFilter, learnedFilter, learnedVocabIds, query]);
 
   const filteredSlangs = useMemo(() => {
     const q = slangQuery.trim().toLowerCase();
@@ -241,6 +295,86 @@ export const VocabView: React.FC<VocabViewProps> = ({
     (v) => v.infinitive.toLowerCase() === activeVerb.infinitive.toLowerCase()
   );
 
+  const runManualAutoFill = useCallback(
+    async (textEsRaw: string, kind: 'word' | 'slang', force = false) => {
+      const cleanedEs = textEsRaw.trim();
+      if (cleanedEs.length < 2) return;
+      const seq = ++autoFillSeqRef.current;
+      setAutoFillingEntry(true);
+      try {
+        const data = await safeFetchJson<{
+          fa?: string;
+          pronunciation?: string;
+          exampleEs?: string;
+          exampleFa?: string;
+          suggestedCategory?: string;
+          suggestedLevel?: CefrLevel;
+        }>(
+          '/api/auto-fill-entry',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              kind,
+              textEs: cleanedEs,
+              availableCategories: allCategories,
+            }),
+          },
+          ''
+        );
+        if (seq !== autoFillSeqRef.current) return;
+        const edited = manualEditedRef.current;
+        if (data.fa && (force || !edited.fa)) setNewFa(data.fa);
+        if (data.pronunciation && (force || !edited.pron)) setNewPron(data.pronunciation);
+        if (data.exampleEs && (force || !edited.exampleEs)) setNewExampleEs(data.exampleEs);
+        if (data.exampleFa && (force || !edited.exampleFa)) setNewExampleFa(data.exampleFa);
+        if (kind === 'word') {
+          if (data.suggestedCategory && (force || !edited.category)) {
+            setNewCategory(data.suggestedCategory);
+          }
+          if (
+            data.suggestedLevel &&
+            ['A1', 'A2', 'B1', 'B2'].includes(data.suggestedLevel) &&
+            (force || !edited.level)
+          ) {
+            setNewLevel(data.suggestedLevel);
+          }
+        }
+      } catch {
+        // Non-blocking: keep user's current manual inputs intact
+      } finally {
+        if (seq === autoFillSeqRef.current) {
+          setAutoFillingEntry(false);
+        }
+      }
+    },
+    [allCategories]
+  );
+
+  // Automatic lookup ONLY while manually adding words or slang (never triggers on PDF/file import)
+  useEffect(() => {
+    if (!showAddForm) return;
+    const trimmed = newEs.trim();
+    if (trimmed.length < 2) return;
+    if (manualEditedRef.current.fa && manualEditedRef.current.exampleEs) return;
+    const timer = window.setTimeout(() => {
+      void runManualAutoFill(trimmed, addKind, false);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [showAddForm, newEs, addKind, runManualAutoFill]);
+
+  const handleCreateCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newCategoryName.trim();
+    if (!clean) return;
+    playSfx('save');
+    onAddCategory?.(clean);
+    setCategoryFilter(clean);
+    setNewCategory(clean);
+    setNewCategoryName('');
+    setShowNewCatInput(false);
+  };
+
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEs.trim() || !newFa.trim()) return;
@@ -258,6 +392,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
       });
       setSubTab('slang');
     } else {
+      const chosenCat = newCategory.trim() || 'واژه‌های من';
+      onAddCategory?.(chosenCat);
       onImportVocabItems([
         {
           id: `custom-v-${Date.now()}`,
@@ -265,7 +401,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
           fa: newFa.trim(),
           pronunciation: newPron.trim() || 'تلفظ اسپانیا (es-ES)',
           level: newLevel,
-          category: 'واژه‌های من',
+          category: chosenCat,
           exampleEs: newExampleEs.trim() || `${newEs.trim()} en una frase cotidiana.`,
           exampleFa: newExampleFa.trim() || newFa.trim(),
           isCustom: true,
@@ -277,6 +413,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
     setNewPron('');
     setNewExampleEs('');
     setNewExampleFa('');
+    manualEditedRef.current = {};
     setShowAddForm(false);
   };
 
@@ -285,6 +422,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
     const cleaned = customVerbInput.trim().toLowerCase();
     if (!cleaned) return;
     setConjugateError(null);
+    verbManualEditedRef.current = {};
 
     const offlineForms = conjugateSpanishOffline(cleaned, selectedTense);
     if (offlineForms.length > 0) {
@@ -299,43 +437,74 @@ export const VocabView: React.FC<VocabViewProps> = ({
 
     setConjugating(true);
     try {
-      const data = await safeFetchJson<{
-        translationFa?: string;
-        forms?: VerbEntry['tenses']['Presente'];
-        exampleEs?: string;
-        exampleFa?: string;
-      }>(
-        '/api/conjugate',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ verb: cleaned, tense: selectedTense }),
-        },
-        'خطا در صرف فعل'
-      );
-      if (Array.isArray(data.forms)) {
-        setCustomVerbEntry((prev) => {
-          const base = prev || buildOfflineVerbEntry(cleaned, data.translationFa || cleaned);
-          const nextExampleSentences =
-            data.exampleEs && data.exampleFa
-              ? {
-                  ...base.exampleSentences,
-                  [selectedTense]: { es: data.exampleEs, fa: data.exampleFa },
-                }
-              : base.exampleSentences;
-          return {
-            ...base,
-            translationFa: data.translationFa || base.translationFa,
-            tenses: {
-              ...base.tenses,
-              [selectedTense]: data.forms!,
-            },
-            exampleSentences: nextExampleSentences,
-          };
-        });
-      }
+      const [conjRes, autoRes] = await Promise.allSettled([
+        safeFetchJson<{
+          translationFa?: string;
+          forms?: VerbEntry['tenses']['Presente'];
+          exampleEs?: string;
+          exampleFa?: string;
+        }>(
+          '/api/conjugate',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ verb: cleaned, tense: selectedTense }),
+          },
+          'خطا در صرف فعل'
+        ),
+        safeFetchJson<{
+          fa?: string;
+          exampleEs?: string;
+          exampleFa?: string;
+        }>(
+          '/api/auto-fill-entry',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind: 'verb', textEs: cleaned, tense: selectedTense }),
+          },
+          ''
+        ),
+      ]);
+
+      const conj = conjRes.status === 'fulfilled' ? conjRes.value : {};
+      const auto = autoRes.status === 'fulfilled' ? autoRes.value : {};
+
+      const isPlaceholderFa = (val?: string) =>
+        !val || !val.trim() || val.trim().startsWith('فعل اسپانیایی') || val.trim() === `فعل ${cleaned}`;
+      const bestFa = !isPlaceholderFa(conj.translationFa)
+        ? conj.translationFa!.trim()
+        : auto.fa?.trim() || '';
+      const bestExampleEs = conj.exampleEs?.trim() || auto.exampleEs?.trim() || '';
+      const bestExampleFa = conj.exampleFa?.trim() || auto.exampleFa?.trim() || '';
+
+      setCustomVerbEntry((prev) => {
+        const base = prev || buildOfflineVerbEntry(cleaned, bestFa || cleaned);
+        const edited = verbManualEditedRef.current;
+        const nextExampleSentences =
+          bestExampleEs && !edited.exampleEs && !edited.exampleFa
+            ? {
+                ...base.exampleSentences,
+                [selectedTense]: {
+                  es: bestExampleEs,
+                  fa: bestExampleFa || bestFa || cleaned,
+                },
+              }
+            : base.exampleSentences;
+        return {
+          ...base,
+          translationFa: !edited.translationFa && bestFa ? bestFa : base.translationFa,
+          tenses: Array.isArray(conj.forms)
+            ? {
+                ...base.tenses,
+                [selectedTense]: conj.forms,
+              }
+            : base.tenses,
+          exampleSentences: nextExampleSentences,
+        };
+      });
     } catch {
-      // Keep offline 8-tense table smoothly
+      // Keep offline table smoothly
     } finally {
       setConjugating(false);
     }
@@ -383,6 +552,10 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 onClick={() => {
                   playSfx('pop');
                   setAddKind(subTab === 'slang' ? 'slang' : 'word');
+                  manualEditedRef.current = {};
+                  if (!showAddForm && categoryFilter !== 'ALL') {
+                    setNewCategory(categoryFilter);
+                  }
                   setShowAddForm((s) => !s);
                 }}
                 className="min-h-[40px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-3 sm:px-4 py-2 text-xs font-semibold shadow-2xs whitespace-nowrap"
@@ -597,38 +770,78 @@ export const VocabView: React.FC<VocabViewProps> = ({
           className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/50 dark:bg-[#1E1638] p-3.5 sm:p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
-              {addKind === 'slang'
-                ? uiLang === 'fa'
-                  ? 'افزودن اصطلاح اسپانیایی'
-                  : 'Add Custom Slang'
-                : uiLang === 'fa'
-                  ? 'افزودن واژه یا اصطلاح دلخواه'
-                  : 'Add Custom Entry'}
-            </h2>
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200/70 dark:border-purple-800">
+            <div className="space-y-0.5">
+              <h2 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                {addKind === 'slang'
+                  ? uiLang === 'fa'
+                    ? 'افزودن اصطلاح اسپانیایی (با تکمیل خودکار معنی و مثال)'
+                    : 'Add Custom Slang (Auto-Fill)'
+                  : uiLang === 'fa'
+                    ? 'افزودن واژه دلخواه (با تکمیل خودکار معنی و مثال)'
+                    : 'Add Custom Word (Auto-Fill)'}
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-purple-300/80">
+                {uiLang === 'fa'
+                  ? 'کلمه یا اصطلاح اسپانیایی را بنویسید تا معنی و مثال خودکار آماده شود؛ هر فیلد را می‌توانید ویرایش کنید.'
+                  : 'Type the Spanish term to auto-fill translation & example; you can freely edit any field.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setAddKind('word')}
-                className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold ${
-                  addKind === 'word'
-                    ? 'bg-purple-700 text-white'
-                    : 'text-slate-600 dark:text-purple-200/70'
-                }`}
+                disabled={autoFillingEntry || newEs.trim().length < 2}
+                onClick={() => {
+                  playSfx('pop');
+                  void runManualAutoFill(newEs, addKind, true);
+                }}
+                className="min-h-[32px] inline-flex items-center gap-1.5 rounded-xl border border-amber-300/90 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/40 px-2.5 text-[11px] font-bold text-amber-800 dark:text-amber-200 disabled:opacity-50"
               >
-                {t.tabs.vocab.words}
+                {autoFillingEntry ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Wand2 className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {autoFillingEntry
+                    ? uiLang === 'fa'
+                      ? 'در حال تولید...'
+                      : 'Generating...'
+                    : uiLang === 'fa'
+                      ? 'تولید خودکار معنی و مثال'
+                      : 'Auto-fill'}
+                </span>
               </button>
-              <button
-                type="button"
-                onClick={() => setAddKind('slang')}
-                className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold ${
-                  addKind === 'slang'
-                    ? 'bg-amber-600 text-white'
-                    : 'text-slate-600 dark:text-purple-200/70'
-                }`}
-              >
-                {t.tabs.vocab.slang}
-              </button>
+
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#17112E] border border-purple-200/70 dark:border-purple-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddKind('word');
+                    manualEditedRef.current = {};
+                  }}
+                  className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold ${
+                    addKind === 'word'
+                      ? 'bg-purple-700 text-white'
+                      : 'text-slate-600 dark:text-purple-200/70'
+                  }`}
+                >
+                  {t.tabs.vocab.words}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddKind('slang');
+                    manualEditedRef.current = {};
+                  }}
+                  className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold ${
+                    addKind === 'slang'
+                      ? 'bg-amber-600 text-white'
+                      : 'text-slate-600 dark:text-purple-200/70'
+                  }`}
+                >
+                  {t.tabs.vocab.slang}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -642,7 +855,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
               placeholder={
                 addKind === 'slang'
                   ? 'اصطلاح اسپانیایی (مثلاً: ¡Qué guay!)'
-                  : 'واژه یا اصطلاح اسپانیایی (مثلاً: quedar)'
+                  : 'واژه یا اصطلاح اسپانیایی (مثلاً: el queso)'
               }
               className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm font-es text-slate-900 dark:text-white"
             />
@@ -650,22 +863,31 @@ export const VocabView: React.FC<VocabViewProps> = ({
               type="text"
               required
               value={newFa}
-              onChange={(e) => setNewFa(e.target.value)}
-              placeholder="معنی فارسی"
+              onChange={(e) => {
+                manualEditedRef.current.fa = true;
+                setNewFa(e.target.value);
+              }}
+              placeholder="معنی فارسی (تکمیل خودکار / قابل ویرایش)"
               className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
             />
             <div className="flex gap-2">
               <input
                 type="text"
                 value={newPron}
-                onChange={(e) => setNewPron(e.target.value)}
-                placeholder="تلفظ اسپانیا (اختیاری)"
-                className="flex-1 min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
+                onChange={(e) => {
+                  manualEditedRef.current.pron = true;
+                  setNewPron(e.target.value);
+                }}
+                placeholder="تلفظ اسپانیا (خودکار / اختیاری)"
+                className="flex-1 min-w-0 min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
               />
               {addKind === 'word' && (
                 <select
                   value={newLevel}
-                  onChange={(e) => setNewLevel(e.target.value as CefrLevel)}
+                  onChange={(e) => {
+                    manualEditedRef.current.level = true;
+                    setNewLevel(e.target.value as CefrLevel);
+                  }}
                   aria-label="سطح واژه"
                   className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-2 text-xs font-semibold text-slate-900 dark:text-white"
                 >
@@ -676,19 +898,52 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 </select>
               )}
             </div>
+
+            {addKind === 'word' && (
+              <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
+                <label
+                  htmlFor="manual-vocab-category"
+                  className="text-[11px] font-bold text-purple-900 dark:text-purple-200 whitespace-nowrap"
+                >
+                  {uiLang === 'fa' ? 'دسته‌بندی:' : 'Category:'}
+                </label>
+                <select
+                  id="manual-vocab-category"
+                  value={newCategory}
+                  onChange={(e) => {
+                    manualEditedRef.current.category = true;
+                    setNewCategory(e.target.value);
+                  }}
+                  className="min-h-[38px] flex-1 sm:max-w-xs rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs font-semibold text-slate-900 dark:text-white"
+                >
+                  {allCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <input
               type="text"
               dir="ltr"
               value={newExampleEs}
-              onChange={(e) => setNewExampleEs(e.target.value)}
-              placeholder="جمله مثال اسپانیایی (اختیاری)"
+              onChange={(e) => {
+                manualEditedRef.current.exampleEs = true;
+                setNewExampleEs(e.target.value);
+              }}
+              placeholder="جمله مثال اسپانیایی (تکمیل خودکار / قابل ویرایش)"
               className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm font-es text-slate-900 dark:text-white sm:col-span-2"
             />
             <input
               type="text"
               value={newExampleFa}
-              onChange={(e) => setNewExampleFa(e.target.value)}
-              placeholder="ترجمه فارسی مثال (اختیاری)"
+              onChange={(e) => {
+                manualEditedRef.current.exampleFa = true;
+                setNewExampleFa(e.target.value);
+              }}
+              placeholder="ترجمه فارسی مثال (تکمیل خودکار / قابل ویرایش)"
               className="min-h-[40px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs sm:text-sm text-slate-900 dark:text-white"
             />
           </div>
@@ -724,6 +979,98 @@ export const VocabView: React.FC<VocabViewProps> = ({
             ))}
           </div>
 
+          {/* Vocabulary Categories Filter Row (ONLY visible in Words sub-tab, right below CEFR levels) */}
+          <div
+            data-testid="vocab-category-filter-bar"
+            className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white/80 dark:bg-[#17112E]/85 p-2.5 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-purple-900 dark:text-amber-300">
+                <Tag className="h-3.5 w-3.5" />
+                <span>{uiLang === 'fa' ? 'دسته‌بندی واژگان:' : 'Word Categories:'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setShowNewCatInput((s) => !s);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-purple-300/80 dark:border-purple-700 bg-purple-50 dark:bg-[#221942] px-2.5 py-1 text-[11px] font-semibold text-purple-800 dark:text-purple-200 hover:bg-purple-100"
+              >
+                <FolderPlus className="h-3.5 w-3.5" />
+                <span>{uiLang === 'fa' ? 'دسته جدید' : 'New Category'}</span>
+              </button>
+            </div>
+
+            {showNewCatInput && (
+              <form onSubmit={handleCreateCategory} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder={uiLang === 'fa' ? 'نام دسته‌بندی جدید (مثلاً: سفر و فرودگاه)...' : 'New category name...'}
+                  className="flex-1 min-h-[34px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] px-3 text-xs text-slate-900 dark:text-white"
+                />
+                <button
+                  type="submit"
+                  className="min-h-[34px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-3 text-xs font-semibold whitespace-nowrap"
+                >
+                  {uiLang === 'fa' ? 'افزودن دسته' : 'Add'}
+                </button>
+              </form>
+            )}
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setCategoryFilter('ALL');
+                }}
+                className={`min-h-[30px] shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+                  categoryFilter === 'ALL'
+                    ? 'bg-purple-700 text-white border-purple-700 shadow-2xs'
+                    : 'bg-purple-50/70 dark:bg-[#221942] text-purple-900 dark:text-purple-200 border-purple-200/80 dark:border-purple-700/70 hover:bg-purple-100'
+                }`}
+              >
+                {uiLang === 'fa' ? 'همه دسته‌ها' : 'All Categories'}
+              </button>
+
+              {allCategories.map((cat) => {
+                const count = categoryCounts[cat] || 0;
+                const active = categoryFilter === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      playSfx('pop');
+                      setCategoryFilter(cat);
+                    }}
+                    className={`min-h-[30px] shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-purple-700 text-white border-purple-700 shadow-2xs'
+                        : 'bg-purple-50/70 dark:bg-[#221942] text-purple-900 dark:text-purple-200 border-purple-200/80 dark:border-purple-700/70 hover:bg-purple-100'
+                    }`}
+                  >
+                    <span>{cat}</span>
+                    {count > 0 && (
+                      <span
+                        className={`text-[10px] tabular-nums px-1.5 py-0.2 rounded-md ${
+                          active
+                            ? 'bg-white/20 text-white'
+                            : 'bg-purple-200/70 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {filteredVocab.map((item) => {
               const learned = isVocabLearned(item.id);
@@ -737,10 +1084,26 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   }`}
                 >
                   <div className="space-y-1">
-                    <p className="text-[11px] text-slate-500 dark:text-purple-300/80">
-                      {item.level} · {item.category}
-                      {item.isCustom ? ' · +' : ''}
-                    </p>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <p className="text-[11px] text-slate-500 dark:text-purple-300/80">
+                        {item.level} · {item.category}
+                        {item.isCustom ? ' · +' : ''}
+                      </p>
+                      {onChangeVocabCategory && (
+                        <select
+                          aria-label={`تغییر دسته‌بندی ${item.es}`}
+                          value={item.category}
+                          onChange={(e) => onChangeVocabCategory(item.id, e.target.value)}
+                          className="min-h-[26px] max-w-[175px] rounded-lg border border-purple-200/80 dark:border-purple-700/70 bg-purple-50/70 dark:bg-[#221942] px-2 text-[10.5px] font-semibold text-purple-800 dark:text-purple-200"
+                        >
+                          {allCategories.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-sm sm:text-base font-semibold text-purple-700 dark:text-amber-300 flex-1 min-w-0">
                         {item.fa}
@@ -981,6 +1344,96 @@ export const VocabView: React.FC<VocabViewProps> = ({
 
             {conjugateError && (
               <p className="text-sm text-red-600 dark:text-red-400">{conjugateError}</p>
+            )}
+
+            {customVerbEntry && (
+              <div
+                data-testid="custom-verb-auto-editor"
+                className="rounded-2xl border border-amber-300/80 dark:border-amber-600/50 bg-amber-50/60 dark:bg-[#211842]/80 p-3.5 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-xs font-bold text-purple-950 dark:text-amber-200">
+                    {uiLang === 'fa'
+                      ? 'معنی فارسی و جمله مثال فعل (تکمیل خودکار / قابل ویرایش پیش از ذخیره):'
+                      : 'Verb meaning & example (auto-filled, editable before saving):'}
+                  </p>
+                  {conjugating && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      {uiLang === 'fa' ? 'در حال دریافت معنی و مثال...' : 'Fetching...'}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    aria-label={uiLang === 'fa' ? 'معنی فارسی فعل' : 'Verb Persian meaning'}
+                    value={customVerbEntry.translationFa}
+                    onChange={(e) => {
+                      verbManualEditedRef.current.translationFa = true;
+                      const val = e.target.value;
+                      setCustomVerbEntry((prev) => (prev ? { ...prev, translationFa: val } : prev));
+                    }}
+                    placeholder="معنی فارسی فعل"
+                    className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#17112E] px-3 text-xs text-slate-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    aria-label={uiLang === 'fa' ? 'جمله مثال اسپانیایی فعل' : 'Verb Spanish example'}
+                    value={customVerbEntry.exampleSentences?.[selectedTense]?.es ?? activeVerbExample.es}
+                    onChange={(e) => {
+                      verbManualEditedRef.current.exampleEs = true;
+                      const val = e.target.value;
+                      setCustomVerbEntry((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              exampleSentences: {
+                                ...prev.exampleSentences,
+                                [selectedTense]: {
+                                  es: val,
+                                  fa:
+                                    prev.exampleSentences?.[selectedTense]?.fa ??
+                                    activeVerbExample.fa,
+                                },
+                              },
+                            }
+                          : prev
+                      );
+                    }}
+                    placeholder="جمله مثال اسپانیایی"
+                    className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#17112E] px-3 text-xs font-es text-slate-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    aria-label={uiLang === 'fa' ? 'ترجمه فارسی مثال فعل' : 'Verb example Persian translation'}
+                    value={customVerbEntry.exampleSentences?.[selectedTense]?.fa ?? activeVerbExample.fa}
+                    onChange={(e) => {
+                      verbManualEditedRef.current.exampleFa = true;
+                      const val = e.target.value;
+                      setCustomVerbEntry((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              exampleSentences: {
+                                ...prev.exampleSentences,
+                                [selectedTense]: {
+                                  es:
+                                    prev.exampleSentences?.[selectedTense]?.es ??
+                                    activeVerbExample.es,
+                                  fa: val,
+                                },
+                              },
+                            }
+                          : prev
+                      );
+                    }}
+                    placeholder="ترجمه فارسی مثال"
+                    className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#17112E] px-3 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
             )}
 
             <div className="pt-3 border-t border-purple-200/70 dark:border-purple-800/60 flex items-center justify-between flex-wrap gap-2">

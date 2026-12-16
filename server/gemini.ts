@@ -2518,3 +2518,295 @@ Return only the requested JSON matching the schema.`;
   }
 }
 
+const manualEntryCache = new Map<
+  string,
+  {
+    fa: string;
+    pronunciation: string;
+    exampleEs: string;
+    exampleFa: string;
+    suggestedCategory: string;
+    suggestedLevel: 'A1' | 'A2' | 'B1' | 'B2';
+  }
+>();
+
+export async function autoFillManualEntry(params: {
+  kind: 'word' | 'slang' | 'verb';
+  textEs: string;
+  tense?: string;
+  existingCategories?: string[];
+}): Promise<{
+  fa: string;
+  pronunciation: string;
+  exampleEs: string;
+  exampleFa: string;
+  suggestedCategory: string;
+  suggestedLevel: 'A1' | 'A2' | 'B1' | 'B2';
+}> {
+  const cleanEs = params.textEs.trim().slice(0, 180);
+  if (!cleanEs) {
+    throw new Error('متن اسپانیایی وارد نشده است.');
+  }
+  const categoriesList =
+    Array.isArray(params.existingCategories) && params.existingCategories.length > 0
+      ? params.existingCategories.slice(0, 24)
+      : [
+          'غذاها و میوه‌ها',
+          'حیوانات',
+          'توصیف ظاهر و شخصیت',
+          'خوراکی و کافه',
+          'سفر',
+          'احساسات و ارتباط',
+          'زمان و روزمرگی',
+          'خانه و فضا',
+          'کار و زندگی',
+          'مکان و جهت',
+          'افعال پرکاربرد',
+          'اسم‌ها',
+          'اتصال‌دهنده‌ها',
+          'توصیف و نظر',
+          'واژه‌های من',
+        ];
+  const cacheKey = `${params.kind}::${cleanEs.toLowerCase()}::${params.tense || ''}::${categoriesList.join(',')}`;
+  const cached = manualEntryCache.get(cacheKey);
+  if (cached) return cached;
+
+  const kindPrompt =
+    params.kind === 'slang'
+      ? `colloquial Peninsular Castilian Spanish (Spain/Madrid) slang expression or idiom "${cleanEs}"`
+      : params.kind === 'verb'
+        ? `Castilian Spanish verb infinitive "${cleanEs}" (Spain es-ES standard${params.tense ? `, example in tense ${params.tense}` : ''})`
+        : `Castilian Spanish word or short phrase "${cleanEs}" (Spain es-ES standard)`;
+
+  try {
+    const ai = getAiClient();
+    const response = await callModelsWithFallback(
+      TEXT_MODEL_FALLBACKS,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: `Analyze this ${kindPrompt} for a Persian-speaking learner of Spain Spanish (es-ES).
+Return clean JSON with:
+- "fa": natural concise Persian meaning.
+- "pronunciation": Persian phonetic spelling matching Castilian Spain accent (use ث for z/ce/ci).
+- "exampleEs": one short, natural everyday sentence in Spain Spanish (es-ES) actually using "${cleanEs}".
+- "exampleFa": fluent natural Persian translation of "exampleEs".
+- "suggestedCategory": pick the closest fitting Persian category from [${categoriesList.map((c) => `"${c}"`).join(', ')}].
+- "suggestedLevel": one of "A1", "A2", "B1", "B2".`,
+          config: {
+            thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                fa: { type: Type.STRING },
+                pronunciation: { type: Type.STRING },
+                exampleEs: { type: Type.STRING },
+                exampleFa: { type: Type.STRING },
+                suggestedCategory: { type: Type.STRING },
+                suggestedLevel: { type: Type.STRING },
+              },
+              required: ['fa', 'pronunciation', 'exampleEs', 'exampleFa', 'suggestedCategory', 'suggestedLevel'],
+            },
+          },
+        }),
+      [429, 503, 404, 400]
+    );
+
+    const parsed = parseModelJson<{
+      fa?: string;
+      pronunciation?: string;
+      exampleEs?: string;
+      exampleFa?: string;
+      suggestedCategory?: string;
+      suggestedLevel?: string;
+    }>(response.text, 'تولید خودکار ترجمه و مثال ناموفق بود.');
+
+    const lvl = ['A1', 'A2', 'B1', 'B2'].includes(String(parsed.suggestedLevel || '').toUpperCase())
+      ? (String(parsed.suggestedLevel).toUpperCase() as 'A1' | 'A2' | 'B1' | 'B2')
+      : 'A2';
+    const result = {
+      fa: parsed.fa?.trim() || cleanEs,
+      pronunciation: parsed.pronunciation?.trim() || toBasicCastilianPronunciation(cleanEs),
+      exampleEs: parsed.exampleEs?.trim() || `${cleanEs} es muy útil en español.`,
+      exampleFa: parsed.exampleFa?.trim() || parsed.fa?.trim() || cleanEs,
+      suggestedCategory: parsed.suggestedCategory?.trim() || categoriesList[0] || 'واژه‌های من',
+      suggestedLevel: lvl,
+    };
+    if (result.exampleEs && !result.exampleFa) {
+      result.exampleFa = await translateViaGoogleFree(result.exampleEs, 'fa').catch(() => result.fa);
+    }
+    setLruCache(manualEntryCache, cacheKey, result);
+    return result;
+  } catch (err) {
+    const meaning = await translateViaGoogleFree(cleanEs, 'fa').catch(() => '');
+    if (!meaning) {
+      throw err;
+    }
+    const fallbackEs =
+      params.kind === 'slang'
+        ? `¡${cleanEs}! Lo decimos mucho en Madrid.`
+        : params.kind === 'verb'
+          ? `Hoy quiero ${cleanEs} con mis amigos en Madrid.`
+          : `Uso «${cleanEs}» cuando hablo español cada día.`;
+    const fallbackFa =
+      params.kind === 'slang'
+        ? `«${meaning}» — این اصطلاح در مادرید زیاد به کار می‌رود.`
+        : params.kind === 'verb'
+          ? `امروز می‌خواهم با دوستانم در مادرید ${meaning} را انجام دهم.`
+          : `وقتی هر روز اسپانیایی صحبت می‌کنم از «${meaning}» استفاده می‌کنم.`;
+    const lowerEs = cleanEs.toLowerCase();
+    const guessCategory =
+      categoriesList.find((c) => c.includes('غذا') || c.includes('خوراکی')) &&
+      /(manzana|naranja|fresa|pan|queso|café|fruta|comida|leche|carne|pescado|paella)/.test(lowerEs)
+        ? categoriesList.find((c) => c.includes('غذا')) || categoriesList[0]
+        : categoriesList.find((c) => c.includes('حیوان')) &&
+            /(perro|gato|pájaro|caballo|pez|oso|león|tigre|conejo)/.test(lowerEs)
+          ? categoriesList.find((c) => c.includes('حیوان')) || categoriesList[0]
+          : categoriesList[categoriesList.length - 1] || 'واژه‌های من';
+    const result = {
+      fa: meaning,
+      pronunciation: toBasicCastilianPronunciation(cleanEs) || cleanEs,
+      exampleEs: fallbackEs,
+      exampleFa: fallbackFa,
+      suggestedCategory: guessCategory,
+      suggestedLevel: 'A2' as const,
+    };
+    setLruCache(manualEntryCache, cacheKey, result);
+    return result;
+  }
+}
+
+export async function generateDynamicExamQuestions(params: {
+  scopeType: 'level' | 'grammar';
+  level?: string;
+  grammarLessonId?: string;
+  grammarTitleFa?: string;
+  grammarTitleEs?: string;
+  grammarSummary?: string;
+  questionCount: number;
+  excludePrompts?: string[];
+  attemptIndex?: number;
+}): Promise<
+  Array<{
+    id: string;
+    kind: 'vocab' | 'grammar' | 'verb' | 'listening';
+    promptFa: string;
+    promptEs: string;
+    speakText: string;
+    translationFa: string;
+    options: string[];
+    correctIndex: number;
+    explanationFa: string;
+  }>
+> {
+  const count = Math.max(3, Math.min(16, params.questionCount || 8));
+  const excludedList = (params.excludePrompts || []).slice(-24).filter(Boolean);
+  const avoidDirective =
+    excludedList.length > 0
+      ? `\nCRITICAL: This is attempt #${(params.attemptIndex ?? 1) + 1}. Generate COMPLETELY NEW scenarios, verbs, nouns, and sentences. NEVER repeat or paraphrase any of these previously asked prompts:\n- ${excludedList.join('\n- ')}`
+      : '';
+
+  const topicDirective =
+    params.scopeType === 'grammar'
+      ? `Target grammar topic ONLY: "${params.grammarTitleFa || ''}" (${params.grammarTitleEs || ''}). Summary: ${params.grammarSummary || ''}. Every single question must directly test this exact grammar rule in varied realistic Spain Spanish (es-ES) contexts (affirmative, negative, vosotros/tú/usted, irregulars, sentence correction, fill-in-the-blank).`
+      : `Target CEFR level: ${params.level || 'ALL'}. Mix grammar accuracy, Castilian vocabulary in context, and Spain verb conjugations.`;
+
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(
+    TEXT_MODEL_FALLBACKS,
+    (model) =>
+      ai.models.generateContent({
+        model,
+        contents: `Generate ${count} brand-new multiple-choice exam questions for a Persian-speaking learner of Peninsular Castilian Spanish (es-ES, Spain).
+${topicDirective}
+Random seed variation token: attempt-${params.attemptIndex ?? 0}-${Date.now()}
+${avoidDirective}
+
+Requirements:
+- Return JSON object { "questions": [...] } with exactly ${count} items.
+- Each item has:
+  - "promptFa": clear question instruction in Persian.
+  - "promptEs": Spanish sentence/blank (e.g. with ___ if fill-in) or Spanish phrase being tested.
+  - "speakText": complete grammatical Spanish sentence (with blank filled in so audio speaks cleanly).
+  - "translationFa": Persian translation or grammar focus note.
+  - "options": array of EXACTLY 4 distinct choices (same type/language per question, never ambiguous).
+  - "correctIndex": integer 0..3 matching the single unambiguously correct choice.
+  - "explanationFa": clear concise Persian explanation of WHY the answer is right.`,
+        config: {
+          thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              questions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    promptFa: { type: Type.STRING },
+                    promptEs: { type: Type.STRING },
+                    speakText: { type: Type.STRING },
+                    translationFa: { type: Type.STRING },
+                    options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    correctIndex: { type: Type.INTEGER },
+                    explanationFa: { type: Type.STRING },
+                  },
+                  required: [
+                    'promptFa',
+                    'promptEs',
+                    'speakText',
+                    'translationFa',
+                    'options',
+                    'correctIndex',
+                    'explanationFa',
+                  ],
+                },
+              },
+            },
+            required: ['questions'],
+          },
+        },
+      }),
+    [429, 503, 404, 400]
+  );
+
+  const parsed = parseModelJson<{
+    questions?: Array<{
+      promptFa?: string;
+      promptEs?: string;
+      speakText?: string;
+      translationFa?: string;
+      options?: string[];
+      correctIndex?: number;
+      explanationFa?: string;
+    }>;
+  }>(response.text, 'ساخت سؤالات جدید امتحان ناموفق بود.');
+
+  const stamp = Date.now();
+  const raw = Array.isArray(parsed.questions) ? parsed.questions : [];
+  return raw
+    .filter(
+      (q) =>
+        Boolean(q.promptFa?.trim() && q.promptEs?.trim()) &&
+        Array.isArray(q.options) &&
+        q.options.length === 4 &&
+        new Set(q.options.map((o) => o.trim())).size === 4 &&
+        typeof q.correctIndex === 'number' &&
+        q.correctIndex >= 0 &&
+        q.correctIndex < 4
+    )
+    .map((q, idx) => ({
+      id: `exam-${params.grammarLessonId || params.level || 'ai'}-ai-${stamp}-${idx}`,
+      kind: params.scopeType === 'grammar' ? ('grammar' as const) : ('vocab' as const),
+      promptFa: q.promptFa!.trim(),
+      promptEs: q.promptEs!.trim(),
+      speakText: (q.speakText || q.promptEs || '').trim(),
+      translationFa: (q.translationFa || '').trim(),
+      options: q.options!.map((o) => o.trim()),
+      correctIndex: q.correctIndex!,
+      explanationFa: (q.explanationFa || '').trim(),
+    }));
+}
+
+

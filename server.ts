@@ -6,9 +6,11 @@ import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { EndSensitivity, LiveServerMessage, Modality } from '@google/genai';
 import {
+  autoFillManualEntry,
   conjugateSpanishVerb,
   evaluateWritingResponse,
   generateDialogueTts,
+  generateDynamicExamQuestions,
   generatePersianTts,
   generateSingleVoiceTts,
   generateStoryCover,
@@ -509,7 +511,15 @@ async function startServer() {
       const { buildOfflineVerbEntry, buildVerbTenseExample } = await import(
         './src/utils/spanishConjugator.ts'
       );
-      const fallback = buildOfflineVerbEntry(cleanVerb, `فعل اسپانیایی (${cleanVerb})`);
+      const autoMeta = await autoFillManualEntry({
+        kind: 'verb',
+        textEs: cleanVerb,
+        tense: validTense,
+      }).catch(() => null);
+      const fallback = buildOfflineVerbEntry(
+        cleanVerb,
+        autoMeta?.fa || `فعل اسپانیایی (${cleanVerb})`
+      );
       const tenseKey = validTense as keyof typeof fallback.tenses;
       const forms = fallback.tenses[tenseKey] || fallback.tenses.Presente;
       const example = buildVerbTenseExample(fallback, tenseKey);
@@ -518,9 +528,65 @@ async function startServer() {
         translationFa: fallback.translationFa,
         tenseLabelFa: validTense,
         forms,
-        exampleEs: example.es,
-        exampleFa: example.fa,
+        exampleEs: autoMeta?.exampleEs || example.es,
+        exampleFa: autoMeta?.exampleFa || example.fa,
       });
+    }
+  });
+
+  app.post('/api/auto-fill-entry', async (req, res) => {
+    try {
+      const { kind, textEs, tense, existingCategories } = req.body ?? {};
+      if (!textEs || typeof textEs !== 'string' || !textEs.trim()) {
+        res.status(400).json({ error: 'عبارت اسپانیایی خالی است.' });
+        return;
+      }
+      const cleanKind = kind === 'slang' || kind === 'verb' ? kind : 'word';
+      const result = await autoFillManualEntry({
+        kind: cleanKind,
+        textEs: textEs.trim(),
+        tense: typeof tense === 'string' ? tense : undefined,
+        existingCategories: Array.isArray(existingCategories)
+          ? existingCategories.filter((c): c is string => typeof c === 'string')
+          : undefined,
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در تولید خودکار معنی و مثال');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/exam/generate', async (req, res) => {
+    try {
+      const {
+        scopeType,
+        level,
+        grammarLessonId,
+        grammarTitleFa,
+        grammarTitleEs,
+        grammarSummary,
+        questionCount,
+        excludePrompts,
+        attemptIndex,
+      } = req.body ?? {};
+      const questions = await generateDynamicExamQuestions({
+        scopeType: scopeType === 'grammar' ? 'grammar' : 'level',
+        level: typeof level === 'string' ? level : 'ALL',
+        grammarLessonId: typeof grammarLessonId === 'string' ? grammarLessonId : undefined,
+        grammarTitleFa: typeof grammarTitleFa === 'string' ? grammarTitleFa : undefined,
+        grammarTitleEs: typeof grammarTitleEs === 'string' ? grammarTitleEs : undefined,
+        grammarSummary: typeof grammarSummary === 'string' ? grammarSummary : undefined,
+        questionCount: typeof questionCount === 'number' ? questionCount : 8,
+        excludePrompts: Array.isArray(excludePrompts)
+          ? excludePrompts.filter((p): p is string => typeof p === 'string')
+          : undefined,
+        attemptIndex: typeof attemptIndex === 'number' ? attemptIndex : 0,
+      });
+      res.json({ questions });
+    } catch (err) {
+      const info = formatServerError(err, 'خطا در تولید سؤالات جدید امتحان');
+      res.status(info.status).json({ error: info.error, code: info.code });
     }
   });
 
