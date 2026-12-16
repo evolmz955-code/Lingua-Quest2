@@ -870,7 +870,7 @@ async function startServer() {
     const level = url.searchParams.get('level') || 'A2';
     const scenario = url.searchParams.get('scenario') || 'کافه در مادرید';
     const resumeContext = (url.searchParams.get('resumeContext') || '').trim().slice(0, 600);
-    const requestedVoice = (url.searchParams.get('voice') || 'Kore').trim().toLowerCase();
+    const requestedVoice = (url.searchParams.get('voice') || 'Leda').trim().toLowerCase();
     const femaleSpanishTutorVoices = new Map<string, string>([
       ['kore', 'Kore'],
       ['leda', 'Leda'],
@@ -881,7 +881,7 @@ async function startServer() {
       ['es-es-csagent-5', 'es-es-csagent-5'],
       ['es-es-training-12', 'es-es-training-12'],
     ]);
-    const voiceName = femaleSpanishTutorVoices.get(requestedVoice) || 'Kore';
+    const voiceName = femaleSpanishTutorVoices.get(requestedVoice) || 'Leda';
     const liveAi = getLiveAiClient();
 
     // Keep WebSocket alive across Cloud Run / mobile WebView / Capacitor idle proxy timeouts
@@ -919,7 +919,7 @@ async function startServer() {
           realtimeInputConfig: {
             automaticActivityDetection: {
               endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-              silenceDurationMs: 1850,
+              silenceDurationMs: 950,
               prefixPaddingMs: 300,
             },
           },
@@ -928,7 +928,7 @@ async function startServer() {
               prebuiltVoiceConfig: { voiceName },
             },
           },
-          systemInstruction: `You are Sofía, a young adult female Spanish tutor from Madrid, Spain. Always speak with an unmistakably feminine female voice. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses natural and concise (1-3 sentences) and ask engaging follow-up questions. Be patient with learner pauses and never interrupt mid-thought.${contextAppendix}`,
+          systemInstruction: `You are Sofía, a young adult female Spanish tutor from Madrid, Spain. Always speak with an unmistakably feminine female voice. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Weave short, natural practice of level-appropriate grammar into the conversation without turning it into a lecture: A1 present tense, ser/estar, articles, gender and number, hay/estar; A2 pretérito perfecto, indefinido vs imperfecto, object pronouns, reflexive verbs, comparisons and ir a + infinitive; B1 future, conditional, imperative, present subjunctive, por/para and common verbal periphrases; B2 imperfect subjunctive, conditional clauses, relative clauses, passive/impersonal se, connectors and reported speech. Select one or two relevant grammar targets per exchange, model them naturally, and occasionally ask the learner to use one. Keep responses natural and concise (1-3 sentences) and ask engaging follow-up questions. Be patient with learner pauses and never interrupt mid-thought.${contextAppendix}`,
         },
         callbacks: {
           onmessage: (message: LiveServerMessage) => {
