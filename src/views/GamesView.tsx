@@ -709,7 +709,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
                   kind: examScope === 'grammar' ? ('grammar' as const) : ('vocab' as const),
                   questionFa: (q.questionFa || 'گزینه درست را انتخاب کنید:').trim(),
                   promptEs: q.promptEs!.trim(),
-                  promptFa: (q.explanationFa || targetLesson?.titleFa || '').trim(),
+                  promptFa: (q.questionFa || 'گزینه درست را انتخاب کنید:').trim(),
                   translationFa: (q.explanationFa || '').trim(),
                   speakText: (q.speakText || q.promptEs || '').trim(),
                   options: q.options!.slice(0, 4).map((o) => String(o).trim()),
