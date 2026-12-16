@@ -348,18 +348,12 @@ export default function App() {
     ...customSlangs,
     ...INITIAL_SLANGS.filter((item) => !hiddenSlangIds.includes(item.id)),
     ...EXPANDED_SLANGS.filter((item) => !hiddenSlangIds.includes(item.id)),
-    ...EXPANDED_SLANGS.filter((item) => !hiddenSlangIds.includes(item.id)),
   ];
   const allVerbs = [
     ...customVerbs,
     ...INITIAL_VERBS.filter(
       (item) =>
         !customVerbs.some((cv) => cv.infinitive.toLowerCase() === item.infinitive.toLowerCase())
-    ),
-    ...EXPANDED_VERBS.filter(
-      (item) =>
-        !customVerbs.some((cv) => cv.infinitive.toLowerCase() === item.infinitive.toLowerCase()) &&
-        !INITIAL_VERBS.some((base) => base.infinitive.toLowerCase() === item.infinitive.toLowerCase())
     ),
     ...EXPANDED_VERBS.filter(
       (item) =>
