@@ -2773,7 +2773,7 @@ const handleCrosswordCheck = () => {
                       {quizIndex + 1 >= activeDeck.length ? t.common.seeResults : t.common.nextQuestion}
                     </button>
                   </div>
-
+                )}
 
                 {selectedOption !== null && mode === 'exam' && (
                   <div className="flex justify-end">
@@ -2785,7 +2785,7 @@ const handleCrosswordCheck = () => {
                       {quizIndex + 1 >= activeDeck.length ? t.common.seeResults : t.common.nextQuestion}
                     </button>
                   </div>
-                )}                )}
+                )}
               </div>
             ) : null}
           </div>
