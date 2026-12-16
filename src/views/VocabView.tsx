@@ -318,7 +318,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
             body: JSON.stringify({
               kind,
               textEs: cleanedEs,
-              ...(kind === 'word' ? { availableCategories: allCategories } : {}),
+              ...(kind === 'word' ? { existingCategories: allCategories } : {}),
             }),
           },
           ''
