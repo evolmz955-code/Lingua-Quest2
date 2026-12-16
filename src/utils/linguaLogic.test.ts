@@ -1260,3 +1260,79 @@ test('Persian category matching does not use accidental partial-word matches', (
     'خانه و فضا'
   );
 });
+
+
+test('reflexive verbs can be conjugated and saved with correctly placed clitics', () => {
+  const present = conjugateSpanishOffline('levantarse', 'Presente');
+  assert.deepEqual(present, [
+    'me levanto',
+    'te levantas',
+    'se levanta',
+    'nos levantamos',
+    'os levantáis',
+    'se levantan',
+  ]);
+
+  assert.deepEqual(conjugateSpanishOffline('levantarse', 'Pretérito Perfecto'), [
+    'me he levantado',
+    'te has levantado',
+    'se ha levantado',
+    'nos hemos levantado',
+    'os habéis levantado',
+    'se han levantado',
+  ]);
+
+  assert.deepEqual(conjugateSpanishOffline('levantarse', 'Futuro Próximo (Ir a + infinitivo)'), [
+    'voy a levantarme',
+    'vas a levantarte',
+    'va a levantarse',
+    'vamos a levantarnos',
+    'vais a levantaros',
+    'van a levantarse',
+  ]);
+
+  assert.deepEqual(conjugateSpanishOffline('levantarse', 'Imperativo'), [
+    '—',
+    'levántate',
+    'levántese',
+    'levantémonos',
+    'levantaos',
+    'levántense',
+  ]);
+
+  assert.deepEqual(conjugateSpanishOffline('levantarse', 'Imperativo negativo'), [
+    '—',
+    'no te levantes',
+    'no se levante',
+    'no nos levantemos',
+    'no os levantéis',
+    'no se levanten',
+  ]);
+
+  assert.deepEqual(conjugateSpanishOffline('dormirse', 'Presente'), [
+    'me duermo',
+    'te duermes',
+    'se duerme',
+    'nos dormimos',
+    'os dormís',
+    'se duermen',
+  ]);
+  assert.equal(isKnownIrregularVerb('dormirse'), true);
+
+  const saved = buildOfflineVerbEntry('levantarse', 'از خواب بلند شدن');
+  assert.equal(saved.infinitive, 'levantarse');
+  assert.equal(saved.type, 'منظم (-ar/-er/-ir)');
+  assert.deepEqual(saved.tenses.Presente.map((row) => row.form), present);
+  assert.deepEqual(normalizeVerbEntry(saved).tenses['Imperativo'].map((row) => row.form), [
+    '—', 'levántate', 'levántese', 'levantémonos', 'levantaos', 'levántense',
+  ]);
+
+  const irregularReflexive = buildOfflineVerbEntry('irse', 'رفتن');
+  assert.equal(irregularReflexive.type, 'بی‌قاعده');
+  assert.deepEqual(irregularReflexive.tenses.Presente.map((row) => row.form), [
+    'me voy', 'te vas', 'se va', 'nos vamos', 'os vais', 'se van',
+  ]);
+  assert.deepEqual(irregularReflexive.tenses.Imperativo.map((row) => row.form), [
+    '—', 'vete', 'váyase', 'vámonos', 'idos', 'váyanse',
+  ]);
+});
