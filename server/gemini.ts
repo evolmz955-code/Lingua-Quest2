@@ -1751,7 +1751,7 @@ export async function importPdfToModule(params: {
     .trim()
     .replace(/^data:[^;]*;base64,/i, '')
     .replace(/\s+/g, '');
-  const headAscii = Buffer.from(cleanB64.slice(0, 40), 'base64').toString('ascii');
+  const headAscii = Buffer.from(cleanB64.slice(0, 24), 'base64').toString('ascii');
   const isPdfMagic = headAscii.startsWith('%PDF-');
   const isTextFile =
     !isPdfMagic &&
@@ -2550,7 +2550,7 @@ export async function autoFillManualEntry(params: {
   }
   const categoriesList =
     Array.isArray(params.existingCategories) && params.existingCategories.length > 0
-      ? params.existingCategories.slice(0, 24)
+      ? params.existingCategories.slice(0, 40)
       : [
           'غذاها و میوه‌ها',
           'حیوانات',
