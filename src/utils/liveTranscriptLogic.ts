@@ -34,7 +34,7 @@ export const FEMALE_SPAIN_LIVE_VOICES: LiveVoiceOption[] = [
   },
 ];
 
-export const DEFAULT_LIVE_FEMALE_VOICE = 'Kore';
+export const DEFAULT_LIVE_FEMALE_VOICE = 'Leda';
 
 export function mergeLiveTranscriptChunk(existing: string, incoming: string): string {
   if (!existing) return incoming.trimStart();
@@ -88,10 +88,12 @@ export function getStreamingTranslationPlan(params: {
     return { shouldTranslate: false, delayMs: 0 };
   }
   if (params.role === 'user') {
-    if (!params.isSealed) {
-      return { shouldTranslate: false, delayMs: 0 };
+    const delta = clean.length - params.lastTranslatedLen;
+    if (params.isSealed) {
+      return { shouldTranslate: delta > 0, delayMs: 0 };
     }
-    return { shouldTranslate: clean.length > params.lastTranslatedLen, delayMs: 30 };
+    // Show an early subtitle preview while the learner is still speaking.
+    return { shouldTranslate: delta >= 14, delayMs: 180 };
   }
 
   if (params.isSealed) {
@@ -101,10 +103,10 @@ export function getStreamingTranslationPlan(params: {
   const endsClause = /[.!?؟,;:]\s*$/.test(clean);
   const delta = clean.length - params.lastTranslatedLen;
   if (endsClause && delta >= 2) {
-    return { shouldTranslate: true, delayMs: 60 };
+    return { shouldTranslate: true, delayMs: 35 };
   }
-  if (delta >= 6) {
-    return { shouldTranslate: true, delayMs: 280 };
+  if (delta >= 4) {
+    return { shouldTranslate: true, delayMs: 120 };
   }
   return { shouldTranslate: false, delayMs: 0 };
 }
