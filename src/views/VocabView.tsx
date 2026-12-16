@@ -370,16 +370,28 @@ export const VocabView: React.FC<VocabViewProps> = ({
     }
   }, [showAddForm, addKind, newEs, newFa, newExampleEs, newExampleFa, allCategories]);
 
-  // Automatic lookup ONLY while manually adding words or slang (never triggers on PDF/file import)
+  // Automatic lookup ONLY while manually adding words or slang (never triggers on PDF/file import).
+  // Invalidate in-flight responses when the form closes or the source word changes.
   useEffect(() => {
-    if (!showAddForm) return;
+    if (!showAddForm) {
+      autoFillSeqRef.current += 1;
+      setAutoFillingEntry(false);
+      return;
+    }
     const trimmed = newEs.trim();
-    if (trimmed.length < 2) return;
+    if (trimmed.length < 2) {
+      autoFillSeqRef.current += 1;
+      setAutoFillingEntry(false);
+      return;
+    }
     if (manualEditedRef.current.fa && manualEditedRef.current.exampleEs) return;
     const timer = window.setTimeout(() => {
       void runManualAutoFill(trimmed, addKind, false);
     }, 650);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      autoFillSeqRef.current += 1;
+    };
   }, [showAddForm, newEs, addKind, runManualAutoFill]);
 
   const handleCreateCategory = (e: React.FormEvent) => {
