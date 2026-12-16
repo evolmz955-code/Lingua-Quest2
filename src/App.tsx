@@ -332,9 +332,6 @@ export default function App() {
     { id: 'audio', label: t.nav.audio, shortLabel: t.nav.audioShort, icon: <Mic className="h-4.5 w-4.5" /> },
     { id: 'library', label: t.nav.library, shortLabel: t.nav.libraryShort, icon: <Library className="h-4.5 w-4.5" /> },
   ];
-  // Keep the story library available from Home and desktop navigation, but remove its crowded mobile tab.
-  const mobileNavItems = navItems.filter((item) => item.id !== 'library');
-
   const allVocab = [
     ...customVocab,
     ...INITIAL_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
@@ -1325,8 +1322,8 @@ export default function App() {
         }
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#17112E]/95 backdrop-blur-md border-t border-purple-200 dark:border-purple-900/70 pb-safe"
       >
-        <div className="grid grid-cols-6 h-[62px]">
-          {mobileNavItems.map((item) => {
+        <div className="grid grid-cols-7 h-[62px]">
+          {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
               <button
