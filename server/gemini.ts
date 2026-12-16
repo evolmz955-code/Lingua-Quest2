@@ -1744,13 +1744,14 @@ export async function importPdfToModule(params: {
   fileBase64: string;
   mimeType: string;
   fileName: string;
+  existingCategories?: string[];
 }): Promise<unknown> {
   const ai = getAiClient();
   const cleanB64 = params.fileBase64
     .trim()
     .replace(/^data:[^;]*;base64,/i, '')
     .replace(/\s+/g, '');
-  const headAscii = Buffer.from(cleanB64.slice(0, 24), 'base64').toString('ascii');
+  const headAscii = Buffer.from(cleanB64.slice(0, 40), 'base64').toString('ascii');
   const isPdfMagic = headAscii.startsWith('%PDF-');
   const isTextFile =
     !isPdfMagic &&
@@ -1826,7 +1827,7 @@ export async function importPdfToModule(params: {
             parts: [
               docPart,
               {
-                text: `Extract up to 15 useful Spanish vocabulary items from this uploaded file ("${params.fileName}"). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide Spanish word, Persian translation, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), part of speech in Persian, a natural Spain Spanish example sentence, and its Persian translation.`,
+                text: `Extract up to 15 useful Spanish vocabulary items from this uploaded file ("${params.fileName}"). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide the Spanish item, natural Persian meaning, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), a semantic category chosen from this exact list [${(params.existingCategories?.length ? params.existingCategories : ['غذاها و میوه‌ها','حیوانات','توصیف ظاهر و شخصیت','خوراکی و کافه','سفر','احساسات و ارتباط','زمان و روزمرگی','خانه و فضا','کار و زندگی','مکان و جهت','افعال پرکاربرد','اسم‌ها','اتصال‌دهنده‌ها','توصیف و نظر','پوشاک و خرید','سلامت و بدن','تحصیل و آموزش','فناوری و ارتباطات','طبیعت و آب‌وهوا','حمل‌ونقل','شهر و خدمات','هنر و سرگرمی','پول و امور مالی','محیط‌زیست و جامعه','ورزش و فعالیت بدنی','واژه‌های من']).slice(0,40).join('، ')}]. Do not put grammatical part of speech (such as noun or adjective) in the category field. Also provide a natural Spain Spanish example sentence and its fluent Persian translation.`,
               },
             ],
           },
@@ -2565,6 +2566,17 @@ export async function autoFillManualEntry(params: {
           'اسم‌ها',
           'اتصال‌دهنده‌ها',
           'توصیف و نظر',
+          'پوشاک و خرید',
+          'سلامت و بدن',
+          'تحصیل و آموزش',
+          'فناوری و ارتباطات',
+          'طبیعت و آب‌وهوا',
+          'حمل‌ونقل',
+          'شهر و خدمات',
+          'هنر و سرگرمی',
+          'پول و امور مالی',
+          'محیط‌زیست و جامعه',
+          'ورزش و فعالیت بدنی',
           'واژه‌های من',
         ];
   const cacheKey = `${params.kind}::${cleanEs.toLowerCase()}::${params.tense || ''}::${categoriesList.join(',')}`;
@@ -2663,7 +2675,7 @@ Return clean JSON with:
         : categoriesList.find((c) => c.includes('حیوان')) &&
             /(perro|gato|pájaro|caballo|pez|oso|león|tigre|conejo)/.test(lowerEs)
           ? categoriesList.find((c) => c.includes('حیوان')) || categoriesList[0]
-          : categoriesList[categoriesList.length - 1] || 'واژه‌های من';
+          : categoriesList.find((category) => category === 'اسم‌ها') || 'اسم‌ها';
     const result = {
       fa: meaning,
       pronunciation: toBasicCastilianPronunciation(cleanEs) || cleanEs,
