@@ -464,7 +464,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
       setCustomVerbEntry(localEntry);
     } else {
       playSfx('wrong');
-      setConjugateError('لطفاً مصدر فعل اسپانیایی را کامل وارد کنید (پایان‌یافته به -ar، -er یا -ir).');
+      setConjugateError('لطفاً مصدر فعل اسپانیایی را کامل وارد کنید (پایان‌یافته به -ar، -er، -ir یا -se برای افعال انعکاسی).');
       return;
     }
 

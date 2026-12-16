@@ -183,6 +183,8 @@ const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue' | 'i'
   dormir: { from: 'o', to: 'ue', toStem: 'u' },
   pedir: { from: 'e', to: 'i', toStem: 'i' },
   pensar: { from: 'e', to: 'ie', toStem: 'i' },
+  sentar: { from: 'e', to: 'ie', toStem: 'i' },
+  despertar: { from: 'e', to: 'ie', toStem: 'i' },
   cerrar: { from: 'e', to: 'ie', toStem: 'i' },
   empezar: { from: 'e', to: 'ie', toStem: 'i' },
   comenzar: { from: 'e', to: 'ie', toStem: 'i' },
@@ -204,6 +206,8 @@ const STEM_CHANGE_RULES: Record<string, { from: 'e' | 'o'; to: 'ie' | 'ue' | 'i'
   corregir: { from: 'e', to: 'i', toStem: 'i' },
   competir: { from: 'e', to: 'i', toStem: 'i' },
   encontrar: { from: 'o', to: 'ue', toStem: 'u' },
+  acostar: { from: 'o', to: 'ue', toStem: 'u' },
+  acordar: { from: 'o', to: 'ue', toStem: 'u' },
   contar: { from: 'o', to: 'ue', toStem: 'u' },
   recordar: { from: 'o', to: 'ue', toStem: 'u' },
   costar: { from: 'o', to: 'ue', toStem: 'u' },
@@ -254,8 +258,16 @@ const REGULAR_ENDINGS: Record<string, string[]> = {
   'Presente de Subjuntivo_ir': ['a', 'as', 'a', 'amos', 'áis', 'an'],
 };
 
+function getReflexiveBaseVerb(verbInput: string): { verb: string; reflexive: boolean } {
+  const normalized = verbInput.trim().toLowerCase().replace(/\s+/g, '');
+  if (/(?:ar|er|ir|ír)se$/.test(normalized)) {
+    return { verb: normalized.slice(0, -2), reflexive: true };
+  }
+  return { verb: normalized, reflexive: false };
+}
+
 export function isKnownIrregularVerb(verbInput: string): boolean {
-  const v = verbInput.trim().toLowerCase();
+  const { verb: v } = getReflexiveBaseVerb(verbInput);
   return Boolean(
     PRESENT_IRREGULAR[v] ||
       PRETERITE_IRREGULAR[v] ||
@@ -269,7 +281,7 @@ export function isKnownIrregularVerb(verbInput: string): boolean {
   );
 }
 
-export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey): string[] {
+function conjugateSpanishBaseOffline(verbInput: string, tense: VerbTenseKey): string[] {
   const verb = verbInput.trim().toLowerCase().replace(/\s+/g, '');
   const rawEnding = verb.slice(-2);
   // Spanish infinitives ending in -ír (oír, reír, sonreír, freír) use
@@ -387,7 +399,7 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
   }
 
   if (tense === 'Imperfecto de Subjuntivo') {
-    const preteriteThirdPersonPlural = conjugateSpanishOffline(verb, 'Pretérito Indefinido')[5];
+    const preteriteThirdPersonPlural = conjugateSpanishBaseOffline(verb, 'Pretérito Indefinido')[5];
     if (!preteriteThirdPersonPlural || !preteriteThirdPersonPlural.endsWith('ron')) return [];
     const stem = preteriteThirdPersonPlural.slice(0, -3);
     return [
@@ -416,7 +428,7 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
   }
 
   if (tense === 'Imperativo negativo') {
-    const subjunctive = conjugateSpanishOffline(verb, 'Presente de Subjuntivo');
+    const subjunctive = conjugateSpanishBaseOffline(verb, 'Presente de Subjuntivo');
     return ['—', ...subjunctive.slice(1).map((form) => `no ${form}`)];
   }
 
@@ -425,13 +437,142 @@ export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey):
       const ov = IMPERATIVE_OVERRIDES[verb];
       return ['—', ov[0], ov[1], ov[2], ov[3], ov[4]];
     }
-    const present = conjugateSpanishOffline(verb, 'Presente');
-    const subjunctive = conjugateSpanishOffline(verb, 'Presente de Subjuntivo');
+    const present = conjugateSpanishBaseOffline(verb, 'Presente');
+    const subjunctive = conjugateSpanishBaseOffline(verb, 'Presente de Subjuntivo');
     const vosotrosCmd = `${stem}${ending === 'ar' ? 'ad' : ending === 'er' ? 'ed' : 'id'}`;
     return ['—', present[2], subjunctive[2], subjunctive[3], vosotrosCmd, subjunctive[5]];
   }
 
   return [];
+}
+
+
+const REFLEXIVE_PRONOUNS = ['me', 'te', 'se', 'nos', 'os', 'se'] as const;
+
+function getSpanishSyllableNuclei(value: string): Array<{ start: number; end: number }> {
+  const chars = value.toLowerCase().split('');
+  const nuclei: Array<{ start: number; end: number }> = [];
+  const isVowel = (char: string) => /[aeiouáéíóúü]/.test(char);
+  const isStrong = (char: string) => /[aeoáéó]/.test(char);
+  const hasAccentedWeakVowel = (char: string) => /[íú]/.test(char);
+
+  for (let index = 0; index < chars.length; index++) {
+    if (!isVowel(chars[index])) continue;
+    const previous = nuclei[nuclei.length - 1];
+    if (previous && previous.end === index - 1) {
+      const previousChar = chars[previous.end];
+      const currentChar = chars[index];
+      const hiatus =
+        (isStrong(previousChar) && isStrong(currentChar)) ||
+        hasAccentedWeakVowel(previousChar) ||
+        hasAccentedWeakVowel(currentChar);
+      if (!hiatus) {
+        previous.end = index;
+        continue;
+      }
+    }
+    nuclei.push({ start: index, end: index });
+  }
+  return nuclei;
+}
+
+function getDefaultStressSyllable(word: string, nuclei: Array<{ start: number; end: number }>): number {
+  if (!nuclei.length) return -1;
+  const accentedIndex = word.search(/[áéíóú]/);
+  if (accentedIndex >= 0) {
+    return nuclei.findIndex((nucleus) => accentedIndex >= nucleus.start && accentedIndex <= nucleus.end);
+  }
+  return /[aeiouns]$/i.test(word) ? Math.max(0, nuclei.length - 2) : nuclei.length - 1;
+}
+
+function getStressedVowelIndex(word: string): number {
+  const nuclei = getSpanishSyllableNuclei(word);
+  if (!nuclei.length) return -1;
+  const accentedIndex = word.search(/[áéíóú]/);
+  if (accentedIndex >= 0) return accentedIndex;
+  const stressedNucleus = getDefaultStressSyllable(word, nuclei);
+  const nucleus = nuclei[stressedNucleus];
+  if (!nucleus) return -1;
+  const chars = word.toLowerCase().split('');
+  // In a diphthong, stress normally falls on the strong vowel.
+  for (let index = nucleus.start; index <= nucleus.end; index++) {
+    if (/[aeoáéó]/.test(chars[index])) return index;
+  }
+  return nucleus.start;
+}
+
+function addAcuteAccent(char: string): string {
+  const accents: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
+  return accents[char.toLowerCase()] || char;
+}
+
+/** Attach an imperative clitic while preserving the original command's stress. */
+function attachImperativeClitic(baseForm: string, clitic: string, removeFinal = ''): string {
+  const stressedIndex = getStressedVowelIndex(baseForm);
+  const combined = baseForm.slice(0, removeFinal ? -removeFinal.length : undefined) + clitic;
+  const nuclei = getSpanishSyllableNuclei(combined);
+  const originalStressSyllable = nuclei.findIndex(
+    (nucleus) => stressedIndex >= nucleus.start && stressedIndex <= nucleus.end
+  );
+  const defaultStress = getDefaultStressSyllable(combined, nuclei);
+  if (stressedIndex < 0 || originalStressSyllable < 0 || originalStressSyllable === defaultStress) {
+    return combined;
+  }
+  const chars = combined.split('');
+  chars[stressedIndex] = addAcuteAccent(chars[stressedIndex]);
+  return chars.join('');
+}
+
+function applyReflexivePronoun(
+  form: string,
+  pronounIndex: number,
+  tense: VerbTenseKey,
+  baseVerb: string
+): string {
+  if (!form || form === '—' || pronounIndex === 0 && (tense === 'Imperativo' || tense === 'Imperativo negativo')) {
+    return form || '—';
+  }
+  const pronoun = REFLEXIVE_PRONOUNS[pronounIndex];
+
+  if (tense === 'Imperativo negativo') {
+    const command = form.replace(/^no\s+/i, '');
+    return `no ${pronoun} ${command}`;
+  }
+
+  if (tense === 'Imperativo') {
+    if (baseVerb === 'ir') {
+      const irCommands = ['—', 'vete', 'váyase', 'vámonos', 'idos', 'váyanse'];
+      return irCommands[pronounIndex] || form;
+    }
+    if (pronounIndex === 3 && form.endsWith('s')) {
+      // levantemos + nos -> levantémonos; vistamos + nos -> vistámonos
+      return attachImperativeClitic(form, 'nos', 's');
+    }
+    if (pronounIndex === 4 && form.endsWith('d')) {
+      if (baseVerb.endsWith('ir')) {
+        // vestid + os -> vestíos (accent keeps the original stress and hiatus)
+        return attachImperativeClitic(form, 'os', 'd');
+      }
+      // levantad + os -> levantaos; comed + os -> comeos
+      return attachImperativeClitic(form, 'os', 'd');
+    }
+    return attachImperativeClitic(form, pronoun);
+  }
+
+  if (tense === 'Futuro Próximo (Ir a + infinitivo)') {
+    return form.replace(/ a ([^ ]+)$/, (_match, infinitive: string) => ` a ${infinitive}${pronoun}`);
+  }
+
+  // In compound tenses the clitic goes before haber: "me he levantado".
+  // In all other finite tenses it also precedes the conjugated verb.
+  return `${pronoun} ${form}`;
+}
+
+export function conjugateSpanishOffline(verbInput: string, tense: VerbTenseKey): string[] {
+  const { verb, reflexive } = getReflexiveBaseVerb(verbInput);
+  const forms = conjugateSpanishBaseOffline(verb, tense);
+  if (!reflexive || forms.length === 0) return forms;
+  return forms.map((form, index) => applyReflexivePronoun(form, index, tense, verb));
 }
 
 const PRONOUN_PREFIX_FA = ['من', 'تو', 'او', 'ما', 'شما', 'آن‌ها'] as const;
