@@ -1082,7 +1082,7 @@ test('live transcript helpers guard interruptions, stream model translations, an
     shouldInterruptModelTurnWithUserChunk,
   } = await import('./liveTranscriptLogic');
 
-  assert.equal(DEFAULT_LIVE_FEMALE_VOICE, 'Kore');
+  assert.equal(DEFAULT_LIVE_FEMALE_VOICE, 'Leda');
   assert.ok(FEMALE_SPAIN_LIVE_VOICES.some((v) => v.id === DEFAULT_LIVE_FEMALE_VOICE));
 
   assert.equal(mergeLiveTranscriptChunk('¡Hola', 'amigo!'), '¡Hola amigo!');
@@ -1094,7 +1094,7 @@ test('live transcript helpers guard interruptions, stream model translations, an
   assert.equal(shouldInterruptModelTurnWithUserChunk('pero quiero café', true), true);
   assert.equal(shouldInterruptModelTurnWithUserChunk('hola', false), true);
 
-  // User turns translate after sealing so translation never interrupts mid-sentence
+  // User turns receive an early partial preview and a final translation when sealed
   assert.deepEqual(
     getStreamingTranslationPlan({
       role: 'user',
@@ -1103,7 +1103,7 @@ test('live transcript helpers guard interruptions, stream model translations, an
       simultaneousEnabled: true,
       isSealed: false,
     }),
-    { shouldTranslate: false, delayMs: 0 }
+    { shouldTranslate: true, delayMs: 180 }
   );
   assert.deepEqual(
     getStreamingTranslationPlan({
@@ -1113,7 +1113,7 @@ test('live transcript helpers guard interruptions, stream model translations, an
       simultaneousEnabled: true,
       isSealed: true,
     }),
-    { shouldTranslate: true, delayMs: 30 }
+    { shouldTranslate: true, delayMs: 0 }
   );
 
   // Model turns stream Persian translation incrementally as clauses arrive
