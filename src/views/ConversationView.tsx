@@ -493,8 +493,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     scheduleStreamingTranslation(role, newId, initial, false);
   };
 
-  const handleResetChat = (nextScenario?: string) => {
-    const activeScen = nextScenario ?? scenario;
+  const handleResetChat = (_nextScenario?: string) => {
     playSfx('pop');
     setReviewReport(null);
     setChatError(null);
