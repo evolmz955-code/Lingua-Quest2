@@ -1,5 +1,44 @@
-import { HF_BASE, ONNX_BASE, PATH_MAP, WASM_BASE } from '@diffusionstudio/vits-web';
 import { createPiperPhonemize } from './piperPhonemize.js';
+
+const HF_BASE = 'https://huggingface.co/diffusionstudio/piper-voices/resolve/main';
+const ONNX_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/';
+const WASM_BASE = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize';
+const ORT_WASM_JS_URLS = [
+  `${ONNX_BASE}ort.wasm.min.js`,
+  'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.wasm.min.js',
+] as const;
+
+const PATH_MAP = {
+  'es_ES-davefx-medium': 'es/es_ES/davefx/medium/es_ES-davefx-medium.onnx',
+  'es_ES-sharvard-medium': 'es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx',
+} as const;
+
+interface OrtTensor {
+  data: Float32Array | BigInt64Array | Int32Array | Uint8Array;
+}
+
+interface OrtInferenceSession {
+  run(feeds: Record<string, OrtTensor>): Promise<Record<string, OrtTensor>>;
+  release?: () => Promise<void>;
+}
+
+interface OrtRuntime {
+  env: {
+    wasm: {
+      numThreads: number;
+      proxy: boolean;
+      wasmPaths: Record<string, string>;
+    };
+  };
+  Tensor: new (
+    type: string,
+    data: BigInt64Array | Float32Array | Int32Array | Uint8Array,
+    dims?: number[]
+  ) => OrtTensor;
+  InferenceSession: {
+    create(buffer: ArrayBuffer): Promise<OrtInferenceSession>;
+  };
+}
 
 export type VoiceGender = 'male' | 'female';
 
@@ -26,6 +65,7 @@ const ASSET_KEYS = {
   faConfig: `${OFFLINE_PIPER_PERSIAN_MODEL}.onnx.json`,
   phonemizeWasm: 'piper_phonemize.wasm',
   phonemizeData: 'piper_phonemize.data',
+  ortJs: 'ort.wasm.min.js',
   ortSimdWasm: 'ort-wasm-simd.wasm',
   ortFallbackWasm: 'ort-wasm.wasm',
 } as const;
@@ -87,11 +127,12 @@ let activeDownloadPromise: Promise<OfflineVoicePackStatus> | null = null;
 
 // In-memory runtime caches so repeated offline utterances synthesize quickly
 const cachedBlobUrls = new Map<string, string>();
+let ortLoadPromise: Promise<OrtRuntime> | null = null;
 const loadedSessions = new Map<
   string,
   {
-    ort: typeof import('onnxruntime-web');
-    session: import('onnxruntime-web').InferenceSession;
+    ort: OrtRuntime;
+    session: OrtInferenceSession;
     config: PiperVoiceConfig;
   }
 >();
@@ -492,6 +533,8 @@ function getAssetUrl(key: string): string {
       return `${WASM_BASE}.wasm`;
     case ASSET_KEYS.phonemizeData:
       return `${WASM_BASE}.data`;
+    case ASSET_KEYS.ortJs:
+      return ORT_WASM_JS_URLS[0];
     case ASSET_KEYS.ortSimdWasm:
       return `${ONNX_BASE}ort-wasm-simd.wasm`;
     case ASSET_KEYS.ortFallbackWasm:
@@ -499,6 +542,91 @@ function getAssetUrl(key: string): string {
     default:
       throw new Error(`Unknown offline voice asset: ${key}`);
   }
+}
+
+function loadScriptFromUrl(url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (typeof document === 'undefined') {
+      reject(new Error('محیط مرورگر برای اجرای موتور صوتی در دسترس نیست.'));
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = url;
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.onload = () => resolve();
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('بارگذاری موتور پردازش گفتار انجام نشد.'));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+async function loadOnnxRuntimeWeb(allowFetchIfOnline: boolean): Promise<OrtRuntime> {
+  const win = typeof window !== 'undefined' ? (window as unknown as { ort?: OrtRuntime }) : null;
+  if (win?.ort && typeof win.ort.InferenceSession?.create === 'function') {
+    return win.ort;
+  }
+
+  if (ortLoadPromise) {
+    return ortLoadPromise;
+  }
+
+  ortLoadPromise = (async () => {
+    const canFetchFromNetwork =
+      allowFetchIfOnline || (typeof navigator === 'undefined' || navigator.onLine !== false);
+    let blob = await idbGetAsset(ASSET_KEYS.ortJs);
+    if ((!blob || blob.size === 0) && canFetchFromNetwork) {
+      for (const candidateUrl of ORT_WASM_JS_URLS) {
+        try {
+          const downloaded = await fetchBlobWithProgress(candidateUrl, 'application/javascript');
+          if (downloaded.size > 0) {
+            blob = downloaded;
+            await idbPutAsset(ASSET_KEYS.ortJs, downloaded);
+            break;
+          }
+        } catch {
+          // Try next CDN URL
+        }
+      }
+    }
+
+    if (blob && blob.size > 0) {
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        await loadScriptFromUrl(objectUrl);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    } else if (canFetchFromNetwork) {
+      let loaded = false;
+      for (const candidateUrl of ORT_WASM_JS_URLS) {
+        try {
+          await loadScriptFromUrl(candidateUrl);
+          loaded = true;
+          break;
+        } catch {
+          // Try next CDN URL
+        }
+      }
+      if (!loaded) {
+        throw new Error('بارگذاری موتور پردازش گفتار از شبکه ناموفق بود.');
+      }
+    } else {
+      throw new Error('موتور پردازش گفتار آفلاین هنوز ذخیره نشده است.');
+    }
+
+    const ort = (window as unknown as { ort?: OrtRuntime }).ort;
+    if (!ort || typeof ort.InferenceSession?.create !== 'function') {
+      throw new Error('موتور پردازش گفتار پس از بارگذاری مقداردهی نشد.');
+    }
+    return ort;
+  })().finally(() => {
+    ortLoadPromise = null;
+  });
+
+  return ortLoadPromise;
 }
 
 async function fetchBlobWithProgress(
@@ -593,9 +721,16 @@ export async function downloadOfflineVoicePack(): Promise<OfflineVoicePackStatus
         label: string;
       }> = [
         {
+          key: ASSET_KEYS.ortJs,
+          mime: 'application/javascript',
+          weightStart: 2,
+          weightEnd: 4,
+          label: 'دریافت هسته اجرایی صدا...',
+        },
+        {
           key: ASSET_KEYS.ortSimdWasm,
           mime: 'application/wasm',
-          weightStart: 2,
+          weightStart: 4,
           weightEnd: 10,
           label: 'دریافت موتور صوتی آفلاین...',
         },
@@ -767,8 +902,8 @@ async function getSessionForGender(
   gender: VoiceGender,
   allowFetchIfOnline: boolean
 ): Promise<{
-  ort: typeof import('onnxruntime-web');
-  session: import('onnxruntime-web').InferenceSession;
+  ort: OrtRuntime;
+  session: OrtInferenceSession;
   config: PiperVoiceConfig;
 }> {
   const cached = loadedSessions.get(gender);
@@ -779,7 +914,7 @@ async function getSessionForGender(
     const otherSession = loadedSessions.get(otherKey);
     if (otherSession) {
       try {
-        await (otherSession.session as unknown as { release?: () => Promise<void> }).release?.();
+        await otherSession.session.release?.();
       } catch {
         // Continue
       }
@@ -791,7 +926,7 @@ async function getSessionForGender(
   const configKey = gender === 'male' ? ASSET_KEYS.maleConfig : ASSET_KEYS.femaleConfig;
 
   const [ort, ortSimdUrl, ortFallbackUrl, configBlob, modelBlob] = await Promise.all([
-    import('onnxruntime-web'),
+    loadOnnxRuntimeWeb(allowFetchIfOnline),
     getLocalBlobUrl(ASSET_KEYS.ortSimdWasm, 'application/wasm', allowFetchIfOnline),
     getLocalBlobUrl(ASSET_KEYS.ortFallbackWasm, 'application/wasm', allowFetchIfOnline).catch(
       async () => getLocalBlobUrl(ASSET_KEYS.ortSimdWasm, 'application/wasm', allowFetchIfOnline)
@@ -906,7 +1041,7 @@ export async function synthesizeOfflineNeuralWav(
   }
 
   const bigIds = BigInt64Array.from(phonemeIds.map((id) => BigInt(id)));
-  const feeds: Record<string, import('onnxruntime-web').Tensor> = {
+  const feeds: Record<string, OrtTensor> = {
     input: new ort.Tensor('int64', bigIds, [1, bigIds.length]),
     input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(bigIds.length)])),
     scales: new ort.Tensor(
@@ -962,7 +1097,7 @@ export async function synthesizeOfflinePersianWav(
     }
 
     const [ort, ortSimdUrl, ortFallbackUrl, configBlob, modelBlob] = await Promise.all([
-      import('onnxruntime-web'),
+      loadOnnxRuntimeWeb(true),
       getLocalBlobUrl(ASSET_KEYS.ortSimdWasm, 'application/wasm', true),
       getLocalBlobUrl(ASSET_KEYS.ortFallbackWasm, 'application/wasm', true).catch(
         async () => getLocalBlobUrl(ASSET_KEYS.ortSimdWasm, 'application/wasm', true)
@@ -1061,7 +1196,7 @@ export async function synthesizeOfflinePersianWav(
     if (phonemeIds.length === 0) continue;
 
     const bigIds = BigInt64Array.from(phonemeIds.map((id) => BigInt(id)));
-    const feeds: Record<string, import('onnxruntime-web').Tensor> = {
+    const feeds: Record<string, OrtTensor> = {
       input: new ort.Tensor('int64', bigIds, [1, bigIds.length]),
       input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(bigIds.length)])),
       scales: new ort.Tensor(
