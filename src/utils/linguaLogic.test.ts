@@ -1704,5 +1704,21 @@ test('account data service and mergeAccountSnapshots preserve saved words and pr
   }
 });
 
+test('suggestVocabularyCategory assigns tapped lookup words to semantic curriculum categories cleanly', () => {
+  assert.equal(
+    inferVocabularyCategory('tostada', DEFAULT_VOCAB_CATEGORIES, 'نان تست'),
+    'خوراکی و کافه'
+  );
+  assert.equal(
+    inferVocabularyCategory('aeropuerto', DEFAULT_VOCAB_CATEGORIES, 'فرودگاه'),
+    'سفر'
+  );
+  assert.equal(
+    inferVocabularyCategory('viajar', DEFAULT_VOCAB_CATEGORIES, 'سفر کردن'),
+    'سفر'
+  );
+});
+
+
 
 

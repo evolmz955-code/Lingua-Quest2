@@ -18,6 +18,8 @@ import type {
 import { playSfx } from '../utils/soundEffects';
 import { buildOfflineVerbEntry, conjugateSpanishOffline } from '../utils/spanishConjugator';
 import { safeFetchJson } from '../utils/audioPlayer';
+import { DEFAULT_VOCAB_CATEGORIES } from '../data/curriculum';
+import { suggestVocabularyCategory } from '../utils/vocabCategorizer';
 import { SpeakButton } from './SpeakButton';
 
 interface WordLookupModalProps {
@@ -44,7 +46,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
   exampleLoading = false,
   error,
   wordInfo,
-  sourceLabel,
+  sourceLabel: _sourceLabel,
   vocab,
   slangs,
   verbs,
@@ -249,7 +251,12 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
               fa: wordInfo.persianMeaning,
               pronunciation: wordInfo.pronunciation || 'تلفظ اسپانیا',
               level: 'A2',
-              category: sourceLabel || 'واژه‌های منتخب',
+              category: suggestVocabularyCategory(
+                wordInfo.lemma || wordInfo.word,
+                DEFAULT_VOCAB_CATEGORIES,
+                'واژه‌های منتخب',
+                wordInfo.persianMeaning
+              ),
               exampleEs: wordInfo.exampleEs || wordInfo.word,
               exampleFa: wordInfo.exampleFa || wordInfo.persianMeaning,
               isCustom: true,

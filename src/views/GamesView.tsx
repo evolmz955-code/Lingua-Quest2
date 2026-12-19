@@ -42,6 +42,7 @@ import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
+import { apiFetch } from '../utils/apiBase';
 import {
   buildExamDeck,
   buildGameDeck,
@@ -841,16 +842,17 @@ export const GamesView: React.FC<GamesViewProps> = ({
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 5500);
       try {
-        const res = await fetch('/api/exam/generate', {
+        const res = await apiFetch('/api/exam/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
             scopeType: examScope,
             level: examLevel,
+            grammarLessonId: targetLesson?.id,
             grammarTitleFa: targetLesson?.titleFa,
             grammarTitleEs: targetLesson?.titleEs,
-            grammarExplanationFa: targetLesson?.explanationFa,
+            grammarSummary: targetLesson?.summaryFa || targetLesson?.explanationFa,
             questionCount: examQuestionCount,
             attemptIndex: nextAttempt,
             excludePrompts: prevHistory.prompts.slice(-24),

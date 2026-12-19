@@ -24,7 +24,7 @@ import type {
 import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
 import { playSfx } from '../utils/soundEffects';
-import { getApiBaseUrl } from '../utils/apiBase';
+import { apiFetch } from '../utils/apiBase';
 import { SpeakButton } from './SpeakButton';
 import { ClickableSpanishText, type TapWordHandler } from './ClickableSpanishText';
 
@@ -925,8 +925,7 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
     const timeoutId = window.setTimeout(() => controller.abort(), 15000);
 
     try {
-      const base = getApiBaseUrl();
-      const res = await fetch(`${base}/api/games/detective`, {
+      const res = await apiFetch('/api/games/detective', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
@@ -1000,6 +999,7 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
   const [blitzAnswered, setBlitzAnswered] = useState<string | null>(null);
   const [blitzFinished, setBlitzFinished] = useState(false);
   const blitzTimerRef = useRef<number | null>(null);
+  const blitzAdvanceTimeoutRef = useRef<number | null>(null);
 
   // --- Quest State (generates a brand-new story every round, no manual picker!) ---
   type ActiveQuestStory = (typeof QUEST_STORIES)[number];
@@ -1028,11 +1028,13 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
     const seenTitles = loadSeenList(SEEN_QUEST_KEY);
     const levels: CefrLevel[] = ['A1', 'A2', 'B1', 'B2'];
     const targetLevel = levels[Math.floor(Math.random() * levels.length)];
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     try {
-      const base = getApiBaseUrl();
-      const res = await fetch(`${base}/api/games/quest`, {
+      const res = await apiFetch('/api/games/quest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({ level: targetLevel, excludeTitles: seenTitles.slice(-16) }),
       });
       if (!res.ok) throw new Error('quest-api-error');
@@ -1051,6 +1053,7 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
       setActiveQuest(fallback);
       setQuestNodeId(fallback.startId);
     } finally {
+      window.clearTimeout(timeoutId);
       if (token === questReqTokenRef.current) {
         setQuestLoading(false);
       }
@@ -1086,6 +1089,10 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
       if (blitzTimerRef.current) {
         window.clearInterval(blitzTimerRef.current);
         blitzTimerRef.current = null;
+      }
+      if (blitzAdvanceTimeoutRef.current) {
+        window.clearTimeout(blitzAdvanceTimeoutRef.current);
+        blitzAdvanceTimeoutRef.current = null;
       }
     };
   }, [mode, blitzRunning]);
@@ -1352,6 +1359,10 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
   // ================== MODE 2: 60s BLITZ ==================
   if (mode === 'blitz') {
     const startBlitz = () => {
+      if (blitzAdvanceTimeoutRef.current) {
+        window.clearTimeout(blitzAdvanceTimeoutRef.current);
+        blitzAdvanceTimeoutRef.current = null;
+      }
       playSfx('pop');
       setBlitzPool(buildFreshBlitzPool(vocab));
       setBlitzTimeLeft(60);
@@ -1372,6 +1383,7 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
       setBlitzAnswered(opt);
       saveSeenList(SEEN_BLITZ_KEY, [...loadSeenList(SEEN_BLITZ_KEY), current.id]);
       const ok = opt === current.answerFa;
+      let survived = true;
       if (ok) {
         const nextCombo = blitzCombo + 1;
         setBlitzCombo(nextCombo);
@@ -1395,13 +1407,20 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
           level: current.level,
         });
         if (nextHearts <= 0) {
+          survived = false;
           setBlitzRunning(false);
           setBlitzFinished(true);
         }
       }
-      window.setTimeout(() => {
+      if (blitzAdvanceTimeoutRef.current) {
+        window.clearTimeout(blitzAdvanceTimeoutRef.current);
+      }
+      blitzAdvanceTimeoutRef.current = window.setTimeout(() => {
+        blitzAdvanceTimeoutRef.current = null;
         setBlitzAnswered(null);
-        setBlitzIndex((i) => i + 1);
+        if (survived) {
+          setBlitzIndex((i) => i + 1);
+        }
       }, 360);
     };
 

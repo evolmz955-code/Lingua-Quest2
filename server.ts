@@ -610,17 +610,24 @@ async function startServer() {
         grammarTitleFa,
         grammarTitleEs,
         grammarSummary,
+        grammarExplanationFa,
         questionCount,
         excludePrompts,
         attemptIndex,
       } = req.body ?? {};
+      const resolvedGrammarSummary =
+        typeof grammarSummary === 'string' && grammarSummary.trim()
+          ? grammarSummary
+          : typeof grammarExplanationFa === 'string' && grammarExplanationFa.trim()
+            ? grammarExplanationFa
+            : undefined;
       const questions = await generateDynamicExamQuestions({
         scopeType: scopeType === 'grammar' ? 'grammar' : 'level',
         level: typeof level === 'string' ? level : 'ALL',
         grammarLessonId: typeof grammarLessonId === 'string' ? grammarLessonId : undefined,
         grammarTitleFa: typeof grammarTitleFa === 'string' ? grammarTitleFa : undefined,
         grammarTitleEs: typeof grammarTitleEs === 'string' ? grammarTitleEs : undefined,
-        grammarSummary: typeof grammarSummary === 'string' ? grammarSummary : undefined,
+        grammarSummary: resolvedGrammarSummary,
         questionCount: typeof questionCount === 'number' ? questionCount : 8,
         excludePrompts: Array.isArray(excludePrompts)
           ? excludePrompts.filter((p): p is string => typeof p === 'string')
@@ -1237,14 +1244,35 @@ async function startServer() {
     });
 
     try {
-      session = await connectUpstreamSession(undefined, false);
+      const initialSession = await connectUpstreamSession(undefined, false);
+      if (clientClosed || clientWs.readyState !== WebSocket.OPEN) {
+        try {
+          initialSession.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      session = initialSession;
     } catch (err) {
       // Transient startup retry once after 600ms before surfacing error
       const firstInfo = formatServerError(err, '');
       if (firstInfo.status !== 403 && !clientClosed) {
         try {
           await new Promise((r) => setTimeout(r, 600));
-          session = await connectUpstreamSession(undefined, false);
+          if (clientClosed || clientWs.readyState !== WebSocket.OPEN) {
+            return;
+          }
+          const retrySession = await connectUpstreamSession(undefined, false);
+          if (clientClosed || clientWs.readyState !== WebSocket.OPEN) {
+            try {
+              retrySession.close();
+            } catch {
+              // ignore
+            }
+            return;
+          }
+          session = retrySession;
           return;
         } catch (retryErr) {
           err = retryErr;

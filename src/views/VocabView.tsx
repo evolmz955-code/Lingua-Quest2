@@ -286,15 +286,18 @@ export const VocabView: React.FC<VocabViewProps> = ({
   }, [verbs, verbQuery, learnedFilter, learnedVerbInfinitives]);
 
   const safeVerbIdx = selectedVerbIdx < verbs.length ? selectedVerbIdx : 0;
-  const activeVerb = customVerbEntry || verbs[safeVerbIdx] || verbs[0];
-  const activeForms = activeVerb.tenses[selectedTense] || [];
+  const activeVerb: VerbEntry | null = customVerbEntry || verbs[safeVerbIdx] || verbs[0] || null;
+  const activeForms = activeVerb ? activeVerb.tenses[selectedTense] || [] : [];
   const activeVerbExample = useMemo(
-    () => buildVerbTenseExample(activeVerb, selectedTense),
+    () =>
+      activeVerb
+        ? buildVerbTenseExample(activeVerb, selectedTense)
+        : { es: '', fa: '' },
     [activeVerb, selectedTense]
   );
-  const isActiveVerbSaved = verbs.some(
-    (v) => v.infinitive.toLowerCase() === activeVerb.infinitive.toLowerCase()
-  );
+  const isActiveVerbSaved = activeVerb
+    ? verbs.some((v) => v.infinitive.toLowerCase() === activeVerb.infinitive.toLowerCase())
+    : false;
 
   const runManualAutoFill = useCallback(
     async (textEsRaw: string, kind: 'word' | 'slang', force = false) => {
@@ -1473,6 +1476,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
               </div>
             )}
 
+            {activeVerb && (
+            <>
             <div className="pt-3 border-t border-purple-200/70 dark:border-purple-800/60 flex items-center justify-between flex-wrap gap-2">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-purple-950 dark:text-white">
@@ -1646,6 +1651,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 {activeVerbExample.fa}
               </p>
             </div>
+            </>
+            )}
           </div>
 
           {/* Saved & Essential Verbs Grid */}
@@ -1667,7 +1674,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
               {filteredVerbs.map((v) => {
                 const isSelected =
                   !customVerbEntry &&
-                  activeVerb.infinitive.toLowerCase() === v.infinitive.toLowerCase();
+                  Boolean(activeVerb) &&
+                  activeVerb!.infinitive.toLowerCase() === v.infinitive.toLowerCase();
                 const learnedVerb = isVerbLearned(v.infinitive);
 
                 const selectVerb = () => {
