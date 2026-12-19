@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import type { UiLanguage } from '../types';
+import type { UserAccountSnapshot } from './accountSync';
 import { apiFetch, getApiBaseUrl } from './apiBase';
 
 export interface AccountUserSummary {
@@ -188,6 +189,23 @@ export async function changeAccountPassword(
   memoryBearerToken = data.token || null;
   emitAuthState(data.user);
   return data.user;
+}
+
+export async function fetchAccountAppData(): Promise<UserAccountSnapshot | null> {
+  if (!isAccountAuthConfigured()) return null;
+  const res = await authFetchJson<{ data: UserAccountSnapshot | null }>('/api/account/data', {
+    method: 'GET',
+  });
+  return res.data ?? null;
+}
+
+export async function saveAccountAppData(
+  snapshot: UserAccountSnapshot
+): Promise<{ ok: boolean; updatedAt: string }> {
+  return authFetchJson<{ ok: boolean; updatedAt: string }>('/api/account/data', {
+    method: 'PUT',
+    body: JSON.stringify({ data: snapshot }),
+  });
 }
 
 export async function signOutAccount(): Promise<void> {

@@ -294,9 +294,10 @@ export const GamesView: React.FC<GamesViewProps> = ({
         effectiveVocab,
         effectiveVerbs,
         roundSeed,
-        effectiveOnlyLearned || hasLearnedItems
+        effectiveOnlyLearned || hasLearnedItems,
+        seenSnapshot.sudoku ?? []
       ),
-    [effectiveVocab, effectiveVerbs, roundSeed, effectiveOnlyLearned, hasLearnedItems]
+    [effectiveVocab, effectiveVerbs, roundSeed, effectiveOnlyLearned, hasLearnedItems, seenSnapshot.sudoku]
   );
   const cloneSudokuGivens = (givens: (number | null)[][]) =>
     givens.map((row) => [...row]);
@@ -364,9 +365,10 @@ export const GamesView: React.FC<GamesViewProps> = ({
         effectiveVerbs,
         effectiveGrammar,
         roundSeed,
-        effectiveOnlyLearned || hasLearnedItems
+        effectiveOnlyLearned || hasLearnedItems,
+        seenSnapshot.crossword ?? []
       ),
-    [effectiveVocab, effectiveVerbs, effectiveGrammar, roundSeed, effectiveOnlyLearned, hasLearnedItems]
+    [effectiveVocab, effectiveVerbs, effectiveGrammar, roundSeed, effectiveOnlyLearned, hasLearnedItems, seenSnapshot.crossword]
   );
   const createEmptyCwGrid = (puzzle: typeof crosswordPuzzle) =>
     puzzle.solutionGrid.map((row) => row.map(() => ''));
@@ -497,6 +499,14 @@ export const GamesView: React.FC<GamesViewProps> = ({
       pushIds('typing', typingDeck.map((v) => v.id), effectiveVocab.length);
     } else if (currentMode === 'scramble') {
       pushIds('scramble', scrambleDeck.map((s) => s.id), effectiveVocab.length);
+    } else if (currentMode === 'sudoku') {
+      pushIds('sudoku', [sudokuPuzzle.themeId], Math.max(8, effectiveVerbs.length * 3 + 12));
+    } else if (currentMode === 'crossword') {
+      pushIds(
+        'crossword',
+        crosswordPuzzle.entries.map((e) => e.answer),
+        Math.max(24, effectiveVocab.length + effectiveVerbs.length * 3)
+      );
     } else if (
       currentMode === 'mixed' ||
       currentMode === 'vocab' ||
@@ -515,19 +525,20 @@ export const GamesView: React.FC<GamesViewProps> = ({
     setSeenSnapshot({ ...seenStoreRef.current });
   };
 
+  const getApproxPoolForMode = (targetMode: GameMode) =>
+    targetMode === 'vocab' || targetMode === 'cloze' || targetMode === 'listening'
+      ? effectiveVocab.length
+      : targetMode === 'verb'
+        ? effectiveVerbs.length * 4
+        : targetMode === 'grammar'
+          ? effectiveGrammar.length * 3
+          : effectiveVocab.length + effectiveGrammar.length + effectiveVerbs.length;
+
   const resetQuiz = (nextMode: GameMode) => {
     playSfx('pop');
     // Save currently shown round items into seen history so replay always serves fresh questions
-    const approxPool =
-      mode === 'vocab' || mode === 'cloze' || mode === 'listening'
-        ? effectiveVocab.length
-        : mode === 'verb'
-          ? effectiveVerbs.length * 4
-          : mode === 'grammar'
-            ? effectiveGrammar.length * 3
-            : effectiveVocab.length + effectiveGrammar.length + effectiveVerbs.length;
     if (activeGameOpen) {
-      recordSeenForCurrentMode(mode, approxPool);
+      recordSeenForCurrentMode(mode, getApproxPoolForMode(mode));
     }
     setMode(nextMode);
     setRoundSeed((s) => nextFreshSeed(s));
@@ -559,6 +570,9 @@ export const GamesView: React.FC<GamesViewProps> = ({
 
   const closeGameScreen = () => {
     playSfx('pop');
+    if (activeGameOpen) {
+      recordSeenForCurrentMode(mode, getApproxPoolForMode(mode));
+    }
     setActiveGameOpen(false);
   };
 
@@ -718,6 +732,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
     if (quizIndex + 1 >= totalLen) {
       const summary = scoreGameRound(correctCount, totalLen, bestStreak);
       onEarnXp(mode === 'exam' ? summary.xpEarned + 30 : summary.xpEarned);
+      recordSeenForCurrentMode(mode, getApproxPoolForMode(mode));
       playSfx('fanfare');
       setFinished(true);
     } else {
@@ -937,6 +952,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
       setMatchErrorPair(null);
       if (nextMatched.length === matchPairs.length) {
         onEarnXp(80);
+        recordSeenForCurrentMode('match', effectiveVocab.length);
         playSfx('fanfare');
       } else {
         playSfx('correct');
@@ -999,6 +1015,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
       setSudokuSolved(true);
       setStreak((s) => s + 1);
       onEarnXp(90);
+      recordSeenForCurrentMode('sudoku');
       playSfx('fanfare');
       return;
     }
@@ -1044,6 +1061,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
     if (allFilled && !conflictsAfter.some((row) => row.some(Boolean))) {
       setSudokuSolved(true);
       onEarnXp(90);
+      recordSeenForCurrentMode('sudoku');
       playSfx('fanfare');
     }
   };
@@ -1124,6 +1142,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
       setCwSolved(true);
       setStreak((s) => s + 1);
       onEarnXp(100);
+      recordSeenForCurrentMode('crossword');
       playSfx('fanfare');
     }
   };
@@ -1235,6 +1254,7 @@ const handleCrosswordCheck = () => {
       if (!cwSolved) {
         setCwSolved(true);
         onEarnXp(100);
+        recordSeenForCurrentMode('crossword');
         playSfx('fanfare');
       }
     } else {
@@ -1269,7 +1289,7 @@ const handleCrosswordCheck = () => {
         uiLang === 'fa'
           ? 'مثل یک معلم اسپانیایی جمله‌ها را بررسی کن، اشتباه را پیدا کن و شکل درست را برگزین'
           : 'Inspect Spanish sentences, spot subtle traps, and pick the natural fix',
-      meta: uiLang === 'fa' ? 'جدید · ۱۰ پرونده' : 'New · 10 Cases',
+      meta: '',
       icon: <SearchCheck className="h-5 w-5 text-fuchsia-700 dark:text-amber-300" />,
       accentBg: 'bg-fuchsia-100/85 dark:bg-fuchsia-950/60',
     },
@@ -1280,7 +1300,7 @@ const handleCrosswordCheck = () => {
         uiLang === 'fa'
           ? 'رقابت هیجان‌انگیز با تایمر، ۳ قلب و ضریب امتیاز تا ×۴ برای واژگان'
           : 'Fast arcade vocab challenge with timer, 3 hearts and ×4 combo multiplier',
-      meta: uiLang === 'fa' ? 'جدید · سرعت و کمبو' : 'New · Arcade Combo',
+      meta: '',
       icon: <Zap className="h-5 w-5 text-amber-600 dark:text-amber-300" />,
       accentBg: 'bg-amber-100/90 dark:bg-amber-950/60',
     },
@@ -1291,7 +1311,7 @@ const handleCrosswordCheck = () => {
         uiLang === 'fa'
           ? 'داستان‌های چندمسیره در مادرید و بارسلونا با انتخاب دیالوگ و نکات فرهنگی'
           : 'Branching Spanish mini-adventures with real dialogues and audio',
-      meta: uiLang === 'fa' ? 'جدید · داستانی' : 'New · Branching Story',
+      meta: '',
       icon: <Compass className="h-5 w-5 text-indigo-700 dark:text-amber-300" />,
       accentBg: 'bg-indigo-100/85 dark:bg-indigo-950/60',
     },
@@ -1529,11 +1549,18 @@ const handleCrosswordCheck = () => {
               <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
                 {t.sections.gamesTitle}
               </h1>
+              <p className="text-xs text-slate-600 dark:text-purple-200/80 leading-relaxed">
+                {uiLang === 'fa'
+                  ? 'نکته: در واژگان و گرامر تیک «یاد گرفتم» بزنید تا بازی‌ها از همان‌ها ساخته شوند.'
+                  : uiLang === 'es'
+                    ? 'Consejo: marca «Aprendido» en Vocabulario y Gramática para priorizar esos temas.'
+                    : 'Tip: check "Learned" in Vocabulary and Grammar to build games from those items.'}
+              </p>
             </div>
           </div>
 
-          <div className="shrink-0 flex flex-wrap items-center justify-end gap-2">
-            {hasLearnedItems ? (
+          {hasLearnedItems && (
+            <div className="shrink-0 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -1559,14 +1586,8 @@ const handleCrosswordCheck = () => {
                       : `Prioritize Learned (${totalLearnedCount})`}
                 </span>
               </button>
-            ) : (
-              <span className="text-[11px] font-semibold text-purple-800/85 dark:text-purple-200/80 bg-white/80 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 rounded-xl px-3 py-1.5">
-                {uiLang === 'fa'
-                  ? 'نکته: در واژگان و گرامر تیک «یاد گرفتم» بزنید تا بازی‌ها از همان‌ها ساخته شوند'
-                  : 'Tick learned items in Vocab & Grammar to focus games on them'}
-              </span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -1577,7 +1598,7 @@ const handleCrosswordCheck = () => {
             key={item.id}
             type="button"
             onClick={() => launchGame(item.id)}
-            className={`group rounded-2xl border border-purple-200/90 dark:border-purple-800/70 bg-white dark:bg-[#17112E] hover:border-purple-600 dark:hover:border-amber-400/80 p-4 flex flex-col justify-between gap-3 transition-all hover:shadow-sm min-h-[120px] ${
+            className={`group rounded-2xl border border-purple-200/90 dark:border-purple-800/70 bg-white dark:bg-[#17112E] hover:border-purple-600 dark:hover:border-amber-400/80 p-4 flex flex-col justify-between gap-2.5 transition-all hover:shadow-sm min-h-[112px] ${
               t.dir === 'rtl' ? 'text-right' : 'text-left'
             }`}
           >
@@ -1592,9 +1613,11 @@ const handleCrosswordCheck = () => {
                   <h2 className="text-sm sm:text-base font-bold text-purple-950 dark:text-white group-hover:text-purple-700 dark:group-hover:text-amber-300 transition-colors">
                     {item.title}
                   </h2>
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80 tabular-nums">
-                    {item.meta}
-                  </p>
+                  {item.meta && (
+                    <p className="text-[11px] font-semibold text-slate-500 dark:text-purple-300/80 tabular-nums">
+                      {item.meta}
+                    </p>
+                  )}
                 </div>
               </div>
               <ArrowRight
@@ -1637,7 +1660,8 @@ const handleCrosswordCheck = () => {
                     {activeGameMeta.title}
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-purple-300/80 truncate">
-                    {activeGameMeta.meta} · {uiLang === 'fa' ? `پیاپی: ${streak}` : `Streak: ${streak}`}
+                    {activeGameMeta.meta ? `${activeGameMeta.meta} · ` : ''}
+                    {uiLang === 'fa' ? `پیاپی: ${streak}` : `Streak: ${streak}`}
                   </p>
                 </div>
               </div>
@@ -1683,6 +1707,7 @@ const handleCrosswordCheck = () => {
             {/* CREATIVE GAMES: DETECTIVE / BLITZ / QUEST */}
             {mode === 'detective' || mode === 'blitz' || mode === 'quest' ? (
               <CreativeGamesPanel
+                key={`${mode}-${roundSeed}`}
                 mode={mode}
                 uiLang={uiLang}
                 vocab={effectiveVocab}

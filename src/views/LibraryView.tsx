@@ -585,9 +585,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </button>
 
             <div className="space-y-1 min-w-0 flex-1">
-              <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
-                {t.sections.libraryTitle} ({stories.length})
-              </h1>
+              <div className="flex items-start justify-between gap-2">
+                <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+                  {t.sections.libraryTitle}
+                </h1>
+                <span className="shrink-0 text-xs sm:text-sm font-extrabold text-purple-700 dark:text-amber-300 tabular-nums pt-0.5">
+                  ({stories.length})
+                </span>
+              </div>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
                 {t.sections.librarySub}
               </p>
@@ -739,7 +744,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       </section>
 
       <div className="space-y-2">
-        <div className="relative w-full max-w-xs sm:max-w-sm">
+        <div className="relative w-full">
           <Search
             className={`h-4 w-4 text-purple-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
               t.dir === 'rtl' ? 'right-3.5' : 'left-3.5'
@@ -753,13 +758,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               uiLang === 'fa' ? 'جستجو در داستان‌های کتابخانه...' : 'Search stories...'
             }
             aria-label={t.sections.libraryTitle}
-            className={`appearance-none w-full min-h-[42px] py-2 leading-normal rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-sm text-slate-900 dark:text-slate-100 ${
+            className={`appearance-none w-full min-h-[36px] py-1.5 leading-normal rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-sm text-slate-900 dark:text-slate-100 ${
               t.dir === 'rtl' ? 'pr-10 pl-4' : 'pl-10 pr-4'
             }`}
           />
         </div>
 
-        <div className="grid grid-cols-[1.45fr_1fr_1fr_1fr_1fr] sm:inline-grid sm:grid-cols-[auto_repeat(4,minmax(44px,1fr))] gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] w-full sm:w-auto">
+        <div className="grid grid-cols-[1.45fr_1fr_1fr_1fr_1fr] gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] w-full">
           {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
             <button
               key={lvl}

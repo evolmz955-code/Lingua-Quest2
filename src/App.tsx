@@ -31,6 +31,7 @@ import type {
   SavedAiConversation,
   SavedAudioClip,
   SavedDialogue,
+  SavedWritingEntry,
   SlangItem,
   StoryItem,
   UiLanguage,
@@ -85,11 +86,21 @@ import { LibraryView } from './views/LibraryView';
 import { MistakesView } from './views/MistakesView';
 import { AccountModal } from './components/AccountModal';
 import {
+  fetchAccountAppData,
   isAccountAuthConfigured,
   observeAccountAuth,
+  saveAccountAppData,
   signOutAccount,
   type AccountUserSummary,
 } from './utils/accountAuth';
+import {
+  createEmptyAccountSnapshot,
+  mergeAccountSnapshots,
+  sanitizeAccountSnapshot,
+  type UserAccountSnapshot,
+} from './utils/accountSync';
+
+const LAST_ACCOUNT_UID_KEY = 'lq_last_account_uid_v1';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
@@ -192,6 +203,126 @@ export default function App() {
   const t = getUiStrings(uiLang);
   const userLevel = resolveUserLevel(stats.currentLevel, stats.xp);
 
+  const [savedWritingsTick, setSavedWritingsTick] = useState(0);
+  const hydratedUidRef = useRef<string | null>(null);
+  const syncTimerRef = useRef<number | null>(null);
+
+  const buildCurrentSnapshot = useCallback((): UserAccountSnapshot => ({
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    customVocab,
+    customVocabCategories,
+    vocabCategoryOverrides,
+    customSlangs,
+    customVerbs,
+    customGrammar,
+    customStories,
+    hiddenVocabIds,
+    hiddenSlangIds,
+    hiddenGrammarIds,
+    hiddenStoryIds,
+    learnedVocabIds,
+    learnedSlangIds,
+    learnedVerbInfinitives,
+    savedDialogues,
+    savedAiChats,
+    savedClips,
+    savedWritings: loadStorage<SavedWritingEntry[]>(STORAGE_KEYS.savedWritings, []),
+    mistakes,
+    stats,
+    theme,
+    uiLanguage: uiLang,
+    playbackRate,
+    mascot,
+  }), [
+    customVocab,
+    customVocabCategories,
+    vocabCategoryOverrides,
+    customSlangs,
+    customVerbs,
+    customGrammar,
+    customStories,
+    hiddenVocabIds,
+    hiddenSlangIds,
+    hiddenGrammarIds,
+    hiddenStoryIds,
+    learnedVocabIds,
+    learnedSlangIds,
+    learnedVerbInfinitives,
+    savedDialogues,
+    savedAiChats,
+    savedClips,
+    mistakes,
+    stats,
+    theme,
+    uiLang,
+    playbackRate,
+    mascot,
+  ]);
+
+  const latestSnapshotRef = useRef<UserAccountSnapshot>(buildCurrentSnapshot());
+  latestSnapshotRef.current = buildCurrentSnapshot();
+
+  const applySnapshotToApp = useCallback((snapshot: UserAccountSnapshot) => {
+    const clean = sanitizeAccountSnapshot(snapshot, INITIAL_DIALOGUES);
+    const normalizedVerbs = clean.customVerbs.map(normalizeVerbEntry);
+
+    setCustomVocab(clean.customVocab);
+    setCustomVocabCategories(clean.customVocabCategories);
+    setVocabCategoryOverrides(clean.vocabCategoryOverrides);
+    setCustomSlangs(clean.customSlangs);
+    setCustomVerbs(normalizedVerbs);
+    setCustomGrammar(clean.customGrammar);
+    setCustomStories(clean.customStories);
+    setHiddenVocabIds(clean.hiddenVocabIds);
+    setHiddenSlangIds(clean.hiddenSlangIds);
+    setHiddenGrammarIds(clean.hiddenGrammarIds);
+    setHiddenStoryIds(clean.hiddenStoryIds);
+    setLearnedVocabIds(clean.learnedVocabIds);
+    setLearnedSlangIds(clean.learnedSlangIds);
+    setLearnedVerbInfinitives(clean.learnedVerbInfinitives);
+    setSavedDialogues(clean.savedDialogues);
+    setSavedAiChats(clean.savedAiChats);
+    setSavedClips(clean.savedClips);
+    setMistakes(clean.mistakes);
+    setStats(clean.stats);
+    if (clean.theme) setTheme(clean.theme);
+    if (clean.uiLanguage) setUiLang(clean.uiLanguage);
+    if (typeof clean.playbackRate === 'number') {
+      setPlaybackRateState(setPlaybackRate(clean.playbackRate));
+    }
+
+    saveStorage(STORAGE_KEYS.customVocab, clean.customVocab);
+    saveStorage(STORAGE_KEYS.customVocabCategories, clean.customVocabCategories);
+    saveStorage(STORAGE_KEYS.vocabCategoryOverrides, clean.vocabCategoryOverrides);
+    saveStorage(STORAGE_KEYS.customSlangs, clean.customSlangs);
+    saveStorage(STORAGE_KEYS.customVerbs, normalizedVerbs);
+    saveStorage(STORAGE_KEYS.customGrammar, clean.customGrammar);
+    saveStorage(STORAGE_KEYS.customStories, clean.customStories);
+    saveStorage(STORAGE_KEYS.hiddenVocabIds, clean.hiddenVocabIds);
+    saveStorage(STORAGE_KEYS.hiddenSlangIds, clean.hiddenSlangIds);
+    saveStorage(STORAGE_KEYS.hiddenGrammarIds, clean.hiddenGrammarIds);
+    saveStorage(STORAGE_KEYS.hiddenStoryIds, clean.hiddenStoryIds);
+    saveStorage(STORAGE_KEYS.learnedVocabIds, clean.learnedVocabIds);
+    saveStorage(STORAGE_KEYS.learnedSlangIds, clean.learnedSlangIds);
+    saveStorage(STORAGE_KEYS.learnedVerbInfinitives, clean.learnedVerbInfinitives);
+    saveStorage(STORAGE_KEYS.savedDialogues, clean.savedDialogues);
+    saveStorage(STORAGE_KEYS.savedAiChats, clean.savedAiChats);
+    saveStorage(STORAGE_KEYS.savedClips, clean.savedClips);
+    saveStorage(STORAGE_KEYS.savedWritings, clean.savedWritings);
+    saveStorage(STORAGE_KEYS.mistakes, clean.mistakes);
+    saveStorage(STORAGE_KEYS.stats, clean.stats);
+    window.dispatchEvent(new CustomEvent('lq-account-data-hydrated'));
+  }, []);
+
+  useEffect(() => {
+    const onSavedWritingsChanged = () => {
+      setSavedWritingsTick((n) => n + 1);
+    };
+    window.addEventListener('lq-saved-writings-changed', onSavedWritingsChanged);
+    return () => window.removeEventListener('lq-saved-writings-changed', onSavedWritingsChanged);
+  }, []);
+
   // Authentication is optional: guests can keep using the app. Built-in server
   // auth restores a valid HttpOnly session automatically after app reloads.
   useEffect(() => {
@@ -212,6 +343,107 @@ export default function App() {
       return;
     }
   }, []);
+
+  // Hydrate and merge server-stored user data on login / session restore
+  useEffect(() => {
+    const uid = accountUser?.uid;
+    if (!uid) {
+      hydratedUidRef.current = null;
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    hydratedUidRef.current = null;
+
+    void (async () => {
+      try {
+        const remote = await fetchAccountAppData();
+        if (cancelled) return;
+        const lastUid = loadStorage<string>(LAST_ACCOUNT_UID_KEY, '');
+        const local = latestSnapshotRef.current;
+        const sameUserOrGuest = !lastUid || lastUid === uid;
+
+        if (remote) {
+          const sanitizedRemote = sanitizeAccountSnapshot(remote, INITIAL_DIALOGUES);
+          const merged = sameUserOrGuest
+            ? mergeAccountSnapshots(local, sanitizedRemote)
+            : sanitizedRemote;
+          applySnapshotToApp(merged);
+          saveStorage(LAST_ACCOUNT_UID_KEY, uid);
+          hydratedUidRef.current = uid;
+          if (sameUserOrGuest) {
+            void saveAccountAppData(merged).catch(() => undefined);
+          }
+        } else {
+          const initialForAccount = sameUserOrGuest
+            ? local
+            : createEmptyAccountSnapshot(INITIAL_DIALOGUES);
+          if (!sameUserOrGuest) {
+            applySnapshotToApp(initialForAccount);
+          }
+          saveStorage(LAST_ACCOUNT_UID_KEY, uid);
+          hydratedUidRef.current = uid;
+          void saveAccountAppData(initialForAccount).catch(() => undefined);
+        }
+      } catch {
+        if (!cancelled) {
+          hydratedUidRef.current = uid;
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [accountUser?.uid, applySnapshotToApp]);
+
+  // Debounced auto-save to account whenever user edits vocabulary, progress, mistakes, or settings
+  useEffect(() => {
+    const uid = accountUser?.uid;
+    if (!uid || hydratedUidRef.current !== uid) return;
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+    }
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null;
+      void saveAccountAppData(latestSnapshotRef.current).catch(() => undefined);
+    }, 650);
+    return () => {
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+    };
+  }, [
+    accountUser?.uid,
+    customVocab,
+    customVocabCategories,
+    vocabCategoryOverrides,
+    customSlangs,
+    customVerbs,
+    customGrammar,
+    customStories,
+    hiddenVocabIds,
+    hiddenSlangIds,
+    hiddenGrammarIds,
+    hiddenStoryIds,
+    learnedVocabIds,
+    learnedSlangIds,
+    learnedVerbInfinitives,
+    savedDialogues,
+    savedAiChats,
+    savedClips,
+    savedWritingsTick,
+    mistakes,
+    stats,
+    theme,
+    uiLang,
+    playbackRate,
+  ]);
 
   useEffect(() => {
     if (!speedPopoverOpen) return;
@@ -1397,7 +1629,21 @@ export default function App() {
           setAccountOpen(false);
           setSettingsOpen(true);
         }}
-        onSignOut={signOutAccount}
+        onSignOut={async () => {
+          if (syncTimerRef.current) {
+            window.clearTimeout(syncTimerRef.current);
+            syncTimerRef.current = null;
+          }
+          if (accountUser && hydratedUidRef.current === accountUser.uid) {
+            try {
+              await saveAccountAppData(latestSnapshotRef.current);
+            } catch {
+              // Proceed with sign-out; local copy also stays preserved
+            }
+          }
+          hydratedUidRef.current = null;
+          await signOutAccount();
+        }}
       />
 
       {/* Mobile Thumb-Zone Bottom Navigation Bar — Soft Gentle Gradient */}
@@ -1422,21 +1668,21 @@ export default function App() {
                 aria-label={item.label}
                 className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
                   active
-                    ? 'text-[#4C1D95] dark:text-[#FDE68A] font-bold'
-                    : 'text-[#6E6587] dark:text-[#AEA4CE]/85 hover:text-[#4C1D95] dark:hover:text-[#F3EFFE]'
+                    ? 'text-[#7C3AED] dark:text-[#C084FC] font-extrabold'
+                    : 'text-[#6D28D9]/80 dark:text-[#C4B5FD] hover:text-[#7C3AED] dark:hover:text-white font-semibold'
                 }`}
               >
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 inset-x-3 h-[2px] rounded-b-full bg-gradient-to-r from-[#A78BFA]/85 to-[#E5B84B]/80 dark:from-[#C4B5FD]/75 dark:to-[#FCD34D]/75"
+                    className="absolute top-0 inset-x-3 h-[2.5px] rounded-b-full bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#D97706] dark:from-[#A855F7] dark:to-[#FBBF24]"
                   />
                 )}
                 <span
-                  className={`relative h-7 w-7 rounded-xl inline-flex items-center justify-center transition-colors ${
+                  className={`relative h-7 w-7 rounded-xl inline-flex items-center justify-center transition-all ${
                     active
-                      ? 'bg-gradient-to-tr from-[#E9DDFB] to-[#FDEFC7] text-[#4C1D95] ring-1 ring-purple-300/55 dark:from-purple-500/30 dark:to-amber-400/25 dark:text-[#FDE68A] dark:ring-amber-200/25'
-                      : 'text-[#6E6587] dark:text-[#AEA4CE]/85'
+                      ? 'bg-gradient-to-tr from-[#7C3AED] to-[#9333EA] text-white shadow-[0_4px_12px_-3px_rgba(124,58,237,0.55)] ring-1 ring-purple-500/40 dark:from-[#8B5CF6] dark:to-[#A855F7] dark:text-white dark:ring-purple-400/50'
+                      : 'text-[#6D28D9]/85 dark:text-[#C4B5FD]'
                   }`}
                 >
                   {item.icon}

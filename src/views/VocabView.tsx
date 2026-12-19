@@ -581,7 +581,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 {t.sections.vocabTitle}
               </h1>
               {subTab !== 'verbs' && (
-                <div className="flex flex-row items-center gap-2 pt-1 flex-wrap">
+                <div className="grid grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] gap-1.5 sm:gap-2 pt-1 w-full">
                   <button
                     type="button"
                     onClick={() => {
@@ -593,7 +593,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       }
                       setShowAddForm((s) => !s);
                     }}
-                    className="min-h-[32px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-2.5 py-1 text-[11px] font-semibold shadow-2xs whitespace-nowrap"
+                    className="w-full min-h-[34px] inline-flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-[11px] font-semibold shadow-2xs whitespace-nowrap"
                   >
                     {showAddForm ? <X className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
                     <span className="truncate">
@@ -617,6 +617,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                     uiLang={uiLang}
                     flat={true}
                     compact={true}
+                    fullWidth={true}
                     onImported={(payload) => {
                       const data = payload as { items?: Array<Record<string, string>> };
                       const validItems = Array.isArray(data.items)
@@ -673,7 +674,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
           </div>
 
           {/* Sub-tabs: Words / Slang / Verbs */}
-          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-2xl bg-purple-100/85 dark:bg-[#221942] border border-purple-200/80 dark:border-purple-700/60 shrink-0 w-full lg:w-auto">
+          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-0.5 rounded-xl bg-purple-100/85 dark:bg-[#221942] border border-purple-200/80 dark:border-purple-700/60 shrink-0 w-full lg:w-auto">
             {(
               [
                 {
@@ -706,7 +707,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                     setSubTab(tab.id);
                     if (tab.id === 'verbs') setShowAddForm(false);
                   }}
-                  className={`min-w-0 min-h-[38px] px-1.5 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-1.5 overflow-hidden ${
+                  className={`min-w-0 min-h-[30px] px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-1.5 overflow-hidden ${
                     active
                       ? 'bg-gradient-to-l from-purple-700 to-fuchsia-600 text-white shadow-xs'
                       : 'text-purple-900 dark:text-purple-200/85 hover:bg-white/70 dark:hover:bg-purple-900/50'
@@ -730,7 +731,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
         </div>
 
         {/* Learned status filter bar shared across Words, Slang & Verbs */}
-        <div className="mt-3 pt-3 border-t border-purple-200/70 dark:border-purple-800/50 flex items-center gap-2">
+        <div className="mt-2 pt-2 border-t border-purple-200/70 dark:border-purple-800/50 flex items-center gap-2">
           <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#221942] border border-purple-200/80 dark:border-purple-700/60 w-full sm:w-auto">
             {(
               [
@@ -746,7 +747,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   playSfx('pop');
                   setLearnedFilter(opt.id);
                 }}
-                className={`min-h-[32px] px-1.5 sm:px-2.5 py-0.5 rounded-lg text-[10.5px] sm:text-[11px] font-semibold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 text-center ${
+                className={`min-h-[28px] px-1.5 sm:px-2.5 py-0.5 rounded-lg text-[10.5px] sm:text-[11px] font-semibold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 text-center ${
                   learnedFilter === opt.id
                     ? 'bg-purple-700 text-white shadow-2xs'
                     : 'text-purple-900 dark:text-purple-200/85 hover:bg-purple-200/60 dark:hover:bg-purple-900/50'
@@ -805,7 +806,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       : 'Search verbs...'
             }
             aria-label={t.tabs.vocab[subTab]}
-            className={`appearance-none w-full min-h-[42px] py-2 leading-normal rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-sm text-slate-900 dark:text-slate-100 ${
+            className={`appearance-none w-full min-h-[36px] py-1.5 leading-normal rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] text-sm text-slate-900 dark:text-slate-100 ${
               t.dir === 'rtl' ? 'pr-10 pl-4' : 'pl-10 pr-4'
             }`}
           />

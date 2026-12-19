@@ -7,6 +7,7 @@ export interface WordSudokuToken {
 
 export interface WordSudokuPuzzle {
   id: string;
+  themeId: string;
   themeTitleFa: string;
   themeTitleEs: string;
   categoryLabelFa: string;
@@ -219,45 +220,52 @@ export function buildWordSudokuPuzzle(
   vocab: VocabItem[],
   verbs: VerbEntry[],
   seed = 0,
-  prioritizeInput = false
+  prioritizeInput = false,
+  excludeThemeIds: string[] = []
 ): WordSudokuPuzzle {
   const rand = seededRand(seed);
 
   const verbThemes: typeof STATIC_SUDOKU_THEMES = [];
-  // Add verb themes if present tense has 4 distinct concise tokens
-  for (const v of verbs.slice(0, 8)) {
-    const forms = v.tenses['Presente'] || [];
-    if (forms.length >= 4) {
-      const candidateTokens: WordSudokuToken[] = [forms[0], forms[1], forms[2], forms[3]].map(
-        (f) => ({
-          es: f.form.split('/')[0].trim(),
-          fa: f.translationFa,
-        })
-      );
-      const uniqueEs = new Set(candidateTokens.map((t) => t.es.toLowerCase()));
-      if (uniqueEs.size === 4 && candidateTokens.every((t) => t.es.length <= 10)) {
-        verbThemes.push({
-          id: `verb-${v.infinitive}`,
-          themeTitleFa: `سودوکوی صرف فعل «${v.infinitive}» (${v.translationFa})`,
-          themeTitleEs: `Presente: ${v.infinitive}`,
-          categoryLabelFa: 'صرف افعال',
-          tokens: candidateTokens,
-        });
+  const tenseOptions = ['Presente', 'Pretérito Indefinido', 'Pretérito Imperfecto'] as const;
+  // Mine every available verb across multiple tenses for broad non-repeating variety
+  for (const v of verbs) {
+    for (const tenseName of tenseOptions) {
+      const forms = v.tenses[tenseName] || [];
+      if (forms.length >= 4) {
+        const candidateTokens: WordSudokuToken[] = [forms[0], forms[1], forms[2], forms[3]].map(
+          (f) => ({
+            es: f.form.split('/')[0].trim(),
+            fa: f.translationFa,
+          })
+        );
+        const uniqueEs = new Set(candidateTokens.map((t) => t.es.toLowerCase()));
+        if (uniqueEs.size === 4 && candidateTokens.every((t) => t.es.length <= 11)) {
+          const shortTense = tenseName === 'Presente' ? 'Presente' : tenseName === 'Pretérito Indefinido' ? 'Indefinido' : 'Imperfecto';
+          verbThemes.push({
+            id: `verb-${v.infinitive}-${shortTense}`,
+            themeTitleFa: `سودوکوی صرف فعل «${v.infinitive}» (${v.translationFa})`,
+            themeTitleEs: `${shortTense}: ${v.infinitive}`,
+            categoryLabelFa: 'صرف افعال',
+            tokens: candidateTokens,
+          });
+        }
       }
     }
   }
 
-  // Add clean single-word vocab theme sets
+  // Add multiple clean single-word vocab theme sets across chunks
   const vocabThemes: typeof STATIC_SUDOKU_THEMES = [];
-  const singleVocab = vocab.filter(
-    (v) => /^[a-záéíóúüñ]+$/i.test(v.es.trim()) && v.es.trim().length <= 10
+  const singleVocab = shuffleWithRand(
+    vocab.filter((v) => /^[a-záéíóúüñ]+$/i.test(v.es.trim()) && v.es.trim().length <= 10),
+    seededRand(seed * 13 + 7)
   );
-  if (singleVocab.length >= 4) {
-    const startIdx = (seed * 3) % Math.max(1, singleVocab.length - 3);
-    const slice = singleVocab.slice(startIdx, startIdx + 4);
+  const maxVocabThemes = Math.min(12, Math.floor(singleVocab.length / 4));
+  for (let i = 0; i < maxVocabThemes; i++) {
+    const slice = singleVocab.slice(i * 4, i * 4 + 4);
     if (slice.length === 4 && new Set(slice.map((w) => w.es.toLowerCase())).size === 4) {
+      const tokenKey = slice.map((w) => w.es.toLowerCase()).sort().join('_');
       vocabThemes.push({
-        id: `vocab-${seed}`,
+        id: `vocab-${tokenKey}`,
         themeTitleFa: `سودوکوی واژگان منتخب (${slice[0].level})`,
         themeTitleEs: `Vocabulario ${slice[0].level}`,
         categoryLabelFa: 'واژگان اسپانیا',
@@ -266,11 +274,14 @@ export function buildWordSudokuPuzzle(
     }
   }
 
-  const dynamicThemes: typeof STATIC_SUDOKU_THEMES = prioritizeInput
+  const allThemes: typeof STATIC_SUDOKU_THEMES = prioritizeInput
     ? [...vocabThemes, ...verbThemes, ...STATIC_SUDOKU_THEMES]
     : [...STATIC_SUDOKU_THEMES, ...verbThemes, ...vocabThemes];
 
-  const chosenTheme = dynamicThemes[Math.abs(seed) % dynamicThemes.length];
+  const excludedSet = new Set(excludeThemeIds);
+  const unseenThemes = allThemes.filter((theme) => !excludedSet.has(theme.id));
+  const candidateThemes = unseenThemes.length > 0 ? unseenThemes : allThemes;
+  const chosenTheme = candidateThemes[Math.abs(seed) % candidateThemes.length];
 
   // Valid 4x4 Latin square where every row, column, and 2x2 sub-box has 0, 1, 2, 3
   let grid = [
@@ -354,6 +365,7 @@ export function buildWordSudokuPuzzle(
 
   return {
     id: `${chosenTheme.id}-${seed}`,
+    themeId: chosenTheme.id,
     themeTitleFa: chosenTheme.themeTitleFa,
     themeTitleEs: chosenTheme.themeTitleEs,
     categoryLabelFa: chosenTheme.categoryLabelFa,
@@ -454,7 +466,8 @@ export function buildSpanishCrosswordPuzzle(
   verbs: VerbEntry[],
   grammar: GrammarLesson[],
   seed = 0,
-  prioritizeInput = false
+  prioritizeInput = false,
+  excludeAnswers: string[] = []
 ): CrosswordPuzzle {
   const rand = seededRand(seed);
   const candidateMap = new Map<string, CrosswordCandidate>();
@@ -482,7 +495,7 @@ export function buildSpanishCrosswordPuzzle(
     }
   }
 
-  for (const g of grammar.slice(0, 10)) {
+  for (const g of grammar) {
     for (const rule of g.rules.slice(0, 2)) {
       const firstWord = rule.formulaEs.split(/\s+/)[0]?.replace(/[^a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]/g, '');
       if (firstWord && firstWord.length >= 4) {
@@ -499,18 +512,30 @@ export function buildSpanishCrosswordPuzzle(
   }
 
   const orderedRaw = Array.from(candidateMap.values());
-  const allCandidates = prioritizeInput
-    ? [
-        ...shuffleWithRand(orderedRaw.slice(0, Math.min(24, orderedRaw.length)), rand),
-        ...shuffleWithRand(orderedRaw.slice(Math.min(24, orderedRaw.length)), rand),
-      ]
-    : shuffleWithRand(orderedRaw, rand);
-  // Keep a well-shuffled mix favoring mid-length words first
-  const pool = [...allCandidates].sort((a, b) => {
-    const scoreA = a.answer.length >= 4 && a.answer.length <= 7 ? 0 : 1;
-    const scoreB = b.answer.length >= 4 && b.answer.length <= 7 ? 0 : 1;
-    return scoreA - scoreB;
-  });
+  const excludedSet = new Set(excludeAnswers.map((a) => normalizeWordForCrossword(a)));
+  const unseenRaw = orderedRaw.filter((c) => !excludedSet.has(c.answer));
+  const seenRaw = orderedRaw.filter((c) => excludedSet.has(c.answer));
+
+  const shuffleTier = (items: CrosswordCandidate[]) =>
+    prioritizeInput
+      ? [
+          ...shuffleWithRand(items.slice(0, Math.min(24, items.length)), rand),
+          ...shuffleWithRand(items.slice(Math.min(24, items.length)), rand),
+        ]
+      : shuffleWithRand(items, rand);
+
+  const prioritizedUnseen = unseenRaw.length >= 8 ? shuffleTier(unseenRaw) : [...shuffleTier(unseenRaw), ...shuffleTier(seenRaw)];
+  // Keep unseen words first, then favor mid-length words within each freshness tier
+  const pool = [
+    ...prioritizedUnseen.sort((a, b) => {
+      const unseenA = excludedSet.has(a.answer) ? 1 : 0;
+      const unseenB = excludedSet.has(b.answer) ? 1 : 0;
+      if (unseenA !== unseenB) return unseenA - unseenB;
+      const scoreA = a.answer.length >= 4 && a.answer.length <= 7 ? 0 : 1;
+      const scoreB = b.answer.length >= 4 && b.answer.length <= 7 ? 0 : 1;
+      return scoreA - scoreB;
+    }),
+  ];
 
   const GRID_N = 11;
   const board: (string | null)[][] = Array.from({ length: GRID_N }, () =>

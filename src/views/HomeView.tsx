@@ -10,7 +10,6 @@ import {
   Library,
   MessageSquare,
   Mic,
-  Settings,
   Sparkles,
   Sun,
 } from 'lucide-react';
@@ -193,14 +192,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
 
-          <div className="grid grid-cols-2 gap-2.5 shrink-0 sm:min-w-[240px] lg:min-w-[260px]">
-            <div className="rounded-2xl border border-purple-300/70 dark:border-purple-700/60 bg-white/90 dark:bg-[#1E153D]/90 p-3.5 shadow-2xs">
-              <div className="text-[11px] text-slate-500 dark:text-purple-300/80">
+          <div className="grid grid-cols-2 gap-2.5 shrink-0 sm:min-w-[260px] lg:min-w-[300px]">
+            <div className="min-h-[44px] rounded-2xl border border-purple-300/70 dark:border-purple-700/60 bg-white/90 dark:bg-[#1E153D]/90 px-3 py-2 shadow-2xs flex items-center justify-between gap-2">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-purple-300/80 whitespace-nowrap">
                 {t.home.statXp}
               </div>
               <div
                 dir="ltr"
-                className="mt-1 text-lg sm:text-xl font-bold text-purple-900 dark:text-white tabular-nums"
+                className="text-sm sm:text-base font-bold text-purple-900 dark:text-white tabular-nums whitespace-nowrap"
               >
                 {stats.xp} XP
               </div>
@@ -208,12 +207,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="rounded-2xl border border-purple-300/70 dark:border-purple-700/60 bg-white/90 dark:bg-[#1E153D]/90 hover:border-purple-500 dark:hover:border-amber-400 p-3.5 shadow-2xs text-start transition-colors"
+              className="min-h-[44px] rounded-2xl border border-purple-300/70 dark:border-purple-700/60 bg-white/90 dark:bg-[#1E153D]/90 hover:border-purple-500 dark:hover:border-amber-400 px-3 py-2 shadow-2xs flex items-center justify-between gap-2 text-start transition-colors"
             >
-              <div className="text-[11px] text-slate-500 dark:text-purple-300/80">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-purple-300/80 whitespace-nowrap">
                 {t.home.statLevel}
               </div>
-              <div className="mt-1 text-lg sm:text-xl font-extrabold text-violet-700 dark:text-violet-300 tabular-nums">
+              <div className="text-sm sm:text-base font-extrabold text-violet-700 dark:text-violet-300 tabular-nums whitespace-nowrap">
                 {userLevel}
               </div>
             </button>
@@ -226,37 +225,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
         aria-labelledby="daily-word-heading"
         className="rounded-3xl border border-amber-300/80 dark:border-amber-500/45 bg-gradient-to-br from-[#FFFDF7] via-[#FDF7FF] to-[#FFF4DF] dark:from-[#17112E] dark:via-[#1F153E] dark:to-[#281A33] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs"
       >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-500 to-purple-700 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <Sun className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2
-                    id="daily-word-heading"
-                    className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white"
-                  >
-                    {t.home.dailyWordHeading}
-                  </h2>
-                  <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-600/40 rounded-lg px-2 py-0.5 tabular-nums">
-                    {isFa ? `سطح ${userLevel}` : `Level ${userLevel}`}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-purple-200/80 mt-0.5">
-                  {t.home.dailyWordSubtitle}
-                </p>
-              </div>
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-500 to-purple-700 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Sun className="h-5 w-5" />
             </div>
-
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-700 bg-white/90 dark:bg-[#1E1638] px-2.5 py-1 text-[11px] font-bold text-purple-800 dark:text-amber-300 hover:border-purple-500 shrink-0"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              <span>{isFa ? 'تغییر سطح' : 'Level'}</span>
-            </button>
+            <div className="min-w-0">
+              <h2
+                id="daily-word-heading"
+                className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white"
+              >
+                {t.home.dailyWordHeading}
+              </h2>
+            </div>
           </div>
 
           {dailyWord ? (
@@ -321,10 +301,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <span>
                     {isDailyWordLearned
                       ? isFa
-                        ? 'این کلمه را یاد گرفتم ✓'
+                        ? 'یاد گرفتم ✓'
                         : 'Word Learned ✓'
                       : isFa
-                        ? 'این کلمه را یاد گرفتم'
+                        ? 'یاد گرفتم'
                         : 'Mark as Learned'}
                   </span>
                 </button>

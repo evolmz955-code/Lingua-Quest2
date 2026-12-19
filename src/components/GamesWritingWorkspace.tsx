@@ -106,7 +106,19 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
 
   useEffect(() => {
     saveStorage(STORAGE_KEYS.savedWritings, savedWritings);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('lq-saved-writings-changed'));
+    }
   }, [savedWritings]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHydrated = () => {
+      setSavedWritings(loadStorage<SavedWritingEntry[]>(STORAGE_KEYS.savedWritings, []));
+    };
+    window.addEventListener('lq-account-data-hydrated', onHydrated);
+    return () => window.removeEventListener('lq-account-data-hydrated', onHydrated);
+  }, []);
 
   const handleSaveWriting = () => {
     if (!promptData || !evaluation || !draft.trim() || currentAlreadySaved) return;

@@ -26,11 +26,13 @@ import type {
 import { getUiStrings } from '../utils/i18n';
 import {
   buildMistakeStats,
+  extractSpanishSpeakText,
   filterMistakes,
   getMistakeCategoryLabel,
   getMistakeTextDir,
   isPureSpanishMistakeText,
   MISTAKE_CATEGORIES,
+  resolveMistakeSpeakTarget,
   validateManualMistakeDraft,
   type MistakeStatusFilter,
 } from '../utils/mistakeLog';
@@ -409,10 +411,6 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   const copy = {
     addBtn: isFa ? 'ثبت اشکال جدید' : isEs ? 'Añadir error' : 'Add mistake',
     startReview: isFa ? 'شروع مرور فلش‌کارت' : isEs ? 'Repasar tarjetas' : 'Start flashcard review',
-    statPending: isFa ? 'نیاز به مرور' : isEs ? 'Por repasar' : 'To review',
-    statTotal: isFa ? 'کل اشکالات' : isEs ? 'Total' : 'Total logged',
-    statReviewed: isFa ? 'مرورشده' : isEs ? 'Repasados' : 'Reviewed',
-    statRepeated: isFa ? 'تکراری' : isEs ? 'Repetidos' : 'Repeated',
     filterAll: isFa ? 'همه' : isEs ? 'Todos' : 'All',
     filterPending: isFa ? 'نیاز به مرور' : isEs ? 'Por repasar' : 'To review',
     filterReviewed: isFa ? 'مرورشده' : isEs ? 'Repasados' : 'Reviewed',
@@ -473,61 +471,164 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Header & Summary */}
-      <section className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-5 sm:p-6 shadow-sm space-y-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-1.5 max-w-2xl">
+      {/* Header & Filters */}
+      <section className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2.5">
             <h2 className="text-xl sm:text-2xl font-extrabold text-purple-950 dark:text-white tracking-tight">
               {t.sections.mistakesTitle}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
+            {mistakes.length > 0 && !confirmClearMode && (
+              <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                {stats.reviewed > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearMode('reviewed')}
+                    className="min-h-[36px] rounded-xl border border-purple-200 dark:border-purple-800 px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-950/40 whitespace-nowrap"
+                  >
+                    {copy.clearReviewed}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearMode('all')}
+                  className="min-h-[36px] rounded-xl border border-rose-200 dark:border-rose-800/80 px-3 py-1 text-[11px] sm:text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 whitespace-nowrap"
+                >
+                  {copy.clearAll}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {confirmClearMode && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
+              <span>
+                {confirmClearMode === 'all'
+                  ? isFa
+                    ? `همه ${stats.total} اشکال پاک شوند؟`
+                    : `Delete all ${stats.total} mistakes?`
+                  : isFa
+                    ? `${stats.reviewed} اشکال مرورشده حذف شوند؟`
+                    : `Delete ${stats.reviewed} reviewed mistakes?`}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirmClearMode === 'all') onClearAll();
+                    else onClearReviewed();
+                    setConfirmClearMode(null);
+                    closeFlashcardReview();
+                    playSfx('pop');
+                  }}
+                  className="min-h-[34px] rounded-xl bg-rose-600 hover:bg-rose-700 px-3 text-xs font-bold text-white"
+                >
+                  {copy.confirmYes}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearMode(null)}
+                  className="min-h-[34px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-3 text-xs font-semibold text-slate-700 dark:text-purple-200"
+                >
+                  {copy.cancel}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed max-w-2xl">
               {t.sections.mistakesSub}
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                playSfx('pop');
-                setFormOpen((prev) => !prev);
-                setFormErrors({});
-              }}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-purple-300/90 dark:border-purple-700 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 px-4 py-2 text-xs sm:text-sm font-bold text-purple-900 dark:text-purple-100 transition-colors"
-            >
-              {formOpen ? <X className="h-4 w-4" /> : <CirclePlus className="h-4 w-4" />}
-              <span>{formOpen ? copy.cancel : copy.addBtn}</span>
-            </button>
-            <button
-              type="button"
-              disabled={mistakes.length === 0}
-              onClick={startFlashcardReview}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-purple-700 via-fuchsia-600 to-purple-800 hover:opacity-95 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm disabled:opacity-45 disabled:cursor-not-allowed transition-opacity"
-            >
-              <Layers className="h-4 w-4" />
-              <span>{copy.startReview}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setFormOpen((prev) => !prev);
+                  setFormErrors({});
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-purple-300/90 dark:border-purple-700 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 px-4 py-2 text-xs sm:text-sm font-bold text-purple-900 dark:text-purple-100 transition-colors"
+              >
+                {formOpen ? <X className="h-4 w-4" /> : <CirclePlus className="h-4 w-4" />}
+                <span>{formOpen ? copy.cancel : copy.addBtn}</span>
+              </button>
+              <button
+                type="button"
+                disabled={mistakes.length === 0}
+                onClick={startFlashcardReview}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-purple-700 via-fuchsia-600 to-purple-800 hover:opacity-95 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm disabled:opacity-45 disabled:cursor-not-allowed transition-opacity"
+              >
+                <Layers className="h-4 w-4" />
+                <span>{copy.startReview}</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Clean numeric counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-          <div className="rounded-2xl border border-amber-200/90 dark:border-amber-800/50 bg-amber-50/60 dark:bg-amber-950/25 p-3.5">
-            <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200">{copy.statPending}</p>
-            <p className="mt-1 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{stats.pending}</p>
+        {/* Filter Controls (full-width 3-column status bar + category + search) */}
+        {mistakes.length > 0 && (
+          <div className="pt-3 border-t border-purple-100 dark:border-purple-900/60">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+              {/* Status tabs: 3 equal-width columns spanning full width */}
+              <div className="grid grid-cols-3 w-full lg:w-auto lg:min-w-[340px] rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/60 dark:bg-[#120C23] p-0.5 gap-1">
+                {(
+                  [
+                    { id: 'all', label: `${copy.filterAll} (${stats.total})` },
+                    { id: 'pending', label: `${copy.filterPending} (${stats.pending})` },
+                    { id: 'reviewed', label: `${copy.filterReviewed} (${stats.reviewed})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.id)}
+                    className={`min-h-[30px] w-full rounded-lg px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-bold tabular-nums transition-colors whitespace-nowrap flex items-center justify-center ${
+                      statusFilter === tab.id
+                        ? 'bg-purple-700 text-white dark:bg-purple-500 dark:text-slate-950 shadow-sm'
+                        : 'text-purple-900 dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Category select */}
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value as MistakeCategory | 'all')}
+                aria-label={copy.categoryLabel}
+                className="min-h-[36px] py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-[#FCFAFF] dark:bg-[#120C23] px-3 text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+              >
+                <option value="all">{copy.allCategories}</option>
+                {MISTAKE_CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.labels[uiLang]} ({stats.byCategory[cat.id]})
+                  </option>
+                ))}
+              </select>
+
+              {/* Search input */}
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className={`h-4 w-4 text-slate-400 pointer-events-none absolute top-1/2 -translate-y-1/2 ${
+                    isFa ? 'right-3.5' : 'left-3.5'
+                  }`}
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={copy.searchPlaceholder}
+                  className={`w-full min-h-[36px] rounded-xl border border-purple-200 dark:border-purple-800/80 bg-[#FCFAFF] dark:bg-[#120C23] py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+                    isFa ? 'pr-10 pl-3.5' : 'pl-10 pr-3.5'
+                  }`}
+                />
+              </div>
+            </div>
           </div>
-          <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-purple-950/25 p-3.5">
-            <p className="text-[11px] font-semibold text-purple-800 dark:text-purple-200">{copy.statTotal}</p>
-            <p className="mt-1 text-2xl font-black tabular-nums text-purple-950 dark:text-white">{stats.total}</p>
-          </div>
-          <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-800/50 bg-emerald-50/50 dark:bg-emerald-950/25 p-3.5">
-            <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{copy.statReviewed}</p>
-            <p className="mt-1 text-2xl font-black tabular-nums text-emerald-950 dark:text-emerald-100">{stats.reviewed}</p>
-          </div>
-          <div className="rounded-2xl border border-rose-200/80 dark:border-rose-800/50 bg-rose-50/50 dark:bg-rose-950/25 p-3.5">
-            <p className="text-[11px] font-semibold text-rose-800 dark:text-rose-200">{copy.statRepeated}</p>
-            <p className="mt-1 text-2xl font-black tabular-nums text-rose-950 dark:text-rose-100">{stats.repeated}</p>
-          </div>
-        </div>
+        )}
 
         {justAddedMsg && (
           <div className="flex items-center gap-2 rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/35 px-4 py-2.5 text-xs sm:text-sm font-semibold text-emerald-900 dark:text-emerald-100">
@@ -776,29 +877,24 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             {currentReviewItem.promptContext && (() => {
               const promptIsEs = isPureSpanishMistakeText(currentReviewItem.promptContext);
               return promptIsEs ? (
-                <div className="rounded-xl border border-purple-200/80 dark:border-purple-800/70 bg-purple-50/75 dark:bg-[#1E1638] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                  <span className="text-[11px] font-bold text-purple-700 dark:text-amber-300 shrink-0">
-                    {isFa ? 'واژه / عبارت مورد پرسش' : isEs ? 'Término o frase' : 'Prompt'}
-                  </span>
-                  <div dir="ltr" className="flex items-center gap-2 min-w-0 max-w-full">
-                    <SpeakButton
+                <div dir="ltr" className="pb-3 border-b border-purple-200/80 dark:border-purple-800/70 flex items-center gap-2.5 min-w-0">
+                  <SpeakButton
+                    text={currentReviewItem.promptContext}
+                    voiceName="Aoede"
+                    compact
+                    onError={onAudioError}
+                  />
+                  <p
+                    dir="ltr"
+                    lang="es"
+                    className="font-es text-lg sm:text-xl font-extrabold text-purple-950 dark:text-white break-words text-left min-w-0"
+                  >
+                    <ClickableSpanishText
                       text={currentReviewItem.promptContext}
-                      voiceName="Aoede"
-                      compact
-                      onError={onAudioError}
+                      onTapWord={onTapWord}
+                      sourceLabel={currentReviewItem.sourceLabel}
                     />
-                    <p
-                      dir="ltr"
-                      lang="es"
-                      className="font-es text-lg sm:text-xl font-extrabold text-purple-950 dark:text-white break-words text-left min-w-0"
-                    >
-                      <ClickableSpanishText
-                        text={currentReviewItem.promptContext}
-                        onTapWord={onTapWord}
-                        sourceLabel={currentReviewItem.sourceLabel}
-                      />
-                    </p>
-                  </div>
+                  </p>
                 </div>
               ) : (
                 <p
@@ -842,6 +938,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {(() => {
                     const correctIsEs = isPureSpanishMistakeText(currentReviewItem.correctedText);
+                    const correctSpeak = extractSpanishSpeakText(currentReviewItem.correctedText);
                     const correctDir = getMistakeTextDir(currentReviewItem.correctedText);
                     return (
                       <>
@@ -865,10 +962,11 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                             )}
                           </p>
                         </div>
-                        {correctIsEs && (
+                        {correctSpeak && (
                           <SpeakButton
-                            text={currentReviewItem.correctedText}
+                            text={correctSpeak}
                             voiceName="Aoede"
+                            label={isFa ? 'تلفظ' : isEs ? 'Pronunciar' : 'Speak'}
                             compact
                             onError={onAudioError}
                           />
@@ -939,126 +1037,6 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 <span>{copy.gotIt}</span>
               </button>
             </div>
-          </div>
-        </section>
-      )}
-
-      {/* Filter & Bulk Controls */}
-      {mistakes.length > 0 && (
-        <section className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 space-y-3.5">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-            {/* Status tabs */}
-            <div className="inline-flex rounded-2xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/60 dark:bg-[#120C23] p-1 self-start">
-              {(
-                [
-                  { id: 'all', label: `${copy.filterAll} (${stats.total})` },
-                  { id: 'pending', label: `${copy.filterPending} (${stats.pending})` },
-                  { id: 'reviewed', label: `${copy.filterReviewed} (${stats.reviewed})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`min-h-[40px] rounded-xl px-3 text-xs font-bold tabular-nums transition-colors whitespace-nowrap ${
-                    statusFilter === tab.id
-                      ? 'bg-purple-700 text-white dark:bg-purple-500 dark:text-slate-950 shadow-sm'
-                      : 'text-purple-900 dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Category select */}
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value as MistakeCategory | 'all')}
-              aria-label={copy.categoryLabel}
-              className="min-h-[44px] rounded-2xl border border-purple-200 dark:border-purple-800/80 bg-[#FCFAFF] dark:bg-[#120C23] px-3.5 text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-            >
-              <option value="all">{copy.allCategories}</option>
-              {MISTAKE_CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.labels[uiLang]} ({stats.byCategory[cat.id]})
-                </option>
-              ))}
-            </select>
-
-            {/* Search input */}
-            <div className="relative flex-1 min-w-0">
-              <Search
-                className={`h-4 w-4 text-slate-400 pointer-events-none absolute top-1/2 -translate-y-1/2 ${
-                  isFa ? 'right-3.5' : 'left-3.5'
-                }`}
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={copy.searchPlaceholder}
-                className={`w-full min-h-[44px] rounded-2xl border border-purple-200 dark:border-purple-800/80 bg-[#FCFAFF] dark:bg-[#120C23] py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500 ${
-                  isFa ? 'pr-10 pl-3.5' : 'pl-10 pr-3.5'
-                }`}
-              />
-            </div>
-          </div>
-
-          {/* Bulk actions with inline confirm */}
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-purple-100 dark:border-purple-900/60">
-            {confirmClearMode ? (
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
-                <span>
-                  {confirmClearMode === 'all'
-                    ? isFa
-                      ? `همه ${stats.total} اشکال پاک شوند؟`
-                      : `Delete all ${stats.total} mistakes?`
-                    : isFa
-                      ? `${stats.reviewed} اشکال مرورشده حذف شوند؟`
-                      : `Delete ${stats.reviewed} reviewed mistakes?`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (confirmClearMode === 'all') onClearAll();
-                    else onClearReviewed();
-                    setConfirmClearMode(null);
-                    closeFlashcardReview();
-                    playSfx('pop');
-                  }}
-                  className="min-h-[38px] rounded-xl bg-rose-600 hover:bg-rose-700 px-3 text-xs font-bold text-white"
-                >
-                  {copy.confirmYes}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearMode(null)}
-                  className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-800 px-3 text-xs font-semibold text-slate-700 dark:text-purple-200"
-                >
-                  {copy.cancel}
-                </button>
-              </div>
-            ) : (
-              <>
-                {stats.reviewed > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearMode('reviewed')}
-                    className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-800 px-3 text-xs font-semibold text-slate-700 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-950/40"
-                  >
-                    {copy.clearReviewed}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearMode('all')}
-                  className="min-h-[38px] rounded-xl border border-rose-200 dark:border-rose-800/80 px-3 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                >
-                  {copy.clearAll}
-                </button>
-              </>
-            )}
           </div>
         </section>
       )}
@@ -1167,25 +1145,15 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                   </span>
                 </div>
 
-                {/* Optional prompt context */}
-                {item.promptContext && (() => {
-                  const promptIsEs = isPureSpanishMistakeText(item.promptContext);
-                  return promptIsEs ? (
-                    <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/70 bg-purple-50/75 dark:bg-[#1E1638] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                      <span className="text-[11px] font-bold text-purple-700 dark:text-amber-300 shrink-0">
-                        {item.category === 'vocab'
-                          ? isFa
-                            ? 'واژه مورد پرسش'
-                            : isEs
-                              ? 'Palabra evaluada'
-                              : 'Target word'
-                          : isFa
-                            ? 'عبارت / سؤال'
-                            : isEs
-                              ? 'Frase o pregunta'
-                              : 'Prompt'}
-                      </span>
-                      <div dir="ltr" className="flex items-center gap-2 min-w-0 max-w-full">
+                {/* Prompt + Wrong -> Corrected inside one unified comparison box */}
+                <div className="rounded-2xl border border-purple-100 dark:border-purple-900/70 bg-[#FCFAFF] dark:bg-[#120C23] p-3.5 space-y-3">
+                  {item.promptContext && (() => {
+                    const promptIsEs = isPureSpanishMistakeText(item.promptContext);
+                    return promptIsEs ? (
+                      <div
+                        dir="ltr"
+                        className="pb-2.5 border-b border-purple-100 dark:border-purple-900/60 flex items-center gap-2.5 min-w-0"
+                      >
                         <SpeakButton
                           text={item.promptContext}
                           voiceName="Aoede"
@@ -1204,70 +1172,70 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                           />
                         </p>
                       </div>
-                    </div>
-                  ) : (
-                    <p
-                      dir={getMistakeTextDir(item.promptContext)}
-                      className="rounded-xl bg-purple-50/60 dark:bg-[#1E1638] px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-purple-100 leading-relaxed"
-                    >
-                      {item.promptContext}
-                    </p>
-                  );
-                })()}
-
-                {/* Wrong -> Corrected comparison */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-2xl border border-purple-100 dark:border-purple-900/70 bg-[#FCFAFF] dark:bg-[#120C23] p-3.5">
-                  {(() => {
-                    const wrongDir = getMistakeTextDir(item.wrongText);
-                    const correctIsEs = isPureSpanishMistakeText(item.correctedText);
-                    const correctDir = getMistakeTextDir(item.correctedText);
-                    return (
-                      <>
-                        <div className="space-y-1 min-w-0">
-                          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                            {copy.wrongLabel}
-                          </p>
-                          <p
-                            dir={wrongDir}
-                            lang={wrongDir === 'ltr' ? 'es' : undefined}
-                            className={`${wrongDir === 'ltr' ? 'font-es' : ''} text-sm sm:text-base font-semibold text-rose-800 dark:text-rose-200 line-through decoration-rose-400/80 break-words text-start`}
-                          >
-                            {item.wrongText}
-                          </p>
-                        </div>
-                        <div className="flex items-start justify-between gap-2 min-w-0">
-                          <div className="space-y-1 min-w-0 flex-1">
-                            <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                              {copy.correctLabel}
-                            </p>
-                            <p
-                              dir={correctDir}
-                              lang={correctDir === 'ltr' ? 'es' : undefined}
-                              className={`${correctDir === 'ltr' ? 'font-es' : ''} text-sm sm:text-base font-bold text-emerald-800 dark:text-emerald-200 break-words text-start`}
-                            >
-                              {correctIsEs ? (
-                                <ClickableSpanishText
-                                  text={item.correctedText}
-                                  onTapWord={onTapWord}
-                                  sourceLabel={item.sourceLabel}
-                                />
-                              ) : (
-                                item.correctedText
-                              )}
-                            </p>
-                          </div>
-                          {correctIsEs && (
-                            <SpeakButton
-                              text={item.correctedText}
-                              voiceName="Aoede"
-                              compact
-                              onError={onAudioError}
-                            />
-                          )}
-                        </div>
-                      </>
+                    ) : (
+                      <p
+                        dir={getMistakeTextDir(item.promptContext)}
+                        className="pb-2.5 border-b border-purple-100 dark:border-purple-900/60 text-xs sm:text-sm font-semibold text-slate-700 dark:text-purple-100 leading-relaxed text-start break-words"
+                      >
+                        {item.promptContext}
+                      </p>
                     );
                   })()}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {(() => {
+                      const wrongDir = getMistakeTextDir(item.wrongText);
+                      const correctIsEs = isPureSpanishMistakeText(item.correctedText);
+                      const correctSpeak = extractSpanishSpeakText(item.correctedText);
+                      const correctDir = getMistakeTextDir(item.correctedText);
+                      return (
+                        <>
+                          <div className="space-y-1 min-w-0">
+                            <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                              {copy.wrongLabel}
+                            </p>
+                            <p
+                              dir={wrongDir}
+                              lang={wrongDir === 'ltr' ? 'es' : undefined}
+                              className={`${wrongDir === 'ltr' ? 'font-es' : ''} text-sm sm:text-base font-semibold text-rose-800 dark:text-rose-200 line-through decoration-rose-400/80 break-words text-start`}
+                            >
+                              {item.wrongText}
+                            </p>
+                          </div>
+                          <div className="flex items-start justify-between gap-2 min-w-0">
+                            <div className="space-y-1 min-w-0 flex-1">
+                              <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                                {copy.correctLabel}
+                              </p>
+                              <p
+                                dir={correctDir}
+                                lang={correctDir === 'ltr' ? 'es' : undefined}
+                                className={`${correctDir === 'ltr' ? 'font-es' : ''} text-sm sm:text-base font-bold text-emerald-800 dark:text-emerald-200 break-words text-start`}
+                              >
+                                {correctIsEs ? (
+                                  <ClickableSpanishText
+                                    text={item.correctedText}
+                                    onTapWord={onTapWord}
+                                    sourceLabel={item.sourceLabel}
+                                  />
+                                ) : (
+                                  item.correctedText
+                                )}
+                              </p>
+                            </div>
+                            {correctSpeak && (
+                              <SpeakButton
+                                text={correctSpeak}
+                                voiceName="Aoede"
+                                compact
+                                onError={onAudioError}
+                              />
+                            )}
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
                 </div>
 
                 {/* Concise Explanation & Rule tip */}
@@ -1316,7 +1284,19 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
                 {/* Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(() => {
+                      const speakTarget = resolveMistakeSpeakTarget(item);
+                      return speakTarget ? (
+                        <SpeakButton
+                          text={speakTarget}
+                          voiceName="Aoede"
+                          label={isFa ? 'تلفظ' : isEs ? 'Pronunciar' : 'Speak'}
+                          compact
+                          onError={onAudioError}
+                        />
+                      ) : null;
+                    })()}
                     {(() => {
                       const needsFill = !item.correctedText?.trim() || !item.explanationFa?.trim();
                       const isDeepOpen = Boolean(expandedDeepIds[item.id] && deepNotesById[item.id]);

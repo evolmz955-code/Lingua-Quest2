@@ -176,6 +176,19 @@ export function resolveSafeStoreFile(baseDir: string, fileName = 'accounts.json'
   return resolvedFile;
 }
 
+export function resolveSafeUserDataFile(baseDir: string, uid: string): string {
+  const cleanUid = typeof uid === 'string' ? uid.trim() : '';
+  if (!/^[a-zA-Z0-9_-]{3,80}$/.test(cleanUid)) {
+    throw new AccountServiceError(400, 'auth/invalid-uid', 'شناسه کاربر معتبر نیست.');
+  }
+  const userDataDir = path.resolve(baseDir, 'user-data');
+  const resolvedFile = path.resolve(userDataDir, `${cleanUid}.json`);
+  if (!resolvedFile.startsWith(userDataDir + path.sep)) {
+    throw new AccountServiceError(400, 'auth/invalid-uid', 'مسیر ذخیره‌سازی کاربر معتبر نیست.');
+  }
+  return resolvedFile;
+}
+
 export interface AccountService {
   register: (input: {
     email: unknown;
@@ -196,6 +209,11 @@ export interface AccountService {
     currentPassword: unknown;
     newPassword: unknown;
   }) => { user: PublicAccountUser; token: string };
+  getUserData: (uid: string) => Record<string, unknown> | null;
+  saveUserData: (
+    uid: string,
+    payload: unknown
+  ) => { updatedAt: string; data: Record<string, unknown> };
 }
 
 export function createAccountService(options?: {
@@ -367,6 +385,51 @@ export function createAccountService(options?: {
       writeAll(accounts);
       const token = createSessionToken(existing.uid, nextVersion, sessionSecret);
       return { user: toPublicUser(accounts[idx]), token };
+    },
+
+    getUserData(uid: string) {
+      const accounts = readAll();
+      if (!accounts.some((acc) => acc.uid === uid)) {
+        throw new AccountServiceError(401, 'auth/unauthorized', 'نشست کاربری معتبر نیست.');
+      }
+      const userFile = resolveSafeUserDataFile(dataDir, uid);
+      try {
+        if (!fs.existsSync(userFile)) return null;
+        const raw = fs.readFileSync(userFile, 'utf8');
+        if (!raw.trim()) return null;
+        const parsed = JSON.parse(raw) as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        return parsed as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+    },
+
+    saveUserData(uid: string, payload: unknown) {
+      const accounts = readAll();
+      if (!accounts.some((acc) => acc.uid === uid)) {
+        throw new AccountServiceError(401, 'auth/unauthorized', 'نشست کاربری معتبر نیست.');
+      }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        throw new AccountServiceError(400, 'auth/invalid-data', 'ساختار اطلاعات حساب معتبر نیست.');
+      }
+      const updatedAt = new Date().toISOString();
+      const record: Record<string, unknown> = {
+        ...(payload as Record<string, unknown>),
+        version: 1,
+        updatedAt,
+      };
+      const serialized = JSON.stringify(record);
+      if (Buffer.byteLength(serialized, 'utf8') > 12 * 1024 * 1024) {
+        throw new AccountServiceError(413, 'auth/data-too-large', 'حجم اطلاعات حساب از حد مجاز بیشتر است.');
+      }
+      const userFile = resolveSafeUserDataFile(dataDir, uid);
+      const userDir = path.dirname(userFile);
+      fs.mkdirSync(userDir, { recursive: true, mode: 0o700 });
+      const tmpFile = `${userFile}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+      fs.writeFileSync(tmpFile, serialized, { encoding: 'utf8', mode: 0o600 });
+      fs.renameSync(tmpFile, userFile);
+      return { updatedAt, data: record };
     },
   };
 }

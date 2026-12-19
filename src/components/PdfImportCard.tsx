@@ -17,6 +17,7 @@ interface PdfImportCardProps {
   children?: React.ReactNode;
   flat?: boolean;
   compact?: boolean;
+  fullWidth?: boolean;
   onImported: (payload: unknown) => number | void;
 }
 
@@ -30,6 +31,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
   children,
   flat = false,
   compact = false,
+  fullWidth = false,
   onImported,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -185,13 +187,15 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
     <div
       className={
         flat
-          ? 'w-auto shrink-0 space-y-2'
+          ? fullWidth
+            ? 'w-full space-y-2'
+            : 'w-auto shrink-0 space-y-2'
           : 'rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 shadow-xs space-y-3'
       }
     >
       <div
         className={
-          flat ? 'w-auto' : 'flex flex-col sm:flex-row sm:items-center justify-between gap-4'
+          flat ? (fullWidth ? 'w-full' : 'w-auto') : 'flex flex-col sm:flex-row sm:items-center justify-between gap-4'
         }
       >
         {(title || description) && (
@@ -208,7 +212,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
             )}
           </div>
         )}
-        <div className={flat ? 'flex flex-row items-center gap-2 w-auto' : 'flex flex-row items-center gap-2 shrink-0'}>
+        <div className={flat ? (fullWidth ? 'flex flex-row items-center gap-2 w-full' : 'flex flex-row items-center gap-2 w-auto') : 'flex flex-row items-center gap-2 shrink-0'}>
           <input
             ref={inputRef}
             type="file"
@@ -226,10 +230,10 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
               playSfx('pop');
               inputRef.current?.click();
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-semibold transition-colors whitespace-nowrap disabled:opacity-60 ${
+            className={`inline-flex items-center justify-center gap-1 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-semibold transition-colors whitespace-nowrap disabled:opacity-60 ${
               flat
                 ? compact
-                  ? 'min-h-[32px] px-2.5 py-1 text-[11px]'
+                  ? `${fullWidth ? 'w-full min-h-[34px] px-1.5 sm:px-2.5 text-[10.5px] sm:text-[11px]' : 'min-h-[32px] px-2.5 text-[11px]'} py-1`
                   : 'w-full min-h-[40px] px-3 sm:px-4 py-2 text-xs'
                 : 'shrink-0 min-h-[40px] px-3 sm:px-4 py-2 text-xs'
             }`}

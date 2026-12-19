@@ -1573,3 +1573,136 @@ test('mistake card helpers detect Persian vs Spanish script direction and pick S
   );
 });
 
+test('word sudoku and crossword puzzles prioritize unseen themes and answers across rounds', async () => {
+  const { buildWordSudokuPuzzle, buildSpanishCrosswordPuzzle } = await import('./wordPuzzleLogic');
+
+  const firstSudoku = buildWordSudokuPuzzle(INITIAL_VOCAB, INITIAL_VERBS, 11, false, []);
+  const secondSudoku = buildWordSudokuPuzzle(INITIAL_VOCAB, INITIAL_VERBS, 11, false, [
+    firstSudoku.themeId,
+  ]);
+  assert.notEqual(
+    secondSudoku.themeId,
+    firstSudoku.themeId,
+    'second sudoku round should rotate away from excluded themeId'
+  );
+
+  const firstCw = buildSpanishCrosswordPuzzle(
+    [...INITIAL_VOCAB, ...EXPANDED_VOCAB],
+    [...INITIAL_VERBS, ...EXPANDED_VERBS],
+    INITIAL_GRAMMAR_LESSONS,
+    13,
+    false,
+    []
+  );
+  const firstAnswers = firstCw.entries.map((e) => e.answer);
+  const secondCw = buildSpanishCrosswordPuzzle(
+    [...INITIAL_VOCAB, ...EXPANDED_VOCAB],
+    [...INITIAL_VERBS, ...EXPANDED_VERBS],
+    INITIAL_GRAMMAR_LESSONS,
+    29,
+    false,
+    firstAnswers
+  );
+  const secondAnswers = secondCw.entries.map((e) => e.answer);
+  assert.ok(secondAnswers.length >= 4);
+  const overlapCount = secondAnswers.filter((a) => firstAnswers.includes(a)).length;
+  assert.equal(overlapCount, 0, 'crossword should avoid repeating answers from previous round when unseen words exist');
+});
+
+test('extractSpanishSpeakText isolates Spanish audio targets from mixed Spanish/Persian strings', async () => {
+  const { extractSpanishSpeakText, resolveMistakeSpeakTarget } = await import('./mistakeLog');
+
+  assert.equal(extractSpanishSpeakText('la mesa = میز'), 'la mesa');
+  assert.equal(extractSpanishSpeakText('Estoy muy cansado (خیلی خسته‌ام)'), 'Estoy muy cansado');
+  assert.equal(extractSpanishSpeakText('فقط توضیح فارسی'), null);
+  assert.equal(
+    resolveMistakeSpeakTarget({
+      promptContext: 'جفت‌سازی کارت',
+      wrongText: 'la mesa = صندلی',
+      correctedText: 'la mesa = میز',
+    }),
+    'la mesa'
+  );
+});
+
+test('account data service and mergeAccountSnapshots preserve saved words and progress across logout and login', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { createAccountService, resolveSafeUserDataFile } = await import('../../server/auth');
+  const { createEmptyAccountSnapshot, mergeAccountSnapshots, sanitizeAccountSnapshot } = await import('./accountSync');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lq-userdata-'));
+  try {
+    const service = createAccountService({
+      dataDir: tmpDir,
+      sessionSecret: 'test-session-secret-0123456789abcdef',
+    });
+    const reg = service.register({
+      email: 'learner@example.com',
+      password: 'password123',
+      displayName: 'Sara',
+    });
+
+    // Reject path traversal or unknown uids
+    assert.throws(() => resolveSafeUserDataFile(tmpDir, '../etc/passwd'), /معتبر نیست/);
+    assert.throws(() => service.getUserData('nonexistent-uid'), /نشست کاربری/);
+    assert.equal(service.getUserData(reg.user.uid), null);
+
+    const savedSnap = createEmptyAccountSnapshot();
+    savedSnap.customVocab = [
+      {
+        id: 'custom-madrugada',
+        es: 'la madrugada',
+        fa: 'بامداد',
+        pronunciation: 'la ma-dru-ga-da',
+        category: 'زمان و روزمرگی',
+        level: 'B1',
+        exampleEs: 'Salimos de madrugada.',
+        exampleFa: 'بامداد راه افتادیم.',
+        isCustom: true,
+      },
+    ];
+    savedSnap.learnedVocabIds = ['voc-1', 'custom-madrugada'];
+    savedSnap.stats.xp = 340;
+
+    service.saveUserData(reg.user.uid, savedSnap);
+
+    // Simulate logging out and logging back in on a fresh/reopened session
+    const relogin = service.login({ email: 'learner@example.com', password: 'password123' });
+    const restoredRaw = service.getUserData(relogin.user.uid);
+    assert.ok(restoredRaw);
+
+    const guestUnsynced = createEmptyAccountSnapshot();
+    guestUnsynced.customVocab = [
+      {
+        id: 'custom-sobretodo',
+        es: 'sobre todo',
+        fa: 'به‌ویژه',
+        pronunciation: 'so-bre to-do',
+        category: 'عبارت‌های روزمره',
+        level: 'B1',
+        exampleEs: 'Me gusta Madrid, sobre todo en primavera.',
+        exampleFa: 'مادرید را دوست دارم، به‌ویژه در بهار.',
+        isCustom: true,
+      },
+    ];
+    guestUnsynced.learnedVocabIds = ['voc-2'];
+
+    const merged = mergeAccountSnapshots(
+      guestUnsynced,
+      sanitizeAccountSnapshot(restoredRaw)
+    );
+    assert.equal(merged.customVocab.length, 2);
+    assert.ok(merged.customVocab.some((v) => v.es === 'la madrugada'));
+    assert.ok(merged.customVocab.some((v) => v.es === 'sobre todo'));
+    assert.ok(merged.learnedVocabIds.includes('voc-1'));
+    assert.ok(merged.learnedVocabIds.includes('voc-2'));
+    assert.equal(merged.stats.xp, 340);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+
+

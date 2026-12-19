@@ -3439,4 +3439,180 @@ For every scene:
   };
 }
 
+export interface DynamicDetectiveCase {
+  id: string;
+  level: 'A1' | 'A2' | 'B1' | 'B2';
+  shownEs: string;
+  hasError: boolean;
+  correctEs: string;
+  optionsEs: string[];
+  explanationFa: string;
+  ruleTipFa: string;
+}
+
+const DETECTIVE_GRAMMAR_FOCUSES = [
+  'ser vs estar (identity vs location/state)',
+  'por vs para (purpose, duration, cause, recipient)',
+  'grammatical gender and el/la/un/una agreement (including el problema, el agua)',
+  'pretérito indefinido vs pretérito imperfecto',
+  'presente de subjuntivo triggers (espero que, no creo que, ojalá, para que)',
+  'gustar, encantar, doler, interesar indirect-object structure',
+  'reflexive verbs and direct/indirect object pronoun placement',
+  'irregular verbs in Spain Spanish (tener, ir, hacer, poner, venir, poder, saber)',
+  'comparisons and intensifiers (muy vs mucho, más que vs más de)',
+  'everyday prepositions (en, a, de, con, sin, llevar + gerundio)',
+  'peninsular Spain vosotros / tú forms and polite usted',
+  'si conditional sentences (si + presente / imperfecto de subjuntivo)',
+];
+
+export async function generateDynamicDetectiveCases(params: {
+  level?: string;
+  excludeSentences?: string[];
+  count?: number;
+}): Promise<DynamicDetectiveCase[]> {
+  const ai = getAiClient();
+  const validLevels = ['A1', 'A2', 'B1', 'B2'] as const;
+  const requestedCount = Math.min(10, Math.max(4, Number(params.count) || 8));
+  const targetLevel = validLevels.includes(params.level as (typeof validLevels)[number])
+    ? (params.level as 'A1' | 'A2' | 'B1' | 'B2')
+    : 'MIXED';
+  const nonce = `${Date.now().toString(36)}-${Math.floor(Math.random() * 99999)}`;
+  const sampledFocuses = [...DETECTIVE_GRAMMAR_FOCUSES]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 6)
+    .join('; ');
+  const excluded = Array.isArray(params.excludeSentences)
+    ? params.excludeSentences
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(-30)
+        .join(' | ')
+    : '';
+
+  const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `Generate ${requestedCount} completely fresh, natural "Error Detective" (کارآگاه خطا) sentence cases in Peninsular Castilian Spanish (es-ES) for a Persian learner.
+
+CEFR difficulty: ${targetLevel === 'MIXED' ? 'Mixed across A1, A2, B1, and B2 (2 cases each)' : targetLevel}
+Variety & grammar themes to cover: ${sampledFocuses}
+Unique generation nonce: ${nonce}
+${excluded ? `NEVER repeat or closely paraphrase any of these already-seen sentences: ${excluded}` : ''}
+
+Requirements:
+- Include BOTH erroneous sentences ("hasError": true, roughly 60%) AND tricky-but-100%-correct sentences ("hasError": false, roughly 40%) so the user must genuinely inspect each sentence.
+- Make each error realistic, single-focus, and educational (wrong ser/estar, wrong por/para, wrong tense, missing subjuntivo, wrong gender/article, wrong gustar form, etc.).
+- Every sentence must feel fresh, varied in subject/setting (Madrid life, travel, work, food, weather, cinema, friends, studies), and authentic Spain Spanish (es-ES).
+- "optionsEs": Array of EXACTLY 3 distinct Spanish sentences where ONE is identical to "correctEs" and the other two are plausible distractors (and if hasError is true, include "shownEs" among the 3 options or keep realistic alternatives).
+- "explanationFa": Clear, helpful 1-2 sentence explanation strictly in fluent Persian explaining WHY the sentence is correct or what the mistake is.
+- "ruleTipFa": Short, memorable 1-line Persian rule summary with quick Spanish example.`,
+      config: {
+        temperature: 1.05,
+        thinkingConfig: {
+          thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.MINIMAL),
+        },
+        systemInstruction:
+          'You design non-repeating, pedagogically sharp Spain Spanish (es-ES) Error Detective cases for Persian speakers. shownEs, correctEs, and optionsEs must be Castilian Spanish; explanationFa and ruleTipFa must be clear fluent Persian (فارسی).',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            cases: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  level: { type: Type.STRING },
+                  shownEs: { type: Type.STRING },
+                  hasError: { type: Type.BOOLEAN },
+                  correctEs: { type: Type.STRING },
+                  optionsEs: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  explanationFa: { type: Type.STRING },
+                  ruleTipFa: { type: Type.STRING },
+                },
+                required: [
+                  'level',
+                  'shownEs',
+                  'hasError',
+                  'correctEs',
+                  'optionsEs',
+                  'explanationFa',
+                  'ruleTipFa',
+                ],
+              },
+            },
+          },
+          required: ['cases'],
+        },
+      },
+    })
+  );
+
+  const parsed = parseModelJson<{
+    cases?: Array<{
+      level?: string;
+      shownEs?: string;
+      hasError?: boolean;
+      correctEs?: string;
+      optionsEs?: string[];
+      explanationFa?: string;
+      ruleTipFa?: string;
+    }>;
+  }>(response.text, 'ساخت پرونده‌های جدید کارآگاه خطا ناموفق بود.');
+
+  const excludedSet = new Set(
+    (params.excludeSentences || []).map((s) => s.trim().toLowerCase())
+  );
+  const out: DynamicDetectiveCase[] = [];
+
+  for (let i = 0; i < (parsed.cases || []).length; i++) {
+    const raw = parsed.cases![i];
+    const shownEs = raw?.shownEs?.trim();
+    const correctEs = raw?.correctEs?.trim();
+    if (!shownEs || !correctEs) continue;
+    if (excludedSet.has(shownEs.toLowerCase())) continue;
+
+    const hasError = Boolean(raw.hasError) && shownEs !== correctEs;
+    const normalizedShown = hasError ? shownEs : correctEs;
+    const rawOpts = Array.isArray(raw.optionsEs)
+      ? raw.optionsEs.map((o) => o?.trim()).filter((o): o is string => Boolean(o))
+      : [];
+    const optSet = new Set<string>([correctEs, ...(hasError ? [normalizedShown] : []), ...rawOpts]);
+    const optionsEs = Array.from(optSet).slice(0, 3);
+    if (!optionsEs.includes(correctEs)) {
+      optionsEs[0] = correctEs;
+    }
+    if (optionsEs.length < 2) continue;
+
+    const lvl = validLevels.includes((raw.level || '').trim() as (typeof validLevels)[number])
+      ? (raw.level!.trim() as 'A1' | 'A2' | 'B1' | 'B2')
+      : 'A2';
+
+    out.push({
+      id: `ai-det-${nonce}-${i}`,
+      level: lvl,
+      shownEs: normalizedShown,
+      hasError,
+      correctEs,
+      optionsEs: optionsEs.sort(() => Math.random() - 0.5),
+      explanationFa: await ensurePersianFeedbackText(
+        raw.explanationFa?.trim() || 'نکته گرامری و کاربردی را در شکل صحیح جمله بررسی کن.'
+      ),
+      ruleTipFa: await ensurePersianFeedbackText(
+        raw.ruleTipFa?.trim() || `شکل صحیح: ${correctEs}`
+      ),
+    });
+  }
+
+  if (out.length === 0) {
+    throw new Error('پاسخ پرونده‌های کارآگاه خطا خالی بود.');
+  }
+
+  return out;
+}
+
+
 

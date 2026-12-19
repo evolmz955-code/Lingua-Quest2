@@ -339,8 +339,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
             <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900/70 bg-amber-50/80 dark:bg-amber-950/25 p-3 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
               {isFa
-                ? 'پیشرفت یادگیری شما همچنان روی همین دستگاه ذخیره می‌شود و با ورود یا خروج پاک نمی‌شود.'
-                : 'Your learning progress stays safely saved on this device and is never cleared by signing in or out.'}
+                ? 'تمامی واژه‌های ذخیره‌شده، اشکالات، داستان‌ها و پیشرفت شما به‌طور خودکار در حساب کاربری همگام‌سازی و ذخیره می‌شود و با خروج و ورود دوباره از بین نمی‌رود.'
+                : isEs
+                  ? 'Tus palabras guardadas, errores, historias y progreso se sincronizan automáticamente con tu cuenta y no se pierden al cerrar o volver a iniciar sesión.'
+                  : 'Your saved words, mistakes, stories, and progress sync automatically with your account and remain preserved across sign-out and sign-in.'}
             </div>
 
             <button

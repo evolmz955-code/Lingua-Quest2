@@ -288,18 +288,27 @@ export function isPureSpanishMistakeText(text?: string): boolean {
   return hasSpanishLatinChars(trimmed) && !hasPersianChars(trimmed);
 }
 
+export function extractSpanishSpeakText(text?: string): string | null {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return null;
+  if (isPureSpanishMistakeText(trimmed)) return trimmed;
+  if (!hasSpanishLatinChars(trimmed)) return null;
+  const cleaned = trimmed
+    .replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u200c]+/g, ' ')
+    .replace(/[=،؛؟«»()[\]{}]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return hasSpanishLatinChars(cleaned) ? cleaned : null;
+}
+
 export function resolveMistakeSpeakTarget(
   item: Pick<MistakeEntry, 'correctedText' | 'promptContext' | 'wrongText'>
 ): string | null {
-  if (isPureSpanishMistakeText(item.correctedText)) {
-    return item.correctedText.trim();
-  }
-  if (isPureSpanishMistakeText(item.promptContext)) {
-    return item.promptContext!.trim();
-  }
-  if (isPureSpanishMistakeText(item.wrongText)) {
-    return item.wrongText.trim();
-  }
-  return null;
+  return (
+    extractSpanishSpeakText(item.correctedText) ||
+    extractSpanishSpeakText(item.promptContext) ||
+    extractSpanishSpeakText(item.wrongText) ||
+    null
+  );
 }
 

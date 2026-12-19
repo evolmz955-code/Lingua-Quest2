@@ -12,6 +12,7 @@ import {
   deepExplainGrammarLesson,
   evaluateWritingResponse,
   generateDialogueTts,
+  generateDynamicDetectiveCases,
   generateDynamicExamQuestions,
   generateDynamicQuestStory,
   generatePersianTts,
@@ -157,7 +158,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Credentials', 'true');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
     }
     if (req.method === 'OPTIONS') {
@@ -358,6 +359,46 @@ async function startServer() {
         return;
       }
       res.status(500).json({ code: 'SERVER_ERROR', error: 'خطا در تغییر رمز عبور.' });
+    }
+  });
+
+  app.get('/api/account/data', (req, res) => {
+    try {
+      const { user } = authenticateRequest(req);
+      if (!user) {
+        res.status(401).json({ code: 'auth/unauthorized', error: 'ابتدا وارد حساب شو.' });
+        return;
+      }
+      const data = accountService.getUserData(user.uid);
+      res.json({ data });
+    } catch (err) {
+      if (err instanceof AccountServiceError) {
+        res.status(err.status).json({ code: err.code, error: err.message });
+        return;
+      }
+      res.status(500).json({ code: 'SERVER_ERROR', error: 'خطا در بازیابی اطلاعات حساب.' });
+    }
+  });
+
+  app.put('/api/account/data', (req, res) => {
+    try {
+      const { user, viaCookie } = authenticateRequest(req);
+      if (!user) {
+        res.status(401).json({ code: 'auth/unauthorized', error: 'ابتدا وارد حساب شو.' });
+        return;
+      }
+      if (viaCookie && !verifyCookieCsrf(req)) {
+        res.status(403).json({ code: 'auth/csrf', error: 'درخواست معتبر نیست.' });
+        return;
+      }
+      const saved = accountService.saveUserData(user.uid, req.body?.data);
+      res.json({ ok: true, updatedAt: saved.updatedAt });
+    } catch (err) {
+      if (err instanceof AccountServiceError) {
+        res.status(err.status).json({ code: err.code, error: err.message });
+        return;
+      }
+      res.status(500).json({ code: 'SERVER_ERROR', error: 'خطا در ذخیره‌سازی اطلاعات حساب.' });
     }
   });
 
@@ -699,6 +740,24 @@ async function startServer() {
     } catch (err) {
       console.error('/api/games/quest error:', err);
       const info = formatServerError(err, 'خطا در تولید داستان ماجراجویی جدید');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/games/detective', async (req, res) => {
+    try {
+      const { level, excludeSentences, count } = req.body ?? {};
+      const cases = await generateDynamicDetectiveCases({
+        level: typeof level === 'string' ? level.trim().slice(0, 10) : undefined,
+        excludeSentences: Array.isArray(excludeSentences)
+          ? excludeSentences.filter((s): s is string => typeof s === 'string').slice(0, 40)
+          : undefined,
+        count: typeof count === 'number' ? count : 8,
+      });
+      res.json({ cases });
+    } catch (err) {
+      console.error('/api/games/detective error:', err);
+      const info = formatServerError(err, 'خطا در تولید پرونده‌های جدید کارآگاه خطا');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });

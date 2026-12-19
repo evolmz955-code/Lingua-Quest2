@@ -42,6 +42,7 @@ export interface DetectiveCase {
 }
 
 const SEEN_DETECTIVE_KEY = 'lq_detective_seen_v1';
+const SEEN_DETECTIVE_ES_KEY = 'lq_detective_seen_es_v1';
 const SEEN_BLITZ_KEY = 'lq_blitz_seen_v1';
 const SEEN_QUEST_KEY = 'lq_quest_seen_v1';
 
@@ -356,7 +357,11 @@ export const DETECTIVE_CASES: DetectiveCase[] = [
   },
 ];
 
-function buildDynamicDetectivePool(grammar: GrammarLesson[], verbs: VerbEntry[]): DetectiveCase[] {
+function buildDynamicDetectivePool(
+  grammar: GrammarLesson[],
+  verbs: VerbEntry[],
+  vocab: VocabItem[]
+): DetectiveCase[] {
   const cases: DetectiveCase[] = [...DETECTIVE_CASES];
   const deepMap = { ...GRAMMAR_DEEP_DIVE, ...EXTENDED_GRAMMAR_DEEP_DIVE };
 
@@ -381,26 +386,89 @@ function buildDynamicDetectivePool(grammar: GrammarLesson[], verbs: VerbEntry[])
     });
   }
 
-  // Also mine a few tricky verb conjugation traps
-  for (const verb of verbs.slice(0, 12)) {
-    const forms = (verb.tenses.Presente || []).filter((f) => f.form && f.form !== '—');
-    if (forms.length >= 4) {
-      const target = forms[0];
-      const decoy = forms[2];
-      if (target && decoy && target.form !== decoy.form) {
-        const right = `${target.pronoun} ${target.form}.`;
-        const wrong = `${target.pronoun} ${decoy.form}.`;
+  // Mine full-sentence conjugation traps & valid examples from verbs that have full exampleSentences
+  const minedTenses = ['Presente', 'Pretérito Indefinido', 'Pretérito Imperfecto'] as const;
+  for (const verb of verbs) {
+    for (const tenseName of minedTenses) {
+      const forms = (verb.tenses[tenseName] || []).filter((f) => f.form && f.form !== '—');
+      const example = verb.exampleSentences?.[tenseName];
+      if (!example?.es || forms.length < 4) continue;
+      const exEs = example.es.trim();
+      const matchedForm = forms.find((f) =>
+        new RegExp(`(^|[^a-záéíóúüñ])${f.form}([^a-záéíóúüñ]|$)`, 'i').test(exEs)
+      );
+      const decoyForm = forms.find(
+        (f) => f.form !== matchedForm?.form && f.pronoun !== matchedForm?.pronoun
+      );
+      if (!matchedForm || !decoyForm) continue;
+
+      const swapWord = (sentence: string, fromWord: string, toWord: string) =>
+        sentence.replace(
+          new RegExp(`(^|[^a-záéíóúüñ])(${fromWord})([^a-záéíóúüñ]|$)`, 'i'),
+          (_, pre, orig, post) => {
+            const cased =
+              orig[0] === orig[0].toUpperCase()
+                ? toWord[0].toUpperCase() + toWord.slice(1)
+                : toWord;
+            return `${pre}${cased}${post}`;
+          }
+        );
+
+      const wrongEx = swapWord(exEs, matchedForm.form, decoyForm.form);
+      if (wrongEx !== exEs) {
+        const makeErrorCase = forms.indexOf(matchedForm) % 2 === 0;
+        const altForm = forms.find(
+          (f) => f.form !== matchedForm.form && f.form !== decoyForm.form
+        );
+        const thirdEx = altForm ? swapWord(exEs, matchedForm.form, altForm.form) : '';
+        const options = Array.from(new Set([exEs, wrongEx, thirdEx].filter(Boolean)));
         cases.push({
-          id: `dyn-vb-${verb.infinitive}`,
-          level: 'A1',
-          shownEs: wrong,
-          hasError: true,
-          correctEs: right,
-          optionsEs: shuffleArray([right, wrong, `${decoy.pronoun} ${target.form}.`]),
-          explanationFa: `برای ضمیر «${target.pronoun}» صرف درست فعل «${verb.infinitive}» (${verb.translationFa}) می‌شود «${target.form}».`,
-          ruleTipFa: `مثال درست: ${right}`,
+          id: `dyn-vb-${verb.infinitive}-${tenseName}`,
+          level: tenseName === 'Presente' ? 'A1' : 'A2',
+          shownEs: makeErrorCase ? wrongEx : exEs,
+          hasError: makeErrorCase,
+          correctEs: exEs,
+          optionsEs: shuffleArray(options),
+          explanationFa: makeErrorCase
+            ? `در زمان ${tenseName}، برای «${matchedForm.pronoun}» صرف صحیح فعل «${verb.infinitive}» (${verb.translationFa}) شکل «${matchedForm.form}» است، نه «${decoyForm.form}».`
+            : `این جمله کاملاً صحیح است! صرف فعل «${verb.infinitive}» در زمان ${tenseName} به شکل «${matchedForm.form}» دقیق به کار رفته (${example.fa}).`,
+          ruleTipFa: `${matchedForm.pronoun} ← ${matchedForm.form} (${tenseName})`,
         });
       }
+    }
+  }
+
+  // Mine article-gender agreement cases from vocabulary items starting with el / la
+  for (const item of vocab) {
+    const clean = item.es.trim();
+    if (/^el\s+[a-záéíóúüñ]+$/i.test(clean) && !/^(el\s+agua|el\s+alma|el\s+problema|el\s+día|el\s+mapa)/i.test(clean)) {
+      const noun = clean.slice(3).trim();
+      const wrong = `Necesito la ${noun} hoy.`;
+      const right = `Necesito el ${noun} hoy.`;
+      cases.push({
+        id: `dyn-gen-el-${item.id}`,
+        level: item.level,
+        shownEs: wrong,
+        hasError: true,
+        correctEs: right,
+        optionsEs: shuffleArray([right, wrong, `Necesito los ${noun} hoy.`]),
+        explanationFa: `کلمه «${clean}» (${item.fa}) مذکر است و باید با حرف تعریف el بیاید نه la.`,
+        ruleTipFa: `مذکر مفرد ← el | مثال درست: ${right}`,
+      });
+    } else if (/^la\s+[a-záéíóúüñ]+$/i.test(clean) && !/^la\s+mano$/i.test(clean)) {
+      const noun = clean.slice(3).trim();
+      const right = `Busco la ${noun} ahora.`;
+      const wrong = `Busco el ${noun} ahora.`;
+      cases.push({
+        id: `dyn-gen-la-${item.id}`,
+        level: item.level,
+        shownEs: right,
+        hasError: false,
+        correctEs: right,
+        optionsEs: shuffleArray([right, wrong, `Busco las ${noun} ahora.`]),
+        explanationFa: `کاملاً درست است! اسم «${clean}» (${item.fa}) مؤنث است و حرف تعریف la صحیح به کار رفته.`,
+        ruleTipFa: `مؤنث مفرد ← la (${clean})`,
+      });
     }
   }
 
@@ -828,19 +896,98 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
 }) => {
   const isFa = uiLang === 'fa';
 
-  // --- Detective State (fresh unseen batch every replay!) ---
+  // --- Detective State (AI-generated + non-repeating fallback every round!) ---
   const allDetectiveCases = useMemo(
-    () => buildDynamicDetectivePool(grammar, verbs),
-    [grammar, verbs]
+    () => buildDynamicDetectivePool(grammar, verbs, vocab),
+    [grammar, verbs, vocab]
   );
-  const [detRound, setDetRound] = useState<DetectiveCase[]>(() =>
-    pickDetectiveRound(allDetectiveCases, 8)
-  );
+  const [detRound, setDetRound] = useState<DetectiveCase[]>([]);
+  const [detLoading, setDetLoading] = useState(false);
   const [detIndex, setDetIndex] = useState(0);
   const [detVerdict, setDetVerdict] = useState<'none' | 'ok' | 'fix'>('none');
   const [detPickedOption, setDetPickedOption] = useState<string | null>(null);
   const [detScore, setDetScore] = useState(0);
   const [detDone, setDetDone] = useState(false);
+  const detReqTokenRef = useRef(0);
+
+  const generateFreshDetectiveRound = async () => {
+    const token = ++detReqTokenRef.current;
+    setDetLoading(true);
+    setDetIndex(0);
+    setDetVerdict('none');
+    setDetPickedOption(null);
+    setDetScore(0);
+    setDetDone(false);
+
+    const seenEs = loadSeenList(SEEN_DETECTIVE_ES_KEY);
+    const seenEsSet = new Set(seenEs.map((s) => s.trim().toLowerCase()));
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
+    try {
+      const base = getApiBaseUrl();
+      const res = await fetch(`${base}/api/games/detective`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          excludeSentences: seenEs.slice(-30),
+          count: 8,
+        }),
+      });
+      if (!res.ok) throw new Error('detective-api-error');
+      const data = (await res.json()) as { cases?: DetectiveCase[] };
+      const freshCases = Array.isArray(data.cases)
+        ? data.cases.filter(
+            (c) =>
+              c &&
+              typeof c.shownEs === 'string' &&
+              c.shownEs.trim() &&
+              typeof c.correctEs === 'string' &&
+              c.correctEs.trim() &&
+              Array.isArray(c.optionsEs) &&
+              c.optionsEs.length >= 2 &&
+              !seenEsSet.has(c.shownEs.trim().toLowerCase())
+          )
+        : [];
+      if (freshCases.length === 0) throw new Error('detective-api-empty');
+      if (token !== detReqTokenRef.current) return;
+
+      let roundCases = freshCases.slice(0, 8);
+      if (roundCases.length < 8) {
+        const offlineFill = pickDetectiveRound(
+          allDetectiveCases.filter((c) => !seenEsSet.has(c.shownEs.trim().toLowerCase())),
+          8 - roundCases.length
+        );
+        roundCases = [...roundCases, ...offlineFill];
+      }
+      saveSeenList(SEEN_DETECTIVE_ES_KEY, [
+        ...seenEs,
+        ...roundCases.map((c) => c.shownEs.trim()),
+      ]);
+      setDetRound(roundCases);
+    } catch {
+      if (token !== detReqTokenRef.current) return;
+      const picked = pickDetectiveRound(allDetectiveCases, 8);
+      saveSeenList(SEEN_DETECTIVE_ES_KEY, [
+        ...seenEs,
+        ...picked.map((c) => c.shownEs.trim()),
+      ]);
+      setDetRound(picked);
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (token === detReqTokenRef.current) {
+        setDetLoading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (mode === 'detective' && detRound.length === 0 && !detLoading) {
+      void generateFreshDetectiveRound();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
 
   // --- Blitz State (fresh shuffled unseen words every replay!) ---
   const [blitzPool, setBlitzPool] = useState<BlitzRoundItem[]>(() => buildFreshBlitzPool(vocab));
@@ -955,12 +1102,7 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
 
     const startFreshDetectiveRound = () => {
       playSfx('pop');
-      setDetRound(pickDetectiveRound(allDetectiveCases, 8));
-      setDetIndex(0);
-      setDetVerdict('none');
-      setDetPickedOption(null);
-      setDetScore(0);
-      setDetDone(false);
+      void generateFreshDetectiveRound();
     };
 
     const handleVerdict = (claimsCorrect: boolean) => {
@@ -1012,6 +1154,22 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
         });
       }
     };
+
+    if (detLoading || (detRound.length === 0 && !detDone)) {
+      return (
+        <section className="rounded-3xl border border-purple-200/80 dark:border-purple-800/70 bg-white dark:bg-[#17112E] p-8 sm:p-10 text-center space-y-3 shadow-sm">
+          <Loader2 className="mx-auto h-9 w-9 animate-spin text-fuchsia-600 dark:text-amber-300" />
+          <h3 className="text-sm sm:text-base font-extrabold text-purple-950 dark:text-white">
+            {isFa ? 'در حال ساخت پرونده‌های کاملاً جدید کارآگاه خطا...' : 'Generating fresh Error Detective cases...'}
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-purple-200/80">
+            {isFa
+              ? 'هر دور جملات و دام‌های گرامری کاملاً تازه و غیرتکراری برای تو آماده می‌شود.'
+              : 'Every round creates unique sentences and grammar traps.'}
+          </p>
+        </section>
+      );
+    }
 
     if (detDone || !item) {
       return (
