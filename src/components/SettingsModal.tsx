@@ -40,6 +40,7 @@ interface SettingsModalProps {
   completedLessons: string[];
   widgetTheme: WidgetThemeId;
   widgetSource: WidgetDeckSource;
+  widgetCustomColor: string | null;
   widgetNotice: string | null;
   onClose: () => void;
   onChangeUiLang: (lang: UiLanguage) => void;
@@ -47,6 +48,7 @@ interface SettingsModalProps {
   onToggleSfx: () => void;
   onChangeUserLevel: (level: CefrLevel) => void;
   onSelectWidgetTheme: (theme: WidgetThemeId) => void;
+  onSelectWidgetCustomColor: (hex: string | null) => void;
   onSelectWidgetSource: (source: WidgetDeckSource) => void;
   onPinWidget: () => void;
   onAudioError: (msg: string) => void;
@@ -107,6 +109,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   completedLessons,
   widgetTheme,
   widgetSource,
+  widgetCustomColor,
   widgetNotice,
   onClose,
   onChangeUiLang,
@@ -114,6 +117,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleSfx,
   onChangeUserLevel,
   onSelectWidgetTheme,
+  onSelectWidgetCustomColor,
   onSelectWidgetSource,
   onPinWidget,
   onAudioError,
@@ -387,22 +391,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             completedLessons={completedLessons}
             widgetTheme={widgetTheme}
             widgetSource={widgetSource}
+            customColorHex={widgetCustomColor}
             onAudioError={onAudioError}
           />
 
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <p className="text-xs font-bold text-purple-950 dark:text-amber-200 flex items-center gap-1.5">
               <Palette className="h-3.5 w-3.5" />
               <span>{isFa ? 'پالت رنگ و طرح فانتزی ویجت:' : 'Fantasy Widget Color Palette:'}</span>
             </p>
             <div className="flex flex-wrap gap-2">
               {WIDGET_THEMES.map((th) => {
-                const selected = widgetTheme === th.id;
+                const selected = !widgetCustomColor && widgetTheme === th.id;
                 return (
                   <button
                     key={th.id}
                     type="button"
-                    onClick={() => onSelectWidgetTheme(th.id)}
+                    onClick={() => {
+                      onSelectWidgetCustomColor(null);
+                      onSelectWidgetTheme(th.id);
+                    }}
                     aria-pressed={selected}
                     className={`min-h-[42px] inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
                       selected
@@ -421,6 +429,64 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Custom Color Palette Picker */}
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/70 bg-purple-50/50 dark:bg-[#1E1638] p-3">
+              <label className="inline-flex items-center gap-2.5 cursor-pointer text-xs font-bold text-purple-950 dark:text-purple-100">
+                <span
+                  className="h-9 w-9 rounded-xl border-2 border-white shadow-sm overflow-hidden shrink-0 flex items-center justify-center"
+                  style={{ backgroundColor: widgetCustomColor || '#8B5CF6' }}
+                >
+                  <input
+                    type="color"
+                    value={widgetCustomColor || '#8B5CF6'}
+                    onChange={(e) => onSelectWidgetCustomColor(e.target.value)}
+                    aria-label={isFa ? 'انتخاب رنگ دلخواه ویجت' : 'Pick custom widget color'}
+                    className="h-12 w-12 cursor-pointer opacity-0"
+                  />
+                </span>
+                <span>
+                  {isFa
+                    ? 'انتخاب رنگ دلخواه از پالت'
+                    : uiLang === 'es'
+                      ? 'Elegir color personalizado'
+                      : 'Choose custom color'}
+                </span>
+              </label>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {['#EC4899', '#6366F1', '#0EA5E9', '#14B8A6', '#84CC16', '#F97316', '#A855F7', '#F43F5E'].map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => {
+                      playSfx('pop');
+                      onSelectWidgetCustomColor(hex);
+                    }}
+                    aria-label={hex}
+                    style={{ backgroundColor: hex }}
+                    className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 ${
+                      widgetCustomColor?.toLowerCase() === hex.toLowerCase()
+                        ? 'border-white ring-2 ring-purple-600 scale-110'
+                        : 'border-white/70'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              {widgetCustomColor && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('pop');
+                    onSelectWidgetCustomColor(null);
+                  }}
+                  className="min-h-[34px] rounded-lg border border-purple-300 dark:border-purple-700 px-2.5 text-[11px] font-bold text-purple-800 dark:text-amber-200 hover:bg-white dark:hover:bg-purple-950/60"
+                >
+                  {isFa ? 'بازگشت به تم پیش‌فرض' : 'Reset preset'}
+                </button>
+              )}
             </div>
           </div>
 

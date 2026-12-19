@@ -7,6 +7,7 @@ import { EXTENDED_GRAMMAR_LESSONS } from './data/grammarExtended';
 import {
   AlertCircle,
   BookOpen,
+  BookOpenCheck,
   FastForward,
   Gamepad2,
   GraduationCap,
@@ -25,6 +26,8 @@ import type {
   CefrLevel,
   GrammarLesson,
   MascotId,
+  MistakeEntry,
+  NewMistakeInput,
   SavedAiConversation,
   SavedAudioClip,
   SavedDialogue,
@@ -52,10 +55,12 @@ import {
   subscribePlaybackRate,
 } from './utils/audioPlayer';
 import {
+  getSavedWidgetCustomColor,
   getSavedWidgetDeckSource,
   getSavedWidgetTheme,
   isAndroidWidgetNativeAvailable,
   requestPinFlashcardWidget,
+  setSavedWidgetCustomColor,
   setSavedWidgetDeckSource,
   syncFlashcardWidgetCards,
   syncFlashcardWidgetTheme,
@@ -64,6 +69,7 @@ import {
 } from './utils/flashcardWidget';
 import { getUiStrings } from './utils/i18n';
 import { resolveUserLevel } from './utils/linguaLogic';
+import { upsertMistake, upsertMistakesBatch } from './utils/mistakeLog';
 import { normalizeVerbEntry } from './utils/spanishConjugator';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
@@ -76,6 +82,7 @@ import { GrammarView } from './views/GrammarView';
 import { ConversationView } from './views/ConversationView';
 import { AudioStudioView } from './views/AudioStudioView';
 import { LibraryView } from './views/LibraryView';
+import { MistakesView } from './views/MistakesView';
 import { AccountModal } from './components/AccountModal';
 import {
   isAccountAuthConfigured,
@@ -100,6 +107,9 @@ export default function App() {
     loadStorage<number>(STORAGE_KEYS.playbackRate, 0.95)
   );
   const [widgetTheme, setWidgetTheme] = useState<WidgetThemeId>(() => getSavedWidgetTheme());
+  const [widgetCustomColor, setWidgetCustomColor] = useState<string | null>(() =>
+    getSavedWidgetCustomColor()
+  );
   const [widgetSource, setWidgetSource] = useState<WidgetDeckSource>(() =>
     getSavedWidgetDeckSource()
   );
@@ -159,6 +169,9 @@ export default function App() {
   );
   const [savedClips, setSavedClips] = useState<SavedAudioClip[]>(() =>
     loadStorage<SavedAudioClip[]>(STORAGE_KEYS.savedClips, [])
+  );
+  const [mistakes, setMistakes] = useState<MistakeEntry[]>(() =>
+    loadStorage<MistakeEntry[]>(STORAGE_KEYS.mistakes, [])
   );
   const [stats, setStats] = useState<UserStats>(() =>
     loadStorage<UserStats>(STORAGE_KEYS.stats, DEFAULT_STATS)
@@ -316,7 +329,10 @@ export default function App() {
   useEffect(() => saveStorage(STORAGE_KEYS.savedDialogues, savedDialogues), [savedDialogues]);
   useEffect(() => saveStorage(STORAGE_KEYS.savedAiChats, savedAiChats), [savedAiChats]);
   useEffect(() => saveStorage(STORAGE_KEYS.savedClips, savedClips), [savedClips]);
+  useEffect(() => saveStorage(STORAGE_KEYS.mistakes, mistakes), [mistakes]);
   useEffect(() => saveStorage(STORAGE_KEYS.stats, stats), [stats]);
+
+  const pendingMistakesCount = mistakes.reduce((acc, item) => acc + (item.reviewed ? 0 : 1), 0);
 
   const navItems: Array<{ id: AppTab; label: string; shortLabel: string; icon: React.ReactNode }> = [
     { id: 'home', label: t.nav.home, shortLabel: t.nav.homeShort, icon: <Home className="h-4.5 w-4.5" /> },
@@ -331,6 +347,12 @@ export default function App() {
     },
     { id: 'audio', label: t.nav.audio, shortLabel: t.nav.audioShort, icon: <Mic className="h-4.5 w-4.5" /> },
     { id: 'library', label: t.nav.library, shortLabel: t.nav.libraryShort, icon: <Library className="h-4.5 w-4.5" /> },
+    {
+      id: 'mistakes',
+      label: t.nav.mistakes,
+      shortLabel: t.nav.mistakesShort,
+      icon: <BookOpenCheck className="h-4.5 w-4.5" />,
+    },
   ];
   const allVocab = [
     ...customVocab,
@@ -906,6 +928,39 @@ export default function App() {
     );
   };
 
+  const handleLogMistake = useCallback((input: NewMistakeInput) => {
+    setMistakes((prev) => upsertMistake(prev, input));
+  }, []);
+
+  const handleLogMistakes = useCallback((items: NewMistakeInput[]) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    setMistakes((prev) => upsertMistakesBatch(prev, items));
+  }, []);
+
+  const handleUpdateMistake = useCallback((id: string, patch: Partial<MistakeEntry>) => {
+    setMistakes((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  }, []);
+
+  const handleToggleMistakeReviewed = useCallback((id: string) => {
+    setMistakes((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, reviewed: !item.reviewed } : item))
+    );
+  }, []);
+
+  const handleDeleteMistake = useCallback((id: string) => {
+    setMistakes((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleClearReviewedMistakes = useCallback(() => {
+    setMistakes((prev) => prev.filter((item) => !item.reviewed));
+  }, []);
+
+  const handleClearAllMistakes = useCallback(() => {
+    setMistakes([]);
+  }, []);
+
   return (
     <div className="min-h-dvh flex flex-col text-[#1B1230] dark:text-[#F3EFFD]">
       {/* Shared SVG purple-to-gold gradient definition for bottom navigation icons */}
@@ -927,7 +982,7 @@ export default function App() {
       </svg>
 
       {/* Compact Sticky Fantasy Top Bar */}
-      <header className="sticky top-0 z-30 pt-safe px-safe bg-[#E5D8FA]/90 dark:bg-[#090517]/90 backdrop-blur-md border-b border-purple-300/80 dark:border-purple-800/70">
+      <header className="sticky top-0 z-30 pt-safe px-safe bg-[#EBE0FB]/90 dark:bg-[#0D091E]/92 backdrop-blur-md border-b border-purple-300/75 dark:border-amber-300/18 dark:shadow-[0_4px_24px_-8px_rgba(4,2,14,0.75)]">
         <div className="max-w-7xl mx-auto h-14 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
@@ -957,7 +1012,14 @@ export default function App() {
                     : 'border-transparent hover:text-purple-800 dark:hover:text-white'
                 }`}
               >
-                {item.id === 'audio' ? item.label : item.shortLabel}
+                <span className="inline-flex items-center gap-1">
+                  <span>{item.id === 'audio' ? item.label : item.shortLabel}</span>
+                  {item.id === 'mistakes' && pendingMistakesCount > 0 && (
+                    <span className="tabular-nums text-[10px] font-bold text-rose-700 dark:text-rose-300">
+                      ({pendingMistakesCount})
+                    </span>
+                  )}
+                </span>
               </button>
             ))}
           </nav>
@@ -1095,6 +1157,7 @@ export default function App() {
               grammar: customGrammar.length,
               stories: customStories.length,
             }}
+            mistakesPendingCount={pendingMistakesCount}
             onNavigate={handleSelectTab}
             onToggleLearnedVocab={handleToggleLearnedVocab}
             onOpenSettings={() => setSettingsOpen(true)}
@@ -1116,6 +1179,8 @@ export default function App() {
             completedLessons={stats.completedLessons}
             mascot={mascot}
             onEarnXp={handleEarnXp}
+            onLogMistake={handleLogMistake}
+            onLogMistakes={handleLogMistakes}
             onTapWord={handleTapWord}
             onAudioError={setToastError}
           />
@@ -1167,6 +1232,7 @@ export default function App() {
               playSfx('pop');
               setHiddenGrammarIds([]);
             }}
+            onLogMistake={handleLogMistake}
             onTapWord={handleTapWord}
             onAudioError={setToastError}
           />
@@ -1175,6 +1241,7 @@ export default function App() {
         {activeTab === 'conversation' && (
           <ConversationView
             uiLang={uiLang}
+            grammarLessons={allGrammar}
             savedDialogues={savedDialogues}
             savedAiChats={savedAiChats}
             onSaveDialogue={(d) => {
@@ -1193,6 +1260,7 @@ export default function App() {
               playSfx('pop');
               setSavedAiChats((prev) => prev.filter((item) => item.id !== id));
             }}
+            onLogMistakes={handleLogMistakes}
             onTapWord={handleTapWord}
             onAudioError={setToastError}
           />
@@ -1232,6 +1300,22 @@ export default function App() {
               playSfx('pop');
               setHiddenStoryIds([]);
             }}
+            onLogMistakes={handleLogMistakes}
+            onTapWord={handleTapWord}
+            onAudioError={setToastError}
+          />
+        )}
+
+        {activeTab === 'mistakes' && (
+          <MistakesView
+            uiLang={uiLang}
+            mistakes={mistakes}
+            onAddMistake={handleLogMistake}
+            onUpdateMistake={handleUpdateMistake}
+            onToggleReviewed={handleToggleMistakeReviewed}
+            onDeleteMistake={handleDeleteMistake}
+            onClearReviewed={handleClearReviewedMistakes}
+            onClearAll={handleClearAllMistakes}
             onTapWord={handleTapWord}
             onAudioError={setToastError}
           />
@@ -1281,6 +1365,7 @@ export default function App() {
         completedLessons={stats.completedLessons}
         widgetTheme={widgetTheme}
         widgetSource={widgetSource}
+        widgetCustomColor={widgetCustomColor}
         widgetNotice={widgetNotice}
         onClose={() => setSettingsOpen(false)}
         onChangeUiLang={setUiLang}
@@ -1293,6 +1378,10 @@ export default function App() {
         }}
         onChangeUserLevel={handleChangeUserLevel}
         onSelectWidgetTheme={(nextTheme) => void handleSelectWidgetTheme(nextTheme)}
+        onSelectWidgetCustomColor={(hex) => {
+          setWidgetCustomColor(hex);
+          setSavedWidgetCustomColor(hex);
+        }}
         onSelectWidgetSource={(nextSource) => void handleSelectWidgetSource(nextSource)}
         onPinWidget={() => void handlePinWidget()}
         onAudioError={setToastError}
@@ -1311,7 +1400,7 @@ export default function App() {
         onSignOut={signOutAccount}
       />
 
-      {/* Mobile Thumb-Zone Bottom Navigation Bar with Purple-Gold Gradient Icons */}
+      {/* Mobile Thumb-Zone Bottom Navigation Bar — Soft Gentle Gradient */}
       <nav
         aria-label={
           uiLang === 'fa'
@@ -1320,9 +1409,9 @@ export default function App() {
               ? 'Navegación móvil'
               : 'Mobile navigation'
         }
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#17112E]/95 backdrop-blur-md border-t border-purple-200 dark:border-purple-900/70 pb-safe"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-l from-[#EFE7FC]/95 via-[#F8F5FE]/95 to-[#FBF3E4]/95 dark:from-[#1B1433]/96 dark:via-[#17112B]/96 dark:to-[#221A2C]/96 backdrop-blur-md border-t border-purple-200/70 dark:border-amber-200/16 shadow-[0_-4px_22px_-6px_rgba(109,40,217,0.09)] dark:shadow-[0_-8px_28px_-8px_rgba(4,2,12,0.75)] pb-safe"
       >
-        <div className="grid grid-cols-7 h-[62px]">
+        <div className="grid grid-cols-8 h-[64px]">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -1331,22 +1420,33 @@ export default function App() {
                 type="button"
                 onClick={() => handleSelectTab(item.id)}
                 aria-label={item.label}
-                className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-all ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
                   active
-                    ? 'text-purple-800 dark:text-amber-300 font-bold'
-                    : 'text-slate-600 dark:text-purple-200/80'
+                    ? 'text-[#4C1D95] dark:text-[#FDE68A] font-bold'
+                    : 'text-[#6E6587] dark:text-[#AEA4CE]/85 hover:text-[#4C1D95] dark:hover:text-[#F3EFFE]'
                 }`}
               >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-3 h-[2px] rounded-b-full bg-gradient-to-r from-[#A78BFA]/85 to-[#E5B84B]/80 dark:from-[#C4B5FD]/75 dark:to-[#FCD34D]/75"
+                  />
+                )}
                 <span
-                  className={`h-7 w-7 rounded-xl inline-flex items-center justify-center transition-all ${
+                  className={`relative h-7 w-7 rounded-xl inline-flex items-center justify-center transition-colors ${
                     active
-                      ? 'bg-gradient-to-tr from-purple-700 via-fuchsia-600 to-amber-500 text-white shadow-sm ring-1 ring-amber-300/80'
-                      : 'bg-gradient-to-tr from-purple-100/80 via-fuchsia-50/75 to-amber-100/80 dark:from-purple-900/55 dark:via-fuchsia-950/45 dark:to-amber-900/40 [&_svg]:[stroke:url(#lq-nav-grad)]'
+                      ? 'bg-gradient-to-tr from-[#E9DDFB] to-[#FDEFC7] text-[#4C1D95] ring-1 ring-purple-300/55 dark:from-purple-500/30 dark:to-amber-400/25 dark:text-[#FDE68A] dark:ring-amber-200/25'
+                      : 'text-[#6E6587] dark:text-[#AEA4CE]/85'
                   }`}
                 >
                   {item.icon}
+                  {item.id === 'mistakes' && pendingMistakesCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 text-[9px] font-bold leading-[14px] text-white tabular-nums text-center ring-1 ring-[#F8F5FE] dark:ring-[#17112B]">
+                      {pendingMistakesCount > 99 ? '99+' : pendingMistakesCount}
+                    </span>
+                  )}
                 </span>
-                <span className="text-[10px] leading-tight whitespace-nowrap truncate max-w-full px-0.5">
+                <span className="text-[9.5px] leading-tight whitespace-nowrap truncate max-w-full px-0.5">
                   {item.shortLabel}
                 </span>
               </button>

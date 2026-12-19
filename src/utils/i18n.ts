@@ -20,6 +20,8 @@ export interface UiStrings {
     audioShort: string;
     library: string;
     libraryShort: string;
+    mistakes: string;
+    mistakesShort: string;
   };
   controls: {
     soundOn: string;
@@ -71,6 +73,9 @@ export interface UiStrings {
       libraryTitle: string;
       librarySub: string;
       libraryMetaSuffix: string;
+      mistakesTitle: string;
+      mistakesSub: string;
+      mistakesMetaSuffix: string;
     };
   };
   sections: {
@@ -86,6 +91,8 @@ export interface UiStrings {
     audioSub: string;
     libraryTitle: string;
     librarySub: string;
+    mistakesTitle: string;
+    mistakesSub: string;
   };
   common: {
     allLevels: string;
@@ -155,6 +162,8 @@ const FA_STRINGS: UiStrings = {
     audioShort: 'صدا',
     library: 'کتابخانه',
     libraryShort: 'کتابخانه',
+    mistakes: 'اشکالات من',
+    mistakesShort: 'اشکالات',
   },
   controls: {
     soundOn: 'صدای برنامه روشن',
@@ -207,6 +216,9 @@ const FA_STRINGS: UiStrings = {
       libraryTitle: 'کتابخانه داستان‌ها',
       librarySub: '۱۶ داستان سطح‌بندی‌شده با معنی لمسی تک‌تک کلمات و تلفظ مادرید',
       libraryMetaSuffix: 'داستان افزوده',
+      mistakesTitle: 'اشکالات و اشتباهات',
+      mistakesSub: 'ثبت خودکار ایرادها از همه بخش‌ها، افزودن اشکال بیرونی، مرور فلش‌کارت و حذف',
+      mistakesMetaSuffix: 'نیاز به مرور',
     },
   },
   sections: {
@@ -222,6 +234,8 @@ const FA_STRINGS: UiStrings = {
     audioSub: 'تبدیل متن به صدای کاستیلی اسپانیا و تبدیل صدا به متن همراه با ترجمه و ذخیره',
     libraryTitle: 'کتابخانه داستان‌های سطح‌بندی‌شده',
     librarySub: 'روی هر کلمه اسپانیایی کلیک کنید تا معنی، مثال و تلفظش نمایش داده شود',
+    mistakesTitle: 'دفتر اشکالات و اشتباهات',
+    mistakesSub: 'همه ایرادهای گرامر، واژگان، مکالمه، رایتینگ و آزمون‌ها به صورت خودکار اینجا جمع می‌شوند',
   },
   common: {
     allLevels: 'همه سطوح',
@@ -291,6 +305,8 @@ const EN_STRINGS: UiStrings = {
     audioShort: 'Audio',
     library: 'Library',
     libraryShort: 'Library',
+    mistakes: 'Mistakes',
+    mistakesShort: 'Mistakes',
   },
   controls: {
     soundOn: 'App sound effects on',
@@ -343,6 +359,9 @@ const EN_STRINGS: UiStrings = {
       libraryTitle: 'Story Library',
       librarySub: '16 leveled stories with instant tap-to-translate words & Madrid audio',
       libraryMetaSuffix: 'added stories',
+      mistakesTitle: 'Mistake Notebook',
+      mistakesSub: 'Auto-saved mistakes across every module plus manual entry and flashcard review',
+      mistakesMetaSuffix: 'to review',
     },
   },
   sections: {
@@ -358,6 +377,8 @@ const EN_STRINGS: UiStrings = {
     audioSub: 'Natural Castilian Spanish speech synthesis & transcription with translation',
     libraryTitle: 'Leveled Story Library',
     librarySub: 'Tap any Spanish word for instant meaning, example & Spain pronunciation',
+    mistakesTitle: 'Mistake Notebook',
+    mistakesSub: 'All errors from grammar, vocabulary, speaking, writing & quizzes collected here',
   },
   common: {
     allLevels: 'All Levels',
@@ -427,6 +448,8 @@ const ES_STRINGS: UiStrings = {
     audioShort: 'Audio',
     library: 'Biblioteca',
     libraryShort: 'Lectura',
+    mistakes: 'Mis errores',
+    mistakesShort: 'Errores',
   },
   controls: {
     soundOn: 'Efectos de sonido activados',
@@ -479,6 +502,9 @@ const ES_STRINGS: UiStrings = {
       libraryTitle: 'Biblioteca de Cuentos',
       librarySub: '16 historias por nivel tocando cualquier palabra para ver su significado',
       libraryMetaSuffix: 'cuentos extra',
+      mistakesTitle: 'Cuaderno de Errores',
+      mistakesSub: 'Fallos guardados automáticamente de cada sección, notas externas y repaso',
+      mistakesMetaSuffix: 'por repasar',
     },
   },
   sections: {
@@ -494,6 +520,8 @@ const ES_STRINGS: UiStrings = {
     audioSub: 'Síntesis de voz castellana de España y transcripción inteligente',
     libraryTitle: 'Biblioteca de Historias por Nivel',
     librarySub: 'Toca cualquier palabra para descubrir su sentido y escuchar la pronunciación',
+    mistakesTitle: 'Cuaderno de Errores',
+    mistakesSub: 'Todos tus fallos de gramática, léxico, conversación, escritura y tests',
   },
   common: {
     allLevels: 'Todos',

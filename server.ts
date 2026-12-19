@@ -6,11 +6,14 @@ import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { EndSensitivity, LiveServerMessage, Modality } from '@google/genai';
 import {
+  autoCorrectMistakeEntry,
   autoFillManualEntry,
   conjugateSpanishVerb,
+  deepExplainGrammarLesson,
   evaluateWritingResponse,
   generateDialogueTts,
   generateDynamicExamQuestions,
+  generateDynamicQuestStory,
   generatePersianTts,
   generateSingleVoiceTts,
   generateStoryCover,
@@ -592,7 +595,7 @@ async function startServer() {
 
   app.post('/api/chat-tutor', async (req, res) => {
     try {
-      const { history, userMessage, scenario, level, includeVoice } = req.body ?? {};
+      const { history, userMessage, scenario, level, includeVoice, grammarFocus } = req.body ?? {};
       if (!userMessage || typeof userMessage !== 'string') {
         res.status(400).json({ error: 'پیام کاربر خالی است.' });
         return;
@@ -603,6 +606,7 @@ async function startServer() {
         scenario: typeof scenario === 'string' ? scenario : 'کافه در مادرید',
         level: typeof level === 'string' ? level : 'A2',
         includeVoice: Boolean(includeVoice),
+        grammarFocus: typeof grammarFocus === 'string' ? grammarFocus.slice(0, 600) : undefined,
       });
       res.json(result);
     } catch (err) {
@@ -613,7 +617,7 @@ async function startServer() {
 
   app.post('/api/chat-review', async (req, res) => {
     try {
-      const { history, scenario, level } = req.body ?? {};
+      const { history, scenario, level, grammarFocus } = req.body ?? {};
       const cleanHistory = Array.isArray(history)
         ? history.filter(
             (m): m is { role: 'user' | 'model'; text: string } =>
@@ -628,11 +632,73 @@ async function startServer() {
         history: cleanHistory,
         scenario: typeof scenario === 'string' ? scenario : 'گفت‌وگوی آزاد',
         level: typeof level === 'string' ? level : 'A2',
+        grammarFocus: typeof grammarFocus === 'string' ? grammarFocus.slice(0, 600) : undefined,
       });
       res.json(result);
     } catch (err) {
       console.error('/api/chat-review error:', err);
       const info = formatServerError(err, 'خطا در تحلیل ایرادهای مکالمه');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/mistakes/correct', async (req, res) => {
+    try {
+      const { wrongText, correctedHint, context, level, category } = req.body ?? {};
+      if (!wrongText || typeof wrongText !== 'string' || !wrongText.trim()) {
+        res.status(400).json({ error: 'لطفا متن یا شکل اشتباه را وارد کنید.' });
+        return;
+      }
+      const result = await autoCorrectMistakeEntry({
+        wrongText: wrongText.trim().slice(0, 600),
+        correctedHint: typeof correctedHint === 'string' ? correctedHint.trim().slice(0, 600) : undefined,
+        context: typeof context === 'string' ? context.trim().slice(0, 300) : undefined,
+        level: typeof level === 'string' ? level.trim().slice(0, 10) : undefined,
+        category: typeof category === 'string' ? category.trim().slice(0, 40) : undefined,
+      });
+      res.json(result);
+    } catch (err) {
+      console.error('/api/mistakes/correct error:', err);
+      const info = formatServerError(err, 'خطا در اصلاح خودکار اشکال');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/grammar/deep-explain', async (req, res) => {
+    try {
+      const { titleFa, titleEs, level, summaryFa, explanationFa } = req.body ?? {};
+      if (!titleFa || typeof titleFa !== 'string' || !titleFa.trim()) {
+        res.status(400).json({ error: 'اطلاعات درس گرامر ناقص است.' });
+        return;
+      }
+      const result = await deepExplainGrammarLesson({
+        titleFa: titleFa.trim().slice(0, 180),
+        titleEs: typeof titleEs === 'string' ? titleEs.trim().slice(0, 180) : '',
+        level: typeof level === 'string' ? level.trim().slice(0, 10) : 'A2',
+        summaryFa: typeof summaryFa === 'string' ? summaryFa.trim().slice(0, 500) : '',
+        explanationFa: typeof explanationFa === 'string' ? explanationFa.trim().slice(0, 2000) : '',
+      });
+      res.json(result);
+    } catch (err) {
+      console.error('/api/grammar/deep-explain error:', err);
+      const info = formatServerError(err, 'خطا در تولید توضیح تکمیلی گرامر');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/games/quest', async (req, res) => {
+    try {
+      const { level, excludeTitles } = req.body ?? {};
+      const story = await generateDynamicQuestStory({
+        level: typeof level === 'string' ? level.trim().slice(0, 10) : undefined,
+        excludeTitles: Array.isArray(excludeTitles)
+          ? excludeTitles.filter((t): t is string => typeof t === 'string').slice(0, 16)
+          : undefined,
+      });
+      res.json(story);
+    } catch (err) {
+      console.error('/api/games/quest error:', err);
+      const info = formatServerError(err, 'خطا در تولید داستان ماجراجویی جدید');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });
@@ -850,6 +916,7 @@ async function startServer() {
   wss.on('connection', async (clientWs: WebSocket, req) => {
     type LiveSession = Awaited<ReturnType<ReturnType<typeof getLiveAiClient>['live']['connect']>>;
     let session: LiveSession | null = null;
+    let activeSessionId = 0;
     let clientClosed = false;
     let latestResumptionHandle: string | undefined;
     let resumptionAttempts = 0;
@@ -869,19 +936,24 @@ async function startServer() {
     const url = new URL(req.url || '/ws/live-tutor', `http://${req.headers.host || 'localhost'}`);
     const level = url.searchParams.get('level') || 'A2';
     const scenario = url.searchParams.get('scenario') || 'کافه در مادرید';
+    const grammarFocus = (url.searchParams.get('grammarFocus') || '').trim().slice(0, 600);
     const resumeContext = (url.searchParams.get('resumeContext') || '').trim().slice(0, 600);
-    const requestedVoice = (url.searchParams.get('voice') || 'Kore').trim().toLowerCase();
+    const requestedVoice = (url.searchParams.get('voice') || 'es-es-concierge-3')
+      .trim()
+      .toLowerCase();
     const femaleSpanishTutorVoices = new Map<string, string>([
-      ['kore', 'Kore'],
+      ['es-es-concierge-3', 'es-es-concierge-3'],
+      ['es-es-commercial-3', 'es-es-commercial-3'],
+      ['es-es-techagent-5', 'es-es-techagent-5'],
+      ['es-es-commercial-7', 'es-es-commercial-7'],
+      ['es-es-training-12', 'es-es-training-12'],
+      ['es-es-csagent-5', 'es-es-csagent-5'],
+      ['aoede', 'Aoede'],
       ['leda', 'Leda'],
       ['zephyr', 'Zephyr'],
-      ['aoede', 'Aoede'],
-      ['es-es-commercial-3', 'es-es-commercial-3'],
-      ['es-es-concierge-3', 'es-es-concierge-3'],
-      ['es-es-csagent-5', 'es-es-csagent-5'],
-      ['es-es-training-12', 'es-es-training-12'],
+      ['kore', 'Kore'],
     ]);
-    const voiceName = femaleSpanishTutorVoices.get(requestedVoice) || 'Kore';
+    const voiceName = femaleSpanishTutorVoices.get(requestedVoice) || 'es-es-concierge-3';
     const liveAi = getLiveAiClient();
 
     // Keep WebSocket alive across Cloud Run / mobile WebView / Capacitor idle proxy timeouts
@@ -891,7 +963,7 @@ async function startServer() {
     const pingInterval = setInterval(() => {
       if (clientWs.readyState !== WebSocket.OPEN) return;
       missedPongs += 1;
-      if (missedPongs >= 4) {
+      if (missedPongs >= 5) {
         clientWs.terminate();
         return;
       }
@@ -901,13 +973,18 @@ async function startServer() {
         // ignore
       }
       sendJsonToClient({ type: 'heartbeat' });
-    }, 18000);
+    }, 20000);
+
+    const grammarAppendix = grammarFocus
+      ? `\n\nGrammar practice focus for this entire call: "${grammarFocus}". Naturally steer the conversation so the learner practices this exact grammar structure in almost every turn, model correct Spanish examples clearly, and give short friendly encouragement when they use it.`
+      : '';
 
     const contextAppendix = resumeContext
       ? `\n\nRecent conversation context to continue seamlessly without repeating introductions:\n${resumeContext}`
       : '';
 
     const connectUpstreamSession = async (resumeHandle?: string, isResume = false) => {
+      const thisSessionId = ++activeSessionId;
       const nextSession = await liveAi.live.connect({
         model: 'gemini-4-live',
         config: {
@@ -918,9 +995,9 @@ async function startServer() {
           contextWindowCompression: { slidingWindow: {} },
           realtimeInputConfig: {
             automaticActivityDetection: {
-              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-              silenceDurationMs: 1850,
-              prefixPaddingMs: 300,
+              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
+              silenceDurationMs: 950,
+              prefixPaddingMs: 250,
             },
           },
           speechConfig: {
@@ -928,11 +1005,12 @@ async function startServer() {
               prebuiltVoiceConfig: { voiceName },
             },
           },
-          systemInstruction: `You are Sofía, a young adult female Spanish tutor from Madrid, Spain. Always speak with an unmistakably feminine female voice. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses natural and concise (1-3 sentences) and ask engaging follow-up questions. Be patient with learner pauses and never interrupt mid-thought.${contextAppendix}`,
+          systemInstruction: `You are Sofía, a warm, cheerful, smiling, super friendly young woman from Madrid, Spain. Always speak with an unmistakably feminine, gentle, welcoming female voice and upbeat natural energy — like a kind close friend helping the learner feel confident. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses crisp, snappy, and conversational (1-2 short sentences) so the call feels fast and natural, and always ask a light follow-up question.${grammarAppendix}${contextAppendix}`,
         },
         callbacks: {
           onmessage: (message: LiveServerMessage) => {
             if (clientClosed || clientWs.readyState !== WebSocket.OPEN) return;
+            if (thisSessionId !== activeSessionId) return;
 
             if (message.sessionResumptionUpdate?.resumable && message.sessionResumptionUpdate.newHandle) {
               latestResumptionHandle = message.sessionResumptionUpdate.newHandle;
@@ -949,6 +1027,14 @@ async function startServer() {
                   } catch {
                     latestResumptionHandle = undefined;
                     fresh = await connectUpstreamSession(undefined, true);
+                  }
+                  if (clientClosed || clientWs.readyState !== WebSocket.OPEN) {
+                    try {
+                      fresh.close();
+                    } catch {
+                      // ignore
+                    }
+                    return;
                   }
                   session = fresh;
                   resumptionAttempts = 0;
@@ -986,14 +1072,21 @@ async function startServer() {
             }
           },
           onerror: (err) => {
-            if (clientClosed || reconnectingUpstream) return;
+            if (clientClosed || reconnectingUpstream || thisSessionId !== activeSessionId) return;
             const info = formatServerError(err, 'خطا در اتصال مکالمه زنده');
             if (info.status === 403 || resumptionAttempts >= 5) {
               sendJsonToClient({ type: 'error', message: info.error });
             }
           },
           onclose: () => {
-            if (clientClosed || clientWs.readyState !== WebSocket.OPEN || reconnectingUpstream) return;
+            if (
+              clientClosed ||
+              clientWs.readyState !== WebSocket.OPEN ||
+              reconnectingUpstream ||
+              thisSessionId !== activeSessionId
+            ) {
+              return;
+            }
             if (session && resumptionAttempts < 5) {
               reconnectingUpstream = true;
               resumptionAttempts += 1;
@@ -1013,6 +1106,14 @@ async function startServer() {
                 };
                 void tryResumeOrFresh()
                   .then((fresh) => {
+                    if (clientClosed || clientWs.readyState !== WebSocket.OPEN) {
+                      try {
+                        fresh.close();
+                      } catch {
+                        // ignore
+                      }
+                      return;
+                    }
                     session = fresh;
                     resumptionAttempts = 0;
                     sendJsonToClient({ type: 'resumed' });
@@ -1025,7 +1126,7 @@ async function startServer() {
                   .finally(() => {
                     reconnectingUpstream = false;
                   });
-              }, 350);
+              }, 300);
             } else {
               sendJsonToClient({
                 type: 'error',

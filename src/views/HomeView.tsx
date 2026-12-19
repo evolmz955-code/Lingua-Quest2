@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
+  BookOpenCheck,
   Check,
   CheckCircle2,
   Flame,
@@ -25,6 +26,7 @@ import { getLocalDateKey, pickDailyWord } from '../utils/linguaLogic';
 import { playSfx } from '../utils/soundEffects';
 import { ClickableSpanishText, type TapWordHandler } from '../components/ClickableSpanishText';
 import { SpeakButton } from '../components/SpeakButton';
+import owlMascotImg from '../assets/images/character_celestial_owl_1797662853277.jpg';
 
 interface HomeViewProps {
   uiLang: UiLanguage;
@@ -33,6 +35,7 @@ interface HomeViewProps {
   vocab: VocabItem[];
   learnedVocabIds: string[];
   customCounts: { vocab: number; grammar: number; stories: number };
+  mistakesPendingCount?: number;
   onNavigate: (tab: AppTab) => void;
   onToggleLearnedVocab: (id: string) => void;
   onOpenSettings: () => void;
@@ -47,6 +50,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   vocab,
   learnedVocabIds,
   customCounts,
+  mistakesPendingCount = 0,
   onNavigate,
   onToggleLearnedVocab,
   onOpenSettings,
@@ -121,6 +125,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
       iconBg:
         'bg-gradient-to-br from-purple-100 to-amber-100 dark:from-purple-950/60 dark:to-amber-950/40',
     },
+    {
+      tab: 'mistakes',
+      title: t.home.cards.mistakesTitle,
+      subtitle: t.home.cards.mistakesSub,
+      meta: `${mistakesPendingCount} ${t.home.cards.mistakesMetaSuffix}`,
+      icon: <BookOpenCheck className="h-5 w-5 text-rose-700 dark:text-rose-300" />,
+      iconBg: 'bg-rose-100/80 dark:bg-rose-950/50',
+    },
   ];
 
   return (
@@ -137,12 +149,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   setOwlHop(true);
                   setTimeout(() => setOwlHop(false), 500);
                 }}
-                aria-label={isFa ? 'جغد دانا' : 'Wise Owl'}
+                aria-label={isFa ? 'جغد اخترشناس' : 'Celestial Owl'}
                 className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
               >
                 <img
-                  src="/mascots/owl.png"
-                  alt={isFa ? 'جغد دانا' : 'Wise Owl'}
+                  src={owlMascotImg}
+                  alt={isFa ? 'جغد اخترشناس' : 'Celestial Owl'}
+                  referrerPolicy="no-referrer"
                   className={`h-full w-full rounded-xl object-cover ${
                     owlHop ? 'animate-mascot-hop' : 'animate-mascot-float'
                   }`}

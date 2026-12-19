@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Eye,
+  EyeOff,
   KeyRound,
   LoaderCircle,
   LockKeyhole,
@@ -57,6 +59,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showManagePanel, setShowManagePanel] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
@@ -72,6 +78,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setConfirmPassword('');
     setCurrentPassword('');
     setNewPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    setShowCurrentPassword(false);
+    setShowNewPassword(false);
     setShowManagePanel(false);
     setMode('signin');
   }, [isOpen]);
@@ -165,7 +175,20 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         onClose();
       }
     } catch (error) {
-      setMessage({ kind: 'error', text: accountErrorMessage(error, uiLang) });
+      const baseText = accountErrorMessage(error, uiLang);
+      const errCode =
+        typeof error === 'object' && error && 'code' in error
+          ? String((error as { code?: unknown }).code || '')
+          : '';
+      const hint =
+        mode === 'signin' && errCode === 'auth/invalid-credential'
+          ? isFa
+            ? ' (زبان کیبورد/حروف بزرگ را بررسی کن؛ اگر قبلاً پیش از بازنشانی سرور حساب ساخته‌ای، یک بار دیگر از بخش «ساخت حساب» ثبت‌نام کن.)'
+            : isEs
+              ? ' (Revisa mayúsculas/idioma del teclado; si la creaste antes de reiniciar el servidor, regístrate de nuevo.)'
+              : ' (Check keyboard layout/Caps Lock; if registered before a server reset, create the account again.)'
+          : '';
+      setMessage({ kind: 'error', text: `${baseText}${hint}` });
     } finally {
       setBusy(false);
     }
@@ -376,27 +399,47 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     <KeyRound className="h-3.5 w-3.5 text-purple-600 dark:text-amber-300" />
                     <span>{isFa ? 'تغییر رمز عبور' : isEs ? 'Cambiar contraseña' : 'Change password'}</span>
                   </p>
-                  <input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder={isFa ? 'رمز عبور فعلی' : 'Current password'}
-                    autoComplete="current-password"
-                    required
-                    dir="ltr"
-                    className={inputClass}
-                  />
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder={isFa ? 'رمز عبور جدید (حداقل ۶ کاراکتر)' : 'New password (min 6 chars)'}
-                    autoComplete="new-password"
-                    required
-                    minLength={6}
-                    dir="ltr"
-                    className={inputClass}
-                  />
+                  <div className="relative" dir="ltr">
+                    <input
+                      type={showCurrentPassword ? 'text' : 'password'}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder={isFa ? 'رمز عبور فعلی' : 'Current password'}
+                      autoComplete="current-password"
+                      required
+                      dir="ltr"
+                      className={inputClass + ' pr-11'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword((v) => !v)}
+                      aria-label={showCurrentPassword ? (isFa ? 'مخفی کردن رمز' : 'Hide password') : (isFa ? 'نمایش رمز' : 'Show password')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] rounded-lg text-purple-500 hover:bg-purple-100/70 dark:hover:bg-purple-900/40 inline-flex items-center justify-center"
+                    >
+                      {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <div className="relative" dir="ltr">
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder={isFa ? 'رمز عبور جدید (حداقل ۶ کاراکتر)' : 'New password (min 6 chars)'}
+                      autoComplete="new-password"
+                      required
+                      minLength={6}
+                      dir="ltr"
+                      className={inputClass + ' pr-11'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((v) => !v)}
+                      aria-label={showNewPassword ? (isFa ? 'مخفی کردن رمز' : 'Hide password') : (isFa ? 'نمایش رمز' : 'Show password')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] rounded-lg text-purple-500 hover:bg-purple-100/70 dark:hover:bg-purple-900/40 inline-flex items-center justify-center"
+                    >
+                      {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                   <button
                     type="submit"
                     disabled={busy}
@@ -535,15 +578,23 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <span className="relative block" dir="ltr">
                   <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-purple-400" />
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                     required
                     minLength={6}
                     dir="ltr"
-                    className={inputClass + ' pl-10'}
+                    className={inputClass + ' pl-10 pr-11'}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? (isFa ? 'مخفی کردن رمز' : 'Hide password') : (isFa ? 'نمایش رمز' : 'Show password')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] rounded-lg text-purple-500 hover:bg-purple-100/70 dark:hover:bg-purple-900/40 inline-flex items-center justify-center"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </span>
               </label>
 
@@ -552,16 +603,26 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <span className="text-xs font-bold text-purple-950 dark:text-purple-100">
                     {copy.confirm}
                   </span>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    autoComplete="new-password"
-                    required
-                    minLength={6}
-                    dir="ltr"
-                    className={inputClass}
-                  />
+                  <span className="relative block" dir="ltr">
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      autoComplete="new-password"
+                      required
+                      minLength={6}
+                      dir="ltr"
+                      className={inputClass + ' pr-11'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((v) => !v)}
+                      aria-label={showConfirmPassword ? (isFa ? 'مخفی کردن رمز' : 'Hide password') : (isFa ? 'نمایش رمز' : 'Show password')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] rounded-lg text-purple-500 hover:bg-purple-100/70 dark:hover:bg-purple-900/40 inline-flex items-center justify-center"
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </span>
                 </label>
               )}
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import rabbitImage from '../assets/images/mascot_rabbit_vocab_1796706762220.jpg';
+import pandaMascotImg from '../assets/images/character_vocab_panda_1797662854084.jpg';
 import {
   Bookmark,
   BookmarkCheck,
@@ -562,12 +562,13 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 setRabbitHop(true);
                 setTimeout(() => setRabbitHop(false), 500);
               }}
-              aria-label={uiLang === 'fa' ? 'خرگوش واژه‌چین' : 'Word-Collector Rabbit'}
+              aria-label={uiLang === 'fa' ? 'پاندای سرخ واژه‌چین' : 'Word-Collector Red Panda'}
               className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
               <img
-                src={rabbitImage}
-                alt={uiLang === 'fa' ? 'خرگوش واژه‌چین' : 'Word-Collector Rabbit'}
+                src={pandaMascotImg}
+                alt={uiLang === 'fa' ? 'پاندای سرخ واژه‌چین' : 'Word-Collector Red Panda'}
+                referrerPolicy="no-referrer"
                 className={`h-full w-full rounded-xl object-cover ${
                   rabbitHop ? 'animate-mascot-hop' : 'animate-mascot-float'
                 }`}
@@ -671,6 +672,61 @@ export const VocabView: React.FC<VocabViewProps> = ({
             </div>
           </div>
 
+          {/* Sub-tabs: Words / Slang / Verbs */}
+          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-2xl bg-purple-100/85 dark:bg-[#221942] border border-purple-200/80 dark:border-purple-700/60 shrink-0 w-full lg:w-auto">
+            {(
+              [
+                {
+                  id: 'words',
+                  label: t.tabs.vocab.words,
+                  shortFa: 'واژگان',
+                  count: vocab.length,
+                },
+                {
+                  id: 'slang',
+                  label: t.tabs.vocab.slang,
+                  shortFa: 'اسلنگ‌ها',
+                  count: slangs.length,
+                },
+                {
+                  id: 'verbs',
+                  label: t.tabs.vocab.verbs,
+                  shortFa: 'صرف افعال',
+                  count: verbs.length,
+                },
+              ] as const
+            ).map((tab) => {
+              const active = subTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    playSfx('pop');
+                    setSubTab(tab.id);
+                    if (tab.id === 'verbs') setShowAddForm(false);
+                  }}
+                  className={`min-w-0 min-h-[38px] px-1.5 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-1.5 overflow-hidden ${
+                    active
+                      ? 'bg-gradient-to-l from-purple-700 to-fuchsia-600 text-white shadow-xs'
+                      : 'text-purple-900 dark:text-purple-200/85 hover:bg-white/70 dark:hover:bg-purple-900/50'
+                  }`}
+                >
+                  <span className="sm:hidden truncate">{uiLang === 'fa' ? tab.shortFa : tab.label}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span
+                    className={`shrink-0 text-[9.5px] sm:text-[10px] tabular-nums px-1.5 py-0.5 rounded-md font-bold leading-none ${
+                      active
+                        ? 'bg-white/25 text-white'
+                        : 'bg-purple-200/75 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Learned status filter bar shared across Words, Slang & Verbs */}

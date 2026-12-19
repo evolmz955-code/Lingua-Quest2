@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { AppTab, UiLanguage } from '../types';
 import { playSfx } from '../utils/soundEffects';
-const owlHomeImg = '/mascots/owl.png';
-const foxGamesImg = '/mascots/fox.png';
-const dragonChatImg = '/mascots/dragon.png';
-import rabbitVocabImg from '../assets/images/mascot_rabbit_vocab_1796706762220.jpg';
-import hedgehogGrammarImg from '../assets/images/mascot_hedgehog_grammar_1796706765912.jpg';
-import songbirdAudioImg from '../assets/images/mascot_songbird_audio_1796706766381.jpg';
-import catLibraryImg from '../assets/images/mascot_cat_library_1796706763557.jpg';
+import owlHomeImg from '../assets/images/character_celestial_owl_1797662853277.jpg';
+import foxGamesImg from '../assets/images/character_explorer_fox_1797662853502.jpg';
+import dragonChatImg from '../assets/images/character_velvet_dragon_1797662854447.jpg';
+import pandaVocabImg from '../assets/images/character_vocab_panda_1797662854084.jpg';
+import otterGrammarImg from '../assets/images/character_grammar_otter_1797662854587.jpg';
+import catLibraryImg from '../assets/images/character_storybook_cat_1797662856379.jpg';
+import { SongbirdMascot } from './SongbirdMascot';
 
 interface SectionMascotMeta {
   image: string;
@@ -21,7 +21,7 @@ interface SectionMascotMeta {
 const SECTION_MASCOT_MAP: Record<AppTab, SectionMascotMeta> = {
   home: {
     image: owlHomeImg,
-    name: { fa: 'جغد دانا', en: 'Wise Owl', es: 'Búho Sabio' },
+    name: { fa: 'جغد اخترشناس', en: 'Celestial Owl', es: 'Búho Astrónomo' },
     role: {
       fa: 'نگهبان مسیر یادگیری و کلمه روز',
       en: 'Keeper of Progress & Daily Word',
@@ -37,7 +37,7 @@ const SECTION_MASCOT_MAP: Record<AppTab, SectionMascotMeta> = {
   },
   games: {
     image: foxGamesImg,
-    name: { fa: 'روباه چابک', en: 'Swift Fox', es: 'Zorro Ágil' },
+    name: { fa: 'روباه ماجراجو', en: 'Explorer Fox', es: 'Zorro Explorador' },
     role: {
       fa: 'همراه بازی‌ها و امتحان‌های سطح‌بندی',
       en: 'Quest, Exam & Quiz Champion',
@@ -52,8 +52,8 @@ const SECTION_MASCOT_MAP: Record<AppTab, SectionMascotMeta> = {
       'from-[#F7EBFF] via-[#FCF6FF] to-[#FFF4DF] dark:from-[#291544] dark:via-[#1A1135] dark:to-[#2D1A2B]',
   },
   vocab: {
-    image: rabbitVocabImg,
-    name: { fa: 'خرگوش واژه‌چین', en: 'Word-Collector Rabbit', es: 'Conejo Léxico' },
+    image: pandaVocabImg,
+    name: { fa: 'پاندای سرخ واژه‌چین', en: 'Word-Collector Red Panda', es: 'Panda Rojo Léxico' },
     role: {
       fa: 'گردآورنده واژگان، اسلنگ و افعال اسپانیا',
       en: 'Collector of Words, Slang & Verbs',
@@ -68,8 +68,8 @@ const SECTION_MASCOT_MAP: Record<AppTab, SectionMascotMeta> = {
       'from-[#F2EBFF] via-[#FAF6FF] to-[#FFF4E0] dark:from-[#211545] dark:via-[#181133] dark:to-[#2B1C34]',
   },
   grammar: {
-    image: hedgehogGrammarImg,
-    name: { fa: 'جوجه‌تیغی حکیم', en: 'Scholar Hedgehog', es: 'Erizo Erudito' },
+    image: otterGrammarImg,
+    name: { fa: 'سمور کیمیاگر', en: 'Scholar Otter', es: 'Nutria Erudita' },
     role: {
       fa: 'راهنمای گرامر کاستیلی A1 تا B2',
       en: 'Castilian Grammar Guide A1–B2',
@@ -100,7 +100,7 @@ const SECTION_MASCOT_MAP: Record<AppTab, SectionMascotMeta> = {
       'from-[#F4ECFF] via-[#FDF4FA] to-[#FFF3DF] dark:from-[#261447] dark:via-[#221238] dark:to-[#2D1A28]',
   },
   audio: {
-    image: songbirdAudioImg,
+    image: '',
     name: { fa: 'سهره خوش‌آواز', en: 'Melody Songbird', es: 'Ruiseñor Vocal' },
     role: {
       fa: 'استاد تلفظ طبیعی اسپانیایی (es-ES)',
@@ -130,6 +130,22 @@ const SECTION_MASCOT_MAP: Record<AppTab, SectionMascotMeta> = {
     },
     accentClass:
       'from-[#F3EBFF] via-[#FCF4FF] to-[#FFF4E0] dark:from-[#251346] dark:via-[#201138] dark:to-[#2B1D2C]',
+  },
+  mistakes: {
+    image: owlHomeImg,
+    name: { fa: 'جغد مرورشناس', en: 'Review Owl', es: 'Búho Corrector' },
+    role: {
+      fa: 'نگهبان دفتر اشکالات و اصلاح خودکار',
+      en: 'Keeper of Corrections & Review',
+      es: 'Guardián de Correcciones',
+    },
+    tip: {
+      fa: '«هر اشتباه یک قدم جلوتره! اینجا شکل درست و توضیح فارسی همه ایرادها آماده مروره.»',
+      en: '"Every mistake is progress! Review corrections and add external notes anytime."',
+      es: '"¡Cada fallo cuenta para mejorar! Repasa tus correcciones cuando quieras."',
+    },
+    accentClass:
+      'from-[#FFF1F2] via-[#FAF5FF] to-[#FFF6E5] dark:from-[#2B142C] dark:via-[#1C1236] dark:to-[#2A1B32]',
   },
 };
 
@@ -166,13 +182,23 @@ export const SectionMascot: React.FC<SectionMascotProps> = ({
           aria-label={meta.name[uiLang]}
           className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/80 dark:border-amber-400/50 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/40 focus-visible:outline-2 focus-visible:outline-purple-600 cursor-pointer transition-transform hover:scale-105"
         >
-          <img
-            src={meta.image}
-            alt={meta.name[uiLang]}
-            className={`h-full w-full rounded-xl object-cover ${
-              hopping ? 'animate-mascot-hop' : 'animate-mascot-float'
-            }`}
-          />
+          {section === 'audio' ? (
+            <SongbirdMascot
+              label={meta.name[uiLang]}
+              className={`h-full w-full rounded-xl object-cover ${
+                hopping ? 'animate-mascot-hop' : 'animate-mascot-float'
+              }`}
+            />
+          ) : (
+            <img
+              src={meta.image}
+              alt={meta.name[uiLang]}
+              referrerPolicy="no-referrer"
+              className={`h-full w-full rounded-xl object-cover ${
+                hopping ? 'animate-mascot-hop' : 'animate-mascot-float'
+              }`}
+            />
+          )}
           <Sparkles className="h-4 w-4 text-amber-500 absolute -top-1.5 -right-1.5 animate-sparkle pointer-events-none drop-shadow-xs" />
         </button>
 

@@ -1,16 +1,22 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenCheck, CheckCircle2, RotateCcw, Trophy, X } from 'lucide-react';
-import type { StoryItem, UiLanguage } from '../types';
+import type { NewMistakeInput, StoryItem, UiLanguage } from '../types';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
 import { playSfx } from '../utils/soundEffects';
 
 interface ReadingQuizPageProps {
   story: StoryItem;
   uiLang: UiLanguage;
+  onLogMistakes?: (items: NewMistakeInput[]) => void;
   onClose: () => void;
 }
 
-export const ReadingQuizPage: React.FC<ReadingQuizPageProps> = ({ story, uiLang, onClose }) => {
+export const ReadingQuizPage: React.FC<ReadingQuizPageProps> = ({
+  story,
+  uiLang,
+  onLogMistakes,
+  onClose,
+}) => {
   const questions = useMemo(() => getReadingQuestionsForStory(story), [story]);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -125,7 +131,33 @@ export const ReadingQuizPage: React.FC<ReadingQuizPageProps> = ({ story, uiLang,
           {!submitted ? (
             <div className="sticky bottom-2 flex flex-col gap-2 rounded-2xl border border-purple-200/70 bg-white/95 p-3 shadow-lg backdrop-blur dark:border-purple-800 dark:bg-[#1B1330]/95 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-[11px] text-slate-500 dark:text-purple-200/70">{allAnswered ? (isFa ? `${questions.length} سؤال آمادهٔ بررسی است.` : isEs ? 'Ya has respondido a todas las preguntas.' : 'All questions answered.') : copy.unanswered}</p>
-              <button type="button" disabled={!allAnswered} onClick={() => { setSubmitted(true); playSfx('fanfare'); }} className="min-h-[44px] rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 px-5 text-xs font-bold text-white shadow-sm disabled:opacity-40">{copy.check}</button>
+              <button
+                type="button"
+                disabled={!allAnswered}
+                onClick={() => {
+                  setSubmitted(true);
+                  playSfx('fanfare');
+                  if (onLogMistakes) {
+                    const wrongItems: NewMistakeInput[] = questions
+                      .filter((q) => answers[q.id] !== q.correctIndex)
+                      .map((q) => ({
+                        wrongText: q.options[answers[q.id]] || '',
+                        correctedText: q.options[q.correctIndex] || '',
+                        category: 'reading' as const,
+                        sourceLabel: story.titleFa,
+                        promptContext: q.questionEs || q.questionFa,
+                        explanationFa: q.explanationFa || '',
+                        level: story.level,
+                      }));
+                    if (wrongItems.length > 0) {
+                      onLogMistakes(wrongItems);
+                    }
+                  }
+                }}
+                className="min-h-[44px] rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 px-5 text-xs font-bold text-white shadow-sm disabled:opacity-40"
+              >
+                {copy.check}
+              </button>
             </div>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">

@@ -53,6 +53,7 @@ export const STORAGE_KEYS = {
   learnedSlangIds: 'lq_learned_slang_v1',
   learnedVerbInfinitives: 'lq_learned_verbs_v1',
   widgetTheme: 'lq_widget_theme_v1',
+  mistakes: 'lq_mistakes_v1',
   stats: 'lq_stats_v1',
 } as const;
 

@@ -1,6 +1,39 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import catImage from '../assets/images/mascot_cat_library_1796706763557.jpg';
+import catMascotImg from '../assets/images/character_storybook_cat_1797662856379.jpg';
+import coverAndalusNight from '../assets/images/cover_andalus_night_1797657531315.jpg';
+import coverArtGallery from '../assets/images/cover_art_gallery_1797659374628.jpg';
+import coverCozyKitchen from '../assets/images/cover_cozy_kitchen_1797659393535.jpg';
+import coverCrossroadsNotext from '../assets/images/cover_crossroads_notext_1797660726563.jpg';
+import coverDesertLamp from '../assets/images/cover_desert_lamp_1797659392757.jpg';
+import coverEmperorParade from '../assets/images/cover_emperor_parade_1797660700713.jpg';
+import coverEnchantedForest from '../assets/images/cover_enchanted_forest_1797657530072.jpg';
+import coverFirstRain from '../assets/images/cover_first_rain_1797660713763.jpg';
+import coverFrogPrince from '../assets/images/cover_frog_prince_1797660699405.jpg';
+import coverGoldenSwan from '../assets/images/cover_golden_swan_1797659393234.jpg';
+import coverLuciaBicycle from '../assets/images/cover_lucia_bicycle_1797660699578.jpg';
+import coverMadridMorning from '../assets/images/cover_madrid_morning_1797660727080.jpg';
+import coverMagicLibrary from '../assets/images/cover_magic_library_1797657529853.jpg';
+import coverMatchNotext from '../assets/images/cover_match_notext_1797660728188.jpg';
+import coverMidnightTrain from '../assets/images/cover_midnight_train_1797659375365.jpg';
+import coverMirrorHouse from '../assets/images/cover_mirror_house_1797659394237.jpg';
+import coverMoonLighthouse from '../assets/images/cover_moon_lighthouse_1797657530269.jpg';
+import coverMusicLanterns from '../assets/images/cover_music_lanterns_1797659375108.jpg';
+import coverRainyUmbrella from '../assets/images/cover_rainy_umbrella_1797659376523.jpg';
+import coverRestorationStudio from '../assets/images/cover_restoration_studio_1797660725097.jpg';
+import coverRoyalCastle from '../assets/images/cover_royal_castle_1797659376197.jpg';
+import coverRuralStation from '../assets/images/cover_rural_station_1797660713094.jpg';
+import coverSecretGarden from '../assets/images/cover_secret_garden_1797660712897.jpg';
+import coverSnowPalace from '../assets/images/cover_snow_palace_1797659376477.jpg';
+import coverStarAstrolabe from '../assets/images/cover_star_astrolabe_1797659375529.jpg';
+import coverSunnyPlaza from '../assets/images/cover_sunny_plaza_1797660714416.jpg';
+import coverToledoClocktower from '../assets/images/cover_toledo_clocktower_1797659375150.jpg';
+import coverUnpluggedPark from '../assets/images/cover_unplugged_park_1797660726613.jpg';
+import coverVoiceArchive from '../assets/images/cover_voice_archive_1797660700312.jpg';
+import coverWorkshopKey from '../assets/images/cover_workshop_key_1797660700772.jpg';
+import storyMadridCafe from '../assets/images/story_madrid_cafe_1796704698535.jpg';
+import storyGranadaCourtyard from '../assets/images/story_granada_courtyard_1796704700107.jpg';
+import storyBarcelonaMarket from '../assets/images/story_barcelona_market_1796704699203.jpg';
 import {
   BookOpen,
   BookOpenCheck,
@@ -22,7 +55,7 @@ import {
   Waves,
   X,
 } from 'lucide-react';
-import type { CefrLevel, StoryItem, UiLanguage } from '../types';
+import type { CefrLevel, NewMistakeInput, StoryItem, UiLanguage } from '../types';
 import { getUiStrings } from '../utils/i18n';
 import { playNaturalTts, safeFetchJson, stopActiveAudio } from '../utils/audioPlayer';
 import { deleteStoryCoverBlob, getStoryCoverBlob, saveStoryCoverBlob } from '../utils/storyCoverStorage';
@@ -46,109 +79,118 @@ interface LibraryViewProps {
   onUpdateStory: (story: StoryItem) => void;
   onDeleteStory: (id: string) => void;
   onRestoreDefaults: () => void;
+  onLogMistakes?: (items: NewMistakeInput[]) => void;
   onTapWord: TapWordHandler;
   onAudioError: (msg: string) => void;
 }
 
 
+const EXACT_STORY_COVERS: Record<string, string> = {
+  'st-madrid-cafe': storyMadridCafe,
+  'repo-story-a1': coverMadridMorning,
+  'st-barcelona-market': storyBarcelonaMarket,
+  'st-granada-courtyard': storyGranadaCourtyard,
+  'st-toledo-clock': coverToledoClocktower,
+  'repo-story-a2': coverArtGallery,
+  'story-b2-color-faltaba': coverRestorationStudio,
+  'repo-story-b1': coverMagicLibrary,
+  'repo-story-b2': coverStarAstrolabe,
+  'story-b2-mapa-decisiones': coverCrossroadsNotext,
+  'classic-a1-princess': coverRoyalCastle,
+  'classic-b2-emperador': coverEmperorParade,
+  'classic-a1-rana': coverFrogPrince,
+  'classic-b1-ugly-duckling': coverGoldenSwan,
+  'classic-a2-bremen': coverMusicLanterns,
+  'classic-a2-fosforos': coverMatchNotext,
+  'classic-b2-snow-queen': coverSnowPalace,
+  'classic-b1-aladino': coverDesertLamp,
+  'story-b2-ultima-carta-faro': coverMoonLighthouse,
+  'story-b2-ciudad-olvido-llover': coverFirstRain,
+  'story-a1-paraguas-azul': coverRainyUmbrella,
+  'story-a1-luz-bosque': coverEnchantedForest,
+  'story-b1-jardin-silencioso': coverSecretGarden,
+  'story-a2-tren-luna': coverMidnightTrain,
+  'story-b1-estacion-pequena': coverRuralStation,
+  'story-b2-casa-espejos': coverMirrorHouse,
+  'story-a1-bicicleta-lucia': coverLuciaBicycle,
+  'story-a2-receta-abuela': coverCozyKitchen,
+  'story-a2-tarde-sin-movil': coverUnpluggedPark,
+  'story-b1-llave-taller': coverWorkshopKey,
+  'story-b2-archivo-voces': coverVoiceArchive,
+  'story-b2-ciudad-escucha': coverSunnyPlaza,
+};
+
 function StoryCoverArt({ story }: { story: StoryItem }) {
-  const context = (
-    story.titleEs + ' ' + story.titleFa + ' ' + story.summaryFa + ' ' +
+  const exactSrc = EXACT_STORY_COVERS[story.id];
+  const titleContext = `${story.titleEs} ${story.titleFa}`.toLocaleLowerCase();
+  const fullContext = (
+    titleContext + ' ' + story.summaryFa + ' ' +
     story.paragraphs.slice(0, 3).map((paragraph) => paragraph.es).join(' ')
   ).toLocaleLowerCase();
-  type CoverTheme = {
-    title: string;
-    bg: string;
-    accent: string;
-    glow: string;
-    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-    test?: RegExp;
+
+  type PaintedCover = {
+    src: string;
+    test: RegExp;
   };
-  const themes: CoverTheme[] = [
-    { test: /arte|cuadro|pintura|galer|color|restaur/, title: 'Arte & memoria', bg: 'from-[#351746] via-[#8E466B] to-[#E9A46F]', accent: 'text-[#FFF1D6]', glow: 'bg-[#FFE0A4]', icon: Palette },
-    { test: /mar|faro|puerto|costa|olas|barcelona|barco|acantilado/, title: 'Mar & misterio', bg: 'from-[#041C37] via-[#145D7C] to-[#79C5CF]', accent: 'text-[#E9FCFF]', glow: 'bg-[#A4F0EC]', icon: Waves },
-    { test: /estrella|noche|luna|cielo|mapa|decisi|astr/, title: 'Viaje interior', bg: 'from-[#111335] via-[#4D4385] to-[#BD78B9]', accent: 'text-[#F7EFFF]', glow: 'bg-[#E8BCFF]', icon: Compass },
-    { test: /lluvia|llover|bosque|árbol|naturaleza|río|agua|verde/, title: 'Naturaleza', bg: 'from-[#092B2B] via-[#286B59] to-[#C1A66D]', accent: 'text-[#F1FFE9]', glow: 'bg-[#D1F2AC]', icon: CloudRain },
-    { test: /misterio|secreto|reloj|carta|archivo|fantasma|desapare/, title: 'Misterio', bg: 'from-[#0C1126] via-[#3D456D] to-[#9A79A9]', accent: 'text-[#F1F1FF]', glow: 'bg-[#D6C8FF]', icon: MoonStar },
-    { test: /cuento|princesa|reina|castillo|mágic|genio|dragón/, title: 'Fábula', bg: 'from-[#40203D] via-[#9B5B6E] to-[#E8C486]', accent: 'text-[#FFF6DF]', glow: 'bg-[#FFE6A5]', icon: Feather },
+
+  // Fallback keyword matcher for user-added / PDF-imported stories
+  const catalog: PaintedCover[] = [
+    { test: /restaur|pigment|مرمت|بازسازی تابلو/, src: coverRestorationStudio },
+    { test: /cuadro|color|pintur|galer|arte|تابلو|رنگ|هنر|گالری|نقاش/, src: coverArtGallery },
+    { test: /radio|cinta|voz|voces|grabaci|رادیو|نوار|صدا|آرشیو/, src: coverVoiceArchive },
+    { test: /taller|llave|carpinter|کارگاه|کلید/, src: coverWorkshopKey },
+    { test: /bicicleta|bici|دوچرخه/, src: coverLuciaBicycle },
+    { test: /móvil|teléfono|parque|picnic|موبایل|تلفن|پیک‌نیک/, src: coverUnpluggedPark },
+    { test: /músic|guitarra|canción|bremen|نوازند|موسیقی|گیتار|آواز/, src: coverMusicLanterns },
+    { test: /reloj|toledo|ساعت|تولدو/, src: coverToledoClocktower },
+    { test: /aladino|lámpara|genio|desierto|علاءالدین|چراغ|صحرا/, src: coverDesertLamp },
+    { test: /fósforo|cerilla|کبریت/, src: coverMatchNotext },
+    { test: /reina de las nieves|nieve|invierno|hielo|برف|ملکه|زمستان/, src: coverSnowPalace },
+    { test: /estación|andén|ایستگاه/, src: coverRuralStation },
+    { test: /tren|قطار/, src: coverMidnightTrain },
+    { test: /espejo|آینه/, src: coverMirrorHouse },
+    { test: /rana|sapo|قورباغه/, src: coverFrogPrince },
+    { test: /patito|cisne|lago|estanque|اردک|قو|برکه/, src: coverGoldenSwan },
+    { test: /receta|abuela|cocina|pan|horno|مادربزرگ|دستور پخت|آشپز|نان/, src: coverCozyKitchen },
+    { test: /paraguas|چتر/, src: coverRainyUmbrella },
+    { test: /olvidó llover|lluvia|llover|باران/, src: coverFirstRain },
+    { test: /decision|cruce|brújula|تصمیم|دوراهی|قطب‌نما/, src: coverCrossroadsNotext },
+    { test: /estrella|astrolabio|ستاره/, src: coverStarAstrolabe },
+    { test: /emperador|traje|seda|امپراتور|لباس/, src: coverEmperorParade },
+    { test: /princesa|castillo|rey|شاهزاده|قلعه|قصر/, src: coverRoyalCastle },
+    { test: /faro|mar|puerto|costa|olas|barco|playa|isla|فانوس دریایی|دریا|ساحل/, src: coverMoonLighthouse },
+    { test: /jardín|باغ/, src: coverSecretGarden },
+    { test: /bosque|árbol|naturaleza|flor|جنگل|درخت|طبیعت/, src: coverEnchantedForest },
+    { test: /plaza|vecin|sombra|escucha|میدان|همسایه|سایه/, src: coverSunnyPlaza },
+    { test: /granada|alhambra|patio|fuente|naranj|andaluz|گرانادا|حیاط|نارنج|آندلس/, src: storyGranadaCourtyard },
+    { test: /mercado|barcelona|boquería|fruta|tapas|بازار|بارسلونا|میوه/, src: storyBarcelonaMarket },
+    { test: /librería|biblioteca|libro|carta|کتاب‌فروشی|کتابخانه|کتاب|نامه/, src: coverMagicLibrary },
+    { test: /café|churros|کافه/, src: storyMadridCafe },
+    { test: /madrid|mañana|calle|مادرید|صبح|خیابان/, src: coverMadridMorning },
+    { test: /noche|luna|misterio|secreto|شب|ماه|راز|معما/, src: coverAndalusNight },
   ];
-  const fallback: CoverTheme[] = [
-    { title: 'Pequeños encuentros', bg: 'from-[#342044] via-[#895478] to-[#E6A77D]', accent: 'text-[#FFF0F7]', glow: 'bg-[#FFD6E8]', icon: Sparkles },
-    { title: 'Nuevos caminos', bg: 'from-[#182A4D] via-[#3F7792] to-[#A4BFA4]', accent: 'text-[#F1FBFF]', glow: 'bg-[#D0F4E8]', icon: Compass },
-    { title: 'Recuerdos', bg: 'from-[#422A37] via-[#A45F61] to-[#E9C18F]', accent: 'text-[#FFF6E9]', glow: 'bg-[#FFE1B8]', icon: Feather },
-  ];
-  const seed = story.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
-  const theme = themes.find((item) => item.test?.test(context)) || fallback[seed % fallback.length];
-  const Icon = theme.icon;
-  const composition = seed % 4;
-  const uid = story.id.replace(/[^a-z0-9]/gi, '');
-  const orbX = composition === 1 ? 112 : composition === 2 ? 246 : 184;
-  const orbY = composition === 3 ? 82 : 70;
-  const stars = [
-    [30, 42, 1.7], [58, 76, 1.1], [92, 24, 1.4], [135, 43, 1.2],
-    [176, 21, 1.8], [218, 48, 1.1], [270, 25, 1.5], [322, 63, 1.4],
-    [42, 112, 1.1], [300, 112, 1.2], [245, 91, 1.2],
-  ];
-  const castleX = composition === 1 ? 230 : 26;
-  const titleAlign = composition === 1 ? 'items-start text-left' : composition === 2 ? 'items-end text-right' : 'items-center text-center';
-  const titleWidth = composition === 0 ? 'max-w-[94%]' : 'max-w-[84%]';
+
+  let chosenSrc = exactSrc;
+  if (!chosenSrc) {
+    const byTitle = catalog.find((entry) => entry.test.test(titleContext));
+    const byBody = byTitle || catalog.find((entry) => entry.test.test(fullContext));
+    const seed = story.id.split('').reduce((sum, ch, idx) => sum + ch.charCodeAt(0) * (idx + 3), 0);
+    chosenSrc = (byBody || catalog[seed % catalog.length]).src;
+  }
+  const chosen = { src: chosenSrc };
 
   return (
-    <div className={`relative isolate w-full h-full overflow-hidden bg-gradient-to-br ${theme.bg} text-white`}>
-      <div className="absolute inset-0 opacity-35" style={{ backgroundImage: 'radial-gradient(circle at 16% 12%, rgba(255,255,255,.55), transparent 28%), radial-gradient(circle at 86% 22%, rgba(255,215,166,.38), transparent 31%), linear-gradient(145deg, transparent 30%, rgba(4,8,25,.35))' }} />
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs>
-          <radialGradient id={`orb-${uid}`}>
-            <stop offset="0%" stopColor="#FFF6CF" stopOpacity=".95" />
-            <stop offset="45%" stopColor="#F4C8FF" stopOpacity=".34" />
-            <stop offset="100%" stopColor="#F4C8FF" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id={`far-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#C5C6FF" stopOpacity=".40" />
-            <stop offset="100%" stopColor="#17213E" stopOpacity=".26" />
-          </linearGradient>
-          <linearGradient id={`near-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#11142F" stopOpacity=".45" />
-            <stop offset="100%" stopColor="#090B1D" stopOpacity=".95" />
-          </linearGradient>
-        </defs>
-        <circle cx={orbX} cy={orbY} r="96" fill={`url(#orb-${uid})`} />
-        <circle cx={orbX} cy={orbY} r="32" fill="#FFF2D0" fillOpacity=".12" stroke="#FFF5D9" strokeOpacity=".38" />
-        <circle cx={orbX + 8} cy={orbY - 5} r="24" fill="#FFF5D9" fillOpacity=".10" />
-        {stars.map(([x, y, radius], index) => (
-          <g key={index} opacity={index % 3 === 0 ? '.95' : '.58'}>
-            <circle cx={x} cy={y} r={radius} fill="#FFF8DF" />
-            {index % 3 === 0 && <path d={`M${x - 4} ${y}h8 M${x} ${y - 4}v8`} stroke="#FFF8DF" strokeOpacity=".55" strokeWidth=".7" />}
-          </g>
-        ))}
-        <path d="M0 151 C48 111 78 132 112 112 C144 92 174 125 202 108 C242 83 280 127 360 92 L360 220 L0 220Z" fill={`url(#far-${uid})`} />
-        <path d="M0 171 C55 146 82 164 129 143 C178 120 208 157 248 136 C291 113 326 139 360 127 L360 220 L0 220Z" fill="#172747" fillOpacity=".62" />
-        <path d="M0 183 C52 160 91 179 132 160 C177 139 209 180 251 158 C291 140 332 163 360 148 L360 220 L0 220Z" fill={`url(#near-${uid})`} />
-        <path d="M0 205 C57 188 101 200 151 186 C206 171 250 198 308 180 C330 174 344 176 360 171 L360 220 L0 220Z" fill="#070A18" fillOpacity=".72" />
-        <g transform={`translate(${castleX} 0)`} fill="#0B1026" fillOpacity=".76">
-          <path d="M8 172V126H20V112H30V126H42V172Z" />
-          <path d="M4 126H46V132H4Z M15 112H35V118H15Z" />
-          <path d="M19 150a6 6 0 0 1 12 0v22H19Z" fill="#F5C985" fillOpacity=".68" />
-          <path d="M0 172h54v5H0Z" />
-        </g>
-        <path d="M0 190 C45 181 77 191 110 181 C142 170 183 190 218 181 C267 169 313 184 360 169" fill="none" stroke="#F4D6BA" strokeOpacity=".28" strokeWidth="1.2" />
-      </svg>
-
-      <div className="absolute inset-0 bg-gradient-to-t from-[#080919]/95 via-[#080919]/10 to-[#100B29]/15 pointer-events-none" />
-      <div className="absolute inset-[7px] rounded-[15px] border border-white/35 pointer-events-none" />
-      <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-1.5">
-        <span className="text-[8px] uppercase tracking-[0.2em] font-extrabold text-white/85 truncate">{theme.title}</span>
-        <span className="rounded-md border border-white/35 bg-black/25 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-bold tracking-wider">{story.level}</span>
-      </div>
-      <div className="absolute top-[21%] flex justify-center" style={{ left: `${(orbX / 360) * 100}%`, transform: 'translateX(-50%)' }}>
-        <div className="relative h-12 w-12 sm:h-14 sm:w-14 rounded-full border border-white/55 bg-white/10 backdrop-blur-md shadow-[0_0_26px_rgba(255,232,189,.32)] flex items-center justify-center">
-          <div className="absolute inset-1 rounded-full border border-white/25" />
-          <Icon className={`relative h-6 w-6 sm:h-7 sm:w-7 ${theme.accent} drop-shadow`} strokeWidth={1.2} />
-        </div>
-      </div>
-      <div className={`absolute bottom-0 inset-x-0 p-2.5 sm:p-3 bg-gradient-to-t from-[#080919] via-[#080919]/80 to-transparent flex flex-col gap-0.5 ${titleAlign}`}>
-        <span className="text-[7px] uppercase tracking-[0.22em] font-semibold text-amber-200/85">LINGUA QUEST · FANTASY READER</span>
-        <h3 dir="ltr" className={`font-display-es text-xs sm:text-sm font-extrabold leading-tight drop-shadow text-white line-clamp-2 ${titleWidth}`}>{story.titleEs}</h3>
+    <div className="relative isolate w-full h-full overflow-hidden bg-[#180D2E] text-white">
+      <img
+        src={chosen.src}
+        alt={story.titleFa || story.titleEs}
+        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+      />
+      <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#0D061B]/92 via-[#0D061B]/45 to-transparent pointer-events-none" />
+      <div className="absolute bottom-0 inset-x-0 p-3 flex flex-col items-start text-left pointer-events-none">
+        <h3 dir="ltr" className="font-display-es text-xs sm:text-sm font-extrabold leading-tight drop-shadow-md text-white line-clamp-2">
+          {story.titleEs}
+        </h3>
       </div>
     </div>
   );
@@ -162,6 +204,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onUpdateStory,
   onDeleteStory,
   onRestoreDefaults,
+  onLogMistakes,
   onTapWord,
   onAudioError,
 }) => {
@@ -531,8 +574,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
               <img
-                src={catImage}
+                src={catMascotImg}
                 alt={uiLang === 'fa' ? 'گربه داستان‌خوان' : 'Storybook Cat'}
+                referrerPolicy="no-referrer"
                 className={`h-full w-full rounded-xl object-cover ${
                   catHop ? 'animate-mascot-hop' : 'animate-mascot-float'
                 }`}
@@ -674,6 +718,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 stopStoryPlayback();
                 setSelectedStoryId(newStory.id);
                 setReaderOpen(true);
+                // Automatically generate a topic-matched fantasy cover illustration for every imported book
+                void handleGenerateCoverForStory(newStory);
                 return 1;
               }}
             />
@@ -848,10 +894,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         alt={story.titleFa}
                         className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#160D2D]/90 via-[#160D2D]/15 to-transparent pointer-events-none" />
-                      <div className="absolute inset-x-0 bottom-0 p-2.5 pointer-events-none">
-                        <div className="text-[8px] font-bold tracking-[0.2em] text-amber-200/90 mb-0.5">{story.level}</div>
-                        <p dir="ltr" className="font-display-es text-xs sm:text-sm font-extrabold leading-snug text-white line-clamp-2 text-left drop-shadow-sm">{story.titleEs}</p>
+                      <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#0D061B]/92 via-[#0D061B]/45 to-transparent pointer-events-none" />
+                      <div className="absolute inset-x-0 bottom-0 p-3 pointer-events-none">
+                        <p dir="ltr" className="font-display-es text-xs sm:text-sm font-extrabold leading-snug text-white line-clamp-2 text-left drop-shadow-md">{story.titleEs}</p>
                       </div>
                     </>
                   ) : (
@@ -1129,6 +1174,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <ReadingQuizPage
           story={activeStory}
           uiLang={uiLang}
+          onLogMistakes={onLogMistakes}
           onClose={() => setReadingQuizOpen(false)}
         />
       )}

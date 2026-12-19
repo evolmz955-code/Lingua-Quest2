@@ -103,7 +103,7 @@ function rotateList<T>(arr: T[], seed = 0): T[] {
   return [...arr.slice(offset), ...arr.slice(0, offset)];
 }
 
-function seededShuffle<T>(items: T[], seed = 0): T[] {
+export function seededShuffle<T>(items: T[], seed = 0): T[] {
   const out = [...items];
   let state = (seed >>> 0) || 0x9e3779b9;
   const random = () => {
@@ -117,6 +117,29 @@ function seededShuffle<T>(items: T[], seed = 0): T[] {
   return out;
 }
 
+function pickFreshSlice<T>(
+  items: T[],
+  limit: number,
+  seed: number,
+  getId: (item: T) => string,
+  excludeIds?: string[]
+): T[] {
+  if (items.length === 0 || limit <= 0) return [];
+  const excluded = new Set(excludeIds ?? []);
+  const fresh = seededShuffle(
+    items.filter((item) => !excluded.has(getId(item))),
+    seed + 17
+  );
+  if (fresh.length >= limit) {
+    return fresh.slice(0, limit);
+  }
+  const seen = seededShuffle(
+    items.filter((item) => excluded.has(getId(item))),
+    seed + 53
+  );
+  return [...fresh, ...seen].slice(0, limit);
+}
+
 export function buildGameDeck(params: {
   vocab: VocabItem[];
   grammar: GrammarLesson[];
@@ -124,12 +147,23 @@ export function buildGameDeck(params: {
   mode: 'mixed' | 'vocab' | 'grammar' | 'verb' | 'cloze' | 'listening';
   limit?: number;
   seed?: number;
+  excludeIds?: string[];
 }): GameQuizItem[] {
   const limit = params.limit ?? 8;
   const seed = params.seed ?? 0;
-  const rotatedVocab = rotateList(params.vocab, seed * 3);
-  const rotatedGrammar = rotateList(params.grammar, seed * 2);
-  const rotatedVerbs = rotateList(params.verbs, seed);
+  const excludeSet = new Set(params.excludeIds ?? []);
+  const prioritizeFresh = (items: GameQuizItem[]): GameQuizItem[] => {
+    const fresh = items.filter((item) => !excludeSet.has(item.id));
+    if (fresh.length >= limit) return fresh;
+    const seen = seededShuffle(
+      items.filter((item) => excludeSet.has(item.id)),
+      seed + 91
+    );
+    return [...fresh, ...seen];
+  };
+  const rotatedVocab = seededShuffle(params.vocab, seed * 31 + 3);
+  const rotatedGrammar = seededShuffle(params.grammar, seed * 19 + 7);
+  const rotatedVerbs = seededShuffle(params.verbs, seed * 23 + 11);
 
   const buildClozeItems = (): GameQuizItem[] => {
     const out: GameQuizItem[] = [];
@@ -272,18 +306,18 @@ export function buildGameDeck(params: {
     return out;
   };
 
-  if (params.mode === 'cloze') return buildClozeItems().slice(0, limit);
-  if (params.mode === 'vocab') return buildVocabItems().slice(0, limit);
-  if (params.mode === 'listening') return buildListeningItems().slice(0, limit);
-  if (params.mode === 'grammar') return buildGrammarItems().slice(0, limit);
-  if (params.mode === 'verb') return buildVerbItems().slice(0, limit);
+  if (params.mode === 'cloze') return prioritizeFresh(buildClozeItems()).slice(0, limit);
+  if (params.mode === 'vocab') return prioritizeFresh(buildVocabItems()).slice(0, limit);
+  if (params.mode === 'listening') return prioritizeFresh(buildListeningItems()).slice(0, limit);
+  if (params.mode === 'grammar') return prioritizeFresh(buildGrammarItems()).slice(0, limit);
+  if (params.mode === 'verb') return prioritizeFresh(buildVerbItems()).slice(0, limit);
 
-  // Mixed mode: interleave Vocab, Grammar, Verb, and Cloze questions
+  // Mixed mode: interleave fresh Vocab, Grammar, Verb, and Cloze questions
   const buckets = [
-    buildVocabItems(),
-    buildGrammarItems(),
-    buildVerbItems(),
-    buildClozeItems(),
+    prioritizeFresh(buildVocabItems()),
+    prioritizeFresh(buildGrammarItems()),
+    prioritizeFresh(buildVerbItems()),
+    prioritizeFresh(buildClozeItems()),
   ];
   const mixed: GameQuizItem[] = [];
   const usedIds = new Set<string>();
@@ -606,14 +640,16 @@ export function buildExamDeck(params: {
 export function buildScrambleItems(
   vocab: VocabItem[],
   limit = 6,
-  seed = 0
+  seed = 0,
+  excludeIds?: string[]
 ): SentenceScrambleItem[] {
-  const candidates = rotateList(vocab, seed * 2).filter((v) => {
+  const pool = vocab.filter((v) => {
     const words = v.exampleEs.trim().split(/\s+/).filter(Boolean);
     return words.length >= 4 && words.length <= 10;
   });
+  const picked = pickFreshSlice(pool, limit, seed * 17 + 5, (v) => `scr-${v.id}`, excludeIds);
 
-  return candidates.slice(0, limit).map((v, idx) => {
+  return picked.map((v, idx) => {
     const tokens = v.exampleEs.trim().split(/\s+/).filter(Boolean);
     let scrambled = seededShuffle(tokens, seed * 31 + idx + v.id.length);
     if (scrambled.length >= 2 && scrambled.join(' ') === tokens.join(' ')) {
@@ -733,14 +769,21 @@ export function parseBulkDialogue(rawText: string): DialogueLine[] {
     .filter((line) => line.textEs.length > 0);
 }
 
-export function buildMatchPairs(vocab: VocabItem[], count = 6, seed = 0): MatchPair[] {
-  return rotateList(vocab, seed * count)
-    .slice(0, count)
-    .map((v) => ({
-      id: v.id,
-      es: v.es,
-      fa: v.fa,
-    }));
+export function buildMatchPairs(
+  vocab: VocabItem[],
+  count = 6,
+  seed = 0,
+  excludeIds?: string[]
+): MatchPair[] {
+  const picked =
+    seed === 0 && (!excludeIds || excludeIds.length === 0)
+      ? vocab.slice(0, count)
+      : pickFreshSlice(vocab, count, seed * 29 + 13, (v) => v.id, excludeIds);
+  return picked.map((v) => ({
+    id: v.id,
+    es: v.es,
+    fa: v.fa,
+  }));
 }
 
 export function scoreGameRound(

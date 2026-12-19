@@ -32,7 +32,7 @@ import {
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
-import songbirdImage from '../assets/images/mascot_songbird_audio_1796706766381.jpg';
+import { SongbirdMascot } from '../components/SongbirdMascot';
 import { OFFLINE_FEMALE_VOICE_ID, OFFLINE_MALE_VOICE_ID } from '../utils/offlineVoices';
 import { getApiBaseUrl } from '../utils/apiBase';
 
@@ -327,9 +327,8 @@ export const AudioStudioView: React.FC<AudioStudioViewProps> = ({
               aria-label={uiLang === 'fa' ? 'سهره خوش‌آواز' : 'Melody Songbird'}
               className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
-              <img
-                src={songbirdImage}
-                alt={uiLang === 'fa' ? 'سهره خوش‌آواز' : 'Melody Songbird'}
+              <SongbirdMascot
+                label={uiLang === 'fa' ? 'سهره خوش‌آواز' : 'Melody Songbird'}
                 className={`h-full w-full rounded-xl object-cover ${
                   birdHop ? 'animate-mascot-hop' : 'animate-mascot-float'
                 }`}

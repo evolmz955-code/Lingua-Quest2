@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
+  Compass,
   Eraser,
   Gamepad2,
   Grid2x2,
@@ -19,16 +20,19 @@ import {
   PenLine,
   Puzzle,
   RotateCcw,
+  SearchCheck,
   Sparkles,
   Trophy,
   X,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import type {
   CefrLevel,
   GameQuizItem,
   GrammarLesson,
   MascotId,
+  NewMistakeInput,
   SlangItem,
   UiLanguage,
   VerbEntry,
@@ -45,6 +49,7 @@ import {
   buildScrambleItems,
   checkTypedAnswer,
   scoreGameRound,
+  seededShuffle,
   type GrammarDeepDivePoolEntry,
 } from '../utils/linguaLogic';
 import {
@@ -59,7 +64,9 @@ import {
   type TapWordHandler,
 } from '../components/ClickableSpanishText';
 import { GamesWritingWorkspace } from '../components/GamesWritingWorkspace';
+import { CreativeGamesPanel } from '../components/CreativeGamesPanel';
 import { SpeakButton } from '../components/SpeakButton';
+import foxMascotImg from '../assets/images/character_explorer_fox_1797662853502.jpg';
 
 const ALL_GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDivePoolEntry> = {
   ...GRAMMAR_DEEP_DIVE,
@@ -78,6 +85,8 @@ interface GamesViewProps {
   completedLessons: string[];
   mascot: MascotId;
   onEarnXp: (xp: number) => void;
+  onLogMistake?: (item: NewMistakeInput) => void;
+  onLogMistakes?: (items: NewMistakeInput[]) => void;
   onTapWord: TapWordHandler;
   onAudioError: (msg: string) => void;
 }
@@ -95,9 +104,40 @@ type GameMode =
   | 'sudoku'
   | 'crossword'
   | 'writing'
+  | 'detective'
+  | 'blitz'
+  | 'quest'
   | 'exam';
 
 const ACCENT_CHARS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
+
+const SEEN_GAMES_STORAGE_KEY = 'lq_games_seen_ids_v1';
+
+function loadSeenGameIds(): Record<string, string[]> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(SEEN_GAMES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSeenGameIds(map: Record<string, string[]>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SEEN_GAMES_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function nextFreshSeed(prev = 0): number {
+  const jitter = Math.floor(Math.random() * 89999) + 1000;
+  return ((prev * 37 + (Date.now() % 97531) + jitter) % 2147483000) || 1;
+}
 
 export const GamesView: React.FC<GamesViewProps> = ({
   uiLang,
@@ -110,6 +150,8 @@ export const GamesView: React.FC<GamesViewProps> = ({
   learnedVerbInfinitives,
   completedLessons,
   onEarnXp,
+  onLogMistake,
+  onLogMistakes,
   onTapWord,
   onAudioError,
 }) => {
@@ -117,7 +159,9 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [activeGameOpen, setActiveGameOpen] = useState(false);
   const [mode, setMode] = useState<GameMode>('mixed');
   const [onlyLearnedMode, setOnlyLearnedMode] = useState(false);
-  const [roundSeed, setRoundSeed] = useState(0);
+  const [roundSeed, setRoundSeed] = useState(() => nextFreshSeed(1));
+  const [seenSnapshot, setSeenSnapshot] = useState<Record<string, string[]>>(() => loadSeenGameIds());
+  const seenStoreRef = useRef<Record<string, string[]>>(seenSnapshot);
   const [quizIndex, setQuizIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [showTranslation, setShowTranslation] = useState(false);
@@ -231,8 +275,8 @@ export const GamesView: React.FC<GamesViewProps> = ({
 
   // Word Match state
   const matchPairs = useMemo(
-    () => buildMatchPairs(effectiveVocab, 6, roundSeed),
-    [effectiveVocab, roundSeed]
+    () => buildMatchPairs(effectiveVocab, 6, roundSeed, seenSnapshot.match),
+    [effectiveVocab, roundSeed, seenSnapshot.match]
   );
   const shuffledFa = useMemo(() => {
     const arr = [...matchPairs];
@@ -390,14 +434,36 @@ export const GamesView: React.FC<GamesViewProps> = ({
 
   const typingDeck = useMemo(() => {
     if (effectiveVocab.length === 0) return [];
-    const offset = (roundSeed * 4) % effectiveVocab.length;
-    return [...effectiveVocab.slice(offset), ...effectiveVocab.slice(0, offset)].slice(0, 8);
-  }, [effectiveVocab, roundSeed]);
+    const seenTyping = new Set(seenSnapshot.typing ?? []);
+    const fresh = seededShuffle(
+      effectiveVocab.filter((v) => !seenTyping.has(v.id)),
+      roundSeed * 19 + 3
+    );
+    const seen = seededShuffle(
+      effectiveVocab.filter((v) => seenTyping.has(v.id)),
+      roundSeed * 31 + 7
+    );
+    return [...fresh, ...seen].slice(0, 8);
+  }, [effectiveVocab, roundSeed, seenSnapshot.typing]);
 
   const scrambleDeck = useMemo(
-    () => buildScrambleItems(effectiveVocab, 6, roundSeed),
-    [effectiveVocab, roundSeed]
+    () => buildScrambleItems(effectiveVocab, 6, roundSeed, seenSnapshot.scramble),
+    [effectiveVocab, roundSeed, seenSnapshot.scramble]
   );
+
+  const deckModeKey =
+    mode === 'match' ||
+    mode === 'typing' ||
+    mode === 'scramble' ||
+    mode === 'exam' ||
+    mode === 'sudoku' ||
+    mode === 'crossword' ||
+    mode === 'writing' ||
+    mode === 'detective' ||
+    mode === 'blitz' ||
+    mode === 'quest'
+      ? 'mixed'
+      : mode;
 
   const deck = useMemo(
     () =>
@@ -405,26 +471,66 @@ export const GamesView: React.FC<GamesViewProps> = ({
         vocab: effectiveVocab,
         grammar: effectiveGrammar,
         verbs: effectiveVerbs,
-        mode:
-          mode === 'match' ||
-          mode === 'typing' ||
-          mode === 'scramble' ||
-          mode === 'exam' ||
-          mode === 'sudoku' ||
-          mode === 'crossword' ||
-          mode === 'writing'
-            ? 'mixed'
-            : mode,
+        mode: deckModeKey,
         limit: 8,
         seed: roundSeed,
+        excludeIds: seenSnapshot[`deck_${deckModeKey}`],
       }),
-    [effectiveVocab, effectiveGrammar, effectiveVerbs, mode, roundSeed]
+    [effectiveVocab, effectiveGrammar, effectiveVerbs, deckModeKey, roundSeed, seenSnapshot]
   );
+
+  const recordSeenForCurrentMode = (currentMode: GameMode, resetIfFullPoolSize?: number) => {
+    const pushIds = (bucket: string, ids: string[], poolSize?: number) => {
+      if (ids.length === 0) return;
+      const prev = seenStoreRef.current[bucket] ?? [];
+      const merged = Array.from(new Set([...prev, ...ids]));
+      const nextList =
+        poolSize && poolSize > 0 && merged.length >= poolSize - 2
+          ? ids.slice(-Math.min(ids.length, Math.floor(poolSize / 2)))
+          : merged.slice(-240);
+      seenStoreRef.current = { ...seenStoreRef.current, [bucket]: nextList };
+    };
+
+    if (currentMode === 'match') {
+      pushIds('match', matchPairs.map((p) => p.id), effectiveVocab.length);
+    } else if (currentMode === 'typing') {
+      pushIds('typing', typingDeck.map((v) => v.id), effectiveVocab.length);
+    } else if (currentMode === 'scramble') {
+      pushIds('scramble', scrambleDeck.map((s) => s.id), effectiveVocab.length);
+    } else if (
+      currentMode === 'mixed' ||
+      currentMode === 'vocab' ||
+      currentMode === 'cloze' ||
+      currentMode === 'listening' ||
+      currentMode === 'grammar' ||
+      currentMode === 'verb'
+    ) {
+      pushIds(
+        `deck_${currentMode}`,
+        deck.map((q) => q.id),
+        resetIfFullPoolSize
+      );
+    }
+    saveSeenGameIds(seenStoreRef.current);
+    setSeenSnapshot({ ...seenStoreRef.current });
+  };
 
   const resetQuiz = (nextMode: GameMode) => {
     playSfx('pop');
+    // Save currently shown round items into seen history so replay always serves fresh questions
+    const approxPool =
+      mode === 'vocab' || mode === 'cloze' || mode === 'listening'
+        ? effectiveVocab.length
+        : mode === 'verb'
+          ? effectiveVerbs.length * 4
+          : mode === 'grammar'
+            ? effectiveGrammar.length * 3
+            : effectiveVocab.length + effectiveGrammar.length + effectiveVerbs.length;
+    if (activeGameOpen) {
+      recordSeenForCurrentMode(mode, approxPool);
+    }
     setMode(nextMode);
-    setRoundSeed((s) => s + 1);
+    setRoundSeed((s) => nextFreshSeed(s));
     setQuizIndex(0);
     setSelectedOption(null);
     setShowTranslation(false);
@@ -563,6 +669,41 @@ export const GamesView: React.FC<GamesViewProps> = ({
     } else {
       playSfx('wrong');
       setStreak(0);
+      if (onLogMistake) {
+        const categoryMap: Record<GameQuizItem['kind'], NewMistakeInput['category']> = {
+          vocab: 'vocab',
+          grammar: 'grammar',
+          verb: 'verb',
+          listening: 'other',
+        };
+        const sourceMap: Record<GameMode, string> = {
+          mixed: 'آزمون ترکیبی',
+          vocab: 'تست واژگان',
+          cloze: 'جای‌خالی هوشمند',
+          typing: 'تمرین نوشتاری',
+          scramble: 'جمله‌سازی',
+          listening: 'چالش شنیداری',
+          grammar: 'تست گرامر',
+          verb: 'چالش افعال',
+          match: 'جفت‌سازی کارت',
+          sudoku: 'سودوکوی گرامر',
+          crossword: 'جدول کلمات',
+          writing: 'رایتینگ هوشمند',
+          detective: 'کارآگاه خطا',
+          blitz: 'دوئل ۶۰ ثانیه‌ای',
+          quest: 'ماجراجویی داستانی',
+          exam: 'بخش امتحان',
+        };
+        onLogMistake({
+          wrongText: currentQ.options[optIdx] || '',
+          correctedText: currentQ.options[currentQ.correctIndex] || currentQ.speakText || '',
+          category: categoryMap[currentQ.kind] || 'other',
+          sourceLabel: sourceMap[mode] || 'بازی‌ها و آزمون‌ها',
+          promptContext: currentQ.promptEs || currentQ.promptFa,
+          explanationFa: currentQ.explanationFa || currentQ.translationFa || '',
+          level: mode === 'exam' && examLevel !== 'ALL' ? examLevel : undefined,
+        });
+      }
     }
   };
 
@@ -606,6 +747,17 @@ export const GamesView: React.FC<GamesViewProps> = ({
       playSfx('wrong');
       setTypingResult('wrong');
       setStreak(0);
+      if (onLogMistake) {
+        onLogMistake({
+          wrongText: typedInput.trim(),
+          correctedText: currentTypingWord.es,
+          category: 'spelling',
+          sourceLabel: 'تمرین نوشتاری',
+          promptContext: currentTypingWord.fa,
+          explanationFa: `معنی فارسی: ${currentTypingWord.fa}`,
+          level: currentTypingWord.level,
+        });
+      }
     }
   };
 
@@ -627,6 +779,17 @@ export const GamesView: React.FC<GamesViewProps> = ({
       playSfx('wrong');
       setScrambleState('wrong');
       setStreak(0);
+      if (onLogMistake) {
+        onLogMistake({
+          wrongText: built,
+          correctedText: currentScramble.tokens.join(' '),
+          category: 'grammar',
+          sourceLabel: 'جمله‌سازی',
+          promptContext: currentScramble.faTranslation,
+          explanationFa: currentScramble.faTranslation || 'ترتیب کلمات جمله را بررسی کنید.',
+          level: currentScramble.level,
+        });
+      }
     }
   };
 
@@ -782,6 +945,19 @@ export const GamesView: React.FC<GamesViewProps> = ({
       playSfx('wrong');
       setMatchMistakes((m) => m + 1);
       setMatchErrorPair(pairId);
+      if (onLogMistake) {
+        const esPair = matchPairs.find((p) => p.id === selectedEsId);
+        const faPair = matchPairs.find((p) => p.id === pairId);
+        if (esPair && faPair) {
+          onLogMistake({
+            wrongText: `${esPair.es} = ${faPair.fa}`,
+            correctedText: `${esPair.es} = ${esPair.fa}`,
+            category: 'vocab',
+            sourceLabel: 'جفت‌سازی کارت',
+            explanationFa: `معنی درست «${esPair.es}» برابر با «${esPair.fa}» است.`,
+          });
+        }
+      }
       setTimeout(() => setMatchErrorPair(null), 700);
     }
   };
@@ -1087,6 +1263,39 @@ const handleCrosswordCheck = () => {
     accentBg: string;
   }> = [
     {
+      id: 'detective',
+      title: uiLang === 'fa' ? 'کارآگاه خطا' : uiLang === 'es' ? 'Detective de errores' : 'Error Detective',
+      subtitle:
+        uiLang === 'fa'
+          ? 'مثل یک معلم اسپانیایی جمله‌ها را بررسی کن، اشتباه را پیدا کن و شکل درست را برگزین'
+          : 'Inspect Spanish sentences, spot subtle traps, and pick the natural fix',
+      meta: uiLang === 'fa' ? 'جدید · ۱۰ پرونده' : 'New · 10 Cases',
+      icon: <SearchCheck className="h-5 w-5 text-fuchsia-700 dark:text-amber-300" />,
+      accentBg: 'bg-fuchsia-100/85 dark:bg-fuchsia-950/60',
+    },
+    {
+      id: 'blitz',
+      title: uiLang === 'fa' ? 'دوئل ۶۰ ثانیه‌ای' : uiLang === 'es' ? 'Duelo 60s' : '60s Blitz Duel',
+      subtitle:
+        uiLang === 'fa'
+          ? 'رقابت هیجان‌انگیز با تایمر، ۳ قلب و ضریب امتیاز تا ×۴ برای واژگان'
+          : 'Fast arcade vocab challenge with timer, 3 hearts and ×4 combo multiplier',
+      meta: uiLang === 'fa' ? 'جدید · سرعت و کمبو' : 'New · Arcade Combo',
+      icon: <Zap className="h-5 w-5 text-amber-600 dark:text-amber-300" />,
+      accentBg: 'bg-amber-100/90 dark:bg-amber-950/60',
+    },
+    {
+      id: 'quest',
+      title: uiLang === 'fa' ? 'ماجراجویی تعاملی' : uiLang === 'es' ? 'Aventura interactiva' : 'Interactive Quest',
+      subtitle:
+        uiLang === 'fa'
+          ? 'داستان‌های چندمسیره در مادرید و بارسلونا با انتخاب دیالوگ و نکات فرهنگی'
+          : 'Branching Spanish mini-adventures with real dialogues and audio',
+      meta: uiLang === 'fa' ? 'جدید · داستانی' : 'New · Branching Story',
+      icon: <Compass className="h-5 w-5 text-indigo-700 dark:text-amber-300" />,
+      accentBg: 'bg-indigo-100/85 dark:bg-indigo-950/60',
+    },
+    {
       id: 'writing',
       title: t.tabs.games.writing,
       subtitle:
@@ -1302,12 +1511,13 @@ const handleCrosswordCheck = () => {
                 setFoxHop(true);
                 setTimeout(() => setFoxHop(false), 500);
               }}
-              aria-label={uiLang === 'fa' ? 'روباه چابک' : 'Swift Fox'}
+              aria-label={uiLang === 'fa' ? 'روباه ماجراجو' : 'Explorer Fox'}
               className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
               <img
-                src="/mascots/fox.png"
-                alt={uiLang === 'fa' ? 'روباه چابک' : 'Swift Fox'}
+                src={foxMascotImg}
+                alt={uiLang === 'fa' ? 'روباه ماجراجو' : 'Explorer Fox'}
+                referrerPolicy="no-referrer"
                 className={`h-full w-full rounded-xl object-cover ${
                   foxHop ? 'animate-mascot-hop' : 'animate-mascot-float'
                 }`}
@@ -1459,8 +1669,9 @@ const handleCrosswordCheck = () => {
             {mascotFeedbackText && (
               <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-r from-purple-50 to-amber-50/70 dark:from-[#1A1235] dark:to-[#24163D] px-4 py-3 flex items-center gap-3">
                 <img
-                  src="/mascots/fox.png"
-                  alt="Swift Fox"
+                  src={foxMascotImg}
+                  alt={uiLang === 'fa' ? 'روباه ماجراجو' : 'Explorer Fox'}
+                  referrerPolicy="no-referrer"
                   className="h-9 w-9 rounded-xl object-cover shrink-0 border border-amber-300/80"
                 />
                 <p className="text-xs sm:text-sm font-medium text-purple-950 dark:text-purple-100 leading-relaxed">
@@ -1469,14 +1680,27 @@ const handleCrosswordCheck = () => {
               </div>
             )}
 
-            {/* WRITING STUDIO VIEW */}
-            {mode === 'writing' ? (
+            {/* CREATIVE GAMES: DETECTIVE / BLITZ / QUEST */}
+            {mode === 'detective' || mode === 'blitz' || mode === 'quest' ? (
+              <CreativeGamesPanel
+                mode={mode}
+                uiLang={uiLang}
+                vocab={effectiveVocab}
+                grammar={effectiveGrammar}
+                verbs={effectiveVerbs}
+                onEarnXp={onEarnXp}
+                onLogMistake={onLogMistake}
+                onTapWord={onTapWord}
+                onAudioError={onAudioError}
+              />
+            ) : mode === 'writing' ? (
               <GamesWritingWorkspace
                 uiLang={uiLang}
                 learnedWords={writingLearnedWords}
                 learnedGrammar={writingLearnedGrammar}
                 hasUserLearnedItems={hasLearnedItems}
                 onEarnXp={onEarnXp}
+                onLogMistakes={onLogMistakes}
                 onTapWord={onTapWord}
                 onAudioError={onAudioError}
               />

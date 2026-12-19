@@ -3,7 +3,7 @@
 
 @layer base {
   :root {
-    --surface-canvas: #e5d8fa;
+    --surface-canvas: #ebe0fb;
     --surface-card: #fdfbff;
     --accent-royal: #6d28d9;
     --accent-gold: #d97706;
@@ -11,8 +11,13 @@
   }
 
   .dark {
-    --surface-canvas: #090517;
-    --surface-card: #150f2d;
+    color-scheme: dark;
+    --surface-canvas: #0b0718;
+    --surface-card: #15102b;
+    --surface-elevated: #1e163a;
+    --border-subtle: rgba(167, 139, 250, 0.18);
+    --text-primary: #f6f3ff;
+    --text-secondary: #c9bfe6;
     --accent-royal: #a78bfa;
     --accent-gold: #fbbf24;
     --accent-fuchsia: #e879f9;
@@ -25,6 +30,9 @@
     font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   #root {
@@ -38,6 +46,16 @@
     background-color: var(--surface-canvas);
     color: #1b1230;
     overflow-x: hidden;
+    line-height: 1.68;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   body::before {
@@ -54,14 +72,79 @@
 
   .dark body {
     background-color: var(--surface-canvas);
-    color: #f3effd;
+    color: var(--text-primary);
   }
 
   .dark body::before {
     background-image:
-      radial-gradient(circle at 12% 8%, rgba(139, 92, 246, 0.18), transparent 42%),
-      radial-gradient(circle at 88% 10%, rgba(245, 158, 11, 0.10), transparent 36%),
-      radial-gradient(circle at 50% 96%, rgba(88, 28, 135, 0.22), transparent 50%);
+      radial-gradient(ellipse 70% 45% at 15% 4%, rgba(124, 58, 237, 0.24), transparent 62%),
+      radial-gradient(ellipse 55% 40% at 88% 8%, rgba(245, 158, 11, 0.13), transparent 58%),
+      radial-gradient(ellipse 65% 45% at 50% 98%, rgba(91, 33, 182, 0.26), transparent 64%);
+  }
+
+  .dark ::selection {
+    background-color: rgba(251, 191, 36, 0.32);
+    color: #fffbeb;
+  }
+
+  .dark ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .dark ::-webkit-scrollbar-track {
+    background: #0d091c;
+  }
+
+  .dark ::-webkit-scrollbar-thumb {
+    background: rgba(139, 92, 246, 0.38);
+    border-radius: 999px;
+  }
+
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(251, 191, 36, 0.45);
+  }
+
+  /* Refined Midnight-Obsidian Dark Mode Hierarchy across all views */
+  .dark [class*="bg-white/9"],
+  .dark [class*="bg-[#17112E]"],
+  .dark [class*="bg-[#150F2D]"] {
+    background-color: #140f29;
+  }
+
+  .dark [class*="bg-[#1E1638]"],
+  .dark [class*="bg-[#1A1235]"] {
+    background-color: #1d153a;
+  }
+
+  .dark [class*="border-purple-800"] {
+    border-color: rgba(139, 92, 246, 0.28);
+  }
+
+  .dark [class*="text-purple-200/80"],
+  .dark [class*="text-purple-300/80"] {
+    color: #d6ccf2;
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  .dark textarea,
+  .dark select {
+    background-color: #0f0b21;
+    border-color: rgba(167, 139, 250, 0.28);
+    color: #f6f3ff;
+  }
+
+  .dark input:focus-visible,
+  .dark textarea:focus-visible,
+  .dark select:focus-visible {
+    outline: none;
+    border-color: rgba(251, 191, 36, 0.65);
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18);
+  }
+
+  .dark .shadow-sm,
+  .dark .shadow-md {
+    box-shadow: 0 8px 24px -10px rgba(4, 2, 12, 0.62), 0 0 0 1px rgba(167, 139, 250, 0.08);
   }
 }
 

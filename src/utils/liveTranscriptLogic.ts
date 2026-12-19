@@ -9,32 +9,89 @@ export interface LiveVoiceOption {
 
 export const FEMALE_SPAIN_LIVE_VOICES: LiveVoiceOption[] = [
   {
-    id: 'Kore',
-    labelFa: 'سوفیا (صدای زن شفاف و جوان · پیش‌فرض)',
-    labelEn: 'Sofía (Bright Female · Default)',
-    subtitleFa: 'صدای زن کاملاً شفاف و طبیعی با لهجه مادرید',
-  },
-  {
-    id: 'Leda',
-    labelFa: 'لوسیا (صدای زن گرم و ملایم · مادرید)',
-    labelEn: 'Lucía (Warm Female · Madrid)',
-    subtitleFa: 'صدای زن گرم و مهربان مناسب تمرین روزمره',
-  },
-  {
-    id: 'Zephyr',
-    labelFa: 'کارمن (صدای زن آرام و شمرده)',
-    labelEn: 'Carmen (Calm Female)',
-    subtitleFa: 'تلفظ شمرده و واضح برای یادگیری دقیق',
+    id: 'es-es-concierge-3',
+    labelFa: 'سوفیا (زن جوان، گرم و صمیمی · مادرید · پیش‌فرض)',
+    labelEn: 'Sofía (Warm Friendly Young Female · Madrid · Default)',
+    subtitleFa: 'صدای زن ۲۴ ساله بومی اسپانیا، بسیار صمیمی و دلنشین',
   },
   {
     id: 'es-es-commercial-3',
-    labelFa: 'النا (گوینده بومی اسپانیا)',
-    labelEn: 'Elena (Native Spain es-ES)',
-    subtitleFa: 'گوینده بومی اسپانیایی اسپانیا',
+    labelFa: 'لوسیا (زن شاد و پرانرژی · اسپانیا)',
+    labelEn: 'Lucía (Warm & Engaging Female · Spain)',
+    subtitleFa: 'صدای زن گرم، زنده و مناسب مکالمه روزمره',
+  },
+  {
+    id: 'es-es-techagent-5',
+    labelFa: 'النا (زن دوستانه و روان · اسپانیا)',
+    labelEn: 'Elena (Approachable Friendly Female · Spain)',
+    subtitleFa: 'صدای زن صمیمی، واضح و بسیار خوش‌برخورد',
+  },
+  {
+    id: 'es-es-training-12',
+    labelFa: 'کارمن (زن باصدای شفاف و آموزشی · اسپانیا)',
+    labelEn: 'Carmen (Clear Friendly Female · Spain)',
+    subtitleFa: 'تلفظ بسیار واضح و دوستانه برای یادگیری دقیق',
+  },
+  {
+    id: 'Aoede',
+    labelFa: 'کلارا (زن مهربان و طبیعی · Gemini)',
+    labelEn: 'Clara (Friendly Natural Female · Gemini)',
+    subtitleFa: 'صدای زن نرم، شاد و طبیعی',
+  },
+  {
+    id: 'Leda',
+    labelFa: 'مارتا (زن جوان و ملایم · Gemini)',
+    labelEn: 'Marta (Warm Soft Female · Gemini)',
+    subtitleFa: 'صدای زن جوان، آرام و دلنشین',
   },
 ];
 
-export const DEFAULT_LIVE_FEMALE_VOICE = 'Kore';
+export const DEFAULT_LIVE_FEMALE_VOICE = 'es-es-concierge-3';
+
+export const GRAMMAR_SCENARIO_PREFIX = 'grammar::';
+
+export function buildGrammarScenarioValue(lessonId: string): string {
+  return `${GRAMMAR_SCENARIO_PREFIX}${lessonId}`;
+}
+
+export function isGrammarScenarioValue(scenario: string): boolean {
+  return typeof scenario === 'string' && scenario.startsWith(GRAMMAR_SCENARIO_PREFIX);
+}
+
+export function extractGrammarLessonId(scenario: string): string | null {
+  if (!isGrammarScenarioValue(scenario)) return null;
+  const id = scenario.slice(GRAMMAR_SCENARIO_PREFIX.length).trim();
+  return id || null;
+}
+
+export function formatGrammarScenarioPrompt(lesson: {
+  titleEs: string;
+  titleFa: string;
+  level: string;
+  summaryFa?: string;
+}): string {
+  const titleEs = lesson.titleEs.trim();
+  const titleFa = lesson.titleFa.trim();
+  const summary = (lesson.summaryFa || '').trim();
+  const parts = [`تمرین گرامر (${lesson.level}): ${titleEs}${titleFa ? ` — ${titleFa}` : ''}`];
+  if (summary) parts.push(summary);
+  return parts.join(' | ');
+}
+
+export function hasPersianScript(text: string): boolean {
+  return /[\u0600-\u06FF]/.test(text);
+}
+
+export function isLikelyNonPersianExplanation(text: string): boolean {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return false;
+  const persianCount = (trimmed.match(/[\u0600-\u06FF]/g) || []).length;
+  const latinCount = (trimmed.match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g) || []).length;
+  if (persianCount === 0 && latinCount >= 6) return true;
+  // Explanations with brief quoted Spanish phrases are fine, but if Latin letters heavily dominate
+  // (e.g. a full Spanish sentence with a tiny Persian word), treat it as leaked non-Persian prose.
+  return latinCount >= 24 && latinCount > persianCount * 2.5;
+}
 
 export function mergeLiveTranscriptChunk(existing: string, incoming: string): string {
   if (!existing) return incoming.trimStart();
@@ -91,7 +148,7 @@ export function getStreamingTranslationPlan(params: {
     if (!params.isSealed) {
       return { shouldTranslate: false, delayMs: 0 };
     }
-    return { shouldTranslate: clean.length > params.lastTranslatedLen, delayMs: 30 };
+    return { shouldTranslate: clean.length > params.lastTranslatedLen, delayMs: 20 };
   }
 
   if (params.isSealed) {
@@ -100,11 +157,11 @@ export function getStreamingTranslationPlan(params: {
 
   const endsClause = /[.!?؟,;:]\s*$/.test(clean);
   const delta = clean.length - params.lastTranslatedLen;
-  if (endsClause && delta >= 2) {
-    return { shouldTranslate: true, delayMs: 60 };
+  if (endsClause && delta >= 1) {
+    return { shouldTranslate: true, delayMs: 40 };
   }
-  if (delta >= 6) {
-    return { shouldTranslate: true, delayMs: 280 };
+  if (delta >= 4) {
+    return { shouldTranslate: true, delayMs: 180 };
   }
   return { shouldTranslate: false, delayMs: 0 };
 }

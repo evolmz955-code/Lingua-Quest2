@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, CheckCircle2, Loader2, RotateCcw, Sparkles, Trash2, Volume2, X, XCircle } from 'lucide-react';
-import type { CefrLevel, GrammarLesson, UiLanguage } from '../types';
+import { AlertCircle, BookOpen, Check, CheckCircle2, Loader2, RotateCcw, Sparkles, Trash2, Volume2, X, XCircle } from 'lucide-react';
+import type { CefrLevel, GrammarLesson, NewMistakeInput, UiLanguage } from '../types';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
-import { playPersianTts, stopActiveAudio } from '../utils/audioPlayer';
+import { normalizeClientErrorMessage, playPersianTts, safeFetchJson, stopActiveAudio } from '../utils/audioPlayer';
 import {
   ClickableSpanishText,
   type TapWordHandler,
@@ -12,7 +12,36 @@ import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
-import hedgehogImage from '../assets/images/mascot_hedgehog_grammar_1796706765912.jpg';
+import otterMascotImg from '../assets/images/character_grammar_otter_1797662854587.jpg';
+
+interface DeepExplainResult {
+  overviewFa: string;
+  keyPointsFa: Array<{ title: string; detail: string }>;
+  persianTrapsFa: Array<{ wrongEs: string; rightEs: string; whyFa: string }>;
+  extraExamples: Array<{ es: string; fa: string; noteFa: string }>;
+  memoryTrickFa: string;
+}
+
+const DEEP_EXPLAIN_CACHE_KEY = 'lq_grammar_deep_ai_v1';
+
+function loadDeepExplainCache(): Record<string, DeepExplainResult> {
+  try {
+    const raw = window.localStorage.getItem(DEEP_EXPLAIN_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, DeepExplainResult>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDeepExplainCache(cache: Record<string, DeepExplainResult>): void {
+  try {
+    window.localStorage.setItem(DEEP_EXPLAIN_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 interface GrammarViewProps {
   uiLang: UiLanguage;
@@ -24,6 +53,7 @@ interface GrammarViewProps {
   onAddGrammarLesson: (lesson: GrammarLesson) => void;
   onDeleteLesson: (id: string) => void;
   onRestoreDefaults: () => void;
+  onLogMistake?: (item: NewMistakeInput) => void;
   onTapWord: TapWordHandler;
   onAudioError: (msg: string) => void;
 }
@@ -38,6 +68,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   onAddGrammarLesson,
   onDeleteLesson,
   onRestoreDefaults,
+  onLogMistake,
   onTapWord,
   onAudioError,
 }) => {
@@ -49,6 +80,9 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   const [revealedPractice, setRevealedPractice] = useState<Record<string, boolean>>({});
   const [hedgehogHop, setHedgehogHop] = useState(false);
   const [persianAudioLoading, setPersianAudioLoading] = useState(false);
+  const [deepCache, setDeepCache] = useState<Record<string, DeepExplainResult>>(() => loadDeepExplainCache());
+  const [deepLoadingId, setDeepLoadingId] = useState<string | null>(null);
+  const [deepError, setDeepError] = useState<string | null>(null);
 
   const filteredLessons = useMemo(() => {
     if (levelFilter === 'ALL') return lessons;
@@ -70,8 +104,53 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   useEffect(() => {
     setQuizAnswers({});
     setRevealedPractice({});
+    setDeepError(null);
     stopActiveAudio();
   }, [activeLesson?.id]);
+
+  const activeAiDeep = activeLesson ? deepCache[activeLesson.id] : undefined;
+
+  const handleRequestDeepExplain = async () => {
+    if (!activeLesson || deepLoadingId) return;
+    playSfx('pop');
+    setDeepLoadingId(activeLesson.id);
+    setDeepError(null);
+    try {
+      const result = await safeFetchJson<DeepExplainResult>(
+        '/api/grammar/deep-explain',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            titleFa: activeLesson.titleFa,
+            titleEs: activeLesson.titleEs,
+            level: activeLesson.level,
+            summaryFa: activeLesson.summaryFa,
+            explanationFa: activeLesson.explanationFa,
+          }),
+        },
+        uiLang === 'fa' ? 'خطا در تولید توضیح تکمیلی گرامر' : 'Could not load deeper explanation'
+      );
+      setDeepCache((prev) => {
+        const next = { ...prev, [activeLesson.id]: result };
+        saveDeepExplainCache(next);
+        return next;
+      });
+      playSfx('correct');
+    } catch (err) {
+      playSfx('wrong');
+      setDeepError(
+        normalizeClientErrorMessage(
+          err,
+          uiLang === 'fa'
+            ? 'دریافت توضیح تکمیلی انجام نشد؛ دوباره تلاش کن.'
+            : 'Could not load extended explanation.'
+        )
+      );
+    } finally {
+      setDeepLoadingId(null);
+    }
+  };
 
   useEffect(() => {
     if (!lessonOpen) return;
@@ -106,12 +185,13 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                 setHedgehogHop(true);
                 setTimeout(() => setHedgehogHop(false), 500);
               }}
-              aria-label={uiLang === 'fa' ? 'جوجه‌تیغی حکیم' : 'Scholar Hedgehog'}
+              aria-label={uiLang === 'fa' ? 'سمور کیمیاگر' : 'Scholar Otter'}
               className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
               <img
-                src={hedgehogImage}
-                alt={uiLang === 'fa' ? 'جوجه‌تیغی حکیم' : 'Scholar Hedgehog'}
+                src={otterMascotImg}
+                alt={uiLang === 'fa' ? 'سمور کیمیاگر' : 'Scholar Otter'}
+                referrerPolicy="no-referrer"
                 className={`h-full w-full rounded-xl object-cover ${
                   hedgehogHop ? 'animate-mascot-hop' : 'animate-mascot-float'
                 }`}
@@ -461,10 +541,149 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
               <h2 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
                 {activeLesson.titleFa}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/90 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/90 leading-7">
                 {activeLesson.explanationFa}
               </p>
+              <div className="pt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={deepLoadingId === activeLesson.id}
+                  onClick={() => void handleRequestDeepExplain()}
+                  className="min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-amber-300/90 dark:border-amber-600/70 bg-gradient-to-l from-amber-50 via-white to-purple-50 dark:from-amber-950/35 dark:via-[#1E1638] dark:to-purple-950/40 hover:border-purple-500 px-3.5 py-2 text-xs font-bold text-purple-950 dark:text-amber-200 shadow-2xs disabled:opacity-60 transition-colors"
+                >
+                  {deepLoadingId === activeLesson.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-purple-700 dark:text-amber-300" />
+                  ) : (
+                    <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-300" />
+                  )}
+                  <span>
+                    {deepLoadingId === activeLesson.id
+                      ? uiLang === 'fa'
+                        ? 'در حال نوشتن توضیح کامل‌تر...'
+                        : 'Generating deeper guide...'
+                      : activeAiDeep
+                        ? uiLang === 'fa'
+                          ? 'تازه‌سازی توضیح کامل‌تر'
+                          : 'Refresh extended explanation'
+                        : uiLang === 'fa'
+                          ? 'توضیح کامل‌تر و مثال‌های بیشتر'
+                          : 'Deeper explanation & examples'}
+                  </span>
+                </button>
+                {activeAiDeep && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>{uiLang === 'fa' ? 'توضیح تکمیلی ذخیره شد' : 'Saved offline'}</span>
+                  </span>
+                )}
+              </div>
+              {deepError && (
+                <div className="flex items-center gap-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/35 px-3 py-2 text-xs font-medium text-rose-800 dark:text-rose-200">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{deepError}</span>
+                </div>
+              )}
             </div>
+
+            {activeAiDeep && (
+              <div className="rounded-2xl border border-purple-300/80 dark:border-purple-700/70 bg-gradient-to-br from-purple-50/90 via-white to-amber-50/75 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838] p-4 sm:p-5 space-y-4">
+                <div className="space-y-1.5">
+                  <h3 className="text-sm sm:text-base font-extrabold text-purple-950 dark:text-white flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-300 shrink-0" />
+                    <span>{uiLang === 'fa' ? 'توضیح عمیق و کاربردی معلم' : 'Extended Teacher Guide'}</span>
+                  </h3>
+                  <p className="text-xs sm:text-sm leading-7 text-slate-700 dark:text-purple-100 whitespace-pre-line">
+                    {activeAiDeep.overviewFa}
+                  </p>
+                </div>
+
+                {Array.isArray(activeAiDeep.keyPointsFa) && activeAiDeep.keyPointsFa.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {activeAiDeep.keyPointsFa.map((pt, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-purple-200/70 dark:border-purple-800/60 bg-white/90 dark:bg-[#17112E] p-3.5 space-y-1"
+                      >
+                        <h4 className="text-xs sm:text-sm font-bold text-purple-900 dark:text-amber-300">
+                          {idx + 1}. {pt.title}
+                        </h4>
+                        <p className="text-xs leading-6 text-slate-700 dark:text-purple-100/90">
+                          {pt.detail}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {Array.isArray(activeAiDeep.persianTrapsFa) && activeAiDeep.persianTrapsFa.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                      {uiLang === 'fa' ? 'تله‌های رایج فارسی‌زبان‌ها' : 'Common Traps for Persian Speakers'}
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {activeAiDeep.persianTrapsFa.map((trap, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-xl border border-rose-200/80 dark:border-rose-900/70 bg-white/85 dark:bg-[#17112E] p-3 space-y-1.5"
+                        >
+                          <p dir="ltr" className="font-es text-xs text-rose-700 dark:text-rose-300 line-through">
+                            {trap.wrongEs}
+                          </p>
+                          <p dir="ltr" className="font-es text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                            {trap.rightEs}
+                          </p>
+                          <p className="text-xs leading-6 text-slate-600 dark:text-purple-200/85">
+                            {trap.whyFa}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {Array.isArray(activeAiDeep.extraExamples) && activeAiDeep.extraExamples.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
+                      {uiLang === 'fa' ? 'مثال‌های روزمره اسپانیا (es-ES)' : 'Extra Spain Spanish Examples'}
+                    </h4>
+                    <div className="space-y-2">
+                      {activeAiDeep.extraExamples.map((ex, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-xl border border-purple-200/70 dark:border-purple-800/60 bg-white/90 dark:bg-[#17112E] p-3 space-y-1"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p dir="ltr" className="font-es text-sm font-bold text-purple-950 dark:text-white text-start">
+                              <ClickableSpanishText
+                                text={ex.es}
+                                onTapWord={onTapWord}
+                                sourceLabel={activeLesson.titleFa}
+                              />
+                            </p>
+                            <SpeakButton text={ex.es} compact onError={onAudioError} />
+                          </div>
+                          <p className="text-xs font-semibold text-purple-700 dark:text-amber-300">{ex.fa}</p>
+                          {ex.noteFa && (
+                            <p className="text-[11px] leading-5 text-slate-600 dark:text-purple-200/80">{ex.noteFa}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {activeAiDeep.memoryTrickFa && (
+                  <div className="rounded-xl border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/30 p-3.5">
+                    <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300 mb-1">
+                      {uiLang === 'fa' ? 'رمز یادآوری سریع' : 'Memory Shortcut'}
+                    </p>
+                    <p className="text-xs sm:text-sm leading-6 text-amber-950 dark:text-amber-100">
+                      {activeAiDeep.memoryTrickFa}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
 
             {activeDeepDive && (
@@ -638,6 +857,17 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                                 const next = { ...quizAnswers, [qIdx]: optIdx };
                                 setQuizAnswers(next);
                                 playSfx(isCorrect ? 'correct' : 'wrong');
+                                if (!isCorrect && onLogMistake) {
+                                  onLogMistake({
+                                    wrongText: opt,
+                                    correctedText: q.options[q.correctIndex] || opt,
+                                    category: 'grammar',
+                                    sourceLabel: activeLesson.titleFa,
+                                    promptContext: q.promptEs || q.questionFa,
+                                    explanationFa: q.explanationFa || activeLesson.summaryFa || '',
+                                    level: activeLesson.level,
+                                  });
+                                }
                                 if (Object.keys(next).length >= activeLesson.quiz.length) {
                                   onCompleteLesson(activeLesson.id);
                                 }

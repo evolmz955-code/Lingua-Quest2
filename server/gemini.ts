@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { isLikelyNonPersianExplanation } from '../src/utils/liveTranscriptLogic.ts';
 
 function requireApiKey(): string {
   const key = process.env.GEMINI_API_KEY?.trim();
@@ -393,6 +394,13 @@ const TEXT_MODEL_FALLBACKS = [
   'gemini-3.7-flash',
   'gemini-4-hydrogen',
 ] as const;
+const REVIEW_MODEL_FALLBACKS = [
+  'gemini-helium',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-4-hydrogen',
+] as const;
 const STT_MODEL_FALLBACKS = [
   'gemini-3.5-transcribe',
   'gemini-3.5-flash-lite',
@@ -408,7 +416,8 @@ function resolveThinkingLevelForModel(model: string, desired: ThinkingLevel): Th
     (model === 'gemini-4-hydrogen' ||
       model === 'gemini-3.8-flash' ||
       model === 'gemini-3.6-flash' ||
-      model === 'gemini-3.7-flash')
+      model === 'gemini-3.7-flash' ||
+      model === 'gemini-helium')
   ) {
     return ThinkingLevel.LOW;
   }
@@ -529,9 +538,10 @@ function toBasicCastilianPronunciation(spanishText: string): string {
 
 async function translateViaGoogleFree(
   text: string,
-  targetLang: 'fa' | 'es'
+  targetLang: 'fa' | 'es',
+  sourceLangOverride?: string
 ): Promise<string> {
-  const sl = targetLang === 'fa' ? 'es' : 'fa';
+  const sl = sourceLangOverride || (targetLang === 'fa' ? 'auto' : 'fa');
   const tl = targetLang;
   const trimmed = text.trim();
   if (!trimmed) return '';
@@ -541,10 +551,11 @@ async function translateViaGoogleFree(
   const translatedChunks: string[] = [];
 
   for (const chunk of chunks) {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(
-      chunk
-    )}`;
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(
+      sl
+    )}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(chunk)}`;
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(6500),
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       },
@@ -633,13 +644,13 @@ export async function generateSingleVoiceTts(params: {
   style?: string;
   preferStudio?: boolean;
 }): Promise<CachedAudioEntry> {
-  const allowedVoices = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'];
+  const allowedVoices = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr', 'Aoede', 'Leda'];
   const voiceName = allowedVoices.includes(params.voiceName || '')
     ? params.voiceName!
-    : 'Kore';
+    : 'Aoede';
   const extraTone = params.style?.trim() || '';
   const style = `${SPAIN_CASTILIAN_VOICE_RULE} Delivery: ${
-    extraTone || 'warm, expressive native Spaniard speaker'
+    extraTone || 'warm, friendly, smiling native Spanish woman speaker'
   }`;
   const trimmedText = params.text.trim();
   const cacheKey = `es-ES-v3::${voiceName}::${extraTone}::${trimmedText}`;
@@ -738,9 +749,9 @@ export async function generateDialogueTts(params: {
   const maleVoice = ['Puck', 'Charon', 'Fenrir'].includes(params.maleVoice || '')
     ? params.maleVoice!
     : 'Puck';
-  const femaleVoice = ['Kore', 'Zephyr'].includes(params.femaleVoice || '')
+  const femaleVoice = ['Aoede', 'Leda', 'Kore', 'Zephyr'].includes(params.femaleVoice || '')
     ? params.femaleVoice!
-    : 'Kore';
+    : 'Aoede';
 
   const dialogueKey = `es-ES-dlg-v1::${maleVoice}::${femaleVoice}::${JSON.stringify(cleanLines)}`;
   const cached = getCachedTts(dialogueKey);
@@ -1288,6 +1299,7 @@ export async function runTutorChatTurn(params: {
   scenario: string;
   level: string;
   includeVoice?: boolean;
+  grammarFocus?: string;
 }): Promise<{
   replyEs: string;
   replyFa: string;
@@ -1311,20 +1323,24 @@ export async function runTutorChatTurn(params: {
     params.scenario.toLowerCase().includes('free') ||
     params.scenario.includes('آزاد');
 
+  const grammarDirective = params.grammarFocus?.trim()
+    ? `\nGrammar Focus for this practice session: ${params.grammarFocus.trim()}. Naturally create situations where the learner uses this grammar rule, model it clearly in your replies, and gently highlight a helpful hint in Persian when relevant.`
+    : '';
+
   const scenarioDirective = isFreeChat
-    ? `Open Free Conversation (talk naturally about whatever topic the learner brings up — daily life, travel, culture, dreams, hobbies, or custom user topic: "${params.scenario}").`
-    : `Roleplay Scenario: ${params.scenario}`;
+    ? `Open Free Conversation (talk naturally about whatever topic the learner brings up — daily life, travel, culture, dreams, hobbies, or custom user topic: "${params.scenario}").${grammarDirective}`
+    : `Roleplay Scenario: ${params.scenario}${grammarDirective}`;
 
   let parsed: { replyEs?: string; replyFa?: string; quickTipFa?: string };
   try {
     const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
       ai.models.generateContent({
         model,
-        contents: `${scenarioDirective}\nTarget CEFR Level: ${params.level}\n\nConversation so far:\n${transcriptText}\nLearner: ${params.userMessage}\n\nYou are role-playing the selected scenario throughout the conversation. Start with a realistic opening line that fits the situation; stay in character, remember the setting and roles, and move the interaction forward naturally instead of repeatedly asking what the learner wants to practise. Respond naturally as Sofía, a friendly native Spaniard from Madrid (Castilian Spanish es-ES, using Spain expressions and vosotros where natural) at level ${params.level}. Adapt vocabulary, sentence length and grammar to the learner's CEFR level. Keep your reply engaging (1-3 sentences), include a natural follow-up question or a realistic next step, and use authentic Spain Spanish without Latin-American slang. Provide a natural Persian translation and a brief encouraging tip in Persian.`,
+        contents: `${scenarioDirective}\nTarget CEFR Level: ${params.level}\n\nConversation so far:\n${transcriptText}\nLearner: ${params.userMessage}\n\nYou are role-playing the selected scenario throughout the conversation. Start with a realistic opening line that fits the situation; stay in character, remember the setting and roles, and move the interaction forward naturally instead of repeatedly asking what the learner wants to practise. Respond naturally as Sofía, a warm, friendly young woman from Madrid (Castilian Spanish es-ES, using Spain expressions and vosotros where natural) at level ${params.level}. Adapt vocabulary, sentence length and grammar to the learner's CEFR level. Keep your reply engaging (1-3 sentences), include a natural follow-up question or a realistic next step, and use authentic Spain Spanish without Latin-American slang. Provide a natural Persian translation (replyFa) and a brief encouraging tip in Persian (quickTipFa). NEVER write replyFa or quickTipFa in Spanish or English.`,
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
-            'You are Sofía from Madrid, Spain — a warm native Peninsular Castilian Spanish (es-ES) language coach helping a Persian speaker practice authentic Spain Spanish (never Latin American slang or grammar).',
+            'You are Sofía from Madrid, Spain — a warm, cheerful, friendly native Peninsular Castilian Spanish (es-ES) female coach helping a Persian speaker practice authentic Spain Spanish (never Latin American slang or grammar). Always write replyFa and quickTipFa in fluent Persian (فارسی).',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -1391,8 +1407,8 @@ export async function runTutorChatTurn(params: {
     try {
       const ttsRes = await generateSingleVoiceTts({
         text: parsed.replyEs,
-        voiceName: 'Kore',
-        style: 'Friendly, encouraging Madrid Spain tutor speaking Castilian Spanish naturally',
+        voiceName: 'Aoede',
+        style: 'Warm, cheerful, friendly young Madrid woman tutor speaking Castilian Spanish naturally',
         preferStudio: true,
       });
       audioBase64 = ttsRes.audioBase64;
@@ -1422,10 +1438,32 @@ export async function runTutorChatTurn(params: {
   };
 }
 
+async function ensurePersianFeedbackText(text: string): Promise<string> {
+  const clean = (text || '').trim();
+  if (!clean) return '';
+  if (!isLikelyNonPersianExplanation(clean)) return clean;
+  try {
+    const translated = await translateViaGoogleFree(clean, 'fa', 'auto');
+    if (translated && !isLikelyNonPersianExplanation(translated)) {
+      return translated.trim();
+    }
+  } catch {
+    // Fall back to Gemini minimal translation if free endpoint fails
+  }
+  try {
+    const res = await translateText({ text: clean, targetLang: 'fa', streamPreview: false });
+    if (res.translation && res.translation.trim()) return res.translation.trim();
+  } catch {
+    // keep original only as last resort
+  }
+  return clean;
+}
+
 export async function reviewConversationMistakes(params: {
   history: Array<{ role: 'user' | 'model'; text: string }>;
   scenario: string;
   level: string;
+  grammarFocus?: string;
 }): Promise<{
   overallScore: number;
   summaryFa: string;
@@ -1453,35 +1491,101 @@ export async function reviewConversationMistakes(params: {
     };
   }
 
+  let learnerCounter = 0;
   const transcript = cleanHistory
-    .map((m) => `${m.role === 'user' ? 'Learner' : 'Tutor'}: ${m.text.trim()}`)
+    .map((m) => {
+      if (m.role === 'user') {
+        learnerCounter += 1;
+        return `Learner [${learnerCounter}]: ${m.text.trim()}`;
+      }
+      return `Tutor: ${m.text.trim()}`;
+    })
     .join('\n');
 
+  const grammarAuditNote = params.grammarFocus?.trim()
+    ? `\nTarget Grammar Focus to audit strictly in every Learner utterance: ${params.grammarFocus.trim()}.`
+    : '';
+
   try {
-    const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
+    const response = await callModelsWithFallback(REVIEW_MODEL_FALLBACKS, (model) =>
       ai.models.generateContent({
         model,
-        contents: `Review this complete Castilian Spanish (Spain es-ES) practice conversation (Scenario: ${params.scenario}, Level: ${params.level}). Examine EVERY Learner message from beginning to end; do not review Tutor messages as learner output. Be exhaustive, not selective: report every distinct, meaningful error you can identify in each learner message, including grammar, verb tense/conjugation, articles, gender/number agreement, pronouns, prepositions, word order, spelling, accents, and unnatural or non-Spain-Spanish phrasing. Do not stop after one or two examples and do not return only the most important mistakes. If one sentence contains multiple independent errors, list each separately when useful; if a message is correct, do not invent an error. For each item, quote the exact original phrase, provide a natural corrected version, and explain the reason in clear Persian with a concise rule tip. Keep the learner's CEFR level in mind and distinguish actual errors from optional stylistic improvements.\n\nTranscript:\n${transcript}`,
+        contents: `You are grading a Persian-speaking learner's Peninsular Castilian Spanish (Spain es-ES) conversation.
+Scenario: ${params.scenario}
+CEFR Level: ${params.level}${grammarAuditNote}
+Total Learner utterances to audit: ${learnerCounter}
+
+MANDATORY AUDIT PROCEDURE:
+1. Go through EVERY SINGLE Learner utterance one by one from Learner [1] to Learner [${learnerCounter}]. Do NOT skip any utterance. Do NOT review Tutor messages as learner mistakes.
+2. Report EVERY distinct, real mistake in every learner utterance — do NOT stop after 1, 2, or 3 mistakes! Check thoroughly for:
+   - Verb conjugation, tense, mood (indicative/subjunctive/imperative), ser vs. estar, haber vs. tener
+   - Gender & number agreement (el/la, un/una, los/las, adjectives)
+   - Prepositions (por/para, a/en/de/con, personal "a")
+   - Pronouns (me/te/se/le/lo/la/nos/os) & reflexive verbs
+   - Missing articles, wrong word order, false friends, literal translation errors
+   - Wrong vocabulary choice, Latin American instead of Spain es-ES phrasing when clearly unnatural
+   - Spelling, accent marks (tildes), and inverted punctuation (¿ / ¡)
+   If a single sentence has 2 or 3 separate errors, list each distinct error clearly.
+   Only skip utterances that are genuinely 100% accurate and natural; never invent fake mistakes.
+3. CRITICAL LANGUAGE & DEPTH RULE:
+   - "summaryFa", every item in "strengthsFa", "explanationFa", "ruleTipFa", and "suggestedVocab[].fa" MUST BE WRITTEN IN CLEAR, NATURAL, FLUENT PERSIAN (فارسی).
+   - NEVER write explanations, summaries, strengths, or rule tips in Spanish or English!
+   - Only quote tiny individual Spanish words/forms inside quotation marks when explaining the fix.
+   - Make every "explanationFa" thorough and teacher-like (2–3 clear Persian sentences): explain (a) exactly what was wrong, (b) the underlying grammar/usage rule in simple Persian, and (c) include a short extra natural Spain Spanish example sentence with its Persian meaning inside "ruleTipFa".
+
+Transcript:
+${transcript}`,
         config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          thinkingConfig: {
+            thinkingLevel:
+              model === 'gemini-helium'
+                ? ThinkingLevel.MEDIUM
+                : resolveThinkingLevelForModel(model, ThinkingLevel.LOW),
+          },
           systemInstruction:
-            'You are an encouraging Peninsular Castilian Spanish (es-ES) tutor from Madrid. Return valid JSON matching the exact schema.',
+            'You are a thorough, kind Peninsular Castilian Spanish (es-ES) examiner teaching Persian speakers. You MUST write ALL explanation, summary, strengths, rule-tip, and translation fields strictly in fluent Persian (فارسی) — NEVER in Spanish or English. Audit every numbered Learner utterance exhaustively without skipping mistakes.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
             properties: {
-              overallScore: { type: Type.INTEGER },
-              summaryFa: { type: Type.STRING },
-              strengthsFa: { type: Type.ARRAY, items: { type: Type.STRING } },
+              overallScore: {
+                type: Type.INTEGER,
+                description: 'Integer score from 0 to 100 based on accuracy across all learner utterances.',
+              },
+              summaryFa: {
+                type: Type.STRING,
+                description: 'MUST be written strictly in natural Persian (فارسی). Overall encouraging summary of the call.',
+              },
+              strengthsFa: {
+                type: Type.ARRAY,
+                description: 'List of strengths, each MUST be written strictly in Persian (فارسی).',
+                items: {
+                  type: Type.STRING,
+                  description: 'A strength sentence written strictly in Persian (فارسی).',
+                },
+              },
               mistakes: {
                 type: Type.ARRAY,
+                description: 'Exhaustive list of every real mistake found across ALL numbered Learner utterances [1..N].',
                 items: {
                   type: Type.OBJECT,
                   properties: {
-                    original: { type: Type.STRING },
-                    corrected: { type: Type.STRING },
-                    explanationFa: { type: Type.STRING },
-                    ruleTipFa: { type: Type.STRING },
+                    original: {
+                      type: Type.STRING,
+                      description: 'Exact erroneous phrase or sentence quoted from the Learner utterance in Spanish.',
+                    },
+                    corrected: {
+                      type: Type.STRING,
+                      description: 'Corrected natural Castilian Spanish (es-ES) version.',
+                    },
+                    explanationFa: {
+                      type: Type.STRING,
+                      description: 'MUST be written strictly in clear Persian (فارسی). Explain clearly why this is wrong and why the fix is right. Do NOT write this in Spanish or English.',
+                    },
+                    ruleTipFa: {
+                      type: Type.STRING,
+                      description: 'MUST be written strictly in clear Persian (فارسی). Short memorable grammar rule tip. Do NOT write this in Spanish or English.',
+                    },
                   },
                   required: ['original', 'corrected', 'explanationFa', 'ruleTipFa'],
                 },
@@ -1491,8 +1595,14 @@ export async function reviewConversationMistakes(params: {
                 items: {
                   type: Type.OBJECT,
                   properties: {
-                    es: { type: Type.STRING },
-                    fa: { type: Type.STRING },
+                    es: {
+                      type: Type.STRING,
+                      description: 'Useful Spain Spanish (es-ES) word or expression.',
+                    },
+                    fa: {
+                      type: Type.STRING,
+                      description: 'MUST be written strictly in Persian (فارسی). Accurate Persian meaning.',
+                    },
                   },
                   required: ['es', 'fa'],
                 },
@@ -1524,30 +1634,62 @@ export async function reviewConversationMistakes(params: {
       ? Math.max(0, Math.min(100, Math.round(scoreNum)))
       : 82;
 
+    const rawSummary =
+      typeof raw.summaryFa === 'string' && raw.summaryFa.trim()
+        ? raw.summaryFa.trim()
+        : 'مکالمه شما بررسی شد و نکات کلیدی اسپانیایی اسپانیا استخراج گردید.';
+    const rawStrengths = Array.isArray(raw.strengthsFa)
+      ? raw.strengthsFa.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+      : [];
+    const rawMistakes = Array.isArray(raw.mistakes)
+      ? raw.mistakes
+          .filter((m) => m && typeof m.original === 'string' && typeof m.corrected === 'string')
+          .map((m) => ({
+            original: m.original.trim(),
+            corrected: m.corrected.trim(),
+            explanationFa: (m.explanationFa || '').trim(),
+            ruleTipFa: (m.ruleTipFa || '').trim(),
+          }))
+      : [];
+    const rawVocab = Array.isArray(raw.suggestedVocab)
+      ? raw.suggestedVocab
+          .filter((sv) => sv && typeof sv.es === 'string' && sv.es.trim().length > 0)
+          .map((sv) => ({ es: sv.es.trim(), fa: (sv.fa || '').trim() }))
+      : [];
+
+    // Guarantee every user-facing explanation field is actually in Persian even if a model leaks Spanish
+    const [summaryFa, strengthsFa, mistakes, suggestedVocab] = await Promise.all([
+      ensurePersianFeedbackText(rawSummary),
+      Promise.all(rawStrengths.map((s) => ensurePersianFeedbackText(s))),
+      Promise.all(
+        rawMistakes.map(async (m) => {
+          const [explanationFa, ruleTipFa] = await Promise.all([
+            ensurePersianFeedbackText(m.explanationFa),
+            ensurePersianFeedbackText(m.ruleTipFa),
+          ]);
+          return {
+            original: m.original,
+            corrected: m.corrected,
+            explanationFa,
+            ruleTipFa,
+          };
+        })
+      ),
+      Promise.all(
+        rawVocab.map(async (sv) => ({
+          es: sv.es,
+          fa: sv.fa ? await ensurePersianFeedbackText(sv.fa) : '',
+        }))
+      ),
+    ]);
+
     return {
       overallScore,
       summaryFa:
-        typeof raw.summaryFa === 'string' && raw.summaryFa.trim()
-          ? raw.summaryFa.trim()
-          : 'مکالمه شما بررسی شد و نکات کلیدی اسپانیایی اسپانیا استخراج گردید.',
-      strengthsFa: Array.isArray(raw.strengthsFa)
-        ? raw.strengthsFa.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
-        : [],
-      mistakes: Array.isArray(raw.mistakes)
-        ? raw.mistakes
-            .filter((m) => m && typeof m.original === 'string' && typeof m.corrected === 'string')
-            .map((m) => ({
-              original: m.original.trim(),
-              corrected: m.corrected.trim(),
-              explanationFa: (m.explanationFa || '').trim(),
-              ruleTipFa: (m.ruleTipFa || '').trim(),
-            }))
-        : [],
-      suggestedVocab: Array.isArray(raw.suggestedVocab)
-        ? raw.suggestedVocab
-            .filter((sv) => sv && typeof sv.es === 'string' && sv.es.trim().length > 0)
-            .map((sv) => ({ es: sv.es.trim(), fa: (sv.fa || '').trim() }))
-        : [],
+        summaryFa || 'مکالمه شما بررسی شد و نکات کلیدی اسپانیایی اسپانیا استخراج گردید.',
+      strengthsFa,
+      mistakes,
+      suggestedVocab,
     };
   } catch (err) {
     const status = getErrorStatus(err);
@@ -1659,8 +1801,23 @@ async function importPlainTextFallback(params: {
   }
 
   if (params.targetModule === 'vocab' || params.targetModule === 'slang') {
-    const picked = lines.slice(0, 15);
-    const translations = await translateDialogueBatch({ lines: picked });
+    // Extract ALL distinct non-empty entries without the previous 15-item cap, translating in safe batches
+    const seenLines = new Set<string>();
+    const picked: string[] = [];
+    for (const line of lines) {
+      const normalized = line.toLowerCase();
+      if (seenLines.has(normalized)) continue;
+      seenLines.add(normalized);
+      picked.push(line);
+      if (picked.length >= 250) break;
+    }
+    const translations: string[] = [];
+    const batchSize = 35;
+    for (let i = 0; i < picked.length; i += batchSize) {
+      const chunk = picked.slice(i, i + batchSize);
+      const chunkTranslations = await translateDialogueBatch({ lines: chunk });
+      translations.push(...chunkTranslations);
+    }
     return {
       items: picked.map((es, idx) => {
         const fa = translations[idx] || es;
@@ -1788,11 +1945,12 @@ export async function importPdfToModule(params: {
             parts: [
               docPart,
               {
-                text: `Extract up to 15 conversational Peninsular Castilian Spanish (Spain, Madrid / es-ES) slang expressions, idioms, or colloquial phrases from this uploaded file ("${params.fileName}"). Use Persian phonetic pronunciation with ث for z/ce/ci. For each item, provide the Spanish phrase, natural Persian meaning, Castilian Persian phonetic pronunciation, region/context in Persian (e.g. "اسپانیا / مادرید"), a natural Spanish example sentence, and its Persian translation.`,
+                text: `Extract ALL distinct conversational Peninsular Castilian Spanish (Spain, Madrid / es-ES) slang expressions, idioms, or colloquial phrases from this entire uploaded file ("${params.fileName}"). Do NOT stop at 15 items — capture every relevant idiom or expression present in the document (no artificial 15-item limit). Use Persian phonetic pronunciation with ث for z/ce/ci. For each item, provide the Spanish phrase, natural Persian meaning, Castilian Persian phonetic pronunciation, region/context in Persian (e.g. "اسپانیا / مادرید"), a natural Spanish example sentence, and its Persian translation.`,
               },
             ],
           },
           config: {
+            maxOutputTokens: 8192,
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -1829,11 +1987,12 @@ export async function importPdfToModule(params: {
             parts: [
               docPart,
               {
-                text: `Extract up to 15 useful Spanish vocabulary items from this uploaded file ("${params.fileName}"). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide the Spanish item, natural Persian meaning, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), a semantic category chosen from this exact list [${(params.existingCategories?.length ? params.existingCategories : ['غذاها و میوه‌ها','حیوانات','توصیف ظاهر و شخصیت','خوراکی و کافه','سفر','احساسات و ارتباط','زمان و روزمرگی','خانه و فضا','کار و زندگی','مکان و جهت','افعال پرکاربرد','اسم‌ها','اتصال‌دهنده‌ها','توصیف و نظر','پوشاک و خرید','سلامت و بدن','تحصیل و آموزش','فناوری و ارتباطات','طبیعت و آب‌وهوا','حمل‌ونقل','شهر و خدمات','هنر و سرگرمی','پول و امور مالی','محیط‌زیست و جامعه','ورزش و فعالیت بدنی','واژه‌های من']).slice(0,40).join('، ')}]. Do not put grammatical part of speech (such as noun or adjective) in the category field. Also provide a natural Spain Spanish example sentence and its fluent Persian translation.`,
+                text: `Extract ALL distinct useful Spanish vocabulary items from this entire uploaded file ("${params.fileName}"). IMPORTANT: Do NOT limit yourself to 15 words — extract every single useful word, phrase, or vocabulary entry present in the document from beginning to end (skipping only duplicates, page numbers, or pure headers). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide the Spanish item, natural Persian meaning, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), a semantic category chosen from this exact list [${(params.existingCategories?.length ? params.existingCategories : ['غذاها و میوه‌ها','حیوانات','توصیف ظاهر و شخصیت','خوراکی و کافه','سفر','احساسات و ارتباط','زمان و روزمرگی','خانه و فضا','کار و زندگی','مکان و جهت','افعال پرکاربرد','اسم‌ها','اتصال‌دهنده‌ها','توصیف و نظر','پوشاک و خرید','سلامت و بدن','تحصیل و آموزش','فناوری و ارتباطات','طبیعت و آب‌وهوا','حمل‌ونقل','شهر و خدمات','هنر و سرگرمی','پول و امور مالی','محیط‌زیست و جامعه','ورزش و فعالیت بدنی','واژه‌های من']).slice(0,40).join('، ')}]. Do not put grammatical part of speech (such as noun or adjective) in the category field. Also provide a concise natural Spain Spanish example sentence and its fluent Persian translation.`,
               },
             ],
           },
           config: {
+            maxOutputTokens: 16384,
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -2821,6 +2980,463 @@ Requirements:
       correctIndex: q.correctIndex!,
       explanationFa: (q.explanationFa || '').trim(),
     }));
+}
+
+const VALID_MISTAKE_CATEGORIES = [
+  'grammar',
+  'vocab',
+  'verb',
+  'spelling',
+  'conversation',
+  'writing',
+  'reading',
+  'external',
+  'other',
+] as const;
+
+type MistakeCategoryServer = (typeof VALID_MISTAKE_CATEGORIES)[number];
+
+export async function autoCorrectMistakeEntry(params: {
+  wrongText: string;
+  correctedHint?: string;
+  context?: string;
+  level?: string;
+  category?: string;
+}): Promise<{
+  correctedText: string;
+  explanationFa: string;
+  ruleTipFa: string;
+  suggestedCategory: MistakeCategoryServer;
+  suggestedLevel: 'A1' | 'A2' | 'B1' | 'B2';
+}> {
+  const wrongText = (params.wrongText || '').trim();
+  if (!wrongText) {
+    throw new Error('متن اشتباه برای اصلاح خالی است.');
+  }
+  const ai = getAiClient();
+  const hintLine = params.correctedHint?.trim()
+    ? `\nLearner's optional draft correction (verify and polish if needed): ${params.correctedHint.trim()}`
+    : '';
+  const contextLine = params.context?.trim()
+    ? `\nSource/context note: ${params.context.trim()}`
+    : '';
+  const levelLine = params.level?.trim()
+    ? `\nOptional CEFR level hint: ${params.level.trim()}`
+    : '';
+
+  const response = await callModelsWithFallback(REVIEW_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `Analyze this Spanish mistake reported by a Persian-speaking learner of Peninsular Castilian Spanish (Spain es-ES) and produce the exact corrected Spanish form plus clear Persian feedback.
+
+Incorrect / problematic input: ${wrongText}${hintLine}${contextLine}${levelLine}
+
+Rules:
+1. "correctedText": Write the natural, grammatically accurate Peninsular Castilian Spanish (es-ES) version fixing ALL spelling, accent marks (tildes), punctuation (¿ / ¡), gender/number agreement, prepositions, pronouns, verb conjugation, and vocabulary errors.
+2. "explanationFa": Write strictly in clear, fluent, thorough Persian (فارسی) — 3 to 4 helpful sentences like an attentive private Spanish teacher. Explain: (a) exactly what went wrong in the original sentence/word, (b) WHY the corrected Spanish form is right, (c) compare with Persian thinking if helpful (common Persian-speaker trap), and (d) note any accent/pronunciation or nuance detail. NEVER write the explanation prose in Spanish or English.
+3. "ruleTipFa": Write strictly in Persian (فارسی): a crisp, memorable grammar rule summary PLUS one extra short natural Spain Spanish (es-ES) example sentence with its Persian translation.
+4. "suggestedCategory": Choose ONE from: grammar, vocab, verb, spelling, conversation, writing, reading, external, other.
+5. "suggestedLevel": Choose ONE CEFR level from: A1, A2, B1, B2.`,
+      config: {
+        thinkingConfig: {
+          thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW),
+        },
+        systemInstruction:
+          'You are an expert Peninsular Castilian Spanish (es-ES) tutor for Persian speakers. Always return natural Spain Spanish in correctedText and rich, complete, teacher-grade Persian (فارسی) explanations in explanationFa and ruleTipFa.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            correctedText: {
+              type: Type.STRING,
+              description: 'Natural corrected Castilian Spanish (es-ES) form.',
+            },
+            explanationFa: {
+              type: Type.STRING,
+              description: 'Thorough 3-4 sentence teacher explanation written strictly in Persian (فارسی).',
+            },
+            ruleTipFa: {
+              type: Type.STRING,
+              description: 'Memorable grammar rule tip plus one extra Spanish example with Persian translation, strictly in Persian (فارسی).',
+            },
+            suggestedCategory: {
+              type: Type.STRING,
+              description: 'One of: grammar, vocab, verb, spelling, conversation, writing, reading, external, other.',
+            },
+            suggestedLevel: {
+              type: Type.STRING,
+              description: 'One of: A1, A2, B1, B2.',
+            },
+          },
+          required: [
+            'correctedText',
+            'explanationFa',
+            'ruleTipFa',
+            'suggestedCategory',
+            'suggestedLevel',
+          ],
+        },
+      },
+    })
+  );
+
+  const parsed = parseModelJson<{
+    correctedText?: string;
+    explanationFa?: string;
+    ruleTipFa?: string;
+    suggestedCategory?: string;
+    suggestedLevel?: string;
+  }>(response.text, 'اصلاح خودکار اشکال ناموفق بود.');
+
+  const correctedText = (parsed.correctedText || params.correctedHint || wrongText).trim();
+  const explanationFa = await ensurePersianFeedbackText(parsed.explanationFa || '');
+  const ruleTipFa = await ensurePersianFeedbackText(parsed.ruleTipFa || '');
+
+  const rawCategory = (parsed.suggestedCategory || params.category || 'grammar').trim().toLowerCase();
+  const suggestedCategory: MistakeCategoryServer = (VALID_MISTAKE_CATEGORIES as readonly string[]).includes(
+    rawCategory
+  )
+    ? (rawCategory as MistakeCategoryServer)
+    : 'grammar';
+
+  const rawLevel = (parsed.suggestedLevel || params.level || 'A2').trim().toUpperCase();
+  const suggestedLevel: 'A1' | 'A2' | 'B1' | 'B2' =
+    rawLevel === 'A1' || rawLevel === 'A2' || rawLevel === 'B1' || rawLevel === 'B2'
+      ? rawLevel
+      : 'A2';
+
+  return {
+    correctedText,
+    explanationFa,
+    ruleTipFa,
+    suggestedCategory,
+    suggestedLevel,
+  };
+}
+
+export async function deepExplainGrammarLesson(params: {
+  titleFa: string;
+  titleEs: string;
+  level: string;
+  summaryFa: string;
+  explanationFa: string;
+}): Promise<{
+  overviewFa: string;
+  keyPointsFa: Array<{ title: string; detail: string }>;
+  persianTrapsFa: Array<{ wrongEs: string; rightEs: string; whyFa: string }>;
+  extraExamples: Array<{ es: string; fa: string; noteFa: string }>;
+  memoryTrickFa: string;
+}> {
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(REVIEW_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `Create a deeply helpful, clear, student-friendly Persian masterclass explanation for this Peninsular Castilian Spanish (Spain es-ES, including vosotros where relevant) grammar lesson.
+
+Lesson: ${params.titleFa} (${params.titleEs})
+CEFR Level: ${params.level}
+Summary: ${params.summaryFa}
+Existing explanation: ${params.explanationFa.slice(0, 1200)}
+
+Provide:
+- "overviewFa": A clear, warm, comprehensive 3–5 sentence explanation in fluent Persian showing the big picture and when native Spaniards actually use this rule.
+- "keyPointsFa": 3 to 4 structured step-by-step sub-rules or usage nuances, each with a concise Persian title and detailed Persian explanation.
+- "persianTrapsFa": 2 to 3 classic mistakes Persian speakers make with this rule (wrongEs -> rightEs + whyFa strictly in Persian).
+- "extraExamples": 3 natural Spain Spanish (es-ES) example sentences with fluent Persian translation and a short helpful noteFa in Persian.
+- "memoryTrickFa": One memorable Persian trick or mental shortcut so the student never forgets this rule.`,
+      config: {
+        thinkingConfig: {
+          thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW),
+        },
+        systemInstruction:
+          'You are a master Peninsular Castilian Spanish (es-ES) teacher for Persian speakers. Write all explanatory text strictly in fluent, natural Persian (فارسی).',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            overviewFa: { type: Type.STRING },
+            keyPointsFa: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  detail: { type: Type.STRING },
+                },
+                required: ['title', 'detail'],
+              },
+            },
+            persianTrapsFa: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  wrongEs: { type: Type.STRING },
+                  rightEs: { type: Type.STRING },
+                  whyFa: { type: Type.STRING },
+                },
+                required: ['wrongEs', 'rightEs', 'whyFa'],
+              },
+            },
+            extraExamples: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  es: { type: Type.STRING },
+                  fa: { type: Type.STRING },
+                  noteFa: { type: Type.STRING },
+                },
+                required: ['es', 'fa', 'noteFa'],
+              },
+            },
+            memoryTrickFa: { type: Type.STRING },
+          },
+          required: ['overviewFa', 'keyPointsFa', 'persianTrapsFa', 'extraExamples', 'memoryTrickFa'],
+        },
+      },
+    })
+  );
+
+  const parsed = parseModelJson<{
+    overviewFa?: string;
+    keyPointsFa?: Array<{ title?: string; detail?: string }>;
+    persianTrapsFa?: Array<{ wrongEs?: string; rightEs?: string; whyFa?: string }>;
+    extraExamples?: Array<{ es?: string; fa?: string; noteFa?: string }>;
+    memoryTrickFa?: string;
+  }>(response.text, 'تولید توضیح تکمیلی گرامر ناموفق بود.');
+
+  return {
+    overviewFa: await ensurePersianFeedbackText(parsed.overviewFa || ''),
+    keyPointsFa: Array.isArray(parsed.keyPointsFa)
+      ? parsed.keyPointsFa
+          .filter((p) => p?.title?.trim() && p?.detail?.trim())
+          .map((p) => ({ title: p.title!.trim(), detail: p.detail!.trim() }))
+      : [],
+    persianTrapsFa: Array.isArray(parsed.persianTrapsFa)
+      ? parsed.persianTrapsFa
+          .filter((t) => t?.wrongEs?.trim() && t?.rightEs?.trim())
+          .map((t) => ({
+            wrongEs: t.wrongEs!.trim(),
+            rightEs: t.rightEs!.trim(),
+            whyFa: (t.whyFa || '').trim(),
+          }))
+      : [],
+    extraExamples: Array.isArray(parsed.extraExamples)
+      ? parsed.extraExamples
+          .filter((ex) => ex?.es?.trim() && ex?.fa?.trim())
+          .map((ex) => ({
+            es: ex.es!.trim(),
+            fa: ex.fa!.trim(),
+            noteFa: (ex.noteFa || '').trim(),
+          }))
+      : [],
+    memoryTrickFa: await ensurePersianFeedbackText(parsed.memoryTrickFa || ''),
+  };
+}
+
+export interface DynamicQuestChoice {
+  textEs: string;
+  translationFa: string;
+  feedbackFa: string;
+  nextId: string | null;
+}
+
+export interface DynamicQuestNode {
+  sceneTitleFa: string;
+  locationEs: string;
+  narrationFa: string;
+  dialogueEs: string;
+  choices: DynamicQuestChoice[];
+}
+
+export interface DynamicQuestStory {
+  id: string;
+  titleFa: string;
+  level: 'A1' | 'A2' | 'B1' | 'B2';
+  startId: string;
+  nodes: Record<string, DynamicQuestNode>;
+}
+
+const QUEST_SEED_SCENARIOS = [
+  'یک کافه تاریخی در بارسلونا هنگام باران ناگهانی',
+  'جست‌وجوی یک کارت‌پستال قدیمی در بازار دست‌فروشان مادرید',
+  'گم شدن بلیت قطار در ایستگاه سانتایوستا سویا',
+  'گفت‌وگو با یک سفالگر مهربان در کوچه باریک گرانادا',
+  'آشنایی با یک نوازنده خیابانی کنار ساحل والنسیا',
+  'پیدا کردن یک کتاب رمزدار در کتابخانه‌ای کوچک در سالامانکا',
+  'سفارش یک غذای سنتی فراموش‌شده در میخانه‌ای قدیمی در سن‌سباستین',
+  'بازدید از یک رصدخانه کوهستانی در شب‌های پرستاره آندلس',
+  'کمک به یک گردشگر گمشده در محله قدیمی تولدو',
+  'پیدا کردن یک نقاشی گمشده در گالری محلی بیلبائو',
+  'توافق بر سر اجاره یک دوچرخه در پارک رتیرُ مادرید',
+  'شرکت در یک کلاس آشپزی پائیا در خانه یک مادربزرگ والنسیایی',
+  'پرسیدن مسیر یک فانوس دریایی قدیمی در گالیسیا',
+  'یافتن یک ساعت جیبی قدیمی کنار رودخانه کوردوبا',
+  'خرید گل برای یک جشن محلی بهاری در ساراگوسا',
+  'مواجهه با یک گربه بازیگوش در یک حیاط پنهان مالاگا',
+  'آماده‌سازی یک برنامه رادیویی کوتاه در ایستگاه محلی پامپلونا',
+  'تعویض یک چمدان اشتباهی در بندر کادیز',
+  'پیدا کردن یک عطر دست‌ساز کمیاب در بازار سنتی پالما',
+  'کمک به تنظیم یک دوربین قدیمی روی پل سنگی روندا',
+];
+
+export async function generateDynamicQuestStory(params: {
+  level?: string;
+  excludeTitles?: string[];
+}): Promise<DynamicQuestStory> {
+  const ai = getAiClient();
+  const validLevels = ['A1', 'A2', 'B1', 'B2'] as const;
+  const chosenLevel = validLevels.includes(params.level as (typeof validLevels)[number])
+    ? (params.level as 'A1' | 'A2' | 'B1' | 'B2')
+    : validLevels[Math.floor(Math.random() * validLevels.length)];
+  const scenarioHint =
+    QUEST_SEED_SCENARIOS[Math.floor(Math.random() * QUEST_SEED_SCENARIOS.length)];
+  const nonce = `${Date.now().toString(36)}-${Math.floor(Math.random() * 99999)}`;
+  const excluded = Array.isArray(params.excludeTitles)
+    ? params.excludeTitles.slice(-12).join(' | ')
+    : '';
+
+  const response = await callModelsWithFallback(REVIEW_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `Create a brand-new, creative, interactive branching mini-adventure story in Peninsular Castilian Spanish (es-ES) for a Persian speaker.
+
+Target CEFR level: ${chosenLevel}
+Creative seed scenario (feel free to invent fresh characters and a surprising twist): ${scenarioHint}
+Unique story nonce: ${nonce}
+${excluded ? `Avoid repeating these previous titles or plots: ${excluded}` : ''}
+
+Structure STRICTLY as a JSON object with:
+- "titleFa": Catchy 3-5 word Persian title
+- "level": "${chosenLevel}"
+- "startId": "s1"
+- "scenes": An array of EXACTLY 3 connected scenes in order:
+  1) id "s1" (opening scene with 2 choices: both move forward to "s2")
+  2) id "s2" (middle twist scene with 2 choices: both move forward to "s3")
+  3) id "s3" (finale scene with 2 choices: both have nextId "" to end the story)
+
+For every scene:
+- "id": "s1" | "s2" | "s3"
+- "sceneTitleFa": Short evocative Persian scene title
+- "locationEs": Short Spanish place name (e.g. "Café del Puerto, Cádiz")
+- "narrationFa": Vivid 1-2 sentence Persian narration setting the scene
+- "dialogueEs": One natural Peninsular Castilian Spanish (es-ES) line spoken to the learner
+- "choices": Array of 2 choices, each having:
+  - "textEs": Natural Spanish reply the learner says (distinct tone/strategy)
+  - "translationFa": Accurate fluent Persian translation
+  - "feedbackFa": Helpful encouraging Persian feedback explaining why this Spain-Spanish phrasing works nicely (mention any subtle grammar/politeness nuance)
+  - "nextId": "s2" for s1, "s3" for s2, "" for s3.`,
+      config: {
+        temperature: 1.05,
+        thinkingConfig: {
+          thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW),
+        },
+        systemInstruction:
+          'You create charming, unique, interactive Spain Spanish (es-ES) roleplay adventures for Persian learners. Every narrationFa, sceneTitleFa, titleFa, translationFa, and feedbackFa must be strictly in fluent Persian (فارسی). Every dialogueEs, locationEs, and textEs must be natural Peninsular Castilian Spanish (es-ES).',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            titleFa: { type: Type.STRING },
+            level: { type: Type.STRING },
+            startId: { type: Type.STRING },
+            scenes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  sceneTitleFa: { type: Type.STRING },
+                  locationEs: { type: Type.STRING },
+                  narrationFa: { type: Type.STRING },
+                  dialogueEs: { type: Type.STRING },
+                  choices: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        textEs: { type: Type.STRING },
+                        translationFa: { type: Type.STRING },
+                        feedbackFa: { type: Type.STRING },
+                        nextId: { type: Type.STRING },
+                      },
+                      required: ['textEs', 'translationFa', 'feedbackFa', 'nextId'],
+                    },
+                  },
+                },
+                required: ['id', 'sceneTitleFa', 'locationEs', 'narrationFa', 'dialogueEs', 'choices'],
+              },
+            },
+          },
+          required: ['titleFa', 'level', 'startId', 'scenes'],
+        },
+      },
+    })
+  );
+
+  const parsed = parseModelJson<{
+    titleFa?: string;
+    level?: string;
+    startId?: string;
+    scenes?: Array<{
+      id?: string;
+      sceneTitleFa?: string;
+      locationEs?: string;
+      narrationFa?: string;
+      dialogueEs?: string;
+      choices?: Array<{
+        textEs?: string;
+        translationFa?: string;
+        feedbackFa?: string;
+        nextId?: string;
+      }>;
+    }>;
+  }>(response.text, 'ساخت داستان ماجراجویی جدید ناموفق بود.');
+
+  const rawScenes = Array.isArray(parsed.scenes) ? parsed.scenes.filter((s) => s?.dialogueEs?.trim()) : [];
+  if (rawScenes.length === 0) {
+    throw new Error('پاسخ داستان ماجراجویی کامل نبود.');
+  }
+
+  const nodes: Record<string, DynamicQuestNode> = {};
+  for (let i = 0; i < rawScenes.length; i++) {
+    const s = rawScenes[i];
+    const id = s.id?.trim() || `s${i + 1}`;
+    const defaultNext = i + 1 < rawScenes.length ? rawScenes[i + 1].id?.trim() || `s${i + 2}` : null;
+    const rawChoices = Array.isArray(s.choices) ? s.choices.filter((c) => c?.textEs?.trim()) : [];
+    const safeChoices: DynamicQuestChoice[] = [];
+    for (const c of rawChoices.slice(0, 3)) {
+      const next = i + 1 < rawScenes.length ? (c.nextId?.trim() || defaultNext) : null;
+      safeChoices.push({
+        textEs: c.textEs!.trim(),
+        translationFa: await ensurePersianFeedbackText(c.translationFa?.trim() || ''),
+        feedbackFa: await ensurePersianFeedbackText(c.feedbackFa?.trim() || 'انتخاب طبیعی و عالی!'),
+        nextId: next && next.length > 0 ? next : null,
+      });
+    }
+    if (safeChoices.length === 0) continue;
+    nodes[id] = {
+      sceneTitleFa: await ensurePersianFeedbackText(s.sceneTitleFa?.trim() || `صحنه ${i + 1}`),
+      locationEs: s.locationEs?.trim() || 'España',
+      narrationFa: await ensurePersianFeedbackText(s.narrationFa?.trim() || ''),
+      dialogueEs: s.dialogueEs!.trim(),
+      choices: safeChoices,
+    };
+  }
+
+  const nodeIds = Object.keys(nodes);
+  if (nodeIds.length === 0) {
+    throw new Error('ساخت صحنه‌های داستان ماجراجویی ناموفق بود.');
+  }
+
+  return {
+    id: `quest-${nonce}`,
+    titleFa: await ensurePersianFeedbackText(parsed.titleFa?.trim() || 'ماجراجویی تازه در اسپانیا'),
+    level: chosenLevel,
+    startId: nodes[parsed.startId || ''] ? parsed.startId! : nodeIds[0],
+    nodes,
+  };
 }
 
 

@@ -30,6 +30,8 @@ import type {
   ChatTurn,
   ConversationReviewReport,
   DialogueLine,
+  GrammarLesson,
+  NewMistakeInput,
   SavedAiConversation,
   SavedDialogue,
   UiLanguage,
@@ -52,8 +54,11 @@ import {
 import { getUiStrings } from '../utils/i18n';
 import { parseBulkDialogue, validateDialogueDraft } from '../utils/linguaLogic';
 import {
+  buildGrammarScenarioValue,
   buildSavedConversationAudioLines,
   DEFAULT_LIVE_FEMALE_VOICE,
+  extractGrammarLessonId,
+  formatGrammarScenarioPrompt,
   getStreamingTranslationPlan,
   mergeLiveTranscriptChunk,
   shouldInterruptModelTurnWithUserChunk,
@@ -66,15 +71,18 @@ import {
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { LiveCallModal } from '../components/LiveCallModal';
 import { getApiWebSocketUrl } from '../utils/apiBase';
+import dragonMascotImg from '../assets/images/character_velvet_dragon_1797662854447.jpg';
 
 interface ConversationViewProps {
   uiLang: UiLanguage;
+  grammarLessons?: GrammarLesson[];
   savedDialogues: SavedDialogue[];
   savedAiChats: SavedAiConversation[];
   onSaveDialogue: (dialogue: SavedDialogue) => void;
   onDeleteDialogue: (id: string) => void;
   onSaveAiChat: (chat: SavedAiConversation) => void;
   onDeleteAiChat: (id: string) => void;
+  onLogMistakes?: (items: NewMistakeInput[]) => void;
   onTapWord: TapWordHandler;
   onAudioError: (msg: string) => void;
 }
@@ -237,12 +245,14 @@ function mergeTranscriptText(existing: string, incoming: string): string {
 
 export const ConversationView: React.FC<ConversationViewProps> = ({
   uiLang,
+  grammarLessons = [],
   savedDialogues,
   savedAiChats,
   onSaveDialogue,
   onDeleteDialogue,
   onSaveAiChat,
   onDeleteAiChat,
+  onLogMistakes,
   onTapWord,
   onAudioError,
 }) => {
@@ -301,8 +311,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   });
   const sealedTurnIdsRef = useRef<Set<string>>(new Set());
   const liveTurnTextsRef = useRef<Record<string, string>>({});
-  const liveTranslateTimerRef = useRef<number | null>(null);
-  const liveTranslatePendingTurnRef = useRef<string | null>(null);
+  const liveTranslateTimersRef = useRef<Record<string, number>>({});
   const liveTranslateSeqRef = useRef<Record<string, number>>({});
   const lastTranslatedLenRef = useRef<Record<string, number>>({});
   const turnsSnapshotRef = useRef<ChatTurn[]>(turns);
@@ -339,18 +348,44 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [translatingIdx, setTranslatingIdx] = useState<string | null>(null);
   const [dlgMessage, setDlgMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const selectedGrammarId = extractGrammarLessonId(scenario);
+  const selectedGrammarLesson = selectedGrammarId
+    ? grammarLessons.find((g) => g.id === selectedGrammarId) || null
+    : null;
+  const grammarFocusPrompt = selectedGrammarLesson
+    ? formatGrammarScenarioPrompt(selectedGrammarLesson)
+    : undefined;
+
   const effectiveScenario =
     scenario === 'free'
       ? freeTopic.trim()
         ? `گفت‌وگوی آزاد (Free Conversation) درباره: ${freeTopic.trim()}`
         : 'گفت‌وگوی آزاد (Free Conversation on any topic)'
-      : scenario;
+      : selectedGrammarLesson
+        ? `${selectedGrammarLesson.titleEs} — ${selectedGrammarLesson.titleFa}`
+        : scenario;
+
+  const clearTurnTranslateTimer = (turnId: string) => {
+    const existing = liveTranslateTimersRef.current[turnId];
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+      delete liveTranslateTimersRef.current[turnId];
+    }
+  };
+
+  const clearAllTranslateTimers = () => {
+    Object.values(liveTranslateTimersRef.current).forEach((timerId) => {
+      window.clearTimeout(timerId);
+    });
+    liveTranslateTimersRef.current = {};
+  };
 
   const translateTurnToFa = async (
     turnId: string,
     spanishText: string,
     manual = false,
-    streamPreview = false
+    streamPreview = false,
+    retryOnFail = true
   ) => {
     const cleanEs = spanishText.trim();
     if (!cleanEs) return;
@@ -374,10 +409,23 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             turn.id === turnId ? { ...turn, textFa: data.translation!.trim() } : turn
           )
         );
+      } else if (retryOnFail && !streamPreview && liveTranslateSeqRef.current[turnId] === mySeq) {
+        window.setTimeout(() => {
+          if (liveTranslateSeqRef.current[turnId] === mySeq) {
+            void translateTurnToFa(turnId, cleanEs, manual, false, false);
+          }
+        }, 450);
       }
     } catch (err) {
       if (manual) {
         setChatError(normalizeClientErrorMessage(err, 'ترجمه فارسی در دسترس نشد.'));
+      } else if (retryOnFail && !streamPreview && liveTranslateSeqRef.current[turnId] === mySeq) {
+        // Retry once with full translation fallback so captions never silently stay blank
+        window.setTimeout(() => {
+          if (liveTranslateSeqRef.current[turnId] === mySeq) {
+            void translateTurnToFa(turnId, cleanEs, false, false, false);
+          }
+        }, 650);
       }
     } finally {
       if (manual) setTranslatingTurnId(null);
@@ -401,36 +449,28 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     if (!plan.shouldTranslate) return;
 
     if (plan.delayMs === 0) {
-      if (liveTranslateTimerRef.current !== null) {
-        window.clearTimeout(liveTranslateTimerRef.current);
-        liveTranslateTimerRef.current = null;
-        liveTranslatePendingTurnRef.current = null;
-      }
-      void translateTurnToFa(turnId, clean, false, role === 'model' && !isSealed);
+      clearTurnTranslateTimer(turnId);
+      void translateTurnToFa(turnId, clean, false, role === 'model' && !isSealed, isSealed);
       return;
     }
 
-    // Throttle instead of debouncing: if a live preview timer is already ticking for this turn,
-    // let it fire on schedule with the freshest text so continuous speech never starves captions.
-    if (
-      liveTranslateTimerRef.current !== null &&
-      liveTranslatePendingTurnRef.current === turnId
-    ) {
+    // Per-turn throttle: each turn (user vs model) keeps its own independent timer so
+    // Sofía speaking never cancels a pending user translation and vice versa.
+    if (liveTranslateTimersRef.current[turnId] !== undefined) {
       return;
     }
 
-    if (liveTranslateTimerRef.current !== null) {
-      window.clearTimeout(liveTranslateTimerRef.current);
-      liveTranslateTimerRef.current = null;
-    }
-
-    liveTranslatePendingTurnRef.current = turnId;
-    liveTranslateTimerRef.current = window.setTimeout(() => {
-      liveTranslateTimerRef.current = null;
-      liveTranslatePendingTurnRef.current = null;
+    liveTranslateTimersRef.current[turnId] = window.setTimeout(() => {
+      delete liveTranslateTimersRef.current[turnId];
       const latestText = (liveTurnTextsRef.current[turnId] || clean).trim();
       if (latestText) {
-        void translateTurnToFa(turnId, latestText, false, role === 'model' && !isSealed);
+        void translateTurnToFa(
+          turnId,
+          latestText,
+          false,
+          role === 'model' && !isSealed,
+          isSealed
+        );
       }
     }, plan.delayMs);
   };
@@ -438,16 +478,25 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const sealAndTranslateActiveTurn = (role: 'user' | 'model') => {
     const turnId = liveTurnIdsRef.current[role];
     if (!turnId) return;
-    if (role === 'model' && liveTranslateTimerRef.current !== null) {
-      window.clearTimeout(liveTranslateTimerRef.current);
-      liveTranslateTimerRef.current = null;
-      liveTranslatePendingTurnRef.current = null;
-    }
+    clearTurnTranslateTimer(turnId);
     sealedTurnIdsRef.current.add(turnId);
     liveTurnIdsRef.current[role] = null;
     const accumulated = (liveTurnTextsRef.current[turnId] || '').trim();
     if (accumulated) {
       scheduleStreamingTranslation(role, turnId, accumulated, true);
+    }
+  };
+
+  const flushUntranslatedLiveTurns = () => {
+    if (!simultaneousTranslateRef.current) return;
+    for (const turn of turnsSnapshotRef.current) {
+      if (!turn.id.startsWith('live-')) continue;
+      const text = (liveTurnTextsRef.current[turn.id] || turn.textEs || '').trim();
+      if (!text) continue;
+      const lastLen = lastTranslatedLenRef.current[turn.id] || 0;
+      if (!turn.textFa || lastLen < text.length) {
+        void translateTurnToFa(turn.id, text, false, false, false);
+      }
     }
   };
 
@@ -544,6 +593,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             scenario: effectiveScenario,
             level,
             includeVoice: autoSpeakReply,
+            grammarFocus: grammarFocusPrompt,
           }),
         },
         'خطا در پاسخ مربی هوشمند'
@@ -564,7 +614,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         try {
           playAudioBase64(data.audioBase64, data.audioMimeType || 'audio/wav', undefined, {
             activeText: modelTurn.textEs,
-            activeKey: `Kore::${modelTurn.textEs}`,
+            activeKey: `Aoede::${modelTurn.textEs}`,
           });
         } catch {
           // Non-fatal if browser blocks autoplay
@@ -581,10 +631,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
   };
 
-  const handleEndAndReview = async () => {
-    const userMessages = turns.filter(
-      (turn) => turn.role === 'user' && turn.textEs.trim().length > 0
-    );
+  const handleEndAndReview = async (turnsOverride?: ChatTurn[]) => {
+    const sourceTurns = Array.isArray(turnsOverride) ? turnsOverride : turnsSnapshotRef.current;
+    const validTurns = sourceTurns.filter((turn) => turn.textEs.trim().length > 0);
+    const userMessages = validTurns.filter((turn) => turn.role === 'user');
     if (userMessages.length === 0) {
       playSfx('wrong');
       setChatError(
@@ -603,24 +653,42 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            history: turns
-              .filter((turn) => turn.textEs.trim().length > 0)
-              .map((turn) => ({ role: turn.role, text: turn.textEs.trim() })),
+            history: validTurns.map((turn) => ({
+              role: turn.role,
+              text: turn.textEs.trim(),
+            })),
             scenario: effectiveScenario,
             level,
+            grammarFocus: grammarFocusPrompt,
           }),
         },
         'خطا در تحلیل ایرادهای مکالمه'
       );
 
+      const parsedMistakes = Array.isArray(data.mistakes) ? data.mistakes : [];
       playSfx('fanfare');
       setReviewReport({
         overallScore: typeof data.overallScore === 'number' ? data.overallScore : 82,
         summaryFa: data.summaryFa || '',
         strengthsFa: Array.isArray(data.strengthsFa) ? data.strengthsFa : [],
-        mistakes: Array.isArray(data.mistakes) ? data.mistakes : [],
+        mistakes: parsedMistakes,
         suggestedVocab: Array.isArray(data.suggestedVocab) ? data.suggestedVocab : [],
       });
+      if (onLogMistakes && parsedMistakes.length > 0) {
+        onLogMistakes(
+          parsedMistakes
+            .filter((m) => m && (m.original?.trim() || m.corrected?.trim()))
+            .map((m) => ({
+              wrongText: (m.original || '').trim(),
+              correctedText: (m.corrected || '').trim(),
+              category: 'conversation' as const,
+              sourceLabel: effectiveScenario || 'مکالمه و تماس',
+              explanationFa: (m.explanationFa || '').trim(),
+              ruleTipFa: (m.ruleTipFa || '').trim() || undefined,
+              level,
+            }))
+        );
+      }
     } catch (err) {
       playSfx('wrong');
       setChatError(normalizeClientErrorMessage(err, 'خطا در دریافت گزارش ایرادها'));
@@ -688,6 +756,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       socketUrl.searchParams.set('level', level);
       socketUrl.searchParams.set('scenario', effectiveScenario);
       socketUrl.searchParams.set('voice', selectedVoice);
+      if (grammarFocusPrompt) {
+        socketUrl.searchParams.set('grammarFocus', grammarFocusPrompt);
+      }
       if (preserveTurns) {
         const recentContext = turnsSnapshotRef.current
           .filter((t) => t.id.startsWith('live-') && t.textEs.trim())
@@ -755,7 +826,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       const attachMicPipeline = () => {
         if (!processorRef.current && inputCtx && streamRef.current) {
           const source = inputCtx.createMediaStreamSource(streamRef.current);
-          const processor = inputCtx.createScriptProcessor(4096, 1, 1);
+          const processor = inputCtx.createScriptProcessor(2048, 1, 1);
           const muteGain = inputCtx.createGain();
           muteGain.gain.value = 0;
           source.connect(processor);
@@ -829,9 +900,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   setLiveModelSpeaking(false);
                 }
               };
-              const startAt = Math.max(activeOut.currentTime, nextPlayTimeRef.current);
-              src.start(startAt);
-              nextPlayTimeRef.current = startAt + buf.duration / rate;
+              const leadBase =
+                nextPlayTimeRef.current < activeOut.currentTime
+                  ? activeOut.currentTime + 0.035
+                  : nextPlayTimeRef.current;
+              src.start(leadBase);
+              nextPlayTimeRef.current = leadBase + buf.duration / rate;
             }
           } else if (msg.type === 'inputTranscript' && msg.text) {
             appendLiveChunk('user', msg.text);
@@ -963,14 +1037,23 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
   };
 
-  const stopLiveVoiceSession = (closeDialog = true, fromUnexpectedDrop = false) => {
+  const stopLiveVoiceSession = (
+    closeDialog = true,
+    fromUnexpectedDrop = false,
+    autoReviewOnEnd = false
+  ) => {
     userEndedCallRef.current = !fromUnexpectedDrop;
     sealAndTranslateActiveTurn('model');
     sealAndTranslateActiveTurn('user');
-    if (liveTranslateTimerRef.current !== null) {
-      window.clearTimeout(liveTranslateTimerRef.current);
-      liveTranslateTimerRef.current = null;
-    }
+    flushUntranslatedLiveTurns();
+    clearAllTranslateTimers();
+    const capturedTurns = turnsSnapshotRef.current.map((turn) => ({
+      ...turn,
+      textEs: (liveTurnTextsRef.current[turn.id] || turn.textEs || '').trim(),
+    }));
+    const hasUserSpeech = capturedTurns.some(
+      (turn) => turn.role === 'user' && turn.textEs.length > 0
+    );
     if (wsPingIntervalRef.current !== null) {
       window.clearInterval(wsPingIntervalRef.current);
       wsPingIntervalRef.current = null;
@@ -1025,6 +1108,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     void outputCtxRef.current?.close().catch(() => {});
     inputCtxRef.current = null;
     outputCtxRef.current = null;
+    if (autoReviewOnEnd && closeDialog && hasUserSpeech) {
+      window.setTimeout(() => {
+        void handleEndAndReview(capturedTurns);
+      }, 150);
+    }
   };
 
   useEffect(() => {
@@ -1082,7 +1170,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     const result = await playDialogueTts({
       lines,
       maleVoice: 'Puck',
-      femaleVoice: 'Kore',
+      femaleVoice: 'Aoede',
       activeKey: `saved-ai-${chat.id}`,
       onEnded: () => setPlayingSavedChatId(null),
     });
@@ -1385,7 +1473,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   <p className="text-[11px] font-bold text-purple-700 dark:text-amber-300">{turn.role === 'user' ? (uiLang === 'fa' ? 'شما' : 'You') : 'Sofía'}</p>
                   <SpeakButton
                     text={turn.textEs}
-                    voiceName={turn.role === 'model' ? 'Kore' : 'Puck'}
+                    voiceName={turn.role === 'model' ? 'Aoede' : 'Puck'}
                     compact
                     onError={onAudioError}
                   />
@@ -1436,8 +1524,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               className="relative shrink-0 h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl border-2 border-amber-300/90 dark:border-amber-400/60 bg-white/95 dark:bg-[#1E1638] p-1 shadow-sm ring-2 ring-purple-300/50 dark:ring-purple-700/50 cursor-pointer transition-transform hover:scale-105"
             >
               <img
-                src="/mascots/dragon.png"
+                src={dragonMascotImg}
                 alt={uiLang === 'fa' ? 'اژدهای خوش‌صحبت' : 'Storyteller Dragon'}
+                referrerPolicy="no-referrer"
                 className={`h-full w-full rounded-xl object-cover ${
                   dragonHop ? 'animate-mascot-hop' : 'animate-mascot-float'
                 }`}
@@ -1506,17 +1595,65 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     onChange={(e) => {
                       const next = e.target.value;
                       setScenario(next);
+                      const nextGrammarId = extractGrammarLessonId(next);
+                      if (nextGrammarId) {
+                        const found = grammarLessons.find((g) => g.id === nextGrammarId);
+                        if (found) setLevel(found.level);
+                      }
                       handleResetChat(next);
                     }}
                     className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm text-purple-950 dark:text-white"
                   >
-                    {SCENARIOS.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label[uiLang]}
-                      </option>
-                    ))}
+                    <optgroup
+                      label={
+                        uiLang === 'fa'
+                          ? 'مکالمات و موقعیت‌های واقعی'
+                          : uiLang === 'es'
+                            ? 'Escenarios reales'
+                            : 'Real-life scenarios'
+                      }
+                    >
+                      {SCENARIOS.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label[uiLang]}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {grammarLessons.length > 0 && (
+                      <optgroup
+                        label={
+                          uiLang === 'fa'
+                            ? 'تمرین گرامرها در مکالمه'
+                            : uiLang === 'es'
+                              ? 'Practicar gramática'
+                              : 'Practice Grammar'
+                        }
+                      >
+                        {grammarLessons.map((lesson) => (
+                          <option key={lesson.id} value={buildGrammarScenarioValue(lesson.id)}>
+                            {`[${lesson.level}] ${
+                              uiLang === 'fa'
+                                ? `${lesson.titleFa} — ${lesson.titleEs}`
+                                : lesson.titleEs
+                            }`}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </div>
+
+                {selectedGrammarLesson && (
+                  <div className="w-full rounded-xl border border-purple-200/80 dark:border-purple-800/70 bg-purple-50/70 dark:bg-purple-950/35 px-3 py-2 text-[11px] sm:text-xs text-purple-900 dark:text-purple-100 leading-relaxed">
+                    <span className="font-bold">
+                      {uiLang === 'fa' ? 'تمرین گرامر: ' : 'Grammar focus: '}
+                    </span>
+                    <span dir="ltr" className="font-es font-semibold">
+                      {selectedGrammarLesson.titleEs}
+                    </span>
+                    {selectedGrammarLesson.summaryFa ? ` — ${selectedGrammarLesson.summaryFa}` : ''}
+                  </div>
+                )}
 
                 {scenario === 'free' && (
                   <div className="min-w-[200px] flex-1">
@@ -1566,7 +1703,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleEndAndReview}
+                  onClick={() => void handleEndAndReview()}
                   disabled={reviewing}
                   className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
                 >
@@ -1627,7 +1764,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     )}
                     <button
                       type="button"
-                      onClick={() => stopLiveVoiceSession()}
+                      onClick={() => stopLiveVoiceSession(true, false, true)}
                       className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
                     >
                       <Square className="h-4 w-4 shrink-0" />
@@ -2416,7 +2553,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           onChangeDraftText={setLiveDraftText}
           onSendLiveText={handleSendLiveText}
           onRetryConnect={() => void startLiveVoiceSession({ preserveTurns: true })}
-          onEndCall={() => stopLiveVoiceSession()}
+          onEndCall={() => stopLiveVoiceSession(true, false, true)}
+          onTranslateTurn={(turnId, textEs) => void translateTurnToFa(turnId, textEs, true, false)}
           onTapWord={onTapWord}
           onAudioError={onAudioError}
         />

@@ -1074,16 +1074,41 @@ test('custom non-Firebase account service registers, authenticates, updates prof
 
 test('live transcript helpers guard interruptions, stream model translations, and map saved audio turns', async () => {
   const {
+    buildGrammarScenarioValue,
     buildSavedConversationAudioLines,
     DEFAULT_LIVE_FEMALE_VOICE,
+    extractGrammarLessonId,
     FEMALE_SPAIN_LIVE_VOICES,
+    formatGrammarScenarioPrompt,
     getStreamingTranslationPlan,
+    hasPersianScript,
+    isLikelyNonPersianExplanation,
     mergeLiveTranscriptChunk,
     shouldInterruptModelTurnWithUserChunk,
   } = await import('./liveTranscriptLogic');
 
-  assert.equal(DEFAULT_LIVE_FEMALE_VOICE, 'Kore');
+  assert.equal(DEFAULT_LIVE_FEMALE_VOICE, 'es-es-concierge-3');
   assert.ok(FEMALE_SPAIN_LIVE_VOICES.some((v) => v.id === DEFAULT_LIVE_FEMALE_VOICE));
+
+  // Grammar scenario encoding & prompt formatting
+  const grScenario = buildGrammarScenarioValue('gr-a2-ser-estar');
+  assert.equal(extractGrammarLessonId(grScenario), 'gr-a2-ser-estar');
+  assert.equal(extractGrammarLessonId('Café y tapas en Madrid (es-ES)'), null);
+  assert.ok(
+    formatGrammarScenarioPrompt({
+      titleEs: 'Ser vs Estar',
+      titleFa: 'تفاوت ser و estar',
+      level: 'A2',
+      summaryFa: 'برای مکان از estar استفاده می‌کنیم.',
+    }).includes('Ser vs Estar')
+  );
+
+  // Persian feedback guard detects leaked Spanish/English prose while allowing quoted Spanish terms
+  assert.equal(hasPersianScript('این جمله درست است.'), true);
+  assert.equal(hasPersianScript('Esta frase tiene un error.'), false);
+  assert.equal(isLikelyNonPersianExplanation('Debes usar "estar" para hablar de la ubicación.'), true);
+  assert.equal(isLikelyNonPersianExplanation('برای اشاره به مکان باید از فعل «estar» استفاده کنی نه «ser».'), false);
+  assert.equal(isLikelyNonPersianExplanation(''), false);
 
   assert.equal(mergeLiveTranscriptChunk('¡Hola', 'amigo!'), '¡Hola amigo!');
   assert.equal(mergeLiveTranscriptChunk('Hola', ', Sofía.'), 'Hola, Sofía.');
@@ -1113,7 +1138,7 @@ test('live transcript helpers guard interruptions, stream model translations, an
       simultaneousEnabled: true,
       isSealed: true,
     }),
-    { shouldTranslate: true, delayMs: 30 }
+    { shouldTranslate: true, delayMs: 20 }
   );
 
   // Model turns stream Persian translation incrementally as clauses arrive
@@ -1352,3 +1377,199 @@ test('reflexive verbs can be conjugated and saved with correctly placed clitics'
     '—', 'vete', 'váyase', 'vámonos', 'idos', 'váyanse',
   ]);
 });
+
+test('mistakeLog deduplicates entries, tracks repeats, filters, summarizes stats, and allows auto-corrected manual drafts', async () => {
+  const {
+    buildMistakeStats,
+    filterMistakes,
+    normalizeMistakeKey,
+    upsertMistake,
+    upsertMistakesBatch,
+    validateManualMistakeDraft,
+  } = await import('./mistakeLog');
+
+  // Key ignores casing, extra spaces, and edge punctuation
+  assert.equal(
+    normalizeMistakeKey('Yo gusto el café!', 'Me gusta el café.'),
+    normalizeMistakeKey('  yo   gusto el café ', 'me gusta el café')
+  );
+
+  // Manual draft requires wrongText only so correctedText can be auto-generated
+  assert.equal(validateManualMistakeDraft({ wrongText: '   ', correctedText: '' }, 'fa').valid, false);
+  assert.equal(
+    validateManualMistakeDraft({ wrongText: 'Yo gusto el café', correctedText: '' }, 'fa').valid,
+    true
+  );
+
+  let list = upsertMistake(
+    [],
+    {
+      wrongText: 'Yo gusto el café',
+      correctedText: 'Me gusta el café',
+      category: 'grammar',
+      sourceLabel: 'مکالمه آزاد',
+      explanationFa: 'با gustar از ضمیر غیرمستقیم استفاده می‌شود.',
+      level: 'A1',
+    },
+    '2026-12-18T10:00:00.000Z'
+  );
+  assert.equal(list.length, 1);
+  assert.equal(list[0].repeatCount, 1);
+
+  // Mark reviewed, then re-encounter the same mistake -> un-reviewed, repeatCount increments, richer note kept
+  list = [{ ...list[0], reviewed: true }];
+  list = upsertMistake(
+    list,
+    {
+      wrongText: 'yo gusto el café!',
+      correctedText: 'me gusta el café.',
+      category: 'conversation',
+      sourceLabel: 'تماس صوتی',
+      explanationFa: 'در اسپانیایی باید بگوییم Me gusta el café نه Yo gusto el café.',
+      ruleTipFa: 'gustar با فاعل جمع می‌شوند و مفعول غیرمستقیم می‌گیرد.',
+    },
+    '2026-12-18T12:00:00.000Z'
+  );
+  assert.equal(list.length, 1);
+  assert.equal(list[0].repeatCount, 2);
+  assert.equal(list[0].reviewed, false);
+  assert.ok(list[0].ruleTipFa?.includes('gustar'));
+
+  // Batch add an external mistake and a reading mistake
+  list = upsertMistakesBatch(
+    list,
+    [
+      {
+        wrongText: 'La problema',
+        correctedText: 'El problema',
+        category: 'external',
+        sourceLabel: 'کتاب درسی',
+        explanationFa: 'کلمه problema مذکر است.',
+        isManual: true,
+        reviewed: true,
+      },
+      {
+        wrongText: 'comio',
+        correctedText: 'comió',
+        category: 'spelling',
+        sourceLabel: 'تمرین نوشتاری',
+        explanationFa: 'نیاز به تیلده روی حرف ó دارد.',
+      },
+    ],
+    '2026-12-18T13:00:00.000Z'
+  );
+
+  const stats = buildMistakeStats(list);
+  assert.equal(stats.total, 3);
+  assert.equal(stats.pending, 2);
+  assert.equal(stats.reviewed, 1);
+  assert.equal(stats.repeated, 1);
+  assert.equal(stats.byCategory.external, 1);
+  assert.equal(stats.byCategory.spelling, 1);
+
+  assert.equal(filterMistakes(list, { status: 'reviewed' }).length, 1);
+  assert.equal(filterMistakes(list, { category: 'spelling' }).length, 1);
+  assert.equal(filterMistakes(list, { query: 'تیلده' }).length, 1);
+  assert.equal(filterMistakes(list, { query: 'problema' }).length, 1);
+});
+
+test('buildCustomWidgetPalette computes harmonious valid hex palettes and resolves new presets', async () => {
+  const { buildCustomWidgetPalette, getWidgetThemeMeta, WIDGET_THEMES } = await import('./flashcardWidget');
+
+  assert.ok(WIDGET_THEMES.length >= 7);
+  assert.equal(getWidgetThemeMeta('orchid').id, 'orchid');
+  assert.equal(getWidgetThemeMeta('aurora').id, 'aurora');
+
+  for (const hex of ['#EC4899', '#0EA5E9', '#14B8A6', 'F97316', 'invalid']) {
+    const palette = buildCustomWidgetPalette(hex);
+    for (const value of [
+      palette.baseHex,
+      palette.skyTop,
+      palette.skyMid,
+      palette.skyBottom,
+      palette.lipShadow,
+      palette.rimHex,
+      palette.cloudHex,
+      palette.btnSecondaryBg,
+      palette.btnSecondaryBorder,
+      palette.bannerBg,
+      palette.cardTintTop,
+      palette.cardTintBottom,
+    ]) {
+      assert.match(value, /^#[0-9a-fA-F]{6}$/);
+    }
+  }
+});
+
+test('game generators prioritize unseen items when excludeIds are supplied', () => {
+  const firstDeck = buildGameDeck({
+    vocab: INITIAL_VOCAB,
+    grammar: INITIAL_GRAMMAR_LESSONS,
+    verbs: INITIAL_VERBS,
+    mode: 'vocab',
+    limit: 6,
+    seed: 11,
+  });
+  const firstIds = firstDeck.map((q) => q.id);
+  const secondDeck = buildGameDeck({
+    vocab: INITIAL_VOCAB,
+    grammar: INITIAL_GRAMMAR_LESSONS,
+    verbs: INITIAL_VERBS,
+    mode: 'vocab',
+    limit: 6,
+    seed: 29,
+    excludeIds: firstIds,
+  });
+  assert.equal(secondDeck.length, 6);
+  const overlapDeck = secondDeck.filter((q) => firstIds.includes(q.id));
+  assert.equal(overlapDeck.length, 0, 'second vocab deck should exclude previously seen ids');
+
+  const firstMatch = buildMatchPairs(INITIAL_VOCAB, 6, 3);
+  const firstMatchIds = firstMatch.map((p) => p.id);
+  const secondMatch = buildMatchPairs(INITIAL_VOCAB, 6, 17, firstMatchIds);
+  assert.equal(secondMatch.length, 6);
+  assert.equal(secondMatch.filter((p) => firstMatchIds.includes(p.id)).length, 0);
+
+  const firstScramble = buildScrambleItems(INITIAL_VOCAB, 4, 5);
+  const firstScrambleIds = firstScramble.map((s) => s.id);
+  const secondScramble = buildScrambleItems(INITIAL_VOCAB, 4, 23, firstScrambleIds);
+  assert.equal(secondScramble.length, 4);
+  assert.equal(secondScramble.filter((s) => firstScrambleIds.includes(s.id)).length, 0);
+});
+
+test('mistake card helpers detect Persian vs Spanish script direction and pick Spanish speech targets', async () => {
+  const {
+    getMistakeTextDir,
+    isPureSpanishMistakeText,
+    resolveMistakeSpeakTarget,
+  } = await import('./mistakeLog');
+
+  assert.equal(getMistakeTextDir('conseguir'), 'ltr');
+  assert.equal(getMistakeTextDir('Me gusta el café'), 'ltr');
+  assert.equal(getMistakeTextDir('طرح اولیه / اتود'), 'rtl');
+  assert.equal(getMistakeTextDir('به دست آوردن / موفق شدن'), 'rtl');
+
+  assert.equal(isPureSpanishMistakeText('conseguir'), true);
+  assert.equal(isPureSpanishMistakeText('به دست آوردن / موفق شدن'), false);
+
+  // Vocab quiz mistake where wrong/corrected are Persian meanings and promptContext is the Spanish word
+  assert.equal(
+    resolveMistakeSpeakTarget({
+      promptContext: 'conseguir',
+      wrongText: 'طرح اولیه / اتود',
+      correctedText: 'به دست آوردن / موفق شدن',
+    }),
+    'conseguir'
+  );
+
+  // Grammar mistake where correctedText is Spanish
+  assert.equal(
+    resolveMistakeSpeakTarget({
+      promptContext: 'جمله صحیح را انتخاب کنید',
+      wrongText: 'Yo gusto el café',
+      correctedText: 'Me gusta el café',
+    }),
+    'Me gusta el café'
+  );
+});
+

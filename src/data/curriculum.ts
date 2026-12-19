@@ -10,9 +10,9 @@ import type {
 } from '../types';
 import { buildOfflineVerbEntry } from '../utils/spanishConjugator';
 
-const owlMascotImg = '/mascots/owl.png';
-const foxMascotImg = '/mascots/fox.png';
-const dragonMascotImg = '/mascots/dragon.png';
+import owlMascotImg from '../assets/images/character_celestial_owl_1797662853277.jpg';
+import foxMascotImg from '../assets/images/character_explorer_fox_1797662853502.jpg';
+import dragonMascotImg from '../assets/images/character_velvet_dragon_1797662854447.jpg';
 
 export const MASCOTS: Array<{
   id: MascotId;
@@ -23,21 +23,21 @@ export const MASCOTS: Array<{
 }> = [
   {
     id: 'owl',
-    nameFa: 'جغد دانا',
-    nameEs: 'Búho Sabio',
+    nameFa: 'جغد اخترشناس',
+    nameEs: 'Búho Astrónomo',
     roleFa: 'همراه گرامر و داستان‌های کلاسیک',
     image: owlMascotImg,
   },
   {
     id: 'fox',
-    nameFa: 'روباه کنجکاو',
-    nameEs: 'Zorro Curioso',
+    nameFa: 'روباه ماجراجو',
+    nameEs: 'Zorro Explorador',
     roleFa: 'همراه واژگان، اسلنگ و بازی‌ها',
     image: foxMascotImg,
   },
   {
     id: 'dragon',
-    nameFa: 'اژدهای مهربان',
+    nameFa: 'اژدهای خوش‌صحبت',
     nameEs: 'Dragón Amigable',
     roleFa: 'همراه مکالمه و صرف افعال',
     image: dragonMascotImg,

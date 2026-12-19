@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type {
   CefrLevel,
+  NewMistakeInput,
   UiLanguage,
   WritingEvaluationResult,
   WritingPromptData,
@@ -32,6 +33,7 @@ interface GamesWritingWorkspaceProps {
   learnedGrammar: Array<{ titleFa: string; titleEs: string; summaryFa?: string }>;
   hasUserLearnedItems: boolean;
   onEarnXp: (xp: number) => void;
+  onLogMistakes?: (items: NewMistakeInput[]) => void;
   onTapWord: TapWordHandler;
   onAudioError: (msg: string) => void;
 }
@@ -75,6 +77,7 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
   learnedGrammar,
   hasUserLearnedItems,
   onEarnXp,
+  onLogMistakes,
   onTapWord,
   onAudioError,
 }) => {
@@ -229,6 +232,21 @@ export const GamesWritingWorkspace: React.FC<GamesWritingWorkspaceProps> = ({
       );
       setEvaluation(result);
       setSavedFingerprint(null);
+      if (onLogMistakes && Array.isArray(result.mistakes) && result.mistakes.length > 0) {
+        onLogMistakes(
+          result.mistakes
+            .filter((m) => m && (m.original?.trim() || m.corrected?.trim()))
+            .map((m) => ({
+              wrongText: (m.original || '').trim(),
+              correctedText: (m.corrected || '').trim(),
+              category: 'writing' as const,
+              sourceLabel: promptData.topicTitleFa || 'رایتینگ هوشمند',
+              explanationFa: (m.explanationFa || '').trim(),
+              ruleTipFa: m.typeFa?.trim() || undefined,
+              level: promptData.level || level,
+            }))
+        );
+      }
       if (!awardedForCurrentPrompt) {
         setAwardedForCurrentPrompt(true);
         onEarnXp(result.xpEarned || 50);

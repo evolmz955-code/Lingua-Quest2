@@ -44,6 +44,7 @@ interface LiveCallModalProps {
   onSendLiveText: (e: React.FormEvent) => void;
   onRetryConnect: () => void;
   onEndCall: () => void;
+  onTranslateTurn?: (turnId: string, textEs: string) => void;
   onTapWord: TapWordHandler;
   onAudioError: (msg: string) => void;
 }
@@ -76,6 +77,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
   onSendLiveText,
   onRetryConnect,
   onEndCall,
+  onTranslateTurn,
   onTapWord,
   onAudioError,
 }) => {
@@ -325,7 +327,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
                     </span>
                     <SpeakButton
                       text={turn.textEs}
-                      voiceName={turn.role === 'model' ? 'Kore' : 'Puck'}
+                      voiceName={turn.role === 'model' ? 'Aoede' : 'Puck'}
                       compact
                       onError={onAudioError}
                     />
@@ -339,7 +341,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
                     />
                   </p>
 
-                  {turn.textFa && (
+                  {turn.textFa ? (
                     <p
                       className={`text-xs sm:text-sm pt-2 border-t leading-relaxed ${
                         turn.role === 'user'
@@ -349,7 +351,30 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
                     >
                       {turn.textFa}
                     </p>
-                  )}
+                  ) : simultaneousTranslate && turn.textEs.trim().length > 1 ? (
+                    <div
+                      className={`pt-2 border-t flex items-center justify-between gap-2 text-[11px] ${
+                        turn.role === 'user'
+                          ? 'text-purple-700/80 border-purple-200/80'
+                          : 'text-slate-500 border-indigo-100'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <span>{uiLang === 'fa' ? 'در حال ترجمه...' : 'Translating...'}</span>
+                      </span>
+                      {onTranslateTurn && (
+                        <button
+                          type="button"
+                          onClick={() => onTranslateTurn(turn.id, turn.textEs)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-purple-100/90 hover:bg-purple-200/90 px-2 py-0.5 font-semibold text-purple-800"
+                        >
+                          <Languages className="h-3 w-3" />
+                          <span>{uiLang === 'fa' ? 'ترجمه' : 'Retry'}</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ))

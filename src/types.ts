@@ -7,7 +7,8 @@ export type AppTab =
   | 'grammar'
   | 'conversation'
   | 'audio'
-  | 'library';
+  | 'library'
+  | 'mistakes';
 
 export type UiLanguage = 'fa' | 'en' | 'es';
 
@@ -286,3 +287,36 @@ export interface UserStats {
   awardedGrammarIds?: string[];
   currentLevel?: CefrLevel;
 }
+
+export type MistakeCategory =
+  | 'grammar'
+  | 'vocab'
+  | 'verb'
+  | 'spelling'
+  | 'conversation'
+  | 'writing'
+  | 'reading'
+  | 'external'
+  | 'other';
+
+export interface MistakeEntry {
+  id: string;
+  wrongText: string;
+  correctedText: string;
+  category: MistakeCategory;
+  sourceLabel: string;
+  explanationFa: string;
+  ruleTipFa?: string;
+  promptContext?: string;
+  level?: CefrLevel;
+  isManual?: boolean;
+  reviewed?: boolean;
+  repeatCount: number;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+export type NewMistakeInput = Omit<
+  MistakeEntry,
+  'id' | 'repeatCount' | 'createdAt' | 'lastSeenAt'
+>;
