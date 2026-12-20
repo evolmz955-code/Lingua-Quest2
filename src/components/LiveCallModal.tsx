@@ -12,7 +12,11 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { CefrLevel, ChatTurn, UiLanguage } from '../types';
-import { FEMALE_SPAIN_LIVE_VOICES } from '../utils/liveTranscriptLogic';
+import {
+  FEMALE_SPAIN_LIVE_VOICES,
+  LIVE_PAUSE_PRESETS,
+  type LivePauseMode,
+} from '../utils/liveTranscriptLogic';
 import { ClickableSpanishText, type TapWordHandler } from './ClickableSpanishText';
 import { SpeakButton } from './SpeakButton';
 
@@ -29,6 +33,7 @@ interface LiveCallModalProps {
   liveStatus: string;
   livePlaybackRate: number;
   liveVoice: string;
+  livePauseMode: LivePauseMode;
   simultaneousTranslate: boolean;
   liveDraftText: string;
   chatError: string | null;
@@ -38,6 +43,7 @@ interface LiveCallModalProps {
   transcriptEndRef: React.RefObject<HTMLDivElement | null>;
   onChangePlaybackRate: (rate: number) => void;
   onChangeVoice: (voiceId: string) => void;
+  onChangePauseMode: (mode: LivePauseMode) => void;
   onToggleSimultaneousTranslate: () => void;
   onToggleMute: () => void;
   onChangeDraftText: (text: string) => void;
@@ -62,6 +68,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
   liveStatus,
   livePlaybackRate,
   liveVoice,
+  livePauseMode,
   simultaneousTranslate,
   liveDraftText,
   chatError,
@@ -71,6 +78,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
   transcriptEndRef,
   onChangePlaybackRate,
   onChangeVoice,
+  onChangePauseMode,
   onToggleSimultaneousTranslate,
   onToggleMute,
   onChangeDraftText,
@@ -171,7 +179,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
 
       {/* Speaker Presence & Compact Acoustic Controls */}
       <section className="relative z-10 shrink-0 border-b border-purple-200/60 bg-white/45 backdrop-blur-md px-3.5 sm:px-6 py-2.5">
-        <div className="max-w-4xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+        <div className="max-w-4xl mx-auto flex flex-col gap-2">
           {/* Speaker Identity & Reactive Acoustic Halo */}
           <div className="flex items-center gap-3 min-w-0">
             <div className="relative shrink-0">
@@ -221,8 +229,8 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
             </div>
           </div>
 
-          {/* Female Castilian Voice & Speed Row */}
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:flex sm:items-center gap-2">
+          {/* Female Castilian Voice, Pause Tolerance & Speed Row */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
             <label className="sr-only" htmlFor="live-voice-select">
               {uiLang === 'fa' ? 'انتخاب صدای خانم مربی' : 'Select female tutor voice'}
             </label>
@@ -230,7 +238,7 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
               id="live-voice-select"
               value={liveVoice}
               onChange={(e) => onChangeVoice(e.target.value)}
-              className="min-h-[40px] min-w-0 rounded-xl border border-purple-200/90 bg-white/85 px-2.5 text-xs font-semibold text-purple-950 shadow-2xs focus:outline-2 focus:outline-purple-500"
+              className="min-h-[40px] min-w-0 w-full sm:flex-1 rounded-xl border border-purple-200/90 bg-white/85 px-2.5 text-xs font-semibold text-purple-950 shadow-2xs focus:outline-2 focus:outline-purple-500"
             >
               {FEMALE_SPAIN_LIVE_VOICES.map((voice) => (
                 <option key={voice.id} value={voice.id} className="bg-white text-purple-950">
@@ -239,24 +247,43 @@ export const LiveCallModal: React.FC<LiveCallModalProps> = ({
               ))}
             </select>
 
-            <div className="flex items-center gap-1.5 rounded-xl border border-purple-200/90 bg-white/85 px-2.5 min-h-[40px] shrink-0 shadow-2xs">
-              <Volume2 className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-              <input
-                type="range"
-                min={0.5}
-                max={1.5}
-                step={0.05}
-                value={livePlaybackRate}
-                aria-label={uiLang === 'fa' ? 'سرعت صدای تماس زنده' : 'Live call speed'}
-                onChange={(e) => onChangePlaybackRate(Number(e.target.value))}
-                className="w-16 sm:w-24 accent-purple-600 cursor-pointer"
-              />
-              <span
-                dir="ltr"
-                className="text-xs font-bold text-purple-800 tabular-nums w-9 text-right"
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:flex sm:items-center gap-2 shrink-0">
+              <label className="sr-only" htmlFor="live-pause-select">
+                {uiLang === 'fa' ? 'میزان صبر مربی هنگام مکث شما' : 'Tutor wait time on pauses'}
+              </label>
+              <select
+                id="live-pause-select"
+                data-testid="live-pause-select"
+                value={livePauseMode}
+                onChange={(e) => onChangePauseMode(e.target.value as LivePauseMode)}
+                className="min-h-[40px] min-w-0 sm:w-auto sm:shrink-0 rounded-xl border border-purple-200/90 bg-white/85 px-2.5 text-xs font-semibold text-purple-950 shadow-2xs focus:outline-2 focus:outline-purple-500"
               >
-                {livePlaybackRate.toFixed(2)}×
-              </span>
+                {LIVE_PAUSE_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id} className="bg-white text-purple-950">
+                    {uiLang === 'fa' ? preset.labelFa : preset.labelEn}
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex items-center gap-1.5 rounded-xl border border-purple-200/90 bg-white/85 px-2.5 min-h-[40px] shrink-0 shadow-2xs">
+                <Volume2 className="h-3.5 w-3.5 text-purple-600 shrink-0" />
+                <input
+                  type="range"
+                  min={0.5}
+                  max={1.5}
+                  step={0.05}
+                  value={livePlaybackRate}
+                  aria-label={uiLang === 'fa' ? 'سرعت صدای تماس زنده' : 'Live call speed'}
+                  onChange={(e) => onChangePlaybackRate(Number(e.target.value))}
+                  className="w-16 sm:w-20 accent-purple-600 cursor-pointer"
+                />
+                <span
+                  dir="ltr"
+                  className="text-xs font-bold text-purple-800 tabular-nums w-9 text-right"
+                >
+                  {livePlaybackRate.toFixed(2)}×
+                </span>
+              </div>
             </div>
           </div>
         </div>

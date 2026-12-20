@@ -1,9 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, BookOpen, Check, CheckCircle2, Loader2, RotateCcw, Sparkles, Trash2, Volume2, X, XCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, BookOpen, Check, CheckCircle2, Eye, EyeOff, Loader2, Pause, Play, RotateCcw, Sparkles, Square, Trash2, Volume2, X, XCircle } from 'lucide-react';
 import type { CefrLevel, GrammarLesson, NewMistakeInput, UiLanguage } from '../types';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
-import { normalizeClientErrorMessage, playPersianTts, safeFetchJson, stopActiveAudio } from '../utils/audioPlayer';
+import {
+  type AudioPlaybackState,
+  normalizeClientErrorMessage,
+  pauseActiveAudio,
+  playPersianTts,
+  resumeActiveAudio,
+  safeFetchJson,
+  stopActiveAudio,
+  subscribeAudioState,
+} from '../utils/audioPlayer';
+import { buildAiDeepExplainNarrationFa } from '../utils/grammarAudio';
 import {
   ClickableSpanishText,
   type TapWordHandler,
@@ -12,6 +22,7 @@ import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
+import { GRAMMAR_IRREGULAR_VERBS } from '../data/grammarIrregularVerbs';
 import otterMascotImg from '../assets/images/character_grammar_otter_1797662854587.jpg';
 
 interface DeepExplainResult {
@@ -42,6 +53,120 @@ function saveDeepExplainCache(cache: Record<string, DeepExplainResult>): void {
     // ignore storage quota errors
   }
 }
+
+interface PersianReadButtonProps {
+  activeKey: string;
+  getText: () => string;
+  idleLabel: string;
+  loadingLabel: string;
+  pauseLabel: string;
+  resumeLabel: string;
+  stopLabel: string;
+  onError: (msg: string) => void;
+  testId?: string;
+  variant?: 'primary' | 'subtle';
+}
+
+const PersianReadButton: React.FC<PersianReadButtonProps> = ({
+  activeKey,
+  getText,
+  idleLabel,
+  loadingLabel,
+  pauseLabel,
+  resumeLabel,
+  stopLabel,
+  onError,
+  testId,
+  variant = 'subtle',
+}) => {
+  const [loading, setLoading] = useState(false);
+  const [audioState, setAudioState] = useState<AudioPlaybackState>({ status: 'idle' });
+  const requestTokenRef = useRef(0);
+
+  useEffect(() => {
+    return subscribeAudioState(setAudioState);
+  }, []);
+
+  useEffect(() => {
+    requestTokenRef.current += 1;
+    setLoading(false);
+  }, [activeKey]);
+
+  const isThisActive = audioState.status !== 'idle' && audioState.activeKey === activeKey;
+  const isPlaying = isThisActive && audioState.status === 'playing';
+  const isPaused = isThisActive && audioState.status === 'paused';
+
+  const handleClick = async () => {
+    if (loading) return;
+    playSfx('pop');
+    if (isPlaying) {
+      pauseActiveAudio();
+      return;
+    }
+    if (isPaused) {
+      resumeActiveAudio();
+      return;
+    }
+    const text = getText().trim();
+    if (!text) return;
+    const token = ++requestTokenRef.current;
+    setLoading(true);
+    await playPersianTts({
+      text,
+      activeKey,
+      onError,
+    });
+    if (requestTokenRef.current === token) {
+      setLoading(false);
+    }
+  };
+
+  const baseTone = isPlaying
+    ? 'bg-amber-600 hover:bg-amber-700 border-amber-600 text-white'
+    : isPaused
+      ? 'bg-purple-700 hover:bg-purple-800 border-purple-700 text-white'
+      : variant === 'primary'
+        ? 'bg-purple-700 hover:bg-purple-800 border-purple-700 text-white'
+        : 'bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/70 dark:hover:bg-purple-900/70 border-purple-300/90 dark:border-purple-700/80 text-purple-900 dark:text-amber-200';
+
+  return (
+    <div className="inline-flex items-center gap-1.5 max-w-full">
+      <button
+        type="button"
+        data-testid={testId}
+        disabled={loading}
+        onClick={() => void handleClick()}
+        className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 sm:px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-60 whitespace-nowrap ${baseTone}`}
+      >
+        {loading ? (
+          <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+        ) : isPlaying ? (
+          <Pause className="h-4 w-4 shrink-0" />
+        ) : isPaused ? (
+          <Play className="h-4 w-4 shrink-0" />
+        ) : (
+          <Volume2 className="h-4 w-4 shrink-0" />
+        )}
+        <span>
+          {loading ? loadingLabel : isPlaying ? pauseLabel : isPaused ? resumeLabel : idleLabel}
+        </span>
+      </button>
+      {isThisActive && (
+        <button
+          type="button"
+          onClick={() => {
+            playSfx('pop');
+            stopActiveAudio();
+          }}
+          aria-label={stopLabel}
+          className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 hover:bg-red-100 shrink-0"
+        >
+          <Square className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
+};
 
 interface GrammarViewProps {
   uiLang: UiLanguage;
@@ -79,8 +204,8 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
   const [revealedPractice, setRevealedPractice] = useState<Record<string, boolean>>({});
   const [hedgehogHop, setHedgehogHop] = useState(false);
-  const [persianAudioLoading, setPersianAudioLoading] = useState(false);
   const [deepCache, setDeepCache] = useState<Record<string, DeepExplainResult>>(() => loadDeepExplainCache());
+  const [hiddenDeepIds, setHiddenDeepIds] = useState<Record<string, boolean>>({});
   const [deepLoadingId, setDeepLoadingId] = useState<string | null>(null);
   const [deepError, setDeepError] = useState<string | null>(null);
 
@@ -93,6 +218,9 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
     filteredLessons.find((l) => l.id === selectedId) || filteredLessons[0] || lessons[0];
   const activeDeepDive = activeLesson
     ? GRAMMAR_DEEP_DIVE[activeLesson.id] || EXTENDED_GRAMMAR_DEEP_DIVE[activeLesson.id]
+    : undefined;
+  const activeIrregularGuide = activeLesson
+    ? GRAMMAR_IRREGULAR_VERBS[activeLesson.id]
     : undefined;
   const lessonExamples = activeLesson
     ? [...activeLesson.examples, ...(activeDeepDive?.examples || [])].filter(
@@ -109,6 +237,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   }, [activeLesson?.id]);
 
   const activeAiDeep = activeLesson ? deepCache[activeLesson.id] : undefined;
+  const isAiDeepHidden = Boolean(activeLesson && hiddenDeepIds[activeLesson.id]);
 
   const handleRequestDeepExplain = async () => {
     if (!activeLesson || deepLoadingId) return;
@@ -136,6 +265,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
         saveDeepExplainCache(next);
         return next;
       });
+      setHiddenDeepIds((prev) => ({ ...prev, [activeLesson.id]: false }));
       playSfx('correct');
     } catch (err) {
       playSfx('wrong');
@@ -465,40 +595,23 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={persianAudioLoading}
-            onClick={async () => {
-              playSfx('pop');
-              const explanation = [
+          <PersianReadButton
+            activeKey={`grammar-fa::${activeLesson.id}`}
+            getText={() =>
+              [
                 activeLesson.explanationFa,
                 ...(activeDeepDive?.sections || []).map((section) => `${section.title}. ${section.body}`),
-              ].join('. ');
-              setPersianAudioLoading(true);
-              await playPersianTts({
-                text: explanation,
-                activeKey: `grammar-fa::${activeLesson.id}`,
-                onError: onAudioError,
-              });
-              setPersianAudioLoading(false);
-            }}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-60 text-white px-3.5 py-2 text-xs font-semibold"
-          >
-            {persianAudioLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Volume2 className="h-4 w-4" />
-            )}
-            <span>
-              {persianAudioLoading
-                ? uiLang === 'fa'
-                  ? 'در حال آماده کردن صدا...'
-                  : 'Loading audio...'
-                : uiLang === 'fa'
-                  ? 'شنیدن توضیح فارسی درس'
-                  : 'Listen to Persian explanation'}
-            </span>
-          </button>
+              ].join('. ')
+            }
+            idleLabel={uiLang === 'fa' ? 'شنیدن توضیح فارسی درس' : 'Listen to Persian explanation'}
+            loadingLabel={uiLang === 'fa' ? 'در حال آماده کردن صدا...' : 'Loading audio...'}
+            pauseLabel={uiLang === 'fa' ? 'توقف موقت' : 'Pause'}
+            resumeLabel={uiLang === 'fa' ? 'ادامه پخش' : 'Resume'}
+            stopLabel={uiLang === 'fa' ? 'قطع کامل صدا' : 'Stop audio'}
+            onError={onAudioError}
+            testId="grammar-intro-fa-tts-btn"
+            variant="primary"
+          />
           <AudioPauseBar uiLang={uiLang} compact />
           <span className="text-[11px] text-slate-500 dark:text-purple-300/75">
             {uiLang === 'fa' ? 'اول مفهوم را یاد بگیر، بعد مثال‌ها و تمرین‌ها را انجام بده.' : 'Understand the concept first, then study examples and practise.'}
@@ -571,10 +684,40 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                   </span>
                 </button>
                 {activeAiDeep && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    <BookOpen className="h-3.5 w-3.5" />
-                    <span>{uiLang === 'fa' ? 'توضیح تکمیلی ذخیره شد' : 'Saved offline'}</span>
-                  </span>
+                  <>
+                    <button
+                      type="button"
+                      data-testid="grammar-deep-toggle-btn"
+                      onClick={() => {
+                        playSfx('pop');
+                        if (!isAiDeepHidden) stopActiveAudio();
+                        setHiddenDeepIds((prev) => ({
+                          ...prev,
+                          [activeLesson.id]: !prev[activeLesson.id],
+                        }));
+                      }}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-purple-300/90 dark:border-purple-700 bg-white/90 dark:bg-[#1E1638] hover:bg-purple-50 dark:hover:bg-purple-950/60 px-3 py-2 text-xs font-semibold text-purple-900 dark:text-purple-100 transition-colors"
+                    >
+                      {isAiDeepHidden ? (
+                        <Eye className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <EyeOff className="h-4 w-4 shrink-0" />
+                      )}
+                      <span>
+                        {isAiDeepHidden
+                          ? uiLang === 'fa'
+                            ? 'نمایش توضیح کامل‌تر'
+                            : 'Show extended guide'
+                          : uiLang === 'fa'
+                            ? 'پنهان کردن توضیح کامل‌تر'
+                            : 'Hide extended guide'}
+                      </span>
+                    </button>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <BookOpen className="h-3.5 w-3.5" />
+                      <span>{uiLang === 'fa' ? 'توضیح تکمیلی ذخیره شد' : 'Saved offline'}</span>
+                    </span>
+                  </>
                 )}
               </div>
               {deepError && (
@@ -585,13 +728,45 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
               )}
             </div>
 
-            {activeAiDeep && (
-              <div className="rounded-2xl border border-purple-300/80 dark:border-purple-700/70 bg-gradient-to-br from-purple-50/90 via-white to-amber-50/75 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838] p-4 sm:p-5 space-y-4">
-                <div className="space-y-1.5">
-                  <h3 className="text-sm sm:text-base font-extrabold text-purple-950 dark:text-white flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-300 shrink-0" />
-                    <span>{uiLang === 'fa' ? 'توضیح عمیق و کاربردی معلم' : 'Extended Teacher Guide'}</span>
-                  </h3>
+            {activeAiDeep && !isAiDeepHidden && (
+              <div
+                data-testid="grammar-deep-card"
+                className="rounded-2xl border border-purple-300/80 dark:border-purple-700/70 bg-gradient-to-br from-purple-50/90 via-white to-amber-50/75 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838] p-4 sm:p-5 space-y-4"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm sm:text-base font-extrabold text-purple-950 dark:text-white flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-300 shrink-0" />
+                      <span>{uiLang === 'fa' ? 'توضیح عمیق و کاربردی معلم' : 'Extended Teacher Guide'}</span>
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {buildAiDeepExplainNarrationFa(activeAiDeep) && (
+                        <PersianReadButton
+                          activeKey={`grammar-deep-fa::${activeLesson.id}`}
+                          getText={() => buildAiDeepExplainNarrationFa(activeAiDeep)}
+                          idleLabel={uiLang === 'fa' ? 'شنیدن توضیح کامل‌تر به فارسی' : 'Listen to extended guide in Persian'}
+                          loadingLabel={uiLang === 'fa' ? 'در حال آماده کردن صدا...' : 'Loading audio...'}
+                          pauseLabel={uiLang === 'fa' ? 'توقف موقت' : 'Pause'}
+                          resumeLabel={uiLang === 'fa' ? 'ادامه پخش' : 'Resume'}
+                          stopLabel={uiLang === 'fa' ? 'قطع کامل صدا' : 'Stop audio'}
+                          onError={onAudioError}
+                          testId="grammar-deep-fa-tts-btn"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSfx('pop');
+                          stopActiveAudio();
+                          setHiddenDeepIds((prev) => ({ ...prev, [activeLesson.id]: true }));
+                        }}
+                        className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-700 bg-white/85 dark:bg-[#17112E] hover:bg-purple-50 dark:hover:bg-purple-950/60 px-3 py-1.5 text-xs font-semibold text-purple-800 dark:text-purple-200 transition-colors"
+                      >
+                        <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                        <span>{uiLang === 'fa' ? 'پنهان کردن' : 'Hide'}</span>
+                      </button>
+                    </div>
+                  </div>
                   <p className="text-xs sm:text-sm leading-7 text-slate-700 dark:text-purple-100 whitespace-pre-line">
                     {activeAiDeep.overviewFa}
                   </p>
@@ -750,6 +925,102 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     })}
                   </div>
                 )}
+              </div>
+            )}
+
+            {activeIrregularGuide && (
+              <div
+                data-testid="grammar-irregular-verbs"
+                className="rounded-2xl border border-rose-200/85 dark:border-rose-900/60 bg-gradient-to-br from-rose-50/55 via-white to-purple-50/50 dark:from-[#26142A]/80 dark:via-[#17112E] dark:to-[#1E1638] p-4 sm:p-5 space-y-4"
+              >
+                <div className="space-y-1.5">
+                  <h3 className="text-sm sm:text-base font-extrabold text-purple-950 dark:text-white flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-300 shrink-0" />
+                    <span>{activeIrregularGuide.titleFa}</span>
+                  </h3>
+                  <p
+                    dir="rtl"
+                    className="text-xs sm:text-sm leading-7 text-slate-700 dark:text-purple-100/90 [unicode-bidi:plaintext]"
+                  >
+                    {activeIrregularGuide.introFa}
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  {activeIrregularGuide.groups.map((group, gIdx) => (
+                    <div
+                      key={gIdx}
+                      className="rounded-xl border border-purple-200/75 dark:border-purple-800/65 bg-white/90 dark:bg-[#140E27] p-3.5 space-y-2.5 min-w-0"
+                    >
+                      <div className="space-y-1">
+                        <h4 className="text-xs sm:text-sm font-bold text-purple-900 dark:text-amber-300">
+                          {group.titleFa}
+                        </h4>
+                        <p
+                          dir="rtl"
+                          className="text-[11px] sm:text-xs leading-6 text-slate-600 dark:text-purple-200/80 [unicode-bidi:plaintext]"
+                        >
+                          {group.ruleFa}
+                        </p>
+                        {group.ruleEs && (
+                          <p
+                            dir="ltr"
+                            className="inline-block rounded-md bg-purple-50 dark:bg-purple-950/60 border border-purple-200/70 dark:border-purple-800/60 px-2 py-0.5 font-es text-xs font-bold text-purple-900 dark:text-amber-200"
+                          >
+                            {group.ruleEs}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="divide-y divide-purple-100 dark:divide-purple-900/60 rounded-lg border border-purple-100 dark:border-purple-900/60 overflow-hidden">
+                        {group.entries.map((entry, eIdx) => {
+                          const showSpeak =
+                            entry.formsEs.length <= 68 &&
+                            !entry.formsEs.includes('...') &&
+                            !entry.formsEs.includes('→') &&
+                            !entry.formsEs.endsWith('-');
+                          return (
+                            <div
+                              key={`${entry.infinitive}-${eIdx}`}
+                              className="p-2.5 sm:p-3 bg-purple-50/25 dark:bg-[#1A1332]/70 space-y-1 min-w-0"
+                            >
+                              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                                <span
+                                  dir="ltr"
+                                  className="font-es text-xs sm:text-sm font-extrabold text-rose-700 dark:text-rose-300"
+                                >
+                                  {entry.infinitive}
+                                </span>
+                                <span className="text-[11px] font-semibold text-slate-600 dark:text-purple-200/85">
+                                  {entry.meaningFa}
+                                </span>
+                              </div>
+                              <div className="flex items-start justify-between gap-2 min-w-0">
+                                <p
+                                  dir="ltr"
+                                  className="font-es text-xs sm:text-sm font-bold text-purple-950 dark:text-white leading-relaxed break-words flex-1 min-w-0 text-start"
+                                >
+                                  {entry.formsEs}
+                                </p>
+                                {showSpeak && (
+                                  <SpeakButton text={entry.formsEs} compact onError={onAudioError} />
+                                )}
+                              </div>
+                              {entry.noteFa && (
+                                <p
+                                  dir="rtl"
+                                  className="text-[11px] leading-5 text-slate-600 dark:text-purple-200/80 [unicode-bidi:plaintext]"
+                                >
+                                  {entry.noteFa}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

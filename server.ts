@@ -4,7 +4,13 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
-import { EndSensitivity, LiveServerMessage, Modality } from '@google/genai';
+import {
+  EndSensitivity,
+  LiveServerMessage,
+  Modality,
+  StartSensitivity,
+  ThinkingLevel,
+} from '@google/genai';
 import {
   autoCorrectMistakeEntry,
   autoFillManualEntry,
@@ -948,7 +954,7 @@ async function startServer() {
     });
   }
 
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false });
 
   server.on('upgrade', (request, socket, head) => {
     try {
@@ -1004,22 +1010,25 @@ async function startServer() {
     const scenario = url.searchParams.get('scenario') || 'کافه در مادرید';
     const grammarFocus = (url.searchParams.get('grammarFocus') || '').trim().slice(0, 600);
     const resumeContext = (url.searchParams.get('resumeContext') || '').trim().slice(0, 600);
-    const requestedVoice = (url.searchParams.get('voice') || 'es-es-concierge-3')
+    const pauseModeParam = (url.searchParams.get('pauseMode') || 'normal').trim().toLowerCase();
+    const silenceDurationMs =
+      pauseModeParam === 'extra' ? 3800 : pauseModeParam === 'patient' ? 2800 : 1850;
+    const requestedVoice = (url.searchParams.get('voice') || 'es-es-commercial-7')
       .trim()
       .toLowerCase();
     const femaleSpanishTutorVoices = new Map<string, string>([
+      ['es-es-commercial-7', 'es-es-commercial-7'],
+      ['es-es-csagent-5', 'es-es-csagent-5'],
+      ['es-es-training-12', 'es-es-training-12'],
       ['es-es-concierge-3', 'es-es-concierge-3'],
       ['es-es-commercial-3', 'es-es-commercial-3'],
       ['es-es-techagent-5', 'es-es-techagent-5'],
-      ['es-es-commercial-7', 'es-es-commercial-7'],
-      ['es-es-training-12', 'es-es-training-12'],
-      ['es-es-csagent-5', 'es-es-csagent-5'],
       ['aoede', 'Aoede'],
       ['leda', 'Leda'],
       ['zephyr', 'Zephyr'],
       ['kore', 'Kore'],
     ]);
-    const voiceName = femaleSpanishTutorVoices.get(requestedVoice) || 'es-es-concierge-3';
+    const voiceName = femaleSpanishTutorVoices.get(requestedVoice) || 'es-es-commercial-7';
     const liveAi = getLiveAiClient();
 
     // Keep WebSocket alive across Cloud Run / mobile WebView / Capacitor idle proxy timeouts
@@ -1049,21 +1058,28 @@ async function startServer() {
       ? `\n\nRecent conversation context to continue seamlessly without repeating introductions:\n${resumeContext}`
       : '';
 
+    let useSpanishAsrHint = true;
+    let useMinimalThinkingConfig = true;
+
     const connectUpstreamSession = async (resumeHandle?: string, isResume = false) => {
       const thisSessionId = ++activeSessionId;
       const nextSession = await liveAi.live.connect({
         model: 'gemini-4-live',
         config: {
           responseModalities: [Modality.AUDIO],
-          inputAudioTranscription: {},
+          inputAudioTranscription: useSpanishAsrHint ? { languageCodes: ['es-ES'] } : {},
           outputAudioTranscription: {},
+          ...(useMinimalThinkingConfig
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } }
+            : {}),
           sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
           contextWindowCompression: { slidingWindow: {} },
           realtimeInputConfig: {
             automaticActivityDetection: {
-              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
-              silenceDurationMs: 950,
-              prefixPaddingMs: 250,
+              startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
+              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+              silenceDurationMs,
+              prefixPaddingMs: 420,
             },
           },
           speechConfig: {
@@ -1071,7 +1087,7 @@ async function startServer() {
               prebuiltVoiceConfig: { voiceName },
             },
           },
-          systemInstruction: `You are Sofía, a warm, cheerful, smiling, super friendly young woman from Madrid, Spain. Always speak with an unmistakably feminine, gentle, welcoming female voice and upbeat natural energy — like a kind close friend helping the learner feel confident. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses crisp, snappy, and conversational (1-2 short sentences) so the call feels fast and natural, and always ask a light follow-up question.${grammarAppendix}${contextAppendix}`,
+          systemInstruction: `You are Sofía, a warm, cheerful, smiling, super friendly young woman from Madrid, Spain. Always speak with an unmistakably feminine, gentle, welcoming female voice and upbeat natural energy — like a kind close friend helping the learner feel confident. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses crisp, snappy, and conversational (1-2 short sentences) so the call feels fast and natural, and always ask a light follow-up question. Wait patiently when the learner pauses briefly to think before finishing their sentence.${grammarAppendix}${contextAppendix}`,
         },
         callbacks: {
           onmessage: (message: LiveServerMessage) => {
@@ -1126,8 +1142,16 @@ async function startServer() {
               sendJsonToClient({ type: 'outputTranscript', text: content.outputTranscription.text });
             }
             for (const part of content?.modelTurn?.parts ?? []) {
-              if (part.inlineData?.data) {
-                sendJsonToClient({ type: 'audio', data: part.inlineData.data });
+              if (part.inlineData?.data && clientWs.readyState === WebSocket.OPEN) {
+                // Skip bloated backlog if a mobile socket stalls temporarily
+                if (clientWs.bufferedAmount < 512 * 1024) {
+                  try {
+                    const pcmBuf = Buffer.from(part.inlineData.data, 'base64');
+                    clientWs.send(pcmBuf, { binary: true });
+                  } catch {
+                    // ignore send errors on closing sockets
+                  }
+                }
               }
             }
             if (content?.interrupted) {
@@ -1144,7 +1168,7 @@ async function startServer() {
               sendJsonToClient({ type: 'error', message: info.error });
             }
           },
-          onclose: () => {
+          onclose: (closeEv) => {
             if (
               clientClosed ||
               clientWs.readyState !== WebSocket.OPEN ||
@@ -1153,7 +1177,13 @@ async function startServer() {
             ) {
               return;
             }
-            if (session && resumptionAttempts < 5) {
+            const closeCode = (closeEv as { code?: number } | undefined)?.code;
+            const closeReason = String((closeEv as { reason?: string } | undefined)?.reason || '');
+            if (closeCode === 1007 || /invalid|language|thinking/i.test(closeReason)) {
+              useSpanishAsrHint = false;
+              useMinimalThinkingConfig = false;
+            }
+            if ((session || closeCode === 1007) && resumptionAttempts < 5) {
               reconnectingUpstream = true;
               resumptionAttempts += 1;
               sendJsonToClient({ type: 'reconnecting' });
@@ -1204,20 +1234,33 @@ async function startServer() {
         },
       });
       if (!isResume) {
-        sendJsonToClient({ type: 'ready' });
+        sendJsonToClient({ type: 'ready', silenceDurationMs });
       }
       return nextSession;
     };
 
-    clientWs.on('message', (raw) => {
+    clientWs.on('message', (raw, isBinary) => {
       try {
         missedPongs = 0;
+        if (!session) return;
+        if (isBinary) {
+          const pcmBuf = Buffer.isBuffer(raw)
+            ? raw
+            : Array.isArray(raw)
+              ? Buffer.concat(raw)
+              : Buffer.from(raw);
+          if (pcmBuf.byteLength > 0 && pcmBuf.byteLength % 2 === 0) {
+            session.sendRealtimeInput({
+              audio: { data: pcmBuf.toString('base64'), mimeType: 'audio/pcm;rate=16000' },
+            });
+          }
+          return;
+        }
         const msg = JSON.parse(raw.toString());
         if (msg.type === 'ping') {
           sendJsonToClient({ type: 'pong' });
           return;
         }
-        if (!session) return;
         if (msg.type === 'audio' && msg.data) {
           session.sendRealtimeInput({
             audio: { data: msg.data, mimeType: 'audio/pcm;rate=16000' },
@@ -1255,11 +1298,17 @@ async function startServer() {
       }
       session = initialSession;
     } catch (err) {
-      // Transient startup retry once after 600ms before surfacing error
+      // Transient or optional-config startup retry once before surfacing error
       const firstInfo = formatServerError(err, '');
+      const rawErrMsg = String(err instanceof Error ? err.message : err || '');
+      const isInvalidArg = /invalid|1007|language|thinking/i.test(rawErrMsg);
+      if (isInvalidArg) {
+        useSpanishAsrHint = false;
+        useMinimalThinkingConfig = false;
+      }
       if (firstInfo.status !== 403 && !clientClosed) {
         try {
-          await new Promise((r) => setTimeout(r, 600));
+          await new Promise((r) => setTimeout(r, isInvalidArg ? 120 : 450));
           if (clientClosed || clientWs.readyState !== WebSocket.OPEN) {
             return;
           }

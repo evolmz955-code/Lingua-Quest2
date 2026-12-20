@@ -56,12 +56,18 @@ import { parseBulkDialogue, validateDialogueDraft } from '../utils/linguaLogic';
 import {
   buildGrammarScenarioValue,
   buildSavedConversationAudioLines,
+  computeAdaptiveScheduleStart,
   DEFAULT_LIVE_FEMALE_VOICE,
   extractGrammarLessonId,
+  float32ToInt16PcmBuffer,
   formatGrammarScenarioPrompt,
   getStreamingTranslationPlan,
+  int16PcmBufferToFloat32,
   mergeLiveTranscriptChunk,
+  resampleTo16kFiltered,
   shouldInterruptModelTurnWithUserChunk,
+  timeStretchPcmFloat32,
+  type LivePauseMode,
 } from '../utils/liveTranscriptLogic';
 import { playSfx } from '../utils/soundEffects';
 import {
@@ -178,37 +184,29 @@ const SCENARIOS: Array<{ id: string; label: Record<UiLanguage, string> }> = [
   }
 ];
 
-function resampleTo16k(input: Float32Array, sourceRate: number): Float32Array {
-  if (sourceRate === 16000 || sourceRate <= 0) return input;
-  const ratio = sourceRate / 16000;
-  const newLength = Math.max(1, Math.round(input.length / ratio));
-  const out = new Float32Array(newLength);
-  for (let i = 0; i < newLength; i++) {
-    const pos = i * ratio;
-    const idx = Math.floor(pos);
-    const frac = pos - idx;
-    const a = input[idx] ?? 0;
-    const b = input[Math.min(idx + 1, input.length - 1)] ?? a;
-    out[i] = a + (b - a) * frac;
+function pcmFloat32ToAudioBuffer(
+  ctx: AudioContext,
+  rawFloat32: Float32Array<ArrayBuffer>,
+  rate = 1
+): AudioBuffer | null {
+  try {
+    if (rawFloat32.length === 0) return null;
+    const safeRate = Math.min(1.5, Math.max(0.5, rate || 1));
+    const float32 = timeStretchPcmFloat32(rawFloat32, 24000, safeRate);
+    const buffer = ctx.createBuffer(1, float32.length, 24000);
+    buffer.copyToChannel(float32, 0);
+    return buffer;
+  } catch {
+    return null;
   }
-  return out;
 }
 
-function floatTo16BitPcmBase64(float32: Float32Array): string {
-  const int16 = new Int16Array(float32.length);
-  for (let i = 0; i < float32.length; i++) {
-    const s = Math.max(-1, Math.min(1, float32[i]));
-    int16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-  }
-  const bytes = new Uint8Array(int16.buffer);
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
-function base64PcmToAudioBuffer(ctx: AudioContext, base64: string): AudioBuffer | null {
+function base64PcmToAudioBuffer(
+  ctx: AudioContext,
+  base64: string,
+  rate = 1,
+  applyFadeIn = false
+): AudioBuffer | null {
   try {
     const clean = sanitizeBase64(base64);
     if (!clean) return null;
@@ -220,14 +218,8 @@ function base64PcmToAudioBuffer(ctx: AudioContext, base64: string): AudioBuffer 
     for (let i = 0; i < evenLen; i++) {
       bytes[i] = binary.charCodeAt(i);
     }
-    const int16 = new Int16Array(bytes.buffer);
-    const float32 = new Float32Array(int16.length);
-    for (let i = 0; i < int16.length; i++) {
-      float32[i] = int16[i] / 32768;
-    }
-    const buffer = ctx.createBuffer(1, float32.length, 24000);
-    buffer.copyToChannel(float32, 0);
-    return buffer;
+    const rawFloat32 = int16PcmBufferToFloat32(bytes.buffer, applyFadeIn);
+    return pcmFloat32ToAudioBuffer(ctx, rawFloat32, rate);
   } catch {
     return null;
   }
@@ -290,6 +282,16 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [liveStatus, setLiveStatus] = useState<string>('');
   const [liveVoice, setLiveVoice] = useState<string>(DEFAULT_LIVE_FEMALE_VOICE);
   const liveVoiceRef = useRef<string>(DEFAULT_LIVE_FEMALE_VOICE);
+  const [livePauseMode, setLivePauseMode] = useState<LivePauseMode>(() => {
+    try {
+      const saved = window.localStorage.getItem('lq_live_pause_mode');
+      if (saved === 'patient' || saved === 'extra' || saved === 'normal') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'normal';
+  });
+  const livePauseModeRef = useRef<LivePauseMode>(livePauseMode);
   const [simultaneousTranslate, setSimultaneousTranslate] = useState(true);
   const simultaneousTranslateRef = useRef(true);
   const [livePlaybackRate, setLivePlaybackRate] = useState<number>(() => getPlaybackRate());
@@ -305,6 +307,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const activeAudioSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const nextPlayTimeRef = useRef<number>(0);
+  const liveUnderrunCountRef = useRef<number>(0);
+  const liveSpeakingIdleTimerRef = useRef<number | null>(null);
   const liveTurnIdsRef = useRef<{ user: string | null; model: string | null }>({
     user: null,
     model: null,
@@ -728,7 +732,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     );
   };
 
-  const startLiveVoiceSession = async (opts?: { preserveTurns?: boolean; voiceOverride?: string }) => {
+  const startLiveVoiceSession = async (opts?: {
+    preserveTurns?: boolean;
+    voiceOverride?: string;
+    pauseModeOverride?: LivePauseMode;
+  }) => {
     if (
       wsRef.current &&
       (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)
@@ -737,6 +745,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
     const preserveTurns = Boolean(opts?.preserveTurns);
     const selectedVoice = opts?.voiceOverride || liveVoiceRef.current || DEFAULT_LIVE_FEMALE_VOICE;
+    const selectedPauseMode = opts?.pauseModeOverride || livePauseModeRef.current || 'normal';
     userEndedCallRef.current = false;
     setChatError(null);
     setLiveReconnecting(preserveTurns);
@@ -745,6 +754,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       setTurns((prev) => prev.filter((turn) => !turn.id.startsWith('live-')));
       setLiveElapsedSec(0);
       liveReconnectAttemptsRef.current = 0;
+    }
+    liveUnderrunCountRef.current = 0;
+    if (liveSpeakingIdleTimerRef.current !== null) {
+      window.clearTimeout(liveSpeakingIdleTimerRef.current);
+      liveSpeakingIdleTimerRef.current = null;
     }
     setLiveMuted(false);
     liveMutedRef.current = false;
@@ -756,6 +770,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       socketUrl.searchParams.set('level', level);
       socketUrl.searchParams.set('scenario', effectiveScenario);
       socketUrl.searchParams.set('voice', selectedVoice);
+      socketUrl.searchParams.set('pauseMode', selectedPauseMode);
       if (grammarFocusPrompt) {
         socketUrl.searchParams.set('grammarFocus', grammarFocusPrompt);
       }
@@ -778,11 +793,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             noiseSuppression: true,
             autoGainControl: true,
             channelCount: 1,
+            sampleRate: { ideal: 16000 },
           },
         }));
       streamRef.current = stream;
 
       const ws = new WebSocket(socketUrl.toString());
+      ws.binaryType = 'arraybuffer';
       wsRef.current = ws;
 
       const AudioCtx =
@@ -800,9 +817,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       let outputCtx = outputCtxRef.current;
       if (!outputCtx || outputCtx.state === 'closed') {
         try {
-          outputCtx = new AudioCtx({ sampleRate: 24000 });
+          outputCtx = new AudioCtx({ sampleRate: 24000, latencyHint: 'playback' });
         } catch {
-          outputCtx = new AudioCtx();
+          try {
+            outputCtx = new AudioCtx({ sampleRate: 24000 });
+          } catch {
+            outputCtx = new AudioCtx();
+          }
         }
       }
       if (inputCtx.state === 'suspended') await inputCtx.resume().catch(() => {});
@@ -821,12 +842,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
       inputCtxRef.current = inputCtx;
       outputCtxRef.current = outputCtx;
-      nextPlayTimeRef.current = outputCtx.currentTime;
+      nextPlayTimeRef.current = 0;
 
       const attachMicPipeline = () => {
         if (!processorRef.current && inputCtx && streamRef.current) {
           const source = inputCtx.createMediaStreamSource(streamRef.current);
-          const processor = inputCtx.createScriptProcessor(2048, 1, 1);
+          const bufferSize = inputCtx.sampleRate > 24000 ? 4096 : 2048;
+          const processor = inputCtx.createScriptProcessor(bufferSize, 1, 1);
           const muteGain = inputCtx.createGain();
           muteGain.gain.value = 0;
           source.connect(processor);
@@ -836,11 +858,16 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           processorRef.current = processor;
           processor.onaudioprocess = (e) => {
             const sock = wsRef.current;
-            if (sock && sock.readyState === WebSocket.OPEN && !liveMutedRef.current) {
+            if (
+              sock &&
+              sock.readyState === WebSocket.OPEN &&
+              !liveMutedRef.current &&
+              sock.bufferedAmount < 64 * 1024
+            ) {
               const rawPcm = e.inputBuffer.getChannelData(0);
-              const resampled = resampleTo16k(rawPcm, inputCtx!.sampleRate);
-              const b64 = floatTo16BitPcmBase64(resampled);
-              sock.send(JSON.stringify({ type: 'audio', data: b64 }));
+              const resampled = resampleTo16kFiltered(rawPcm, inputCtx!.sampleRate);
+              const pcmBuffer = float32ToInt16PcmBuffer(resampled);
+              sock.send(pcmBuffer);
             }
           };
         }
@@ -859,8 +886,65 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         }
       }, 15000);
 
+      const scheduleTutorAudioChunk = (
+        activeOut: AudioContext,
+        makeBuffer: (applyFadeIn: boolean) => AudioBuffer | null
+      ) => {
+        const sched = computeAdaptiveScheduleStart(
+          activeOut.currentTime,
+          nextPlayTimeRef.current,
+          liveModelSpeakingRef.current || activeAudioSourcesRef.current.size > 0,
+          liveUnderrunCountRef.current
+        );
+        if (sched.didUnderrun) {
+          liveUnderrunCountRef.current = Math.min(4, liveUnderrunCountRef.current + 1);
+        }
+        const buf = makeBuffer(sched.needsFadeIn);
+        if (!buf) return;
+        if (liveSpeakingIdleTimerRef.current !== null) {
+          window.clearTimeout(liveSpeakingIdleTimerRef.current);
+          liveSpeakingIdleTimerRef.current = null;
+        }
+        const src = activeOut.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.value = 1;
+        src.connect(activeOut.destination);
+        activeAudioSourcesRef.current.add(src);
+        if (!liveModelSpeakingRef.current) {
+          liveModelSpeakingRef.current = true;
+          setLiveModelSpeaking(true);
+        }
+        src.onended = () => {
+          activeAudioSourcesRef.current.delete(src);
+          if (activeAudioSourcesRef.current.size === 0) {
+            if (liveSpeakingIdleTimerRef.current !== null) {
+              window.clearTimeout(liveSpeakingIdleTimerRef.current);
+            }
+            // Wait briefly before clearing speaking state so micro-gaps between packets never flicker UI
+            liveSpeakingIdleTimerRef.current = window.setTimeout(() => {
+              liveSpeakingIdleTimerRef.current = null;
+              if (activeAudioSourcesRef.current.size === 0) {
+                liveModelSpeakingRef.current = false;
+                setLiveModelSpeaking(false);
+              }
+            }, 240);
+          }
+        };
+        src.start(sched.startAt);
+        nextPlayTimeRef.current = sched.startAt + buf.duration;
+      };
+
       ws.onmessage = (event) => {
         try {
+          if (event.data instanceof ArrayBuffer && outputCtxRef.current) {
+            const activeOut = outputCtxRef.current;
+            const rate = Math.min(1.5, Math.max(0.5, playbackRateRef.current || 1));
+            const rawBuf = event.data;
+            scheduleTutorAudioChunk(activeOut, (applyFadeIn) =>
+              pcmFloat32ToAudioBuffer(activeOut, int16PcmBufferToFloat32(rawBuf, applyFadeIn), rate)
+            );
+            return;
+          }
           const msg = JSON.parse(event.data);
           if (msg.type === 'pong' || msg.type === 'heartbeat') {
             return;
@@ -870,6 +954,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               playSfx('correct');
             }
             liveReconnectAttemptsRef.current = 0;
+            liveUnderrunCountRef.current = 0;
             setLiveReconnecting(false);
             setLiveActive(true);
             setLiveStatus(
@@ -883,35 +968,19 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             setLiveStatus(uiLang === 'fa' ? 'در حال بازیابی خودکار ارتباط...' : 'Reconnecting...');
           } else if (msg.type === 'audio' && msg.data && outputCtxRef.current) {
             const activeOut = outputCtxRef.current;
-            const buf = base64PcmToAudioBuffer(activeOut, msg.data);
-            if (buf) {
-              const rate = Math.min(1.5, Math.max(0.5, playbackRateRef.current || 1));
-              const src = activeOut.createBufferSource();
-              src.buffer = buf;
-              src.playbackRate.value = rate;
-              src.connect(activeOut.destination);
-              activeAudioSourcesRef.current.add(src);
-              liveModelSpeakingRef.current = true;
-              setLiveModelSpeaking(true);
-              src.onended = () => {
-                activeAudioSourcesRef.current.delete(src);
-                if (activeAudioSourcesRef.current.size === 0) {
-                  liveModelSpeakingRef.current = false;
-                  setLiveModelSpeaking(false);
-                }
-              };
-              const leadBase =
-                nextPlayTimeRef.current < activeOut.currentTime
-                  ? activeOut.currentTime + 0.035
-                  : nextPlayTimeRef.current;
-              src.start(leadBase);
-              nextPlayTimeRef.current = leadBase + buf.duration / rate;
-            }
+            const rate = Math.min(1.5, Math.max(0.5, playbackRateRef.current || 1));
+            scheduleTutorAudioChunk(activeOut, (applyFadeIn) =>
+              base64PcmToAudioBuffer(activeOut, msg.data, rate, applyFadeIn)
+            );
           } else if (msg.type === 'inputTranscript' && msg.text) {
             appendLiveChunk('user', msg.text);
           } else if (msg.type === 'outputTranscript' && msg.text) {
             appendLiveChunk('model', msg.text);
           } else if (msg.type === 'interrupted') {
+            if (liveSpeakingIdleTimerRef.current !== null) {
+              window.clearTimeout(liveSpeakingIdleTimerRef.current);
+              liveSpeakingIdleTimerRef.current = null;
+            }
             activeAudioSourcesRef.current.forEach((node) => {
               try {
                 node.stop();
@@ -923,12 +992,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             activeAudioSourcesRef.current.clear();
             liveModelSpeakingRef.current = false;
             setLiveModelSpeaking(false);
-            if (outputCtxRef.current) {
-              nextPlayTimeRef.current = outputCtxRef.current.currentTime;
-            }
+            liveUnderrunCountRef.current = 0;
+            nextPlayTimeRef.current = 0;
             sealAndTranslateActiveTurn('model');
             sealAndTranslateActiveTurn('user');
           } else if (msg.type === 'turnComplete') {
+            liveUnderrunCountRef.current = 0;
             sealAndTranslateActiveTurn('user');
             sealAndTranslateActiveTurn('model');
           } else if (msg.type === 'error') {
@@ -994,7 +1063,39 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         // ignore
       }
       window.setTimeout(() => {
-        void startLiveVoiceSession({ preserveTurns: true, voiceOverride: nextVoice });
+        void startLiveVoiceSession({
+          preserveTurns: true,
+          voiceOverride: nextVoice,
+          pauseModeOverride: livePauseModeRef.current,
+        });
+      }, 150);
+    }
+  };
+
+  const handleChangeLivePauseMode = (nextMode: LivePauseMode) => {
+    livePauseModeRef.current = nextMode;
+    setLivePauseMode(nextMode);
+    try {
+      window.localStorage.setItem('lq_live_pause_mode', nextMode);
+    } catch {
+      // ignore storage errors
+    }
+    playSfx('pop');
+    if (liveActive || liveReconnecting || wsRef.current) {
+      userEndedCallRef.current = true;
+      const oldSock = wsRef.current;
+      wsRef.current = null;
+      try {
+        oldSock?.close(1000, 'switch-pause-mode');
+      } catch {
+        // ignore
+      }
+      window.setTimeout(() => {
+        void startLiveVoiceSession({
+          preserveTurns: true,
+          voiceOverride: liveVoiceRef.current,
+          pauseModeOverride: nextMode,
+        });
       }, 150);
     }
   };
@@ -1058,6 +1159,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       window.clearInterval(wsPingIntervalRef.current);
       wsPingIntervalRef.current = null;
     }
+    if (liveSpeakingIdleTimerRef.current !== null) {
+      window.clearTimeout(liveSpeakingIdleTimerRef.current);
+      liveSpeakingIdleTimerRef.current = null;
+    }
+    liveUnderrunCountRef.current = 0;
     liveMutedRef.current = false;
     liveModelSpeakingRef.current = false;
     setLiveModelSpeaking(false);
@@ -2539,6 +2645,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           liveStatus={liveStatus}
           livePlaybackRate={livePlaybackRate}
           liveVoice={liveVoice}
+          livePauseMode={livePauseMode}
           simultaneousTranslate={simultaneousTranslate}
           liveDraftText={liveDraftText}
           chatError={chatError}
@@ -2548,6 +2655,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           transcriptEndRef={liveTranscriptEndRef}
           onChangePlaybackRate={(rate) => setPlaybackRate(rate)}
           onChangeVoice={handleChangeLiveVoice}
+          onChangePauseMode={handleChangeLivePauseMode}
           onToggleSimultaneousTranslate={handleToggleSimultaneousTranslate}
           onToggleMute={toggleLiveMute}
           onChangeDraftText={setLiveDraftText}

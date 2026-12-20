@@ -3247,6 +3247,7 @@ export interface DynamicQuestNode {
   locationEs: string;
   narrationFa: string;
   dialogueEs: string;
+  dialogueFa: string;
   choices: DynamicQuestChoice[];
 }
 
@@ -3322,6 +3323,7 @@ For every scene:
 - "locationEs": Short Spanish place name (e.g. "Café del Puerto, Cádiz")
 - "narrationFa": Vivid 1-2 sentence Persian narration setting the scene
 - "dialogueEs": One natural Peninsular Castilian Spanish (es-ES) line spoken to the learner
+- "dialogueFa": Accurate, natural Persian translation of dialogueEs
 - "choices": Array of 2 choices, each having:
   - "textEs": Natural Spanish reply the learner says (distinct tone/strategy)
   - "translationFa": Accurate fluent Persian translation
@@ -3333,7 +3335,7 @@ For every scene:
           thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW),
         },
         systemInstruction:
-          'You create charming, unique, interactive Spain Spanish (es-ES) roleplay adventures for Persian learners. Every narrationFa, sceneTitleFa, titleFa, translationFa, and feedbackFa must be strictly in fluent Persian (فارسی). Every dialogueEs, locationEs, and textEs must be natural Peninsular Castilian Spanish (es-ES).',
+          'You create charming, unique, interactive Spain Spanish (es-ES) roleplay adventures for Persian learners. Every narrationFa, dialogueFa, sceneTitleFa, titleFa, translationFa, and feedbackFa must be strictly in fluent Persian (فارسی). Every dialogueEs, locationEs, and textEs must be natural Peninsular Castilian Spanish (es-ES).',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -3351,6 +3353,7 @@ For every scene:
                   locationEs: { type: Type.STRING },
                   narrationFa: { type: Type.STRING },
                   dialogueEs: { type: Type.STRING },
+                  dialogueFa: { type: Type.STRING },
                   choices: {
                     type: Type.ARRAY,
                     items: {
@@ -3365,7 +3368,7 @@ For every scene:
                     },
                   },
                 },
-                required: ['id', 'sceneTitleFa', 'locationEs', 'narrationFa', 'dialogueEs', 'choices'],
+                required: ['id', 'sceneTitleFa', 'locationEs', 'narrationFa', 'dialogueEs', 'dialogueFa', 'choices'],
               },
             },
           },
@@ -3385,6 +3388,7 @@ For every scene:
       locationEs?: string;
       narrationFa?: string;
       dialogueEs?: string;
+      dialogueFa?: string;
       choices?: Array<{
         textEs?: string;
         translationFa?: string;
@@ -3416,11 +3420,22 @@ For every scene:
       });
     }
     if (safeChoices.length === 0) continue;
+    const dialogueEsClean = s.dialogueEs!.trim();
+    let dialogueFaClean = await ensurePersianFeedbackText(s.dialogueFa?.trim() || '');
+    if (!dialogueFaClean || !/[\u0600-\u06FF]/.test(dialogueFaClean)) {
+      try {
+        const tr = await translateText({ text: dialogueEsClean, targetLang: 'fa', streamPreview: true });
+        dialogueFaClean = (tr.translation || '').trim();
+      } catch {
+        dialogueFaClean = '';
+      }
+    }
     nodes[id] = {
       sceneTitleFa: await ensurePersianFeedbackText(s.sceneTitleFa?.trim() || `صحنه ${i + 1}`),
       locationEs: s.locationEs?.trim() || 'España',
       narrationFa: await ensurePersianFeedbackText(s.narrationFa?.trim() || ''),
-      dialogueEs: s.dialogueEs!.trim(),
+      dialogueEs: dialogueEsClean,
+      dialogueFa: dialogueFaClean,
       choices: safeChoices,
     };
   }

@@ -21,6 +21,8 @@ public class FlashcardWidgetPlugin extends Plugin {
     public void syncCards(PluginCall call) {
         String cardsJson = call.getString("cardsJson", "[]");
         String theme = call.getString("theme");
+        boolean hasCustomColor = call.getData() != null && call.getData().has("customColorHex");
+        String customColorHex = call.getString("customColorHex");
         String dailySignature = call.getString("dailySignature");
         if (cardsJson == null || cardsJson.trim().isEmpty()) {
             cardsJson = "[]";
@@ -55,7 +57,18 @@ public class FlashcardWidgetPlugin extends Plugin {
                 editor.putBoolean(FlashcardWidgetProvider.KEY_FLIPPED, false);
             }
             if (theme != null && !theme.trim().isEmpty()) {
-                editor.putString(FlashcardWidgetProvider.KEY_THEME, FlashcardWidgetProvider.sanitizeThemeId(theme.trim()));
+                editor.putString(
+                    FlashcardWidgetProvider.KEY_THEME,
+                    FlashcardWidgetProvider.sanitizeThemeId(theme.trim())
+                );
+            }
+            if (hasCustomColor) {
+                String safeHex = FlashcardWidgetProvider.sanitizeCustomColor(customColorHex);
+                if (safeHex.isEmpty()) {
+                    editor.remove(FlashcardWidgetProvider.KEY_CUSTOM_COLOR);
+                } else {
+                    editor.putString(FlashcardWidgetProvider.KEY_CUSTOM_COLOR, safeHex);
+                }
             }
             editor.apply();
 
@@ -72,18 +85,44 @@ public class FlashcardWidgetPlugin extends Plugin {
     @PluginMethod
     public void setTheme(PluginCall call) {
         String theme = call.getString("theme", "royal");
+        boolean clearCustom = Boolean.TRUE.equals(call.getBoolean("clearCustomColor", false));
         String safeTheme = FlashcardWidgetProvider.sanitizeThemeId(theme != null ? theme.trim() : "royal");
-        getContext().getSharedPreferences(
+        SharedPreferences.Editor editor = getContext().getSharedPreferences(
             FlashcardWidgetProvider.PREFS_NAME,
             Context.MODE_PRIVATE
         ).edit()
-            .putString(FlashcardWidgetProvider.KEY_THEME, safeTheme)
-            .apply();
+            .putString(FlashcardWidgetProvider.KEY_THEME, safeTheme);
+        if (clearCustom) {
+            editor.remove(FlashcardWidgetProvider.KEY_CUSTOM_COLOR);
+        }
+        editor.apply();
 
         FlashcardWidgetProvider.updateAllWidgets(getContext());
 
         JSObject res = new JSObject();
         res.put("theme", safeTheme);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void setCustomColor(PluginCall call) {
+        String raw = call.getString("customColorHex", "");
+        String safeHex = FlashcardWidgetProvider.sanitizeCustomColor(raw);
+        SharedPreferences.Editor editor = getContext().getSharedPreferences(
+            FlashcardWidgetProvider.PREFS_NAME,
+            Context.MODE_PRIVATE
+        ).edit();
+        if (safeHex.isEmpty()) {
+            editor.remove(FlashcardWidgetProvider.KEY_CUSTOM_COLOR);
+        } else {
+            editor.putString(FlashcardWidgetProvider.KEY_CUSTOM_COLOR, safeHex);
+        }
+        editor.apply();
+
+        FlashcardWidgetProvider.updateAllWidgets(getContext());
+
+        JSObject res = new JSObject();
+        res.put("customColorHex", safeHex);
         call.resolve(res);
     }
 
@@ -103,6 +142,8 @@ public class FlashcardWidgetPlugin extends Plugin {
     public void requestPinWidget(PluginCall call) {
         String cardsJson = call.getString("cardsJson");
         String theme = call.getString("theme");
+        boolean hasCustomColor = call.getData() != null && call.getData().has("customColorHex");
+        String customColorHex = call.getString("customColorHex");
         String dailySignature = call.getString("dailySignature");
         SharedPreferences prefs = getContext().getSharedPreferences(
             FlashcardWidgetProvider.PREFS_NAME,
@@ -140,7 +181,20 @@ public class FlashcardWidgetPlugin extends Plugin {
         }
 
         if (theme != null && !theme.trim().isEmpty()) {
-            editor.putString(FlashcardWidgetProvider.KEY_THEME, FlashcardWidgetProvider.sanitizeThemeId(theme.trim()));
+            editor.putString(
+                FlashcardWidgetProvider.KEY_THEME,
+                FlashcardWidgetProvider.sanitizeThemeId(theme.trim())
+            );
+            dirty = true;
+        }
+
+        if (hasCustomColor) {
+            String safeHex = FlashcardWidgetProvider.sanitizeCustomColor(customColorHex);
+            if (safeHex.isEmpty()) {
+                editor.remove(FlashcardWidgetProvider.KEY_CUSTOM_COLOR);
+            } else {
+                editor.putString(FlashcardWidgetProvider.KEY_CUSTOM_COLOR, safeHex);
+            }
             dirty = true;
         }
 

@@ -474,12 +474,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       {/* Header & Filters */}
       <section className="rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-5 sm:p-6 shadow-sm space-y-4">
         <div className="space-y-3">
-          <div className="flex items-start justify-between gap-2.5">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-purple-950 dark:text-white tracking-tight">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-purple-950 dark:text-white tracking-tight min-w-0">
               {t.sections.mistakesTitle}
             </h2>
             {mistakes.length > 0 && !confirmClearMode && (
-              <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 {stats.reviewed > 0 && (
                   <button
                     type="button"
@@ -540,7 +540,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed max-w-2xl">
               {t.sections.mistakesSub}
             </p>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="grid grid-cols-2 gap-2 w-full lg:w-auto lg:flex lg:items-center shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -548,19 +548,19 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                   setFormOpen((prev) => !prev);
                   setFormErrors({});
                 }}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-purple-300/90 dark:border-purple-700 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 px-4 py-2 text-xs sm:text-sm font-bold text-purple-900 dark:text-purple-100 transition-colors"
+                className="inline-flex min-h-[44px] w-full lg:w-auto items-center justify-center gap-1.5 rounded-2xl border border-purple-300/90 dark:border-purple-700 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold text-purple-900 dark:text-purple-100 transition-colors whitespace-nowrap"
               >
-                {formOpen ? <X className="h-4 w-4" /> : <CirclePlus className="h-4 w-4" />}
-                <span>{formOpen ? copy.cancel : copy.addBtn}</span>
+                {formOpen ? <X className="h-4 w-4 shrink-0" /> : <CirclePlus className="h-4 w-4 shrink-0" />}
+                <span className="truncate">{formOpen ? copy.cancel : copy.addBtn}</span>
               </button>
               <button
                 type="button"
                 disabled={mistakes.length === 0}
                 onClick={startFlashcardReview}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-purple-700 via-fuchsia-600 to-purple-800 hover:opacity-95 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm disabled:opacity-45 disabled:cursor-not-allowed transition-opacity"
+                className="inline-flex min-h-[44px] w-full lg:w-auto items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-l from-purple-700 via-fuchsia-600 to-purple-800 hover:opacity-95 px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm disabled:opacity-45 disabled:cursor-not-allowed transition-opacity whitespace-nowrap"
               >
-                <Layers className="h-4 w-4" />
-                <span>{copy.startReview}</span>
+                <Layers className="h-4 w-4 shrink-0" />
+                <span className="truncate">{copy.startReview}</span>
               </button>
             </div>
           </div>
@@ -583,13 +583,13 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setStatusFilter(tab.id)}
-                    className={`min-h-[30px] w-full rounded-lg px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-bold tabular-nums transition-colors whitespace-nowrap flex items-center justify-center ${
+                    className={`min-h-[34px] w-full min-w-0 rounded-lg px-1.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold tabular-nums transition-colors flex items-center justify-center ${
                       statusFilter === tab.id
                         ? 'bg-purple-700 text-white dark:bg-purple-500 dark:text-slate-950 shadow-sm'
                         : 'text-purple-900 dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
                     }`}
                   >
-                    {tab.label}
+                    <span className="truncate">{tab.label}</span>
                   </button>
                 ))}
               </div>
@@ -789,12 +789,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <button
                 type="button"
                 disabled={autoCorrectingForm}
                 onClick={() => void handleAutoFillManualForm()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl border border-purple-300 dark:border-purple-700 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 px-4 text-xs sm:text-sm font-bold text-purple-900 dark:text-amber-200 disabled:opacity-55 transition-colors"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-2xl border border-purple-300 dark:border-purple-700 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 px-4 text-xs sm:text-sm font-bold text-purple-900 dark:text-amber-200 disabled:opacity-55 transition-colors"
               >
                 {autoCorrectingForm ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -804,7 +804,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 <span>{autoCorrectingForm ? copy.autoCorrectingBtn : copy.autoCorrectBtn}</span>
               </button>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2">
                 <button
                   type="button"
                   disabled={autoCorrectingForm}
@@ -813,14 +813,14 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     setFormErrors({});
                     setAutoCorrectError(null);
                   }}
-                  className="min-h-[44px] rounded-2xl border border-purple-200 dark:border-purple-800 px-4 text-xs sm:text-sm font-semibold text-slate-700 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-950/40 disabled:opacity-55"
+                  className="min-h-[44px] w-full sm:w-auto rounded-2xl border border-purple-200 dark:border-purple-800 px-4 text-xs sm:text-sm font-semibold text-slate-700 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-950/40 disabled:opacity-55"
                 >
                   {copy.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={autoCorrectingForm}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl bg-gradient-to-l from-purple-700 to-fuchsia-600 px-5 text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
+                  className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-purple-700 to-fuchsia-600 px-5 text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
                 >
                   {autoCorrectingForm && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>{autoCorrectingForm ? copy.autoCorrectingBtn : copy.saveEntry}</span>
@@ -977,13 +977,13 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 </div>
 
                 {currentReviewItem.explanationFa && (
-                  <p className="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-purple-100">
+                  <p dir="rtl" className="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-purple-100 break-words [unicode-bidi:plaintext]">
                     {currentReviewItem.explanationFa}
                   </p>
                 )}
 
                 {currentReviewItem.ruleTipFa && (
-                  <p className="text-xs leading-relaxed text-purple-800 dark:text-amber-200 bg-purple-50/80 dark:bg-purple-950/40 rounded-xl px-3 py-2 border border-purple-200/70 dark:border-purple-800/60">
+                  <p dir="rtl" className="text-xs leading-relaxed text-purple-800 dark:text-amber-200 bg-purple-50/80 dark:bg-purple-950/40 rounded-xl px-3 py-2 border border-purple-200/70 dark:border-purple-800/60 break-words [unicode-bidi:plaintext]">
                     {currentReviewItem.ruleTipFa}
                   </p>
                 )}
@@ -1093,29 +1093,34 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 }`}
               >
                 {/* Top metadata line (quiet inline text, zero static pills) */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs text-slate-500 dark:text-purple-300/80">
+                <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-slate-500 dark:text-purple-300/80 min-w-0 flex-1">
                     <span className="font-bold text-purple-900 dark:text-purple-100">
                       {getMistakeCategoryLabel(item.category, uiLang)}
                     </span>
-                    <span>·</span>
-                    <span>{item.sourceLabel}</span>
+                    {item.sourceLabel && (
+                      <>
+                        <span>·</span>
+                        <span className="break-words">{item.sourceLabel}</span>
+                      </>
+                    )}
                     {item.level && (
                       <>
                         <span>·</span>
-                        <span>{item.level}</span>
+                        <span className="shrink-0">{item.level}</span>
                       </>
                     )}
-                    {item.isManual && (
-                      <>
-                        <span>·</span>
-                        <span>{copy.manualBadge}</span>
-                      </>
-                    )}
+                    {item.isManual &&
+                      item.sourceLabel?.trim() !== copy.manualBadge && (
+                        <>
+                          <span>·</span>
+                          <span className="shrink-0">{copy.manualBadge}</span>
+                        </>
+                      )}
                     {item.repeatCount > 1 && (
                       <>
                         <span>·</span>
-                        <span className="tabular-nums font-bold text-rose-700 dark:text-rose-300">
+                        <span className="tabular-nums font-bold text-rose-700 dark:text-rose-300 shrink-0">
                           ×{item.repeatCount}
                         </span>
                       </>
@@ -1123,47 +1128,41 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     {dateText && (
                       <>
                         <span>·</span>
-                        <span className="tabular-nums">{dateText}</span>
+                        <span className="tabular-nums shrink-0">{dateText}</span>
                       </>
                     )}
                   </div>
 
                   {/* Status label with icon + text (never hue-only) */}
                   <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-bold ${
+                    className={`inline-flex items-center gap-1 text-[11px] font-bold shrink-0 whitespace-nowrap ${
                       item.reviewed
                         ? 'text-emerald-700 dark:text-emerald-300'
                         : 'text-amber-700 dark:text-amber-300'
                     }`}
                   >
                     {item.reviewed ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                     ) : (
-                      <AlertCircle className="h-3.5 w-3.5" />
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                     )}
                     <span>{item.reviewed ? copy.filterReviewed : copy.filterPending}</span>
                   </span>
                 </div>
 
                 {/* Prompt + Wrong -> Corrected inside one unified comparison box */}
-                <div className="rounded-2xl border border-purple-100 dark:border-purple-900/70 bg-[#FCFAFF] dark:bg-[#120C23] p-3.5 space-y-3">
+                <div className="rounded-2xl border border-purple-100 dark:border-purple-900/70 bg-[#FCFAFF] dark:bg-[#120C23] p-3.5 space-y-3 min-w-0">
                   {item.promptContext && (() => {
                     const promptIsEs = isPureSpanishMistakeText(item.promptContext);
                     return promptIsEs ? (
                       <div
                         dir="ltr"
-                        className="pb-2.5 border-b border-purple-100 dark:border-purple-900/60 flex items-center gap-2.5 min-w-0"
+                        className="pb-2.5 border-b border-purple-100 dark:border-purple-900/60 flex items-start justify-between gap-2.5 min-w-0"
                       >
-                        <SpeakButton
-                          text={item.promptContext}
-                          voiceName="Aoede"
-                          compact
-                          onError={onAudioError}
-                        />
                         <p
                           dir="ltr"
                           lang="es"
-                          className="font-es text-base sm:text-lg font-extrabold text-purple-950 dark:text-white break-words text-left min-w-0"
+                          className="font-es text-sm sm:text-base font-extrabold text-purple-950 dark:text-white break-words text-left flex-1 min-w-0 leading-relaxed"
                         >
                           <ClickableSpanishText
                             text={item.promptContext}
@@ -1171,18 +1170,26 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                             sourceLabel={item.sourceLabel}
                           />
                         </p>
+                        <div className="shrink-0">
+                          <SpeakButton
+                            text={item.promptContext}
+                            voiceName="Aoede"
+                            compact
+                            onError={onAudioError}
+                          />
+                        </div>
                       </div>
                     ) : (
                       <p
                         dir={getMistakeTextDir(item.promptContext)}
-                        className="pb-2.5 border-b border-purple-100 dark:border-purple-900/60 text-xs sm:text-sm font-semibold text-slate-700 dark:text-purple-100 leading-relaxed text-start break-words"
+                        className="pb-2.5 border-b border-purple-100 dark:border-purple-900/60 text-xs sm:text-sm font-semibold text-slate-700 dark:text-purple-100 leading-relaxed text-start break-words [unicode-bidi:plaintext]"
                       >
                         {item.promptContext}
                       </p>
                     );
                   })()}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
                     {(() => {
                       const wrongDir = getMistakeTextDir(item.wrongText);
                       const correctIsEs = isPureSpanishMistakeText(item.correctedText);
@@ -1197,40 +1204,42 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                             <p
                               dir={wrongDir}
                               lang={wrongDir === 'ltr' ? 'es' : undefined}
-                              className={`${wrongDir === 'ltr' ? 'font-es' : ''} text-sm sm:text-base font-semibold text-rose-800 dark:text-rose-200 line-through decoration-rose-400/80 break-words text-start`}
+                              className={`${wrongDir === 'ltr' ? 'font-es text-left' : 'text-start'} text-sm sm:text-base font-semibold text-rose-800 dark:text-rose-200 line-through decoration-rose-400/80 break-words leading-relaxed`}
                             >
                               {item.wrongText}
                             </p>
                           </div>
-                          <div className="flex items-start justify-between gap-2 min-w-0">
-                            <div className="space-y-1 min-w-0 flex-1">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 min-w-0">
                               <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                                 {copy.correctLabel}
                               </p>
-                              <p
-                                dir={correctDir}
-                                lang={correctDir === 'ltr' ? 'es' : undefined}
-                                className={`${correctDir === 'ltr' ? 'font-es' : ''} text-sm sm:text-base font-bold text-emerald-800 dark:text-emerald-200 break-words text-start`}
-                              >
-                                {correctIsEs ? (
-                                  <ClickableSpanishText
-                                    text={item.correctedText}
-                                    onTapWord={onTapWord}
-                                    sourceLabel={item.sourceLabel}
+                              {correctSpeak && (
+                                <div className="shrink-0">
+                                  <SpeakButton
+                                    text={correctSpeak}
+                                    voiceName="Aoede"
+                                    compact
+                                    onError={onAudioError}
                                   />
-                                ) : (
-                                  item.correctedText
-                                )}
-                              </p>
+                                </div>
+                              )}
                             </div>
-                            {correctSpeak && (
-                              <SpeakButton
-                                text={correctSpeak}
-                                voiceName="Aoede"
-                                compact
-                                onError={onAudioError}
-                              />
-                            )}
+                            <p
+                              dir={correctDir}
+                              lang={correctDir === 'ltr' ? 'es' : undefined}
+                              className={`${correctDir === 'ltr' ? 'font-es text-left' : 'text-start'} text-sm sm:text-base font-bold text-emerald-800 dark:text-emerald-200 break-words leading-relaxed`}
+                            >
+                              {correctIsEs ? (
+                                <ClickableSpanishText
+                                  text={item.correctedText}
+                                  onTapWord={onTapWord}
+                                  sourceLabel={item.sourceLabel}
+                                />
+                              ) : (
+                                item.correctedText
+                              )}
+                            </p>
                           </div>
                         </>
                       );
@@ -1240,12 +1249,20 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
                 {/* Concise Explanation & Rule tip */}
                 {(item.explanationFa || item.ruleTipFa) && (
-                  <div className="space-y-1.5 text-xs sm:text-sm leading-relaxed">
+                  <div className="space-y-1.5 text-xs sm:text-sm leading-relaxed min-w-0">
                     {item.explanationFa && (
-                      <p className="text-slate-700 dark:text-purple-100">{item.explanationFa}</p>
+                      <p
+                        dir="rtl"
+                        className="text-slate-700 dark:text-purple-100 break-words [unicode-bidi:plaintext]"
+                      >
+                        {item.explanationFa}
+                      </p>
                     )}
                     {item.ruleTipFa && (
-                      <p className="text-xs text-purple-800 dark:text-amber-200 bg-purple-50/75 dark:bg-purple-950/35 rounded-xl px-3 py-2 border border-purple-200/70 dark:border-purple-800/60">
+                      <p
+                        dir="rtl"
+                        className="text-xs text-purple-800 dark:text-amber-200 bg-purple-50/75 dark:bg-purple-950/35 rounded-xl px-3 py-2 border border-purple-200/70 dark:border-purple-800/60 break-words [unicode-bidi:plaintext]"
+                      >
                         {item.ruleTipFa}
                       </p>
                     )}
@@ -1270,12 +1287,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                       </button>
                     </div>
                     {deepNotesById[item.id].explanationFa && (
-                      <p className="text-slate-700 dark:text-purple-100">
+                      <p dir="rtl" className="text-slate-700 dark:text-purple-100 break-words [unicode-bidi:plaintext]">
                         {deepNotesById[item.id].explanationFa}
                       </p>
                     )}
                     {deepNotesById[item.id].ruleTipFa && (
-                      <p className="text-xs text-purple-900 dark:text-amber-200 bg-white/80 dark:bg-[#130D26] rounded-xl px-3 py-2 border border-purple-200/70 dark:border-purple-800/50">
+                      <p dir="rtl" className="text-xs text-purple-900 dark:text-amber-200 bg-white/80 dark:bg-[#130D26] rounded-xl px-3 py-2 border border-purple-200/70 dark:border-purple-800/50 break-words [unicode-bidi:plaintext]">
                         {deepNotesById[item.id].ruleTipFa}
                       </p>
                     )}
@@ -1283,100 +1300,100 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 )}
 
                 {/* Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {(() => {
-                      const speakTarget = resolveMistakeSpeakTarget(item);
-                      return speakTarget ? (
-                        <SpeakButton
-                          text={speakTarget}
-                          voiceName="Aoede"
-                          label={isFa ? 'تلفظ' : isEs ? 'Pronunciar' : 'Speak'}
-                          compact
-                          onError={onAudioError}
-                        />
-                      ) : null;
-                    })()}
-                    {(() => {
-                      const needsFill = !item.correctedText?.trim() || !item.explanationFa?.trim();
-                      const isDeepOpen = Boolean(expandedDeepIds[item.id] && deepNotesById[item.id]);
-                      return (
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between gap-2 pt-1">
+                  {(() => {
+                    const speakTarget = resolveMistakeSpeakTarget(item);
+                    const needsFill = !item.correctedText?.trim() || !item.explanationFa?.trim();
+                    const isDeepOpen = Boolean(expandedDeepIds[item.id] && deepNotesById[item.id]);
+                    return (
+                      <>
+                        {speakTarget && (
+                          <div className="w-full sm:w-auto min-w-0 [&>button]:w-full sm:[&>button]:w-auto [&>button]:justify-center [&>button]:min-h-[40px]">
+                            <SpeakButton
+                              text={speakTarget}
+                              voiceName="Aoede"
+                              label={isFa ? 'تلفظ' : isEs ? 'Pronunciar' : 'Speak'}
+                              compact
+                              onError={onAudioError}
+                            />
+                          </div>
+                        )}
                         <button
                           type="button"
                           disabled={autoCorrectingId === item.id}
                           onClick={() => void handleToggleDeeperExplanation(item)}
                           aria-expanded={isDeepOpen}
-                          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold disabled:opacity-55 transition-colors ${
+                          className={`inline-flex min-h-[40px] w-full sm:w-auto min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 sm:px-3 text-xs font-bold disabled:opacity-55 transition-colors whitespace-nowrap ${
+                            !speakTarget ? 'col-span-2 sm:col-span-1' : ''
+                          } ${
                             isDeepOpen
                               ? 'border-purple-500 bg-purple-700 text-white dark:border-amber-400/70 dark:bg-purple-800/80 dark:text-amber-100'
                               : 'border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/50 text-purple-900 dark:text-amber-200 hover:bg-purple-100 dark:hover:bg-purple-900/50'
                           }`}
                         >
                           {autoCorrectingId === item.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
                           ) : isDeepOpen ? (
-                            <ChevronUp className="h-3.5 w-3.5" />
+                            <ChevronUp className="h-3.5 w-3.5 shrink-0" />
                           ) : deepNotesById[item.id] ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
+                            <ChevronDown className="h-3.5 w-3.5 shrink-0" />
                           ) : (
-                            <Sparkles className="h-3.5 w-3.5" />
+                            <Sparkles className="h-3.5 w-3.5 shrink-0" />
                           )}
-                          <span>
+                          <span className="truncate">
                             {autoCorrectingId === item.id
                               ? copy.autoCorrectingBtn
                               : needsFill
                                 ? isFa
-                                  ? 'تکمیل خودکار شکل صحیح'
+                                  ? 'تکمیل خودکار'
                                   : copy.autoCorrectBtn
                                 : isDeepOpen
                                   ? isFa
-                                    ? 'پنهان کردن توضیح کامل‌تر'
+                                    ? 'بستن توضیح'
                                     : isEs
-                                      ? 'Ocultar explicación'
-                                      : 'Hide deeper explanation'
+                                      ? 'Ocultar'
+                                      : 'Hide note'
                                   : isFa
                                     ? 'توضیح کامل‌تر'
                                     : isEs
                                       ? 'Explicar más'
-                                      : 'Deeper explanation'}
+                                      : 'Explain more'}
                           </span>
                         </button>
-                      );
-                    })()}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSfx(item.reviewed ? 'pop' : 'correct');
-                        onToggleReviewed(item.id);
-                      }}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors ${
-                        item.reviewed
-                          ? 'border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950/35'
-                          : 'border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/35'
-                      }`}
-                    >
-                      {item.reviewed ? (
-                        <RotateCcw className="h-3.5 w-3.5" />
-                      ) : (
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                      )}
-                      <span>{item.reviewed ? copy.markPending : copy.markReviewed}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSfx('pop');
-                        onDeleteMistake(item.id);
-                      }}
-                      aria-label={copy.deleteLabel}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-800/80 px-3 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>{isFa ? 'حذف' : isEs ? 'Eliminar' : 'Delete'}</span>
-                    </button>
-                  </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSfx(item.reviewed ? 'pop' : 'correct');
+                            onToggleReviewed(item.id);
+                          }}
+                          className={`inline-flex min-h-[40px] w-full sm:w-auto min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 sm:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                            item.reviewed
+                              ? 'border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950/35'
+                              : 'border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/35'
+                          }`}
+                        >
+                          {item.reviewed ? (
+                            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span className="truncate">{item.reviewed ? copy.markPending : copy.markReviewed}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSfx('pop');
+                            onDeleteMistake(item.id);
+                          }}
+                          aria-label={copy.deleteLabel}
+                          className="inline-flex min-h-[40px] w-full sm:w-auto min-w-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-800/80 px-2.5 sm:px-3 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors whitespace-nowrap"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                          <span>{isFa ? 'حذف' : isEs ? 'Eliminar' : 'Delete'}</span>
+                        </button>
+                      </>
+                    );
+                  })()}
                 </div>
               </article>
             );

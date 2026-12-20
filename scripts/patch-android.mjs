@@ -154,310 +154,345 @@ fs.mkdirSync(path.join(resDir, "layout"), { recursive: true });
 fs.mkdirSync(path.join(resDir, "xml"), { recursive: true });
 
 const widgetThemeDefs = [
-  { id: "royal", start: "#2A145E", end: "#4C249E", lip: "#190938", stroke: "#FBBF24" },
-  { id: "emerald", start: "#073A2F", end: "#0F6E58", lip: "#04221C", stroke: "#6EE7B7" },
-  { id: "crimson", start: "#420C27", end: "#7E1B4B", lip: "#270617", stroke: "#FDA4AF" },
-  { id: "sapphire", start: "#0D2B5C", end: "#1953A8", lip: "#061736", stroke: "#7DD3FC" },
-  { id: "amber", start: "#422006", end: "#78390E", lip: "#291203", stroke: "#FDE68A" },
+  { id: "royal", start: "#F5F2FF", end: "#DFD1FA", lip: "#DDD6FE", stroke: "#7C3AED" },
+  { id: "emerald", start: "#F0FDF9", end: "#CCFBF1", lip: "#A7F3D0", stroke: "#10B981" },
+  { id: "crimson", start: "#FFF1F4", end: "#FFE4EC", lip: "#FECDD3", stroke: "#E11D48" },
+  { id: "sapphire", start: "#F0F9FF", end: "#E0F2FE", lip: "#BAE6FD", stroke: "#0284C7" },
+  { id: "amber", start: "#FFFBEB", end: "#FEF3C7", lip: "#FDE68A", stroke: "#D97706" },
+  { id: "orchid", start: "#FDF4FF", end: "#F5D0FE", lip: "#F0ABFC", stroke: "#C026D3" },
+  { id: "aurora", start: "#F0FDFA", end: "#CCFBF1", lip: "#99F6E4", stroke: "#0D9488" },
 ];
 
 const buildWidgetBgXml = (start, end, lip, stroke) => `<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="${lip}" />
-            <corners android:radius="28dp" />
-        </shape>
-    </item>
-    <item android:bottom="4dp">
-        <shape android:shape="rectangle">
-            <gradient android:angle="135" android:startColor="${start}" android:endColor="${end}" android:type="linear" />
-            <corners android:radius="28dp" />
-            <stroke android:width="2.5dp" android:color="${stroke}" />
-        </shape>
-    </item>
-    <item android:left="6dp" android:top="6dp" android:right="6dp" android:bottom="10dp">
-        <shape android:shape="rectangle">
-            <solid android:color="#00000000" />
-            <corners android:radius="22dp" />
-            <stroke android:width="1dp" android:color="#55FDE68A" />
-        </shape>
-    </item>
-</layer-list>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="135" android:startColor="${start}" android:centerColor="#FFFFFF" android:endColor="${end}" android:type="linear" />
+    <corners android:radius="26dp" />
+    <stroke android:width="1.5dp" android:color="${stroke}" />
+</shape>
 `;
 
 const widgetBtnBgXml = `<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:top="2dp">
-        <shape android:shape="rectangle">
-            <solid android:color="#1E0B40" />
-            <corners android:radius="14dp" />
-        </shape>
-    </item>
-    <item android:bottom="3dp">
-        <shape android:shape="rectangle">
-            <solid android:color="#432382" />
-            <corners android:radius="14dp" />
-            <stroke android:width="1.5dp" android:color="#C4B5FD" />
-        </shape>
-    </item>
-</layer-list>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFF" />
+    <corners android:radius="12dp" />
+    <stroke android:width="1.2dp" android:color="#DDD6FE" />
+</shape>
 `;
 
 const widgetBtnAccentXml = `<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:top="2dp">
-        <shape android:shape="rectangle">
-            <solid android:color="#92400E" />
-            <corners android:radius="14dp" />
-        </shape>
-    </item>
-    <item android:bottom="3dp">
-        <shape android:shape="rectangle">
-            <gradient android:angle="270" android:startColor="#FDE047" android:endColor="#F59E0B" android:type="linear" />
-            <corners android:radius="14dp" />
-            <stroke android:width="1.5dp" android:color="#78350F" />
-        </shape>
-    </item>
-</layer-list>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="0" android:startColor="#7C3AED" android:endColor="#3B1A7A" android:type="linear" />
+    <corners android:radius="12dp" />
+</shape>
 `;
 
 const widgetMagicEmblemXml = `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <!-- Medallion glow ring -->
-    <path android:fillColor="#FBBF24" android:pathData="M24,4 A20,20 0 1,0 24,44 A20,20 0 1,0 24,4 Z" />
-    <path android:fillColor="#311469" android:pathData="M24,6.5 A17.5,17.5 0 1,0 24,41.5 A17.5,17.5 0 1,0 24,6.5 Z" />
-    <!-- Cartoon owl body -->
-    <path android:fillColor="#9A6B4C" android:pathData="M14,25 C14,17 34,17 34,25 L35,34 C35,38 30,40 24,40 C18,40 13,38 13,34 Z" />
-    <path android:fillColor="#FDE68A" android:pathData="M18,28 C18,24 30,24 30,28 C30,35 28,38 24,38 C20,38 18,35 18,28 Z" />
-    <!-- Wizard scarf -->
-    <path android:fillColor="#A855F7" android:pathData="M15,27 Q24,31 33,27 L32,30.5 Q24,34 16,30.5 Z" />
-    <!-- Big cartoon eyes -->
-    <path android:fillColor="#FFFFFF" android:pathData="M19.5,19 A3.6,3.6 0 1,0 19.5,26.2 A3.6,3.6 0 1,0 19.5,19 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M28.5,19 A3.6,3.6 0 1,0 28.5,26.2 A3.6,3.6 0 1,0 28.5,19 Z" />
-    <path android:fillColor="#1E1B4B" android:pathData="M19.8,20.8 A2,2 0 1,0 19.8,24.8 A2,2 0 1,0 19.8,20.8 Z" />
-    <path android:fillColor="#1E1B4B" android:pathData="M28.2,20.8 A2,2 0 1,0 28.2,24.8 A2,2 0 1,0 28.2,20.8 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M20.6,21.3 A0.7,0.7 0 1,0 20.6,22.7 A0.7,0.7 0 1,0 20.6,21.3 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M29,21.3 A0.7,0.7 0 1,0 29,22.7 A0.7,0.7 0 1,0 29,21.3 Z" />
-    <!-- Cute beak -->
-    <path android:fillColor="#F59E0B" android:pathData="M22.2,24 L25.8,24 L24,27 Z" />
-    <!-- Pointy cartoon wizard hat -->
-    <path android:fillColor="#7C3AED" android:pathData="M13,18 L24,5 L33,17 Z" />
-    <path android:fillColor="#FBBF24" android:pathData="M11,17 Q24,20 37,17 L36,19.2 Q24,22 12,19.2 Z" />
-    <!-- Sparkle stars -->
-    <path android:fillColor="#FDE047" android:pathData="M39,9 L40,12 L43,13 L40,14 L39,17 L38,14 L35,13 L38,12 Z" />
-    <path android:fillColor="#FDE047" android:pathData="M9,11 L9.8,13 L12,13.8 L9.8,14.6 L9,16.5 L8.2,14.6 L6,13.8 L8.2,13 Z" />
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+    <path android:fillColor="#7C3AED" android:pathData="M12,0 L32,0 A12,12 0 0,1 44,12 L44,32 A12,12 0 0,1 32,44 L12,44 A12,12 0 0,1 0,32 L0,12 A12,12 0 0,1 12,0 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M22,10 L25,19 L34,22 L25,25 L22,34 L19,25 L10,22 L19,19 Z" />
 </vector>`;
 
 const widgetCardGlassXml = `<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:top="3dp">
-        <shape android:shape="rectangle">
-            <solid android:color="#401A0938" />
-            <corners android:radius="20dp" />
-        </shape>
-    </item>
-    <item android:bottom="3dp">
-        <shape android:shape="rectangle">
-            <gradient android:angle="315" android:startColor="#FFFDF7" android:endColor="#FEF3C7" android:type="linear" />
-            <corners android:radius="20dp" />
-            <stroke android:width="2dp" android:color="#F59E0B" />
-        </shape>
-    </item>
-</layer-list>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#F8FFFFFF" />
+    <corners android:radius="18dp" />
+    <stroke android:width="1.2dp" android:color="#DDD6FE" />
+</shape>
 `;
 
 const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_flashcard_bg"
-    android:orientation="vertical"
-    android:padding="14dp">
+    android:layoutDirection="rtl"
+    android:background="@android:color/transparent">
+
+    <ImageView
+        android:id="@+id/widget_bg_img"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_flashcard_bg" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="14dp">
 
-        <ImageView
-            android:id="@+id/widget_magic_emblem"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="8dp"
-            android:contentDescription="@null"
-            android:src="@drawable/widget_magic_emblem" />
-
+        <!-- Modern Header -->
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/widget_magic_emblem"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="10dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_magic_emblem" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_tag"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textDirection="rtl"
+                    android:text="کلمه روز تو"
+                    android:textColor="#7C3AED"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_brand"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textDirection="rtl"
+                    android:text="هر روز یک واژه جدید، یک قدم نزدیک‌تر!"
+                    android:textColor="#475569"
+                    android:textSize="10sp" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/widget_brand"
-                android:layout_width="match_parent"
+                android:id="@+id/widget_counter"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:text="✦ LINGUA QUEST"
-                android:textColor="#FDE68A"
+                android:layout_marginStart="6dp"
+                android:textDirection="ltr"
+                android:text="1 / 4"
+                android:textColor="#7C3AED"
                 android:textSize="11sp"
                 android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Minimal Progress Track -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/widget_progress_img"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:contentDescription="@null"
+                android:scaleType="fitXY" />
 
             <TextView
-                android:id="@+id/widget_tag"
-                android:layout_width="match_parent"
+                android:id="@+id/widget_theme_label"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:maxLines="1"
-                android:text="کارت جادویی امروز"
-                android:textColor="#E9D5FF"
+                android:text="بنفش سلطنتی"
+                android:textColor="#64748B"
                 android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/widget_counter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/widget_btn_bg"
-            android:paddingStart="9dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="9dp"
-            android:paddingBottom="6dp"
-            android:text="1 / 4"
-            android:textColor="#FDE68A"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/widget_card_area"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="8dp"
-        android:layout_weight="1"
-        android:background="@drawable/widget_card_glass"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="11dp">
-
-        <TextView
-            android:id="@+id/widget_es"
+        <!-- Crisp White Elevated Flashcard -->
+        <FrameLayout
+            android:id="@+id/widget_card_wrap"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:maxLines="2"
-            android:text="¿Qué tal?"
-            android:textColor="#24104B"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:layout_height="0dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="10dp"
+            android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/widget_pron"
+            <ImageView
+                android:id="@+id/widget_card_bg_img"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_card_glass" />
+
+            <LinearLayout
+                android:id="@+id/widget_card_area"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="14dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="10dp">
+
+                <TextView
+                    android:id="@+id/widget_es"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:textDirection="ltr"
+                    android:text="¿Qué tal?"
+                    android:textColor="#0F172A"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_pron"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="#64748B"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/widget_flip_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="لمس کنید تا معنی نمایش داده شود"
+                    android:textColor="#94A3B8"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/widget_fa"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:textDirection="rtl"
+                    android:text="چطوری؟"
+                    android:textColor="#0F172A"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/widget_ex"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="3"
+                    android:text=""
+                    android:textColor="#475569"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Clean Modern Bottom Controls -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:gravity="center"
-            android:maxLines="1"
-            android:text=""
-            android:textColor="#6B21A8"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/widget_flip_hint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:gravity="center"
-            android:maxLines="1"
-            android:text="✦ لمس کن تا برگرده ✦"
-            android:textColor="#B45309"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_fa"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:gravity="center"
-            android:maxLines="2"
-            android:text="چطوری؟"
-            android:textColor="#1E1B4B"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/widget_ex"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:gravity="center"
-            android:maxLines="3"
-            android:text=""
-            android:textColor="#475569"
-            android:textSize="11sp"
-            android:visibility="gone" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/widget_btn_prev"
-            android:layout_width="0dp"
             android:layout_height="38dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_btn_bg"
             android:gravity="center"
-            android:paddingBottom="2dp"
-            android:text="قبلی"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/widget_btn_flip"
-            android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1.3"
-            android:background="@drawable/widget_btn_accent"
-            android:gravity="center"
-            android:paddingBottom="2dp"
-            android:text="ترجمه"
-            android:textColor="#3B1704"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            <FrameLayout
+                android:id="@+id/widget_btn_prev_wrap"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/widget_btn_next"
-            android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_btn_bg"
-            android:gravity="center"
-            android:paddingBottom="2dp"
-            android:text="بعدی"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+                <ImageView
+                    android:id="@+id/widget_btn_prev_bg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_btn_bg" />
+
+                <TextView
+                    android:id="@+id/widget_btn_prev"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="قبلی"
+                    android:textColor="#7C3AED"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/widget_btn_flip_wrap"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1.35">
+
+                <ImageView
+                    android:id="@+id/widget_btn_flip_bg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_btn_accent" />
+
+                <TextView
+                    android:id="@+id/widget_btn_flip"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="مشاهده معنی"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/widget_btn_next_wrap"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+
+                <ImageView
+                    android:id="@+id/widget_btn_next_bg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_btn_bg" />
+
+                <TextView
+                    android:id="@+id/widget_btn_next"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="بعدی"
+                    android:textColor="#7C3AED"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>
 `;
 
 const widgetInfoXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -465,13 +500,19 @@ const widgetInfoXml = `<?xml version="1.0" encoding="utf-8"?>
     android:description="@string/app_name"
     android:initialLayout="@layout/widget_flashcard"
     android:minWidth="250dp"
-    android:minHeight="130dp"
+    android:minHeight="155dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
-    android:targetCellHeight="2"
+    android:targetCellHeight="3"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />
 `;
+
+// Copy the real owl mascot avatar so the Android home-screen widget matches the in-app preview.
+const widgetOwlSrc = path.resolve("src/assets/images/character_celestial_owl_1797662853277.jpg");
+if (fs.existsSync(widgetOwlSrc)) {
+  fs.copyFileSync(widgetOwlSrc, path.join(iconDrawableNodpiDir, "widget_owl_avatar.jpg"));
+}
 
 fs.writeFileSync(
   path.join(resDir, "drawable/widget_flashcard_bg.xml"),
@@ -544,7 +585,7 @@ if (fs.existsSync(javaMain)) {
   if (!main.includes("setAcceptThirdPartyCookies")) {
     main = main.replace(
       /super\.onCreate\(savedInstanceState\);/,
-      "super.onCreate(savedInstanceState);\n        if (getBridge() != null && getBridge().getWebView() != null) {\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\n            android.webkit.WebSettings ws = getBridge().getWebView().getSettings();\n            ws.setTextZoom(100);\n            ws.setSupportZoom(false);\n            ws.setBuiltInZoomControls(false);\n        }"
+      "super.onCreate(savedInstanceState);\n        try {\n            if (getBridge() != null && getBridge().getWebView() != null) {\n                android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);\n                android.webkit.WebSettings ws = getBridge().getWebView().getSettings();\n                ws.setTextZoom(100);\n                ws.setSupportZoom(false);\n                ws.setBuiltInZoomControls(false);\n            }\n        } catch (Throwable ignored) {\n            // Keep launch resilient if WebView cookies/settings throw on specific OEM builds\n        }"
     );
   }
   fs.writeFileSync(javaMain, main);
@@ -582,7 +623,7 @@ if (fs.existsSync(javaMain)) {
   if (!main.includes("setAcceptThirdPartyCookies")) {
     main = main.replace(
       /super\.onCreate\(savedInstanceState\)/,
-      "super.onCreate(savedInstanceState)\n        getBridge()?.webView?.let { wv ->\n            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)\n            wv.settings.textZoom = 100\n            wv.settings.setSupportZoom(false)\n            wv.settings.builtInZoomControls = false\n        }"
+      "super.onCreate(savedInstanceState)\n        try {\n            getBridge()?.webView?.let { wv ->\n                android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)\n                wv.settings.textZoom = 100\n                wv.settings.setSupportZoom(false)\n                wv.settings.builtInZoomControls = false\n            }\n        } catch (_: Throwable) {\n            // Keep launch resilient if WebView cookies/settings throw on specific OEM builds\n        }"
     );
   }
   fs.writeFileSync(kotlinMain, main);

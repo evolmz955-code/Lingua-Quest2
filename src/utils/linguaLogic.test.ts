@@ -21,6 +21,11 @@ import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/gr
 import { EXTENDED_STORIES } from '../data/extendedStories';
 import { MORE_STORIES } from '../data/moreStories';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
+import {
+  buildAiDeepExplainNarrationFa,
+  buildStaticDeepDiveNarrationFa,
+  capNarrationOnSentenceBoundary,
+} from './grammarAudio';
 
 
 test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
@@ -1087,7 +1092,7 @@ test('live transcript helpers guard interruptions, stream model translations, an
     shouldInterruptModelTurnWithUserChunk,
   } = await import('./liveTranscriptLogic');
 
-  assert.equal(DEFAULT_LIVE_FEMALE_VOICE, 'es-es-concierge-3');
+  assert.equal(DEFAULT_LIVE_FEMALE_VOICE, 'es-es-commercial-7');
   assert.ok(FEMALE_SPAIN_LIVE_VOICES.some((v) => v.id === DEFAULT_LIVE_FEMALE_VOICE));
 
   // Grammar scenario encoding & prompt formatting
@@ -1719,6 +1724,229 @@ test('suggestVocabularyCategory assigns tapped lookup words to semantic curricul
   );
 });
 
+test('parseStoredJson and sanitizeUserStats reject null or mismatched JSON shapes instead of crashing app boot', async () => {
+  const { DEFAULT_STATS, parseStoredJson, sanitizeUserStats } = await import('./storage');
 
+  assert.deepEqual(parseStoredJson('null', []), []);
+  assert.deepEqual(parseStoredJson('{"bad":true}', []), []);
+  assert.deepEqual(parseStoredJson('"not-an-array"', ['a']), ['a']);
+  assert.deepEqual(parseStoredJson('malformed-json', { ok: true }), { ok: true });
+  assert.deepEqual(parseStoredJson('[1,2]', { ok: true }), { ok: true });
+  assert.equal(parseStoredJson('null', 0.95), 0.95);
+  assert.equal(parseStoredJson('"0.95"', 0.95), 0.95);
+  assert.equal(parseStoredJson('1.1', 0.95), 1.1);
+  assert.equal(parseStoredJson('null', false), false);
 
+  const corruptedStats = sanitizeUserStats({
+    xp: -50,
+    streakDays: 'broken',
+    gamesCompleted: Number.NaN,
+    completedLessons: null,
+    awardedGrammarIds: [123, 'gr-a1-1', ''],
+    currentLevel: 'Z9',
+  });
+  assert.equal(corruptedStats.xp, 0);
+  assert.equal(corruptedStats.streakDays, DEFAULT_STATS.streakDays);
+  assert.equal(corruptedStats.gamesCompleted, DEFAULT_STATS.gamesCompleted);
+  assert.deepEqual(corruptedStats.completedLessons, []);
+  assert.deepEqual(corruptedStats.awardedGrammarIds, ['gr-a1-1']);
+  assert.equal(corruptedStats.currentLevel, DEFAULT_STATS.currentLevel);
 
+  assert.deepEqual(sanitizeUserStats(null).completedLessons, []);
+});
+
+test('timeStretchPcmFloat32 changes duration while preserving female pitch', async () => {
+  const { timeStretchPcmFloat32 } = await import('./liveTranscriptLogic');
+  const sampleRate = 24000;
+  const freq = 240; // ~female F0
+  const input = new Float32Array(sampleRate * 0.2); // 200 ms
+  for (let i = 0; i < input.length; i++) {
+    input[i] = Math.sin((2 * Math.PI * freq * i) / sampleRate);
+  }
+
+  const measureZeroCrossFreq = (buf: Float32Array) => {
+    let crossings = 0;
+    const start = Math.floor(buf.length * 0.15);
+    const end = Math.floor(buf.length * 0.85);
+    for (let i = start + 1; i < end; i++) {
+      if (buf[i - 1] <= 0 && buf[i] > 0) crossings++;
+    }
+    const durSec = (end - start) / sampleRate;
+    return crossings / durSec;
+  };
+
+  const unchanged = timeStretchPcmFloat32(input, sampleRate, 1);
+  assert.equal(unchanged.length, input.length);
+  const nearUnity = timeStretchPcmFloat32(input, sampleRate, 0.95);
+  assert.equal(nearUnity, input, 'default 0.95x playback should pass untouched studio PCM through');
+
+  const slower = timeStretchPcmFloat32(input, sampleRate, 0.75);
+  assert.ok(
+    Math.abs(slower.length - input.length / 0.75) < 50,
+    `expected slower length ~${input.length / 0.75}, got ${slower.length}`
+  );
+  const slowerHz = measureZeroCrossFreq(slower);
+  assert.ok(
+    Math.abs(slowerHz - freq) < 25,
+    `expected pitch ~${freq}Hz at 0.75x, got ${slowerHz.toFixed(1)}Hz`
+  );
+
+  const faster = timeStretchPcmFloat32(input, sampleRate, 1.25);
+  assert.ok(
+    Math.abs(faster.length - input.length / 1.25) < 50,
+    `expected faster length ~${input.length / 1.25}, got ${faster.length}`
+  );
+  const fasterHz = measureZeroCrossFreq(faster);
+  assert.ok(
+    Math.abs(fasterHz - freq) < 25,
+    `expected pitch ~${freq}Hz at 1.25x, got ${fasterHz.toFixed(1)}Hz`
+  );
+});
+
+test('all verb-tense grammar lessons include comprehensive irregular verb guides', async () => {
+  const { GRAMMAR_IRREGULAR_VERBS } = await import('../data/grammarIrregularVerbs');
+  const expectedIds = [
+    'gr-a1-ser-estar',
+    'gr-a2-perfecto-indefinido',
+    'gr-b1-preterito-imperfecto',
+    'gr-b1-pluscuamperfecto',
+    'gr-b1-futuro-simple-perfecto',
+    'gr-b1-imperativo',
+    'gr-b2-condicional',
+    'gr-b2-condicional-compuesto',
+    'gr-b2-subjuntivo',
+    'gr-b2-imperfecto-subjuntivo',
+    'gr-b2-perfecto-subjuntivo',
+    'gr-b2-pluscuamperfecto-subjuntivo',
+    'gr-b2-gerundio-participio',
+    'gr-b2-condicionales',
+    'gr-a2-reflexivos',
+    'gr-b2-ser-estar-avanzado',
+    'gr-b2-pasiva',
+    'gr-b2-estilo-indirecto',
+  ];
+
+  for (const id of expectedIds) {
+    const guide = GRAMMAR_IRREGULAR_VERBS[id];
+    assert.ok(guide, `missing irregular verb guide for ${id}`);
+    assert.ok(guide.titleFa.trim().length > 4);
+    assert.ok(guide.introFa.trim().length > 20);
+    assert.ok(guide.groups.length >= 1, `expected groups for ${id}`);
+    for (const g of guide.groups) {
+      assert.ok(g.entries.length >= 1, `empty entries in ${id} / ${g.titleFa}`);
+    }
+  }
+
+  const futuroText = JSON.stringify(GRAMMAR_IRREGULAR_VERBS['gr-b1-futuro-simple-perfecto']);
+  for (const stem of ['cabr-', 'habr-', 'podr-', 'querr-', 'sabr-', 'pondr-', 'saldr-', 'tendr-', 'valdr-', 'vendr-', 'dir-', 'har-']) {
+    assert.ok(futuroText.includes(stem), `futuro missing stem ${stem}`);
+  }
+  const subjText = JSON.stringify(GRAMMAR_IRREGULAR_VERBS['gr-b2-subjuntivo']);
+  for (const dish of ['dé', 'vaya', 'sea', 'haya', 'esté', 'sepa']) {
+    assert.ok(subjText.includes(dish), `subjuntivo missing DISHES form ${dish}`);
+  }
+});
+
+test('live conversation audio helpers preserve Spanish speech band, prevent aliasing, convert binary PCM, and adapt jitter cushion', async () => {
+  const {
+    computeAdaptiveScheduleStart,
+    float32ToInt16PcmBuffer,
+    int16PcmBufferToFloat32,
+    resampleTo16kFiltered,
+    resolveLiveSilenceDurationMs,
+  } = await import('./liveTranscriptLogic');
+
+  // 1) Pause tolerance presets & clamping
+  assert.equal(resolveLiveSilenceDurationMs('normal'), 1850);
+  assert.equal(resolveLiveSilenceDurationMs('patient'), 2800);
+  assert.equal(resolveLiveSilenceDurationMs('extra'), 3800);
+  assert.equal(resolveLiveSilenceDurationMs(500), 1200);
+  assert.equal(resolveLiveSilenceDurationMs(9999), 4500);
+  assert.equal(resolveLiveSilenceDurationMs(undefined), 1850);
+
+  // 2) Anti-aliased 48kHz -> 16kHz downsampler keeps 1kHz speech and attenuates 16kHz aliasing tone
+  const srcRate = 48000;
+  const n = 480; // 10 ms
+  const speech48 = new Float32Array(n);
+  const alias48 = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    speech48[i] = Math.sin((2 * Math.PI * 1000 * i) / srcRate);
+    alias48[i] = Math.sin((2 * Math.PI * 16000 * i) / srcRate);
+  }
+  const speech16 = resampleTo16kFiltered(speech48, srcRate);
+  const alias16 = resampleTo16kFiltered(alias48, srcRate);
+  assert.equal(speech16.length, 160);
+  const rms = (arr: Float32Array) =>
+    Math.sqrt(arr.reduce((acc, v) => acc + v * v, 0) / arr.length);
+  assert.ok(rms(speech16) > 0.65, `expected 1kHz speech preserved, got RMS ${rms(speech16)}`);
+  assert.ok(rms(alias16) < 0.08, `expected 16kHz aliasing tone heavily suppressed, got RMS ${rms(alias16)}`);
+
+  // 3) Binary Int16 PCM round-trip + cosine fade-in
+  const sample = new Float32Array([0.5, -0.5, 0.25, -0.25, 1.5, -1.5]);
+  const bytes = float32ToInt16PcmBuffer(sample);
+  assert.equal(bytes.byteLength, sample.length * 2);
+  const decoded = int16PcmBufferToFloat32(bytes, false);
+  assert.ok(Math.abs(decoded[0] - 0.5) < 0.002);
+  assert.ok(Math.abs(decoded[1] + 0.5) < 0.002);
+  assert.ok(decoded[4] <= 1 && decoded[5] >= -1);
+  const faded = int16PcmBufferToFloat32(bytes, true);
+  assert.ok(Math.abs(faded[0]) < Math.abs(decoded[0]) * 0.2, 'fade-in should attenuate first sample');
+
+  // 4) Adaptive jitter scheduling
+  const fresh = computeAdaptiveScheduleStart(10.0, 0, false, 0);
+  assert.equal(fresh.didUnderrun, false);
+  assert.equal(fresh.needsFadeIn, true);
+  assert.ok(Math.abs(fresh.startAt - 10.14) < 0.001);
+
+  const gapless = computeAdaptiveScheduleStart(10.0, 10.25, true, 1);
+  assert.equal(gapless.didUnderrun, false);
+  assert.equal(gapless.needsFadeIn, false);
+  assert.equal(gapless.startAt, 10.25);
+
+  const recover0 = computeAdaptiveScheduleStart(10.5, 10.48, true, 0);
+  const recover2 = computeAdaptiveScheduleStart(10.5, 10.48, true, 2);
+  const recover9 = computeAdaptiveScheduleStart(10.5, 10.48, true, 9);
+  assert.equal(recover0.didUnderrun, true);
+  assert.ok(Math.abs(recover0.startAt - 10.66) < 0.001);
+  assert.ok(Math.abs(recover2.startAt - 10.74) < 0.001);
+  assert.ok(Math.abs(recover9.startAt - 10.78) < 0.001, 'cushion should cap at 280ms');
+});
+
+test('grammar extended explanations build clean Persian narration separately and cap safely on sentence boundaries', () => {
+  const aiText = buildAiDeepExplainNarrationFa({
+    overviewFa: 'این زمان برای بیان عادت‌های گذشته استفاده می‌شود',
+    keyPointsFa: [
+      { title: 'کاربرد اول', detail: 'توصیف وضعیت و زمان در گذشته' },
+      { title: '   ', detail: '' },
+    ],
+    persianTrapsFa: [
+      { wrongEs: 'Ayer comía pizza', rightEs: 'Ayer comí pizza', whyFa: 'چون کار دیروز یک بار انجام شده است' },
+    ],
+    extraExamples: [
+      { es: 'Cuando era niño, jugaba en el parque.', fa: 'وقتی بچه بودم در پارک بازی می‌کردم', noteFa: 'عادت تکراری در کودکی' },
+    ],
+    memoryTrickFa: 'هر وقت خاطره تکراری تعریف می‌کنی این زمان را بیاور',
+  });
+
+  assert.ok(aiText.includes('این زمان برای بیان عادت‌های گذشته استفاده می‌شود.'));
+  assert.ok(aiText.includes('نکته‌های کلیدی. کاربرد اول. توصیف وضعیت و زمان در گذشته.'));
+  assert.ok(aiText.includes('به‌جای Ayer comía pizza بگو Ayer comí pizza. چون کار دیروز یک بار انجام شده است.'));
+  assert.ok(aiText.includes('توضیح فارسی مثال‌های اضافه. وقتی بچه بودم در پارک بازی می‌کردم. عادت تکراری در کودکی.'));
+  assert.ok(aiText.includes('رمز یادآوری سریع. هر وقت خاطره تکراری تعریف می‌کنی این زمان را بیاور.'));
+  assert.equal(aiText.includes('Cuando era niño'), false);
+
+  const staticText = buildStaticDeepDiveNarrationFa({
+    sections: [{ title: 'تفاوت اصلی', body: 'برای هویت دائمی از ser استفاده می‌شود' }],
+    commonMistakes: [{ wrong: 'Soy en casa', correct: 'Estoy en casa', why: 'مکان همیشه با estar می‌آید' }],
+  });
+  assert.ok(staticText.includes('تفاوت اصلی. برای هویت دائمی از ser استفاده می‌شود.'));
+  assert.ok(staticText.includes('اشتباه‌های رایج و اصلاح آن‌ها. به‌جای Soy en casa شکل درست Estoy en casa است. مکان همیشه با estar می‌آید.'));
+
+  const emptyText = buildAiDeepExplainNarrationFa({ overviewFa: '   ', keyPointsFa: [], persianTrapsFa: [] });
+  assert.equal(emptyText, '');
+
+  const longInput = 'جمله اول بسیار کوتاه است. جمله دوم هم توضیح روشنی دارد. جمله سوم برای آزمایش برش دقیق است.';
+  const capped = capNarrationOnSentenceBoundary(longInput, 60);
+  assert.ok(capped.length <= 60);
+  assert.ok(capped.endsWith('.'), `expected sentence boundary ending, got: ${capped}`);
+});

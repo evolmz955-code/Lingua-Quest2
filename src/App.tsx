@@ -64,6 +64,7 @@ import {
   setSavedWidgetCustomColor,
   setSavedWidgetDeckSource,
   syncFlashcardWidgetCards,
+  syncFlashcardWidgetCustomColor,
   syncFlashcardWidgetTheme,
   type WidgetDeckSource,
   type WidgetThemeId,
@@ -73,7 +74,7 @@ import { resolveUserLevel } from './utils/linguaLogic';
 import { upsertMistake, upsertMistakesBatch } from './utils/mistakeLog';
 import { normalizeVerbEntry } from './utils/spanishConjugator';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
-import { DEFAULT_STATS, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
+import { loadStatsStorage, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
 import { SettingsModal } from './components/SettingsModal';
 import { WordLookupModal } from './components/WordLookupModal';
 import { HomeView } from './views/HomeView';
@@ -143,7 +144,9 @@ export default function App() {
     loadStorage<SlangItem[]>(STORAGE_KEYS.customSlangs, [])
   );
   const [customVerbs, setCustomVerbs] = useState<VerbEntry[]>(() =>
-    loadStorage<VerbEntry[]>(STORAGE_KEYS.customVerbs, []).map(normalizeVerbEntry)
+    loadStorage<VerbEntry[]>(STORAGE_KEYS.customVerbs, [])
+      .filter((v): v is VerbEntry => Boolean(v && typeof v === 'object' && typeof v.infinitive === 'string'))
+      .map(normalizeVerbEntry)
   );
   const [customGrammar, setCustomGrammar] = useState<GrammarLesson[]>(() =>
     loadStorage<GrammarLesson[]>(STORAGE_KEYS.customGrammar, [])
@@ -184,9 +187,7 @@ export default function App() {
   const [mistakes, setMistakes] = useState<MistakeEntry[]>(() =>
     loadStorage<MistakeEntry[]>(STORAGE_KEYS.mistakes, [])
   );
-  const [stats, setStats] = useState<UserStats>(() =>
-    loadStorage<UserStats>(STORAGE_KEYS.stats, DEFAULT_STATS)
-  );
+  const [stats, setStats] = useState<UserStats>(() => loadStatsStorage());
 
   const [toastError, setToastError] = useState<string | null>(null);
   const [speedPopoverOpen, setSpeedPopoverOpen] = useState(false);
@@ -476,10 +477,14 @@ export default function App() {
       themeMeta.setAttribute('content', theme === 'dark' ? '#090517' : '#E5D8FA');
     }
 
-    if (Capacitor.isNativePlatform()) {
-      void SystemBars.setStyle({
-        style: theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
-      }).catch(() => undefined);
+    try {
+      if (Capacitor.isNativePlatform()) {
+        void SystemBars.setStyle({
+          style: theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+        }).catch(() => undefined);
+      }
+    } catch {
+      // Ignore SystemBars native call errors on unsupported WebViews
     }
   }, [theme]);
 
@@ -523,6 +528,7 @@ export default function App() {
       completedLessons: stats.completedLessons,
       source: widgetSource,
       theme: widgetTheme,
+      customColorHex: widgetCustomColor,
     });
   }, [
     customVocab,
@@ -534,6 +540,7 @@ export default function App() {
     stats.completedLessons,
     widgetSource,
     widgetTheme,
+    widgetCustomColor,
   ]);
   useEffect(() => saveStorage(STORAGE_KEYS.customVocab, customVocab), [customVocab]);
   useEffect(
@@ -641,7 +648,8 @@ export default function App() {
   const handleSelectWidgetTheme = async (nextTheme: WidgetThemeId) => {
     playSfx('pop');
     setWidgetTheme(nextTheme);
-    await syncFlashcardWidgetTheme(nextTheme);
+    setWidgetCustomColor(null);
+    await syncFlashcardWidgetTheme(nextTheme, true);
   };
 
   const handleSelectWidgetSource = async (nextSource: WidgetDeckSource) => {
@@ -656,6 +664,7 @@ export default function App() {
       completedLessons: stats.completedLessons,
       source: nextSource,
       theme: widgetTheme,
+      customColorHex: widgetCustomColor,
     });
     if (isAndroidWidgetNativeAvailable()) {
       setWidgetNotice(
@@ -682,6 +691,7 @@ export default function App() {
       completedLessons: stats.completedLessons,
       source: widgetSource,
       theme: widgetTheme,
+      customColorHex: widgetCustomColor,
     });
     if (result === 'pinned') {
       setWidgetNotice(
@@ -1613,6 +1623,7 @@ export default function App() {
         onSelectWidgetCustomColor={(hex) => {
           setWidgetCustomColor(hex);
           setSavedWidgetCustomColor(hex);
+          void syncFlashcardWidgetCustomColor(hex);
         }}
         onSelectWidgetSource={(nextSource) => void handleSelectWidgetSource(nextSource)}
         onPinWidget={() => void handlePinWidget()}

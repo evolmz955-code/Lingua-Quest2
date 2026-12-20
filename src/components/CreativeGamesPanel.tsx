@@ -481,6 +481,7 @@ interface QuestNode {
   locationEs: string;
   narrationFa: string;
   dialogueEs: string;
+  dialogueFa?: string;
   choices: Array<{
     textEs: string;
     translationFa: string;
@@ -510,6 +511,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'Librería del Viento · Madrid',
         narrationFa: 'در یک عصر بارانی وارد کتاب‌فروشی قدیمی می‌شوی. فروشنده با لبخند از تو می‌پرسد دنبال چه کتابی هستی.',
         dialogueEs: '¡Buenas tardes! ¿Buscas algún libro en especial o solo vienes a echar un vistazo?',
+        dialogueFa: 'عصر بخیر! دنبال کتاب خاصی می‌گردی یا فقط آمدی نگاهی بیندازی؟',
         choices: [
           {
             textEs: 'Busco un libro de leyendas españolas, ¿me recomienda uno?',
@@ -531,6 +533,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'El estante secreto',
         narrationFa: 'او کتابی با جلد مخملی روی میز می‌گذارد و می‌گوید اگر معمایش را حل کنی مال توست.',
         dialogueEs: 'Si resuelves el enigma de la primera página, te lo regalo con mucho gusto.',
+        dialogueFa: 'اگر معمای صفحهٔ اول را حل کنی، با کمال میل آن را به تو هدیه می‌دهم.',
         choices: [
           {
             textEs: '¡Qué emocionante! Me encantaría intentarlo.',
@@ -561,6 +564,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'Estación de Sants · Barcelona',
         narrationFa: 'سوار قطار ساحلی می‌شوی. همسفرت به صندلی خالی کنارت اشاره می‌کند.',
         dialogueEs: 'Perdona, ¿está libre este asiento junto a la ventanilla?',
+        dialogueFa: 'ببخشید، این صندلی کنار پنجره خالی است؟',
         choices: [
           {
             textEs: 'Sí, claro, siéntate sin problema.',
@@ -582,6 +586,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'Camino al Mediterráneo',
         narrationFa: 'او می‌خواهد بهترین رستوران شهر را برای پائیا معرفی کند.',
         dialogueEs: 'Cuando lleguemos, te recomiendo un sitio increíble para probar la paella auténtica.',
+        dialogueFa: 'وقتی رسیدیم، یک جای فوق‌العاده برای امتحان کردن پائیای اصیل به تو معرفی می‌کنم.',
         choices: [
           {
             textEs: '¡Me parece un plan genial! Apunto el nombre ahora mismo.',
@@ -612,6 +617,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'Tetería del Albaicín · Granada',
         narrationFa: 'صدای فوارهٔ آب و بوی بهارنارنج فضا را پر کرده. گارسون با منو نزدیک می‌شود.',
         dialogueEs: '¡Hola! ¿Qué te apetece tomar esta tarde?',
+        dialogueFa: 'سلام! امروز عصر دلت می‌خواهد چه چیزی بنوشی؟',
         choices: [
           {
             textEs: 'Me apetece un té con hierbabuena, por favor.',
@@ -633,6 +639,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'Mirador de San Nicolás',
         narrationFa: 'دوست جدیدت پیشنهاد می‌دهد بعد از چای برای تماشای غروب بالای تپه بروید.',
         dialogueEs: '¿Te vienes a ver el atardecer en el mirador? Hoy el cielo está precioso.',
+        dialogueFa: 'میای برویم بالای سکوی تماشا غروب را ببینیم؟ امروز آسمان خیلی زیباست.',
         choices: [
           {
             textEs: '¡Por supuesto! Vamos cuando quieras.',
@@ -663,6 +670,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'Barrio de Triana · Sevilla',
         narrationFa: 'میزی پر از طعم‌های تازه در کنار رودخانه. پیشخدمت با انرژی سراغ میزت می‌آید.',
         dialogueEs: 'Buenas noches, ¿vais a compartir unas raciones o pedís tapas sueltas?',
+        dialogueFa: 'شب بخیر، قرار است چند پرس اشتراکی سفارش بدهید یا تاپاس تکی می‌گیرید؟',
         choices: [
           {
             textEs: 'Preferimos compartir tres raciones para probar un poco de todo.',
@@ -684,6 +692,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'La mesa junto al río',
         narrationFa: 'غذاها با عطر عالی می‌رسند و سرآشپز لبخندزنان می‌پرسد چطور بوده است.',
         dialogueEs: '¿Qué os ha parecido la tortilla de patatas?',
+        dialogueFa: 'تورتیای سیب‌زمینی به نظرتان چطور بود؟',
         choices: [
           {
             textEs: '¡Está riquísima! Es la mejor que he probado.',
@@ -714,6 +723,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'Mercado Central · Valencia',
         narrationFa: 'بازار پر از رنگ و نور صبحگاهی است. فروشنده لبخند می‌زند.',
         dialogueEs: '¡Buenos días! Hoy tengo unas naranjas recién cogidas. ¿Cuántas te pongo?',
+        dialogueFa: 'روز بخیر! امروز پرتقال‌های تازه‌چیده‌شده دارم. چقدر برایت بگذارم؟',
         choices: [
           {
             textEs: 'Ponme un kilo, por favor. ¿A cuánto están?',
@@ -735,6 +745,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'Plaza del Mercado',
         narrationFa: 'فروشنده پاکت را می‌بندد و می‌پرسد چطور پرداخت می‌کنی.',
         dialogueEs: 'Son tres euros con cincuenta. ¿Pagas con tarjeta o en efectivo?',
+        dialogueFa: 'می‌شود سه یورو و پنجاه سنت. با کارت پرداخت می‌کنی یا نقدی؟',
         choices: [
           {
             textEs: 'Con tarjeta, por favor. ¡Que tengas un buen día!',
@@ -765,6 +776,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'Puente de San Martín · Toledo',
         narrationFa: 'مه عصرگاهی روی پل سنگی نشسته. یک راهنمای محلی به سمت تو می‌آید.',
         dialogueEs: 'Parece que buscas el taller del relojero. Si quieres, te indico el camino más corto.',
+        dialogueFa: 'به‌نظر می‌رسد دنبال کارگاه ساعت‌ساز می‌گردی. اگر بخواهی کوتاه‌ترین مسیر را نشانت می‌دهم.',
         choices: [
           {
             textEs: 'Te lo agradecería un montón, porque me he perdido un poco.',
@@ -786,6 +798,7 @@ const QUEST_STORIES: Array<{
         locationEs: 'El callejón del reloj',
         narrationFa: 'در کارگاه باز است و چرخ‌دنده‌های برنجی زیر نور شمع می‌درخشند.',
         dialogueEs: 'Llegas justo a tiempo: cada noche, al dar las ocho, este reloj cuenta una historia.',
+        dialogueFa: 'درست به‌موقع رسیدی: هر شب سر ساعت هشت، این ساعت یک داستان تعریف می‌کند.',
         choices: [
           {
             textEs: 'Ojalá pueda escucharla entera. ¡Qué lugar tan mágico!',
@@ -1011,6 +1024,7 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
     nextId: string | null;
   } | null>(null);
   const [questCompleted, setQuestCompleted] = useState(false);
+  const [questDialogueFaFallback, setQuestDialogueFaFallback] = useState<Record<string, string>>({});
   const questReqTokenRef = useRef(0);
 
   const pickFallbackQuest = (excludeTitles: string[]): ActiveQuestStory => {
@@ -1066,6 +1080,36 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
+
+  useEffect(() => {
+    if (mode !== 'quest' || !activeQuest) return;
+    const currentNode = activeQuest.nodes[questNodeId] || activeQuest.nodes[activeQuest.startId];
+    const esText = currentNode?.dialogueEs?.trim();
+    if (!currentNode || !esText) return;
+    if (currentNode.dialogueFa && /[\u0600-\u06FF]/.test(currentNode.dialogueFa)) return;
+    const key = `${activeQuest.id}:${questNodeId}`;
+    if (questDialogueFaFallback[key]) return;
+    let cancelled = false;
+    apiFetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: esText, targetLang: 'fa', streamPreview: true }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { translation?: string } | null) => {
+        if (cancelled) return;
+        const tr = data?.translation?.trim();
+        if (tr) {
+          setQuestDialogueFaFallback((prev) => (prev[key] === tr ? prev : { ...prev, [key]: tr }));
+        }
+      })
+      .catch(() => {
+        // Ignore transient offline fallback errors; dialogueEs remains visible.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, activeQuest, questNodeId, questDialogueFaFallback]);
 
   useEffect(() => {
     if (mode !== 'blitz' || !blitzRunning) {
@@ -1622,15 +1666,33 @@ export const CreativeGamesPanel: React.FC<CreativeGamesPanelProps> = ({
             <p className="text-xs sm:text-sm leading-7 text-slate-700 dark:text-purple-100">
               {node.narrationFa}
             </p>
-            <div className="rounded-xl bg-white dark:bg-[#120C23] border border-purple-200/80 dark:border-purple-800/70 p-3.5 flex items-start justify-between gap-3">
-              <p dir="ltr" className="font-es text-sm sm:text-base font-bold text-purple-950 dark:text-white text-start leading-relaxed">
-                <ClickableSpanishText
-                  text={node.dialogueEs}
-                  onTapWord={onTapWord}
-                  sourceLabel={quest.titleFa}
-                />
-              </p>
-              <SpeakButton text={node.dialogueEs} compact onError={onAudioError} />
+            <div className="rounded-xl bg-white dark:bg-[#120C23] border border-purple-200/80 dark:border-purple-800/70 p-3.5 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <p dir="ltr" className="font-es text-sm sm:text-base font-bold text-purple-950 dark:text-white text-start leading-relaxed flex-1 min-w-0">
+                  <ClickableSpanishText
+                    text={node.dialogueEs}
+                    onTapWord={onTapWord}
+                    sourceLabel={quest.titleFa}
+                  />
+                </p>
+                <SpeakButton text={node.dialogueEs} compact onError={onAudioError} />
+              </div>
+              {(() => {
+                const shownDialogueFa =
+                  (node.dialogueFa && /[\u0600-\u06FF]/.test(node.dialogueFa) ? node.dialogueFa.trim() : '') ||
+                  questDialogueFaFallback[`${quest.id}:${questNodeId}`] ||
+                  node.dialogueFa?.trim() ||
+                  '';
+                return shownDialogueFa ? (
+                  <p
+                    dir="rtl"
+                    data-testid="quest-dialogue-fa"
+                    className="border-t border-purple-100 dark:border-purple-800/60 pt-2 text-xs sm:text-sm font-medium leading-6 text-purple-800 dark:text-amber-200 [unicode-bidi:plaintext]"
+                  >
+                    {shownDialogueFa}
+                  </p>
+                ) : null;
+              })()}
             </div>
           </div>
 

@@ -1,4 +1,5 @@
 import type {
+  CefrLevel,
   GrammarLesson,
   MascotId,
   SavedAudioClip,
@@ -10,14 +11,85 @@ import type {
   VocabItem,
 } from '../types';
 
-export function loadStorage<T>(key: string, fallback: T): T {
+export function parseStoredJson<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
   try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null || parsed === undefined) return fallback;
+    if (Array.isArray(fallback)) {
+      return (Array.isArray(parsed) ? parsed : fallback) as T;
+    }
+    if (typeof fallback === 'object' && fallback !== null) {
+      return (
+        typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+          ? parsed
+          : fallback
+      ) as T;
+    }
+    if (typeof fallback === 'number') {
+      return (typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : fallback) as T;
+    }
+    if (typeof fallback === 'boolean') {
+      return (typeof parsed === 'boolean' ? parsed : fallback) as T;
+    }
+    if (typeof fallback === 'string') {
+      return (typeof parsed === 'string' ? parsed : fallback) as T;
+    }
+    return parsed as T;
   } catch {
     return fallback;
   }
+}
+
+export function sanitizeUserStats(raw: unknown, fallback: UserStats = DEFAULT_STATS): UserStats {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      ...fallback,
+      completedLessons: [...fallback.completedLessons],
+    };
+  }
+  const obj = raw as Record<string, unknown>;
+  const validLevels: CefrLevel[] = ['A1', 'A2', 'B1', 'B2'];
+  const currentLevel =
+    typeof obj.currentLevel === 'string' && validLevels.includes(obj.currentLevel as CefrLevel)
+      ? (obj.currentLevel as CefrLevel)
+      : fallback.currentLevel;
+
+  const completedLessons = Array.isArray(obj.completedLessons)
+    ? obj.completedLessons.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [...fallback.completedLessons];
+
+  const awardedGrammarIds = Array.isArray(obj.awardedGrammarIds)
+    ? obj.awardedGrammarIds.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : undefined;
+
+  return {
+    xp: typeof obj.xp === 'number' && Number.isFinite(obj.xp) ? Math.max(0, obj.xp) : fallback.xp,
+    streakDays:
+      typeof obj.streakDays === 'number' && Number.isFinite(obj.streakDays)
+        ? Math.max(0, obj.streakDays)
+        : fallback.streakDays,
+    gamesCompleted:
+      typeof obj.gamesCompleted === 'number' && Number.isFinite(obj.gamesCompleted)
+        ? Math.max(0, obj.gamesCompleted)
+        : fallback.gamesCompleted,
+    completedLessons,
+    ...(awardedGrammarIds ? { awardedGrammarIds } : {}),
+    currentLevel,
+  };
+}
+
+export function loadStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return parseStoredJson(raw, fallback);
+  } catch {
+    return fallback;
+  }
+}
+
+export function loadStatsStorage(): UserStats {
+  return sanitizeUserStats(loadStorage<UserStats>(STORAGE_KEYS.stats, DEFAULT_STATS), DEFAULT_STATS);
 }
 
 export function saveStorage<T>(key: string, value: T): void {

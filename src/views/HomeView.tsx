@@ -161,7 +161,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 />
                 <Sparkles className="h-4 w-4 text-amber-500 absolute -top-1.5 -right-1.5 animate-sparkle pointer-events-none" />
               </button>              <div className="space-y-1 min-w-0">
-                <h1 className="text-base sm:text-xl text-start font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+                <h1
+                  dir="ltr"
+                  className={`font-es text-xl sm:text-2xl ${isFa ? 'text-right' : 'text-left'} font-extrabold text-purple-950 dark:text-white leading-snug`}
+                >
                   {t.home.heroTitle}
                 </h1>
               </div>

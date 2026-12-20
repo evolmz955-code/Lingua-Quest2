@@ -259,13 +259,19 @@ interface NativeFlashcardWidget {
   syncCards(options: {
     cardsJson: string;
     theme?: WidgetThemeId;
+    customColorHex?: string;
     dailySignature?: string;
   }): Promise<{ count: number }>;
-  setTheme(options: { theme: WidgetThemeId }): Promise<{ theme: WidgetThemeId }>;
+  setTheme(options: {
+    theme: WidgetThemeId;
+    clearCustomColor?: boolean;
+  }): Promise<{ theme: WidgetThemeId }>;
+  setCustomColor(options: { customColorHex: string }): Promise<{ customColorHex: string }>;
   isPinSupported(): Promise<{ supported: boolean }>;
   requestPinWidget(options?: {
     cardsJson?: string;
     theme?: WidgetThemeId;
+    customColorHex?: string;
     dailySignature?: string;
   }): Promise<{ requested: boolean }>;
 }
@@ -447,11 +453,26 @@ export function buildWidgetCards(params: {
   return cards.slice(0, 40);
 }
 
-export async function syncFlashcardWidgetTheme(theme: WidgetThemeId): Promise<void> {
+export async function syncFlashcardWidgetTheme(
+  theme: WidgetThemeId,
+  clearCustomColor = false
+): Promise<void> {
   setSavedWidgetTheme(theme);
+  if (clearCustomColor) setSavedWidgetCustomColor(null);
   if (!isAndroidWidgetNativeAvailable()) return;
   try {
-    await NativeFlashcardWidget.setTheme({ theme });
+    await NativeFlashcardWidget.setTheme({ theme, clearCustomColor });
+  } catch {
+    // ignore
+  }
+}
+
+export async function syncFlashcardWidgetCustomColor(hex: string | null): Promise<void> {
+  const clean = hex && /^#[0-9a-fA-F]{6}$/.test(hex.trim()) ? hex.trim() : null;
+  setSavedWidgetCustomColor(clean);
+  if (!isAndroidWidgetNativeAvailable()) return;
+  try {
+    await NativeFlashcardWidget.setCustomColor({ customColorHex: clean ?? '' });
   } catch {
     // ignore
   }
@@ -465,9 +486,12 @@ export async function syncFlashcardWidgetCards(params: {
   completedLessons?: string[];
   source?: WidgetDeckSource;
   theme?: WidgetThemeId;
+  customColorHex?: string | null;
 }): Promise<number> {
   const activeSource = params.source ?? getSavedWidgetDeckSource();
   const activeTheme = params.theme ?? getSavedWidgetTheme();
+  const activeCustomColor =
+    params.customColorHex === undefined ? getSavedWidgetCustomColor() : params.customColorHex;
   const dateKey = getLocalDateKey();
   const cards = buildWidgetCards({
     vocab: params.vocab,
@@ -486,6 +510,7 @@ export async function syncFlashcardWidgetCards(params: {
     const res = await NativeFlashcardWidget.syncCards({
       cardsJson: JSON.stringify(cards),
       theme: activeTheme,
+      customColorHex: activeCustomColor ?? '',
       dailySignature: `${dateKey}-${params.userLevel}-${activeSource}`,
     });
     return res.count ?? cards.length;
@@ -512,9 +537,12 @@ export async function requestPinFlashcardWidget(params: {
   completedLessons?: string[];
   source?: WidgetDeckSource;
   theme?: WidgetThemeId;
+  customColorHex?: string | null;
 }): Promise<'pinned' | 'unsupported' | 'web'> {
   const activeSource = params.source ?? getSavedWidgetDeckSource();
   const activeTheme = params.theme ?? getSavedWidgetTheme();
+  const activeCustomColor =
+    params.customColorHex === undefined ? getSavedWidgetCustomColor() : params.customColorHex;
   const dateKey = getLocalDateKey();
   const cards = buildWidgetCards({
     vocab: params.vocab,
@@ -532,6 +560,7 @@ export async function requestPinFlashcardWidget(params: {
     const res = await NativeFlashcardWidget.requestPinWidget({
       cardsJson: JSON.stringify(cards),
       theme: activeTheme,
+      customColorHex: activeCustomColor ?? '',
       dailySignature: `${dateKey}-${params.userLevel}-${activeSource}`,
     });
     return res?.requested ? 'pinned' : 'unsupported';

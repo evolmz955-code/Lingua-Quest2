@@ -178,7 +178,7 @@ const FA_STRINGS: UiStrings = {
   },
   home: {
     eyebrow: 'مسیر یادگیری اسپانیایی اسپانیا (es-ES) سطح A1 تا B2',
-    heroTitle: 'اسپانیایی اسپانیا را با داستان، بازی و صدای طبیعی یاد بگیرید',
+    heroTitle: '¡Hola, aventurero!',
     heroDesc:
       'مکالمه زنده با تحلیل ایرادها، کتابخانه ۱۶ داستانی با معنی لمسی کلمات، استودیو صدا و تبدیل PDF به درس',
     ctaChat: 'شروع مکالمه',
@@ -321,7 +321,7 @@ const EN_STRINGS: UiStrings = {
   },
   home: {
     eyebrow: 'Castilian Spanish (Spain es-ES) Levels A1 to B2',
-    heroTitle: 'Master Spain Spanish with stories, games & natural Madrid voices',
+    heroTitle: '¡Hola, aventurero!',
     heroDesc:
       'Live AI conversation with error feedback, a 16-story interactive reader with tap-to-lookup, natural TTS/STT studio, and PDF lesson builder',
     ctaChat: 'Start Live AI Conversation',
@@ -464,7 +464,7 @@ const ES_STRINGS: UiStrings = {
   },
   home: {
     eyebrow: 'Español peninsular de España (es-ES) Niveles A1 a B2',
-    heroTitle: 'Aprende español de España con historias, juegos y voces naturales',
+    heroTitle: '¡Hola, aventurero!',
     heroDesc:
       'Conversación en vivo con corrección de errores, 16 cuentos interactivos tocando cada palabra, estudio de voz y lecciones desde PDF',
     ctaChat: 'Empezar charla en vivo',
