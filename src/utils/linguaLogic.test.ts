@@ -910,7 +910,7 @@ test('starter vocabulary and Spain-specific slang contain bilingual learning fie
 });
 
 test('all extended B1/B2 grammar lessons have complete rules, examples, quizzes and deep-dive practice', () => {
-  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 31);
+  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 32);
 
   for (const lesson of EXTENDED_GRAMMAR_LESSONS) {
     assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Lesson ${lesson.id} needs a bilingual title`);
