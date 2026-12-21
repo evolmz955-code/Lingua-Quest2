@@ -67,6 +67,32 @@ test('saved custom verbs gain newly added tense tables without losing existing f
   ]);
 });
 
+test('common -zco verbs have correct present and present-subjunctive forms', () => {
+  const cases = [
+    {
+      verb: 'conocer',
+      present: ['conozco', 'conoces', 'conoce', 'conocemos', 'conocéis', 'conocen'],
+      subjunctive: ['conozca', 'conozcas', 'conozca', 'conozcamos', 'conozcáis', 'conozcan'],
+    },
+    {
+      verb: 'conducir',
+      present: ['conduzco', 'conduces', 'conduce', 'conducimos', 'conducís', 'conducen'],
+      subjunctive: ['conduzca', 'conduzcas', 'conduzca', 'conduzcamos', 'conduzcáis', 'conduzcan'],
+    },
+    {
+      verb: 'ofrecer',
+      present: ['ofrezco', 'ofreces', 'ofrece', 'ofrecemos', 'ofrecéis', 'ofrecen'],
+      subjunctive: ['ofrezca', 'ofrezcas', 'ofrezca', 'ofrezcamos', 'ofrezcáis', 'ofrezcan'],
+    },
+  ];
+
+  for (const item of cases) {
+    assert.equal(isKnownIrregularVerb(item.verb), true, `${item.verb} must be recognized as irregular`);
+    assert.deepEqual(conjugateSpanishOffline(item.verb, 'Presente'), item.present);
+    assert.deepEqual(conjugateSpanishOffline(item.verb, 'Presente de Subjuntivo'), item.subjunctive);
+  }
+});
+
 test('curriculum, new readers and all conjugation tables have complete learning data', () => {
   const tenseKeys = [
     'Presente',
@@ -910,7 +936,7 @@ test('starter vocabulary and Spain-specific slang contain bilingual learning fie
 });
 
 test('all extended B1/B2 grammar lessons have complete rules, examples, quizzes and deep-dive practice', () => {
-  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 32);
+  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 36);
 
   for (const lesson of EXTENDED_GRAMMAR_LESSONS) {
     assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Lesson ${lesson.id} needs a bilingual title`);
@@ -2032,6 +2058,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
   assert.equal(new Set(allSlangs.map((s) => s.id)).size, allSlangs.length);
   assert.equal(new Set(allVerbs.map((v) => v.infinitive)).size, allVerbs.length);
   assert.equal(new Set(allGrammar.map((g) => g.id)).size, allGrammar.length);
+  assert.equal(allGrammar.length, 52);
 
   const grammarIds = new Set(allGrammar.map((g) => g.id));
   for (const key of Object.keys(GRAMMAR_IRREGULAR_VERBS)) {
