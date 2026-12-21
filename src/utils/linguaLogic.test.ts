@@ -57,6 +57,32 @@ test('saved custom verbs gain newly added tense tables without losing existing f
   ]);
 });
 
+test('common -zco verbs have correct present and present-subjunctive forms', () => {
+  const cases = [
+    {
+      verb: 'conocer',
+      present: ['conozco', 'conoces', 'conoce', 'conocemos', 'conocéis', 'conocen'],
+      subjunctive: ['conozca', 'conozcas', 'conozca', 'conozcamos', 'conozcáis', 'conozcan'],
+    },
+    {
+      verb: 'conducir',
+      present: ['conduzco', 'conduces', 'conduce', 'conducimos', 'conducís', 'conducen'],
+      subjunctive: ['conduzca', 'conduzcas', 'conduzca', 'conduzcamos', 'conduzcáis', 'conduzcan'],
+    },
+    {
+      verb: 'ofrecer',
+      present: ['ofrezco', 'ofreces', 'ofrece', 'ofrecemos', 'ofrecéis', 'ofrecen'],
+      subjunctive: ['ofrezca', 'ofrezcas', 'ofrezca', 'ofrezcamos', 'ofrezcáis', 'ofrezcan'],
+    },
+  ];
+
+  for (const item of cases) {
+    assert.equal(isKnownIrregularVerb(item.verb), true, `${item.verb} must be recognized as irregular`);
+    assert.deepEqual(conjugateSpanishOffline(item.verb, 'Presente'), item.present);
+    assert.deepEqual(conjugateSpanishOffline(item.verb, 'Presente de Subjuntivo'), item.subjunctive);
+  }
+});
+
 test('curriculum, new readers and all conjugation tables have complete learning data', () => {
   const tenseKeys = [
     'Presente',
