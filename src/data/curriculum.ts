@@ -1163,7 +1163,6 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     ],
   },
   {
-      {
     id: 'gr-b2-pronombres',
     level: 'A2',
     titleFa: 'ضمایر مفعولی مستقیم و غیرمستقیم پایه',
@@ -1185,24 +1184,7 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
       { questionFa: 'در جملهٔ «به کارلوس کتاب می‌دهم»، کدام ضمیر غیرمستقیم درست است؟', promptEs: 'A Carlos ___ doy el libro.', options: ['lo', 'le', 'la', 'los'], correctIndex: 1, explanationFa: 'کارلوس دریافت‌کننده است؛ برای سوم‌شخص مفرد غیرمستقیم از le استفاده می‌کنیم.' },
     ],
   }
-      { label: 'قانون Se + lo', formulaEs: 'Le doy el regalo a Ana → Se lo doy', meaningFa: 'هدیه را به آنا می‌دهم ← آن را به او می‌دهم' },
-    ],
-    examples: [
-      { es: 'Doy el libro a Ana y se lo entrego hoy.', fa: 'کتاب را به آنا می‌دهم و امروز تحویلش می‌دهم.', noteFa: 'برای جلوگیری از تکرار آوایی، le به se تبدیل می‌شود.' },
-      { es: 'Las llaves están aquí; las guardo en mi bolso.', fa: 'کلیدها اینجا هستند؛ آن‌ها را در کیفم می‌گذارم.', noteFa: 'llaves مؤنث جمع است پس las می‌آید.' },
-    ],
-    quiz: [
-      {
-        questionFa: 'جایگزین صحیح «Doy el libro a Ana» کدام است؟',
-        promptEs: '___ lo doy ahora mismo.',
-        options: ['Le', 'Se', 'La', 'Los'],
-        correctIndex: 1,
-        explanationFa: 'وقتی le کنار lo می‌آید، به se تبدیل می‌شود: Se lo doy.',
-      },
-    ],
-  },
   {
-      {
     id: 'gr-b2-condicional',
     level: 'B1',
     titleFa: 'وجه شرطی ساده: درخواست مؤدبانه، آرزو و توصیه',
@@ -1224,22 +1206,6 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
       { questionFa: 'ریشهٔ بی‌قاعدهٔ فعل tener در Condicional Simple کدام است؟', promptEs: 'Yo ___ más tiempo para estudiar.', options: ['tenería', 'tendría', 'tenía', 'tendré'], correctIndex: 1, explanationFa: 'ریشهٔ tener در شرطی به tendr- تبدیل می‌شود: tendría.' },
     ],
   }
-      { label: 'جمله فرضی', formulaEs: 'Yo viajaría más si tuviera tiempo', meaningFa: 'اگر وقت داشتم بیشتر سفر می‌کردم' },
-    ],
-    examples: [
-      { es: 'Me gustaría estudiar arquitectura en España.', fa: 'دوست داشتم در اسپانیا معماری بخوانم.', noteFa: 'شکل بسیار مودبانه و رایج برای بیان علاقه.' },
-      { es: 'Si pudiera, viviría cerca del mar.', fa: 'اگر می‌توانستم، نزدیک دریا زندگی می‌کردم.', noteFa: 'نتیجه فرضی با شرطی ساده.' },
-    ],
-    quiz: [
-      {
-        questionFa: 'برای نتیجهٔ فرضی «اگر وقت داشتم بیشتر سفر می‌کردم» کدام گزینه درست است؟',
-        promptEs: 'Yo ___ más si tuviera tiempo.',
-        options: ['viajaré', 'viajaría', 'viajaba', 'viajo'],
-        correctIndex: 1,
-        explanationFa: 'برای نتیجهٔ فرضی با «si tuviera» از condicional simple استفاده می‌کنیم: viajaría.',
-      },
-    ],
-  },
   {
     id: 'gr-b2-subjuntivo',
     level: 'B1',
