@@ -16,7 +16,7 @@ const WORD_ROWS: WordRow[] = [
   ['la receta', 'نسخه پزشک / دستور غذا', 'رِثِتا', 'A2', 'سلامت و بدن', 'El médico me ha dado una receta.', 'پزشک برایم نسخه نوشته است.'],
   ['la consulta', 'مطب / جلسه ویزیت', 'کونسولتا', 'B1', 'سلامت و بدن', 'Tengo una consulta con la médica a las diez.', 'ساعت ده با پزشک وقت ویزیت دارم.'],
   ['el resfriado', 'سرماخوردگی', 'رِسفریادو', 'A2', 'سلامت و بدن', 'Creo que tengo un resfriado.', 'فکر می‌کنم سرما خورده‌ام.'],
-  ['el mareo', 'سرگیجه', 'مارِئو', 'B1', 'سلامت و بدن', 'Me he sentado porque tenía mareo.', 'چون سرگیجه داشتم نشستم.'],
+  ['el mareo', 'سرگیجه', 'مارِئو', 'B1', 'سلامت و بدن', 'He tenido que sentarme por el mareo.', 'به‌خاطر سرگیجه مجبور شدم بنشینم.'],
   ['la herida', 'زخم', 'اِریدا', 'A2', 'سلامت و بدن', 'La herida necesita una limpieza.', 'زخم به تمیز کردن نیاز دارد.'],
   ['el tobillo', 'مچ پا', 'توبییو', 'A2', 'سلامت و بدن', 'Me duele el tobillo al caminar.', 'وقتی راه می‌روم مچ پایم درد می‌کند.'],
   ['el síntoma', 'نشانه / علامت بیماری', 'سینتوما', 'B1', 'سلامت و بدن', 'La fiebre es uno de los síntomas.', 'تب یکی از علائم است.'],
