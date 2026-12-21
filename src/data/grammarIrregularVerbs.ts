@@ -230,23 +230,30 @@ export const GRAMMAR_IRREGULAR_VERBS: Record<string, IrregularVerbGuide> = {
   },
 
   'gr-b1-futuro-simple-perfecto': {
-    titleFa: 'تمام افعال بی‌قاعدهٔ Futuro Simple و Futuro Perfecto',
-    introFa: 'در Futuro Simple تمام افعال (حتی بی‌قاعده‌ها!) از یک سری پسوند مشترک استفاده می‌کنند: -é, -ás, -á, -emos, -éis, -án. در کل زبان فقط ۱۲ ریشهٔ بی‌قاعده (+ مشتقاتشان) وجود دارد. در Futuro Perfecto هم «habré, habrás, habrá, habremos, habréis, habrán» + participio می‌آید.',
+    titleFa: 'ریشه‌های بی‌قاعدهٔ Futuro Simple',
+    introFa: 'در آیندهٔ ساده، پسوندها برای همهٔ فعل‌ها یکسان‌اند؛ فقط ۱۲ ریشه تغییر می‌کند. پسوندها را به این ریشه‌ها اضافه کن.',
     groups: [
       {
-        titleFa: 'تمام ۱۲ ریشهٔ بی‌قاعدهٔ Futuro Simple (به همراه مشتقات)',
-        ruleFa: 'این ۱۲ ریشه را حفظ کن و پسوندهای زیر را به انتهایشان بچسبان:',
+        titleFa: '۱۲ ریشهٔ بی‌قاعدهٔ Futuro Simple و مشتقات آن‌ها',
+        ruleFa: 'پسوندهای آینده: -é, -ás, -á, -emos, -éis, -án.',
         ruleEs: '-é, -ás, -á, -emos, -éis, -án',
-        entries: FUTURO_CONDICIONAL_STEMS('پسوندها: -é, -ás, -á, -emos, -éis, -án'),
+        entries: FUTURO_CONDICIONAL_STEMS('پسوندهای Futuro Simple: -é, -ás, -á, -emos, -éis, -án'),
       },
+    ],
+  },
+
+  'gr-b2-futuro-perfecto': {
+    titleFa: 'Participios بی‌قاعده در Futuro Perfecto',
+    introFa: 'Futuro Perfecto از haber در آینده و اسم مفعول ساخته می‌شود. صرف haber با همهٔ participioها یکسان است؛ بنابراین باید شکل‌های بی‌قاعده و دوگانهٔ participio را بشناسی.',
+    groups: [
       {
-        titleFa: 'Futuro Perfecto — تمام Participios بی‌قاعده',
+        titleFa: 'تمام Participios بی‌قاعده',
         ruleFa: 'ساختار: habré / habrás / habrá / habremos / habréis / habrán + participio.',
         entries: IRREGULAR_PARTICIPLES_ENTRIES,
       },
       {
         titleFa: 'Participios دوگانه',
-        ruleFa: 'شکل‌های دوگانه معتبر در Futuro Perfecto:',
+        ruleFa: 'در زمان مرکب هر دو صورت پذیرفته‌اند؛ کاربرد صفتی گاهی ترجیح متفاوتی دارد.',
         entries: DOUBLE_PARTICIPLES_ENTRIES,
       },
     ],

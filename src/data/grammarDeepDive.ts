@@ -258,46 +258,46 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
       { question: 'به چند دوست در اسپانیا بگو «گوش کنید».', answer: 'Escuchad.', translation: 'گوش کنید.', explanation: 'برای جمع غیررسمی در اسپانیا از vosotros استفاده می‌شود.' }
     ]
   },
-  'gr-b2-pronombres': {
+    'gr-b2-pronombres': {
     sections: [
-      { title: '۱) مفعول مستقیم و غیرمستقیم را تشخیص بده', body: 'مفعول مستقیم پاسخ «چه چیزی را؟ / چه کسی را؟» است: Compro el libro → Lo compro. ضمیرها: me، te، lo/la، nos، os، los/las. مفعول غیرمستقیم دریافت‌کننده است: Doy el libro a Ana → Le doy el libro. ضمیرها: me، te، le، nos، os، les.' },
-      { title: '۲) ترتیب دو ضمیر', body: 'ترتیب معمول: ضمیر غیرمستقیم + ضمیر مستقیم + فعل. مثال: Te lo explico؛ Me la han enviado؛ Nos los compraron. وقتی le یا les پیش از lo، la، los یا las بیاید، به se تبدیل می‌شود: Se lo doy.' },
-      { title: '۳) جای ضمیر با مصدر، gerundio و امر', body: 'زمان ساده: La veo. زمان مرکب: La he visto. با مصدر: Quiero comprarlo / Lo quiero comprar. با gerundio: Estoy leyéndolo / Lo estoy leyendo. امر مثبت: Explícamelo؛ امر منفی: No me lo expliques.' },
-      { title: '۴) نکته کاربردی در اسپانیا', body: 'در اسپانیای اسپانیا گاهی leísmo برای مفعول مستقیم انسان مذکر مفرد شنیده می‌شود. برای یادگیری یک الگوی روشن، lo را برای مفعول مستقیم مذکر و le را برای مفعول غیرمستقیم یاد بگیر؛ le جایگزین آزاد lo/la نیست.' }
+      { title: '۱) مفعول مستقیم را تشخیص بده', body: 'مفعول مستقیم پاسخ «چه چیزی را؟ / چه کسی را؟» است: Compro el libro → Lo compro. ضمیرها عبارت‌اند از me، te، lo، la، nos، os، los، las. جنس و شمار ضمیر با اسم جایگزین‌شده هماهنگ می‌شود.' },
+      { title: '۲) ضمیر مفعولی غیرمستقیم', body: 'مفعول غیرمستقیم دریافت‌کننده یا شخصی است که عمل برای او انجام می‌شود: Doy el libro a Ana → Le doy el libro. ضمیرها: me، te، le، nos، os، les. برای پیدا کردن آن بپرس «به چه کسی؟ / برای چه کسی؟».' },
+      { title: '۳) جای ضمیر در جملهٔ ساده', body: 'در زمان‌های سادهٔ صرف‌شده، ضمیر معمولاً پیش از فعل می‌آید: La veo، Le escribo، Nos llaman. در این مرحله ابتدا هر ضمیر را جداگانه تمرین کن و به جنس، شمار و نقش دستوری توجه داشته باش.' },
+      { title: '۴) مستقیم یا غیرمستقیم؟', body: 'Compro el libro → Lo compro (کتاب را می‌خرم؛ مفعول مستقیم). Escribo a Marta → Le escribo (به مارتا می‌نویسم؛ دریافت‌کننده). ترجمهٔ فارسی همیشه کافی نیست؛ نقش اسم در جمله را بررسی کن.' }
     ],
     examples: [
-      { es: '¿Has comprado las entradas? Sí, las he comprado.', fa: 'بلیط‌ها را خریده‌ای؟ بله، خریده‌ام.', noteFa: 'entradas مؤنث جمع است؛ پس las.' },
-      { es: 'Le he enviado el documento a Marta. → Se lo he enviado.', fa: 'سند را برای مارتا فرستاده‌ام. ← آن را برایش فرستاده‌ام.', noteFa: 'le پیش از lo به se تبدیل می‌شود.' },
-      { es: 'No me lo digas ahora; explícamelo mañana.', fa: 'الان آن را به من نگو؛ فردا برایم توضیح بده.', noteFa: 'در امر منفی ضمیر قبل از فعل و در مثبت متصل به آن است.' }
+      { es: '¿Has comprado las entradas? Sí, las he comprado.', fa: 'بلیط‌ها را خریده‌ای؟ بله، خریده‌امشان.', noteFa: 'entradas مؤنث جمع است؛ پس las.' },
+      { es: 'A mi hermano le gusta el fútbol.', fa: 'برادرم فوتبال را دوست دارد.', noteFa: 'در gustar شخصی که چیزی را دوست دارد با ضمیر غیرمستقیم نشان داده می‌شود.' },
+      { es: 'No conozco a Marta, pero la veo todos los días en el metro.', fa: 'مارتا را نمی‌شناسم، اما هر روز او را در مترو می‌بینم.', noteFa: 'la مفعول مستقیم مؤنث مفرد است.' }
     ],
     commonMistakes: [
-      { wrong: 'Le lo explico.', correct: 'Se lo explico.', why: 'le/les پیش از lo/la/los/las به se تبدیل می‌شود.' },
-      { wrong: 'He visto la película y he visto la dos veces.', correct: 'He visto la película y la he visto dos veces.', why: 'ضمیر مفعولی قبل از فعل صرف‌شده قرار می‌گیرد.' }
+      { wrong: 'Veo la todos los días.', correct: 'La veo todos los días.', why: 'ضمیر مفعولی پیش از فعل صرف‌شده قرار می‌گیرد.' },
+      { wrong: 'A Carlos lo doy el libro.', correct: 'A Carlos le doy el libro.', why: 'Carlos دریافت‌کنندهٔ کتاب است؛ بنابراین ضمیر غیرمستقیم le می‌آید.' }
     ],
     practice: [
-      { question: 'جمله را با دو ضمیر جایگزین کن: «Doy el móvil a Carlos».', answer: 'Se lo doy.', translation: 'آن را به کارلوس می‌دهم.', explanation: 'el móvil → lo و a Carlos → le؛ سپس le + lo به se lo تبدیل می‌شود.' },
-      { question: 'دو شکل درست با مصدر بنویس: «می‌خواهم آن را بخوانم».', answer: 'Quiero leerlo. / Lo quiero leer.', translation: 'می‌خواهم آن را بخوانم.', explanation: 'ضمیر می‌تواند به مصدر بچسبد یا پیش از فعل صرف‌شده بیاید.' }
+      { question: 'جمله را با ضمیر مستقیم جایگزین کن: «Compro las entradas».', answer: 'Las compro.', translation: 'بلیط‌ها را می‌خرم.', explanation: 'entradas مؤنث جمع است؛ پس las می‌آید.' },
+      { question: 'جمله را با ضمیر غیرمستقیم جایگزین کن: «Escribo a mi madre».', answer: 'Le escribo.', translation: 'به مادرم می‌نویسم.', explanation: 'مادر دریافت‌کنندهٔ پیام است؛ پس ضمیر غیرمستقیم le می‌آید.' }
     ]
   },
-  'gr-b2-condicional': {
+    'gr-b2-condicional': {
     sections: [
-      { title: '۱) ساخت شرطی ساده', body: 'برای ساخت condicional simple، پسوندها به کل مصدر اضافه می‌شوند و برای سه گروه یکسان‌اند: -ía، -ías، -ía، -íamos، -íais، -ían. مثال: hablaría، comerías، viviríamos. آکسان روی í را فراموش نکن.' },
-      { title: '۲) ریشه‌های بی‌قاعده', body: 'پسوندها ثابت‌اند اما ریشه بعضی مصدرها عوض می‌شود: tener → tendr-، salir → saldr-، venir → vendr-، poner → pondr-، poder → podr-، saber → sabr-، hacer → har-، decir → dir-. مثال: tendría، podrías، haríamos.' },
-      { title: '۳) کاربردهای روزمره', body: 'درخواست محترمانه: ¿Podrías ayudarme? خواسته مؤدبانه: Me gustaría un café. توصیه نرم: Yo hablaría con el profesor. حدس درباره گذشته: Serían las diez یعنی احتمالاً ساعت ده بوده است.' },
-      { title: '۴) شرط فرضی نوع دوم', body: 'الگوی رایج: Si + imperfecto de subjuntivo، condicional simple. مثال: Si tuviera tiempo, viajaría más. پس از si در این شرط فرضی، condicional نگذار: Si tendría tiempo نادرست است.' }
+      { title: '۱) پسوندهای شرطی ساده', body: 'پسوندها به مصدر کامل اضافه می‌شوند و برای فعل‌های -ar، -er و -ir یکسان‌اند: -ía، -ías، -ía، -íamos، -íais، -ían. آکسان روی í در همهٔ صیغه‌ها مهم است.', pattern: 'infinitivo + -ía, -ías, -ía, -íamos, -íais, -ían' },
+      { title: '۲) ریشه‌های بی‌قاعده', body: 'پسوندها ثابت‌اند اما ریشهٔ بعضی مصدرها عوض می‌شود: tener → tendr-، salir → saldr-، venir → vendr-، poner → pondr-، poder → podr-، saber → sabr-، hacer → har-، decir → dir-، querer → querr- و caber → cabr-.' },
+      { title: '۳) درخواست مؤدبانه و خواسته', body: '¿Podrías ayudarme? درخواست مستقیم را نرم‌تر می‌کند. Me gustaría un café خواسته‌ای مودبانه را بیان می‌کند. ¿Querrías venir? نیز دعوتی ملایم است.' },
+      { title: '۴) توصیه و حدس دربارهٔ گذشته', body: 'برای توصیه می‌توان گفت Yo en tu lugar hablaría con ella. برای حدس دربارهٔ گذشته: Serían las diez cuando llegó (احتمالاً وقتی رسید ساعت ده بود). ساختار شرطی نوع دوم با si + imperfecto de subjuntivo در بخش پیشرفتهٔ B2 بررسی می‌شود.' }
     ],
     examples: [
-      { es: '¿Podrías repetir la última frase, por favor?', fa: 'ممکن است لطفاً جمله آخر را تکرار کنی؟', noteFa: 'درخواست محترمانه با podrías.' },
-      { es: 'Me gustaría estudiar en una universidad española.', fa: 'دوست دارم در یک دانشگاه اسپانیایی تحصیل کنم.', noteFa: 'بیان علاقه با me gustaría.' },
-      { es: 'Si viviera cerca, iría andando.', fa: 'اگر نزدیک زندگی می‌کردم، پیاده می‌رفتم.', noteFa: 'شرط فرضی و نتیجه با condicional.' }
+      { es: '¿Podrías repetir la última frase, por favor?', fa: 'ممکن است لطفاً جملهٔ آخر را تکرار کنی؟', noteFa: 'درخواست مؤدبانه با podrías.' },
+      { es: 'Me gustaría estudiar en una universidad española.', fa: 'دوست دارم در یک دانشگاه اسپانیایی تحصیل کنم.', noteFa: 'بیان خواسته با me gustaría.' },
+      { es: 'Yo en tu lugar hablaría con la profesora.', fa: 'اگر جای تو بودم، با استاد صحبت می‌کردم.', noteFa: 'شرطی ساده برای پیشنهاد و توصیه.' }
     ],
     commonMistakes: [
-      { wrong: 'Si tendría dinero, viajaría.', correct: 'Si tuviera dinero, viajaría.', why: 'پس از si در شرط فرضی از imperfecto de subjuntivo استفاده می‌شود.' },
-      { wrong: 'Yo podería ayudarte.', correct: 'Yo podría ayudarte.', why: 'ریشه poder در شرطی به podr- تبدیل می‌شود.' }
+      { wrong: 'Yo podería ayudarte.', correct: 'Yo podría ayudarte.', why: 'ریشهٔ poder در شرطی به podr- تبدیل می‌شود.' },
+      { wrong: 'Me gustaria un café.', correct: 'Me gustaría un café.', why: 'پسوند شرطی همیشه روی í آکسان دارد.' }
     ],
     practice: [
-      { question: 'درخواست مؤدبانه «می‌توانی آهسته‌تر صحبت کنی؟» را بنویس.', answer: '¿Podrías hablar más despacio?', translation: 'ممکن است آهسته‌تر صحبت کنی؟', explanation: 'poder ریشه بی‌قاعده podr- و پسوند -ías می‌گیرد.' },
-      { question: 'نتیجه شرط فرضی را کامل کن: «اگر وقت داشتم، بیشتر می‌خواندم».', prompt: 'Si tuviera tiempo, ___ más.', answer: 'Si tuviera tiempo, leería más.', translation: 'اگر وقت داشتم، بیشتر می‌خواندم.', explanation: 'نتیجه شرط فرضی با condicional simple ساخته می‌شود.' }
+      { question: 'درخواست مؤدبانه «می‌توانی آهسته‌تر صحبت کنی؟» را بنویس.', answer: '¿Podrías hablar más despacio?', translation: 'ممکن است آهسته‌تر صحبت کنی؟', explanation: 'poder ریشهٔ بی‌قاعدهٔ podr- و پسوند -ías می‌گیرد.' },
+      { question: 'با شرطی ساده به دوستت توصیه کن با استاد صحبت کند.', answer: 'Yo en tu lugar hablaría con el profesor.', translation: 'اگر جای تو بودم، با استاد صحبت می‌کردم.', explanation: 'شرطی ساده برای پیشنهاد و توصیهٔ ملایم به کار می‌رود.' }
     ]
   },
   'gr-b2-subjuntivo': {
