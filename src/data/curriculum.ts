@@ -407,8 +407,8 @@ export const INITIAL_SLANGS: SlangItem[] = [
     fa: 'مثلاً / یه جورایی (وابسته به بافت)',
     pronunciation: 'اِن پلان',
     region: 'اسپانیا',
-    exampleEs: 'Estaba en plan: no me lo puedo creer.',
-    exampleFa: 'یه جوری بود که انگار باورم نمی‌شد.',
+    exampleEs: 'Estaba en plan: «No me lo puedo creer».',
+    exampleFa: 'یه جوری می‌گفت: «باورم نمی‌شه».',
   },
   {
     id: 'sl-6',
@@ -479,8 +479,8 @@ export const INITIAL_SLANGS: SlangItem[] = [
     fa: 'سرحال یا بسیار مشغول بودن',
     pronunciation: 'اِستار آ توپه',
     region: 'اسپانیا',
-    exampleEs: 'Hoy estoy a tope de trabajo y energía.',
-    exampleFa: 'امروز حسابی پرانرژی و درگیر کارم.',
+    exampleEs: 'Hoy estoy a tope de energía.',
+    exampleFa: 'امروز حسابی پرانرژی‌ام.',
   },
   {
     id: 'sl-14',
@@ -551,8 +551,8 @@ export const INITIAL_SLANGS: SlangItem[] = [
     fa: 'چه چیز محشری! / فوق‌العاده‌ست!',
     pronunciation: 'مِنودا پاسادا',
     region: 'اسپانیا',
-    exampleEs: 'La exposición de arte fue una pasada; ¡menuda pasada!',
-    exampleFa: 'نمایشگاه هنری محشر بود؛ واقعاً فوق‌العاده بود!',
+    exampleEs: 'La exposición de anoche fue increíble. ¡Menuda pasada!',
+    exampleFa: 'نمایشگاه دیشب فوق‌العاده بود؛ چه تجربهٔ محشری!',
   },
   {
     id: 'sl-22',
