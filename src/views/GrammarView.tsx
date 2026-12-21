@@ -553,44 +553,39 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
     >
       <header className="shrink-0 px-3.5 pt-[calc(0.875rem+env(safe-area-inset-top))] pb-3.5 sm:p-5 border-b border-purple-200/80 dark:border-purple-800/70 bg-gradient-to-l from-purple-50/95 via-white to-amber-50/70 dark:from-[#211542] dark:via-[#17112E] dark:to-[#241838]">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+          <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-purple-300/80">
               <span>{activeLesson.level}</span>
               <span>·</span>
               <span>{completedLessons.includes(activeLesson.id) ? (uiLang === 'fa' ? 'تکمیل‌شده' : 'Completed') : (uiLang === 'fa' ? 'درس در حال یادگیری' : 'Lesson in progress')}</span>
             </div>
-            <h2 className="text-base sm:text-xl font-extrabold text-purple-950 dark:text-white leading-snug">{activeLesson.titleFa}</h2>
-            <p dir="ltr" className="font-es text-xs sm:text-sm text-purple-700 dark:text-amber-300">{activeLesson.titleEs}</p>
+            <div className="flex items-baseline gap-1.5 sm:gap-2 min-w-0">
+              <h2
+                title={activeLesson.titleFa}
+                className="text-sm sm:text-xl font-extrabold text-purple-950 dark:text-white leading-snug whitespace-nowrap truncate min-w-0"
+              >
+                {activeLesson.titleFa}
+              </h2>
+              <span aria-hidden="true" className="text-purple-300 dark:text-purple-700 shrink-0 text-xs">
+                ·
+              </span>
+              <p
+                dir="ltr"
+                title={activeLesson.titleEs}
+                className="font-es text-xs sm:text-sm text-purple-700 dark:text-amber-300 whitespace-nowrap truncate min-w-0 shrink"
+              >
+                {activeLesson.titleEs}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => onToggleLessonLearned(activeLesson.id)}
-              aria-pressed={completedLessons.includes(activeLesson.id)}
-              className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-bold border transition-colors ${
-                completedLessons.includes(activeLesson.id)
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                  : 'bg-white dark:bg-[#1E1638] border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-              }`}
+              onClick={closeLesson}
+              aria-label={uiLang === 'fa' ? 'بستن درس' : 'Close lesson'}
+              className="h-8 w-8 rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] inline-flex items-center justify-center text-purple-800 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-950/40 transition-colors"
             >
-              {completedLessons.includes(activeLesson.id) ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-              ) : (
-                <Check className="h-4 w-4 shrink-0" />
-              )}
-              <span>
-                {completedLessons.includes(activeLesson.id)
-                  ? uiLang === 'fa'
-                    ? 'یاد گرفتم ✓'
-                    : 'Learned ✓'
-                  : uiLang === 'fa'
-                    ? 'تیک یادگیری'
-                    : 'Mark Learned'}
-              </span>
-            </button>
-            <button type="button" onClick={closeLesson} aria-label={uiLang === 'fa' ? 'بستن درس' : 'Close lesson'}
-              className="min-h-[40px] min-w-[40px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] inline-flex items-center justify-center text-purple-800 dark:text-purple-200">
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -613,9 +608,48 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
             variant="primary"
           />
           <AudioPauseBar uiLang={uiLang} compact />
-          <span className="text-[11px] text-slate-500 dark:text-purple-300/75">
+          <span className="order-last md:order-none w-full md:w-auto text-[11px] text-slate-500 dark:text-purple-300/75">
             {uiLang === 'fa' ? 'اول مفهوم را یاد بگیر، بعد مثال‌ها و تمرین‌ها را انجام بده.' : 'Understand the concept first, then study examples and practise.'}
           </span>
+          <div className="ms-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onToggleLessonLearned(activeLesson.id)}
+              aria-pressed={completedLessons.includes(activeLesson.id)}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-xs font-bold border transition-colors ${
+                completedLessons.includes(activeLesson.id)
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'bg-white dark:bg-[#1E1638] border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+              }`}
+            >
+              {completedLessons.includes(activeLesson.id) ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              ) : (
+                <Check className="h-4 w-4 shrink-0" />
+              )}
+              <span>
+                {completedLessons.includes(activeLesson.id)
+                  ? uiLang === 'fa'
+                    ? 'یاد گرفتم ✓'
+                    : 'Learned ✓'
+                  : uiLang === 'fa'
+                    ? 'تیک یادگیری'
+                    : 'Mark Learned'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                closeLesson();
+                onDeleteLesson(activeLesson.id);
+              }}
+              aria-label={`حذف درس ${activeLesson.titleFa}`}
+              title={uiLang === 'fa' ? 'حذف درس' : 'Delete lesson'}
+              className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white/85 dark:bg-[#1E1638] text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors shrink-0"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </header>
       <div className="flex-1 overflow-y-auto overscroll-contain px-3.5 pt-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
@@ -631,29 +665,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     sourceLabel={activeLesson.titleFa}
                   />
                 </span>
-                <div className="flex items-center gap-2">
-                  <SpeakButton
-                    text={activeLesson.titleEs}
-                    label={t.common.pronounce}
-                    compact
-                    onError={onAudioError}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeLesson();
-                      onDeleteLesson(activeLesson.id);
-                    }}
-                    aria-label={`حذف درس ${activeLesson.titleFa}`}
-                    className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
               </div>
-              <h2 className="text-lg sm:text-xl font-bold text-purple-950 dark:text-white">
-                {activeLesson.titleFa}
-              </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/90 leading-7">
                 {activeLesson.explanationFa}
               </p>
