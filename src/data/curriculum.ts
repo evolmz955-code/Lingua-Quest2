@@ -1238,7 +1238,7 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     level: 'B1',
     titleFa: 'وجه شرطی ساده: درخواست مؤدبانه و آینده از دیدگاه گذشته',
     titleEs: 'Condicional Simple',
-    summaryFa: 'ساخت Condicional Simple برای درخواست مؤدبانه، پیشنهاد، حدس دربارهٔ گذشته و گزارش آینده از دیدگاه گذشته.'
+    summaryFa: 'ساخت Condicional Simple برای درخواست مؤدبانه، پیشنهاد، حدس دربارهٔ گذشته و گزارش آینده از دیدگاه گذشته.',
     explanationFa:
       'Condicional simple با افزودن پسوندهای -ía, -ías, -ía, -íamos, -íais, -ían به مصدر کامل ساخته می‌شود. در B1 کاربردهای اصلی آن درخواست مؤدبانه، پیشنهاد، بیان خواسته و گزارش آینده از دیدگاه گذشته است. شرط‌های فرضی با imperfecto de subjuntivo در درس شرطی‌های B2 بررسی می‌شوند.',
     rules: [
