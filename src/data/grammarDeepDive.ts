@@ -217,45 +217,44 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
   },
   'gr-b1-porque-conectores': {
     sections: [
-      { title: '۱) چهار شکل را با هم اشتباه نگیر', body: 'porque بدون آکسان و یک‌کلمه‌ای: چون، برای بیان علت. por qué جدا با آکسان: چرا، در سؤال مستقیم یا غیرمستقیم. el porqué اسم مذکر و به معنی دلیل است. por que ترکیبی کم‌کاربردتر است.\nمثال: No salgo porque llueve؛ ¿Por qué no sales?؛ No entiendo el porqué.' },
-      { title: '۲) اتصال‌دهنده‌ها رابطه منطقی می‌سازند', body: 'además = علاوه بر این؛ también = همچنین؛ sin embargo = با این حال؛ aunque = اگرچه؛ por eso = به همین دلیل؛ por lo tanto = بنابراین؛ en cambio = در عوض؛ primero/después/finalmente = ابتدا/سپس/در نهایت. اتصال‌دهنده را بر اساس رابطه معنا انتخاب کن.' },
-      { title: '۳) نشانه‌گذاری مهم است', body: 'sin embargo معمولاً بین دو جمله با نقطه یا نقطه‌ویرگول می‌آید و پس از آن ویرگول می‌گذاریم: Quería salir; sin embargo, estaba cansada. además نیز در آغاز جمله اغلب با ویرگول می‌آید.' },
-      { title: '۴) جمله ساده را منسجم کن', body: 'Estudio español. Quiero vivir en España. → Estudio español porque quiero vivir en España. سپس تضاد اضافه کن: A veces es difícil; sin embargo, sigo practicando.' }
+      { title: '۱) تفاوت اصلی را به خاطر بسپار', body: 'porque بدون آکسان و یک‌کلمه‌ای برای بیان علت است: No salgo porque llueve. por qué جدا و با آکسان برای پرسیدن علت به کار می‌رود: ¿Por qué no sales?' },
+      { title: '۲) سؤال مستقیم و غیرمستقیم', body: 'در سؤال مستقیم و غیرمستقیم هر دو از por qué استفاده می‌کنیم: ¿Por qué estás aquí?؛ No sé por qué estás aquí. در پاسخِ علت، porque می‌آید: Porque tengo una cita.' },
+      { title: '۳) شکل پرسشی را از پاسخ تشخیص بده', body: 'اگر بخش جمله دلیلِ یک اتفاق را معرفی می‌کند، porque بنویس. اگر دربارهٔ خودِ دلیل سؤال می‌کند، por qué بنویس. آکسان روی qué بخشی از املای درست است.' }
     ],
     examples: [
       { es: '¿Por qué estudias español? Porque quiero ir a la universidad en España.', fa: 'چرا اسپانیایی می‌خوانی؟ چون می‌خواهم در دانشگاهی در اسپانیا درس بخوانم.', noteFa: 'در سؤال por qué و در پاسخ porque.' },
-      { es: 'Además de estudiar, trabajo desde casa.', fa: 'علاوه بر درس خواندن، از خانه کار می‌کنم.', noteFa: 'además اطلاعات تکمیلی می‌افزاید.' },
-      { es: 'No tenía tiempo; por eso, terminé más tarde.', fa: 'وقت نداشتم؛ به همین دلیل دیرتر تمام کردم.', noteFa: 'por eso نتیجه را معرفی می‌کند.' }
+      { es: 'No salgo porque estoy cansada.', fa: 'بیرون نمی‌روم چون خسته‌ام.', noteFa: 'دلیل را با porque بیان می‌کنیم.' },
+      { es: 'La profesora pregunta por qué llegamos tarde.', fa: 'معلم می‌پرسد چرا دیر می‌رسیم.', noteFa: 'در سؤال غیرمستقیم هم por qué جدا و با آکسان است.' }
     ],
     commonMistakes: [
-      { wrong: 'No sé porque estás triste.', correct: 'No sé por qué estás triste.', why: 'سؤال غیرمستقیم «نمی‌دانم چرا» نیز por qué جدا می‌خواهد.' },
-      { wrong: '¿Porque llegas tarde?', correct: '¿Por qué llegas tarde?', why: 'در سؤال مستقیم «چرا» باید جدا و با آکسان نوشته شود.' }
+      { wrong: 'No sé porque estás triste.', correct: 'No sé por qué estás triste.', why: 'در سؤال غیرمستقیم «نمی‌دانم چرا»، por qué جدا و با آکسان نوشته می‌شود.' },
+      { wrong: '¿Porque llegas tarde?', correct: '¿Por qué llegas tarde?', why: 'در سؤال مستقیم «چرا» باید por qué نوشته شود.' }
     ],
     practice: [
       { question: 'دو جای خالی را با شکل درست پر کن.', prompt: '¿___ no vienes? ___ estoy enferma.', answer: '¿Por qué no vienes? Porque estoy enferma.', translation: 'چرا نمی‌آیی؟ چون بیمارم.', explanation: 'سؤال با por qué و علت با porque نوشته می‌شود.' },
-      { question: 'با sin embargo دو جمله متضاد بساز.', answer: 'Quiero viajar; sin embargo, no tengo dinero.', translation: 'می‌خواهم سفر کنم؛ با این حال پول ندارم.', explanation: 'sin embargo تضاد دو گزاره را نشان می‌دهد.' }
+      { question: 'با porque دلیلِ درس‌خواندنت را بیان کن.', answer: 'Estudio español porque quiero vivir en España.', translation: 'اسپانیایی می‌خوانم چون می‌خواهم در اسپانیا زندگی کنم.', explanation: 'در بخش علت از porque یک‌کلمه‌ای و بدون آکسان استفاده می‌شود.' }
     ]
   },
   'gr-b1-imperativo': {
     sections: [
-      { title: '۱) امر مثبت tú را بساز', body: 'برای فعل‌های باقاعده، امر مثبت tú مانند سوم‌شخص مفرد حال است: hablar → habla، comer → come، vivir → vive. امر مثبت بی‌قاعده: decir → di، hacer → haz، ir → ve، poner → pon، salir → sal، ser → sé، tener → ten، venir → ven.' },
-      { title: '۲) امر منفی از Subjuntivo می‌آید', body: 'برای منفی‌کردن امر، no + presente de subjuntivo می‌آید: no hables، no comas، no vivas. همین قاعده برای شکل رسمی و جمع نیز کاربرد دارد: no hable، no habléis، no hablen.' },
-      { title: '۳) چهار مخاطب رایج', body: 'tú غیررسمی مفرد: habla؛ usted رسمی: hable؛ vosotros غیررسمی جمع: hablad؛ ustedes جمع رسمی: hablen. برای منفی: no hables، no hable، no habléis، no hablen. در اسپانیا vosotros برای جمع دوستانه رایج است.' },
-      { title: '۴) جای ضمیر در امر', body: 'در امر مثبت، ضمیر به انتهای فعل می‌چسبد: Dime، cómpralo، levántate. در امر منفی، ضمیر پیش از فعل قرار می‌گیرد: No me digas، No lo compres، No te levantes.' },
-      { title: '۵) درخواست طبیعی و مؤدبانه', body: 'por favor امر را نرم‌تر می‌کند: Siéntate, por favor. برای درخواست مؤدبانه‌تر می‌توان از ¿Puedes...? یا ¿Podrías...? استفاده کرد.' }
+      { title: '۱) امر مثبت tú را بساز', body: 'برای فعل‌های باقاعده، امر مثبت tú مانند سوم‌شخص مفرد حال است: hablar → habla، comer → come، vivir → vive. این شکل را با سوم‌شخص مفرد از نظر نوشتار یکسان می‌بینی، اما در جمله نقش دستور دارد.' },
+      { title: '۲) هشت فعل بی‌قاعدهٔ مهم', body: 'هشت شکل پرکاربرد را جداگانه حفظ کن: decir → di، hacer → haz، ir → ve، poner → pon، salir → sal، ser → sé، tener → ten، venir → ven.' },
+      { title: '۳) امر مثبت در اسپانیای اسپانیا', body: 'برای vosotros، حرف r مصدر را به d تبدیل می‌کنیم: hablar → hablad، comer → comed، vivir → vivid. شکل رسمی usted و ustedes از الگوی presente de subjuntivo ساخته می‌شود: hable / hablen.' },
+      { title: '۴) جای ضمیر در امر مثبت', body: 'در امر مثبت، ضمیر به انتهای فعل می‌چسبد و گاهی آکسان نوشتاری لازم می‌شود: Dime، cómpralo، levántate. این موضوع را با جای ضمیر در امر منفی اشتباه نگیر؛ امر منفی در درس جداگانهٔ B1 آمده است.' },
+      { title: '۵) درخواست طبیعی و مؤدبانه', body: 'por favor دستور را نرم‌تر می‌کند: Siéntate, por favor. برای درخواست مؤدبانه‌تر هم می‌توان از ¿Puedes...? یا ¿Podrías...? استفاده کرد.' }
     ],
     examples: [
-      { es: 'Dime la verdad, por favor.', fa: 'لطفاً حقیقت را به من بگو.', noteFa: 'امر مثبت di + ضمیر me.' },
-      { es: 'No te preocupes; todo va a salir bien.', fa: 'نگران نباش؛ همه‌چیز خوب پیش می‌رود.', noteFa: 'امر منفی با no + subjuntivo.' },
-      { es: 'Chicos, abrid los libros y leed el texto.', fa: 'بچه‌ها، کتاب‌ها را باز کنید و متن را بخوانید.', noteFa: 'امر مثبت vosotros در اسپانیای اسپانیا.' }
+      { es: 'Dime la verdad, por favor.', fa: 'لطفاً حقیقت را به من بگو.', noteFa: 'امر مثبت di همراه با ضمیر me.' },
+      { es: 'Chicos, abrid los libros y leed el texto.', fa: 'بچه‌ها، کتاب‌ها را باز کنید و متن را بخوانید.', noteFa: 'امر مثبت vosotros در اسپانیای اسپانیا.' },
+      { es: 'Pase, por favor. La doctora le atenderá enseguida.', fa: 'بفرمایید داخل، لطفاً. پزشک همین الان شما را می‌بیند.', noteFa: 'Pase امر رسمی برای usted است.' }
     ],
     commonMistakes: [
-      { wrong: 'No habla tan rápido.', correct: 'No hables tan rápido.', why: 'امر منفی tú از subjuntivo ساخته می‌شود.' },
-      { wrong: 'Me di la respuesta.', correct: 'Dime la respuesta.', why: 'در امر مثبت، ضمیر به انتهای فعل می‌چسبد.' }
+      { wrong: 'Me di la respuesta.', correct: 'Dime la respuesta.', why: 'در امر مثبت، ضمیر به انتهای فعل می‌چسبد: di + me → dime.' },
+      { wrong: 'Tú haca los deberes.', correct: 'Haz los deberes.', why: 'hacer در امر مثبت tú شکل بی‌قاعدهٔ haz دارد.' }
     ],
     practice: [
-      { question: 'امر مثبت tú فعل hacer و امر منفی فعل hablar را بنویس.', answer: '¡Haz los deberes! / ¡No hables tan rápido!', translation: 'تکالیف را انجام بده! / این‌قدر سریع صحبت نکن!', explanation: 'hacer در امر مثبت haz است؛ امر منفی از subjuntivo می‌آید.' },
-      { question: 'به چند دوست در اسپانیا بگو «گوش کنید».', answer: 'Escuchad.', translation: 'گوش کنید.', explanation: 'برای جمع غیررسمی در اسپانیا از vosotros استفاده می‌شود.' }
+      { question: 'امر مثبت tú فعل hacer و decir را بنویس.', answer: '¡Haz los deberes! / ¡Dime la verdad!', translation: 'تکالیف را انجام بده! / حقیقت را به من بگو!', explanation: 'hacer → haz و decir → di؛ ضمیر در امر مثبت به انتهای فعل می‌چسبد.' },
+      { question: 'به چند دوست در اسپانیا بگو «گوش کنید».', answer: 'Escuchad.', translation: 'گوش کنید.', explanation: 'برای vosotros، مصدر escuchar به escuchad تبدیل می‌شود.' }
     ]
   },
   'gr-b2-pronombres': {
