@@ -280,25 +280,25 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
   },
   'gr-b2-condicional': {
     sections: [
-      { title: '۱) ساخت شرطی ساده', body: 'برای ساخت condicional simple، پسوندها به کل مصدر اضافه می‌شوند و برای سه گروه یکسان‌اند: -ía، -ías، -ía، -íamos، -íais، -ían. مثال: hablaría، comerías، viviríamos. آکسان روی í را فراموش نکن.' },
-      { title: '۲) ریشه‌های بی‌قاعده', body: 'پسوندها ثابت‌اند اما ریشه بعضی مصدرها عوض می‌شود: tener → tendr-، salir → saldr-، venir → vendr-، poner → pondr-، poder → podr-، saber → sabr-، hacer → har-، decir → dir-. مثال: tendría، podrías، haríamos.' },
-      { title: '۳) کاربردهای روزمره', body: 'درخواست محترمانه: ¿Podrías ayudarme? خواسته مؤدبانه: Me gustaría un café. توصیه نرم: Yo hablaría con el profesor. حدس درباره گذشته: Serían las diez یعنی احتمالاً ساعت ده بوده است.' },
-      { title: '۴) شرط فرضی نوع دوم', body: 'الگوی رایج: Si + imperfecto de subjuntivo، condicional simple. مثال: Si tuviera tiempo, viajaría más. پس از si در این شرط فرضی، condicional نگذار: Si tendría tiempo نادرست است.' }
+      { title: '۱) ساخت شرطی ساده', body: 'پسوندها به کل مصدر اضافه می‌شوند و برای سه گروه یکسان‌اند: -ía، -ías، -ía، -íamos، -íais، -ían. مثال: hablaría، comerías، viviríamos. آکسان روی í را فراموش نکن.' },
+      { title: '۲) ریشه‌های بی‌قاعده', body: 'پسوندها ثابت‌اند اما ریشهٔ بعضی مصدرها عوض می‌شود: tener → tendr-، salir → saldr-، venir → vendr-، poner → pondr-، poder → podr-، saber → sabr-، hacer → har-، decir → dir-، querer → querr-. مثال: tendría، podrías، haríamos.' },
+      { title: '۳) کاربردهای B1', body: 'برای درخواست مؤدبانه از ¿Podrías ayudarme? و برای بیان خواسته از Me gustaría un café استفاده کن. برای پیشنهاد ملایم می‌توانی بگویی Yo hablaría con la profesora. برای حدس دربارهٔ گذشته، Serían las diez یعنی «احتمالاً ساعت ده بوده است».' },
+      { title: '۴) آینده از دیدگاه گذشته', body: 'وقتی گوینده در گذشته از رویدادی در آینده صحبت می‌کند، futuro simple معمولاً به condicional simple تبدیل می‌شود: Mañana vendrá → Dijo que vendría al día siguiente. این کاربرد را با شرط فرضی اشتباه نگیر؛ شرط فرضی نوع دوم با imperfecto de subjuntivo در مبحث B2 بررسی می‌شود.' }
     ],
     examples: [
-      { es: '¿Podrías repetir la última frase, por favor?', fa: 'ممکن است لطفاً جمله آخر را تکرار کنی؟', noteFa: 'درخواست محترمانه با podrías.' },
-      { es: 'Me gustaría estudiar en una universidad española.', fa: 'دوست دارم در یک دانشگاه اسپانیایی تحصیل کنم.', noteFa: 'بیان علاقه با me gustaría.' },
-      { es: 'Si viviera cerca, iría andando.', fa: 'اگر نزدیک زندگی می‌کردم، پیاده می‌رفتم.', noteFa: 'شرط فرضی و نتیجه با condicional.' }
+      { es: '¿Podrías repetir la última frase, por favor?', fa: 'ممکن است لطفاً جملهٔ آخر را تکرار کنی؟', noteFa: 'درخواست مؤدبانه با podrías.' },
+      { es: 'Me gustaría estudiar en una universidad española.', fa: 'دوست دارم در یک دانشگاه اسپانیایی تحصیل کنم.', noteFa: 'بیان خواسته با لحنی مؤدبانه.' },
+      { es: 'La profesora dijo que corregiría los ejercicios al día siguiente.', fa: 'معلم گفت که روز بعد تمرین‌ها را تصحیح خواهد کرد.', noteFa: 'آینده نسبت به یک نقطهٔ گذشته.' }
     ],
     commonMistakes: [
-      { wrong: 'Si tendría dinero, viajaría.', correct: 'Si tuviera dinero, viajaría.', why: 'پس از si در شرط فرضی از imperfecto de subjuntivo استفاده می‌شود.' },
-      { wrong: 'Yo podería ayudarte.', correct: 'Yo podría ayudarte.', why: 'ریشه poder در شرطی به podr- تبدیل می‌شود.' }
+      { wrong: 'Yo podería ayudarte.', correct: 'Yo podría ayudarte.', why: 'ریشهٔ poder در شرطی به podr- تبدیل می‌شود.' },
+      { wrong: 'Dijo que vendrá al día siguiente.', correct: 'Dijo que vendría al día siguiente.', why: 'برای آینده از دیدگاه گذشته، condicional simple به کار می‌رود.' }
     ],
     practice: [
-      { question: 'درخواست مؤدبانه «می‌توانی آهسته‌تر صحبت کنی؟» را بنویس.', answer: '¿Podrías hablar más despacio?', translation: 'ممکن است آهسته‌تر صحبت کنی؟', explanation: 'poder ریشه بی‌قاعده podr- و پسوند -ías می‌گیرد.' },
-      { question: 'نتیجه شرط فرضی را کامل کن: «اگر وقت داشتم، بیشتر می‌خواندم».', prompt: 'Si tuviera tiempo, ___ más.', answer: 'Si tuviera tiempo, leería más.', translation: 'اگر وقت داشتم، بیشتر می‌خواندم.', explanation: 'نتیجه شرط فرضی با condicional simple ساخته می‌شود.' }
+      { question: 'درخواست مؤدبانهٔ «می‌توانی آهسته‌تر صحبت کنی؟» را بنویس.', answer: '¿Podrías hablar más despacio?', translation: 'ممکن است آهسته‌تر صحبت کنی؟', explanation: 'poder ریشهٔ بی‌قاعدهٔ podr- و پسوند -ías می‌گیرد.' },
+      { question: 'جمله را از نقل آینده در زمان حال به نقل آینده از گذشته تبدیل کن: «Mañana vendrá».', answer: 'Dijo que vendría al día siguiente.', translation: 'گفت که روز بعد خواهد آمد.', explanation: 'futuro simple در نقل‌قول غیرمستقیم پس از فعل گزارشی گذشته به condicional simple تبدیل می‌شود.' }
     ]
-  },
+  }
   'gr-b2-subjuntivo': {
     sections: [
       { title: '۱) Subjuntivo زمان نیست؛ وجه است', body: 'Presente de subjuntivo نشان می‌دهد گوینده موضوع را به شکل آرزو، خواسته، احساس، توصیه، شک یا ارزیابی مطرح می‌کند. معمولاً پس از que می‌آید و اغلب دو فاعل متفاوت داریم: Quiero que tú vengas. اگر فاعل یکی باشد، معمولاً مصدر می‌آید: Quiero venir.' },
