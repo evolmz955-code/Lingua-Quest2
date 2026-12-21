@@ -1453,8 +1453,8 @@ export const INITIAL_STORIES: StoryItem[] = [
       { speaker: 'narrator', es: "La reina abrió la puerta y le preguntó quién era. La joven respondió que era una princesa, pero la reina quiso comprobarlo.", fa: "ملکه در را باز کرد و پرسید او کیست. دختر گفت شاهزاده است، اما ملکه خواست مطمئن شود." },
       { speaker: 'narrator', es: "La reina preparó una cama con muchos colchones y mantas suaves. Debajo de todos puso un pequeño guisante verde.", fa: "ملکه تختی با تشک‌های فراوان و پتوهای نرم آماده کرد. زیر همهٔ آن‌ها یک نخودفرنگی سبز کوچک گذاشت." },
       { speaker: 'narrator', es: "La joven se acostó y apagó la luz. La habitación estaba tranquila, pero ella no pudo dormir bien.", fa: "دختر جوان دراز کشید و چراغ را خاموش کرد. اتاق آرام بود، اما او نتوانست خوب بخوابد." },
-      { speaker: 'narrator', es: "Por la mañana, la reina le preguntó cómo había pasado la noche. La joven dijo que la cama era muy blanda, pero que algo pequeño le había molestado.", fa: "صبح، ملکه از او پرسید شب را چطور گذرانده است. دختر گفت تخت خیلی نرم بود، اما چیز کوچکی اذیتش کرده بود." },
-      { speaker: 'narrator', es: "La reina miró debajo de los colchones y encontró el guisante. Sonrió porque la joven había sentido una cosa muy pequeña.", fa: "ملکه زیر تشک‌ها را نگاه کرد و نخود را پیدا کرد. لبخند زد، چون دختر چیز بسیار کوچکی را حس کرده بود." },
+      { speaker: 'narrator', es: "Por la mañana, la reina le preguntó: «¿Has dormido bien?». La joven respondió: «No, la cama es muy blanda, pero algo pequeño me molesta».", fa: "صبح، ملکه پرسید: «خوب خوابیدی؟» دختر جواب داد: «نه، تخت خیلی نرم است، اما چیز کوچکی اذیتم می‌کند»." },
+      { speaker: 'narrator', es: "La reina miró debajo de los colchones y encontró el guisante. Sonrió porque la joven había notado hasta un guisante pequeño.", fa: "ملکه زیر تشک‌ها را نگاه کرد و نخود را پیدا کرد. لبخند زد، چون دختر حتی یک نخود کوچک را هم حس کرده بود." },
       { speaker: 'narrator', es: "Entonces la reina aceptó que era una princesa y la invitó a desayunar. Desde aquel día, la joven vivió feliz en el castillo.", fa: "آن‌وقت ملکه پذیرفت که او شاهزاده است و دعوتش کرد صبحانه بخورد. از آن روز، دختر جوان با خوشحالی در قلعه زندگی کرد." },
     ],
     glossary: [
@@ -1525,7 +1525,7 @@ export const INITIAL_STORIES: StoryItem[] = [
       { speaker: 'narrator', es: "Durante un momento imaginó que su abuela estaba a su lado y le hablaba con cariño. La niña sonrió, aunque seguía teniendo frío.", fa: "برای لحظه‌ای تصور کرد مادربزرگش کنارش است و با مهربانی با او حرف می‌زند. دختر لبخند زد، هرچند هنوز سردش بود." },
       { speaker: 'narrator', es: "Una vecina salió de su casa y la vio en la calle. Se acercó, le ofreció una manta y llamó a su familia.", fa: "همسایه‌ای از خانه بیرون آمد و او را در خیابان دید. نزدیک شد، پتویی به او داد و خانواده‌اش را خبر کرد." },
       { speaker: 'narrator', es: "La niña pasó la noche en una casa caliente. A la mañana siguiente, los vecinos organizaron una pequeña ayuda para que pudiera volver a la escuela.", fa: "دختر شب را در خانه‌ای گرم گذراند. صبح روز بعد، همسایه‌ها کمک کوچکی فراهم کردند تا بتواند به مدرسه برگردد." },
-      { speaker: 'narrator', es: "La historia recuerda que nadie debería pasar el invierno sin cuidado ni compañía. A veces, un gesto sencillo puede cambiar una vida.", fa: "این داستان یادآوری می‌کند که هیچ‌کس نباید زمستان را بدون مراقبت و همراهی بگذراند. گاهی یک رفتار ساده می‌تواند زندگی کسی را تغییر دهد." },
+      { speaker: 'narrator', es: "La historia recuerda que nadie debe pasar el invierno sin ayuda ni compañía. A veces, un gesto sencillo puede cambiar una vida.", fa: "این داستان یادآوری می‌کند که هیچ‌کس نباید زمستان را بدون مراقبت و همراهی بگذراند. گاهی یک رفتار ساده می‌تواند زندگی کسی را تغییر دهد." },
     ],
     glossary: [
       { word: 'fría', meaningFa: 'سرد', pronunciation: 'فریا' },
