@@ -4,7 +4,6 @@ import type { CefrLevel, GrammarLesson, UiLanguage, VocabItem } from '../types';
 import {
   buildCustomWidgetPalette,
   buildWidgetCards,
-  getWidgetThemeMeta,
   type WidgetDeckSource,
   type WidgetThemeId,
 } from '../utils/flashcardWidget';
@@ -76,7 +75,6 @@ export const FantasyCartoonWidget: React.FC<FantasyCartoonWidgetProps> = ({
   const isEs = uiLang === 'es';
   const dir = isFa ? 'rtl' : 'ltr';
   const todayKey = getLocalDateKey();
-  const themeMeta = useMemo(() => getWidgetThemeMeta(widgetTheme), [widgetTheme]);
 
   const activeHex = useMemo(
     () =>
@@ -189,7 +187,7 @@ export const FantasyCartoonWidget: React.FC<FantasyCartoonWidgetProps> = ({
       </div>
 
       {/* Minimal Sleek Progress Track */}
-      <div className="relative z-10 mt-3 flex items-center gap-2.5">
+      <div className="relative z-10 mt-3 flex items-center">
         <div className="h-1.5 flex-1 rounded-full bg-slate-200/80 overflow-hidden">
           <div
             style={{
@@ -199,15 +197,6 @@ export const FantasyCartoonWidget: React.FC<FantasyCartoonWidgetProps> = ({
             className="h-full rounded-full transition-all duration-300 ease-out"
           />
         </div>
-        <span className="text-[10.5px] font-semibold text-slate-500 shrink-0 tabular-nums">
-          {customColorHex
-            ? isFa
-              ? 'رنگ دلخواه'
-              : 'Custom'
-            : isFa
-              ? themeMeta.labelFa
-              : themeMeta.labelEn}
-        </span>
       </div>
 
       {/* Clean Modern Elevated 3D Flip Card */}

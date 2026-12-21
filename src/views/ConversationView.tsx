@@ -268,6 +268,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [chatError, setChatError] = useState<string | null>(null);
   const [aiSaveMessage, setAiSaveMessage] = useState<string | null>(null);
   const chatRequestSequenceRef = useRef(0);
+  const isUnmountedRef = useRef(false);
 
   // Live WebSocket voice state
   const [liveCallOpen, setLiveCallOpen] = useState(false);
@@ -406,6 +407,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         },
         'خطا در ترجمه جمله'
       );
+      if (isUnmountedRef.current) return;
       if (data.translation && liveTranslateSeqRef.current[turnId] === mySeq) {
         lastTranslatedLenRef.current[turnId] = cleanEs.length;
         setTurns((prev) =>
@@ -415,24 +417,25 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         );
       } else if (retryOnFail && !streamPreview && liveTranslateSeqRef.current[turnId] === mySeq) {
         window.setTimeout(() => {
-          if (liveTranslateSeqRef.current[turnId] === mySeq) {
+          if (!isUnmountedRef.current && liveTranslateSeqRef.current[turnId] === mySeq) {
             void translateTurnToFa(turnId, cleanEs, manual, false, false);
           }
         }, 450);
       }
     } catch (err) {
+      if (isUnmountedRef.current) return;
       if (manual) {
         setChatError(normalizeClientErrorMessage(err, 'ترجمه فارسی در دسترس نشد.'));
       } else if (retryOnFail && !streamPreview && liveTranslateSeqRef.current[turnId] === mySeq) {
         // Retry once with full translation fallback so captions never silently stay blank
         window.setTimeout(() => {
-          if (liveTranslateSeqRef.current[turnId] === mySeq) {
+          if (!isUnmountedRef.current && liveTranslateSeqRef.current[turnId] === mySeq) {
             void translateTurnToFa(turnId, cleanEs, false, false, false);
           }
         }, 650);
       }
     } finally {
-      if (manual) setTranslatingTurnId(null);
+      if (manual && !isUnmountedRef.current) setTranslatingTurnId(null);
     }
   };
 
@@ -479,9 +482,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }, plan.delayMs);
   };
 
-  const sealAndTranslateActiveTurn = (role: 'user' | 'model') => {
+  const sealAndTranslateActiveTurn = (role: 'user' | 'model'): string | null => {
     const turnId = liveTurnIdsRef.current[role];
-    if (!turnId) return;
+    if (!turnId) return null;
     clearTurnTranslateTimer(turnId);
     sealedTurnIdsRef.current.add(turnId);
     liveTurnIdsRef.current[role] = null;
@@ -489,12 +492,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     if (accumulated) {
       scheduleStreamingTranslation(role, turnId, accumulated, true);
     }
+    return turnId;
   };
 
-  const flushUntranslatedLiveTurns = () => {
-    if (!simultaneousTranslateRef.current) return;
+  const flushUntranslatedLiveTurns = (skipTurnIds?: Set<string>) => {
+    if (!simultaneousTranslateRef.current || isUnmountedRef.current) return;
     for (const turn of turnsSnapshotRef.current) {
       if (!turn.id.startsWith('live-')) continue;
+      if (skipTurnIds?.has(turn.id)) continue;
       const text = (liveTurnTextsRef.current[turn.id] || turn.textEs || '').trim();
       if (!text) continue;
       const lastLen = lastTranslatedLenRef.current[turn.id] || 0;
@@ -1123,6 +1128,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     if (!clean || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
     playSfx('pop');
     const userTurnId = `live-user-${Date.now()}`;
+    liveTurnTextsRef.current[userTurnId] = clean;
+    sealedTurnIdsRef.current.add(userTurnId);
     setTurns((prev) => [
       ...prev,
       {
@@ -1134,7 +1141,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     wsRef.current.send(JSON.stringify({ type: 'text', text: clean }));
     setLiveDraftText('');
     if (simultaneousTranslateRef.current) {
-      void translateTurnToFa(userTurnId, clean, false, true);
+      void translateTurnToFa(userTurnId, clean, false, false, true);
     }
   };
 
@@ -1144,10 +1151,16 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     autoReviewOnEnd = false
   ) => {
     userEndedCallRef.current = !fromUnexpectedDrop;
-    sealAndTranslateActiveTurn('model');
-    sealAndTranslateActiveTurn('user');
-    flushUntranslatedLiveTurns();
     clearAllTranslateTimers();
+    const unmounted = isUnmountedRef.current;
+    if (!unmounted) {
+      const justSealed = new Set<string>();
+      const sealedModelId = sealAndTranslateActiveTurn('model');
+      if (sealedModelId) justSealed.add(sealedModelId);
+      const sealedUserId = sealAndTranslateActiveTurn('user');
+      if (sealedUserId) justSealed.add(sealedUserId);
+      flushUntranslatedLiveTurns(justSealed);
+    }
     const capturedTurns = turnsSnapshotRef.current.map((turn) => ({
       ...turn,
       textEs: (liveTurnTextsRef.current[turn.id] || turn.textEs || '').trim(),
@@ -1166,19 +1179,21 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     liveUnderrunCountRef.current = 0;
     liveMutedRef.current = false;
     liveModelSpeakingRef.current = false;
-    setLiveModelSpeaking(false);
-    setLiveReconnecting(false);
-    setLiveActive(false);
-    setLiveCallOpen(!closeDialog);
-    setLiveMuted(false);
-    setLiveDraftText('');
-    setLiveStatus(
-      closeDialog
-        ? ''
-        : uiLang === 'fa'
-          ? 'اتصال قطع شده است؛ برای ادامه دوباره وصل شوید.'
-          : 'Connection ended; reconnect to continue.'
-    );
+    if (!unmounted) {
+      setLiveModelSpeaking(false);
+      setLiveReconnecting(false);
+      setLiveActive(false);
+      setLiveCallOpen(!closeDialog);
+      setLiveMuted(false);
+      setLiveDraftText('');
+      setLiveStatus(
+        closeDialog
+          ? ''
+          : uiLang === 'fa'
+            ? 'اتصال قطع شده است؛ برای ادامه دوباره وصل شوید.'
+            : 'Connection ended; reconnect to continue.'
+      );
+    }
     liveTurnIdsRef.current = { user: null, model: null };
     const socket = wsRef.current;
     wsRef.current = null;
@@ -1214,9 +1229,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     void outputCtxRef.current?.close().catch(() => {});
     inputCtxRef.current = null;
     outputCtxRef.current = null;
-    if (autoReviewOnEnd && closeDialog && hasUserSpeech) {
+    if (!unmounted && autoReviewOnEnd && closeDialog && hasUserSpeech) {
       window.setTimeout(() => {
-        void handleEndAndReview(capturedTurns);
+        if (!isUnmountedRef.current) {
+          void handleEndAndReview(capturedTurns);
+        }
       }, 150);
     }
   };
@@ -1251,7 +1268,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   }, [liveCallOpen, turns.length]);
 
   useEffect(() => {
+    isUnmountedRef.current = false;
     return () => {
+      isUnmountedRef.current = true;
       chatRequestSequenceRef.current += 1;
       stopLiveVoiceSession();
       wavRecRef.current?.cancel();
@@ -2299,7 +2318,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               </div>
             </div>
 
-            {/* Title + Play + Pause + Save Controls */}
+            {/* Title + Play + Pause + Save + Manual Editor Controls */}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
               <div className="flex-1">
                 <label className="block text-xs font-semibold text-slate-600 dark:text-purple-300/80 mb-1">
@@ -2339,6 +2358,23 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 </button>
 
                 <AudioPauseBar uiLang={uiLang} showWhenIdle />
+
+                <button
+                  type="button"
+                  onClick={() => setShowManualEditor((s) => !s)}
+                  aria-expanded={showManualEditor}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-[#1E1638] whitespace-nowrap"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>
+                    {uiLang === 'fa' ? 'ویرایش دستی خط‌ها' : 'Manual Line Editor'}
+                  </span>
+                  {showManualEditor ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
               </div>
             </div>
 
@@ -2354,94 +2390,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               </div>
             )}
 
-            {/* Ready Two-Voice Script Preview (with quick speaker swap + Persian subtitles underneath) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <h3 className="text-xs sm:text-sm font-bold text-purple-950 dark:text-white">
-                  {uiLang === 'fa'
-                    ? `اسکریپت تقسیم‌شده (${dlgLines.filter((l) => l.textEs.trim()).length} نوبت)`
-                    : `Split Dialogue (${dlgLines.filter((l) => l.textEs.trim()).length} lines)`}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowManualEditor((s) => !s)}
-                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-1 text-xs font-semibold text-purple-800 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-[#1E1638]"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                  <span>
-                    {uiLang === 'fa' ? 'ویرایش دستی خط‌ها' : 'Manual Line Editor'}
-                  </span>
-                  {showManualEditor ? (
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  )}
-                </button>
-              </div>
-
-              {dlgLines
-                .filter((l) => l.textEs.trim())
-                .map((l) => (
-                  <div
-                    key={`pv-${l.id}`}
-                    className={`rounded-2xl border p-3.5 flex items-start justify-between gap-3 ${
-                      l.speaker === 'male'
-                        ? 'border-purple-200/90 dark:border-purple-800/70 bg-purple-50/70 dark:bg-[#1E1638]'
-                        : 'border-amber-200/90 dark:border-amber-800/60 bg-amber-50/50 dark:bg-[#231B38]'
-                    }`}
-                  >
-                    <div className="space-y-1 flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDlgLines((prev) =>
-                              prev.map((item) =>
-                                item.id === l.id
-                                  ? { ...item, speaker: item.speaker === 'male' ? 'female' : 'male' }
-                                  : item
-                              )
-                            )
-                          }
-                          title={uiLang === 'fa' ? 'تغییر گوینده بین مرد و زن' : 'Switch speaker'}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold ${
-                            l.speaker === 'male'
-                              ? 'bg-purple-700 text-white'
-                              : 'bg-amber-600 text-white'
-                          }`}
-                        >
-                          <User className="h-3 w-3" />
-                          <span>
-                            {l.speaker === 'male' ? 'Carlos (مرد)' : 'Lucía (زن)'}
-                          </span>
-                        </button>
-                      </div>
-                      <p dir="ltr" className="font-es text-sm font-semibold text-purple-950 dark:text-white">
-                        <ClickableSpanishText
-                          text={l.textEs}
-                          onTapWord={onTapWord}
-                          sourceLabel={dlgTitle}
-                        />
-                      </p>
-                      {l.textFa && (
-                        <p className="text-xs text-slate-600 dark:text-purple-200/85 pt-1 border-t border-purple-200/60 dark:border-purple-800/60">
-                          {l.textFa}
-                        </p>
-                      )}
-                    </div>
-                    <SpeakButton
-                      text={l.textEs}
-                      voiceName={l.speaker === 'male' ? 'Puck' : 'Kore'}
-                      compact
-                      onError={onAudioError}
-                    />
-                  </div>
-                ))}
-            </div>
-
             {/* Optional Collapsible Line-by-Line Editor */}
             {showManualEditor && (
-              <div className="pt-4 border-t border-purple-200/70 dark:border-purple-800/60 space-y-3.5">
+              <div className="pt-3 border-t border-purple-200/70 dark:border-purple-800/60 space-y-3.5">
                 {dlgLines.map((line, index) => (
                   <div
                     key={line.id}
@@ -2559,6 +2510,68 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 </button>
               </div>
             )}
+
+            {/* Ready Two-Voice Script Preview (with quick speaker swap + Persian subtitles underneath) */}
+            <div className="space-y-2.5">
+              {dlgLines
+                .filter((l) => l.textEs.trim())
+                .map((l) => (
+                  <div
+                    key={`pv-${l.id}`}
+                    className={`rounded-2xl border p-3.5 flex items-start justify-between gap-3 ${
+                      l.speaker === 'male'
+                        ? 'border-purple-200/90 dark:border-purple-800/70 bg-purple-50/70 dark:bg-[#1E1638]'
+                        : 'border-amber-200/90 dark:border-amber-800/60 bg-amber-50/50 dark:bg-[#231B38]'
+                    }`}
+                  >
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDlgLines((prev) =>
+                              prev.map((item) =>
+                                item.id === l.id
+                                  ? { ...item, speaker: item.speaker === 'male' ? 'female' : 'male' }
+                                  : item
+                              )
+                            )
+                          }
+                          title={uiLang === 'fa' ? 'تغییر گوینده بین مرد و زن' : 'Switch speaker'}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                            l.speaker === 'male'
+                              ? 'bg-purple-700 text-white'
+                              : 'bg-amber-600 text-white'
+                          }`}
+                        >
+                          <User className="h-3 w-3" />
+                          <span>
+                            {l.speaker === 'male' ? 'Carlos (مرد)' : 'Lucía (زن)'}
+                          </span>
+                        </button>
+                      </div>
+                      <p dir="ltr" className="font-es text-sm font-semibold text-purple-950 dark:text-white">
+                        <ClickableSpanishText
+                          text={l.textEs}
+                          onTapWord={onTapWord}
+                          sourceLabel={dlgTitle}
+                        />
+                      </p>
+                      {l.textFa && (
+                        <p className="text-xs text-slate-600 dark:text-purple-200/85 pt-1 border-t border-purple-200/60 dark:border-purple-800/60">
+                          {l.textFa}
+                        </p>
+                      )}
+                    </div>
+                    <SpeakButton
+                      text={l.textEs}
+                      voiceName={l.speaker === 'male' ? 'Puck' : 'Kore'}
+                      compact
+                      onError={onAudioError}
+                    />
+                  </div>
+                ))}
+            </div>
           </div>
 
           <aside className="lg:col-span-4 rounded-3xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#17112E] p-4 sm:p-5 space-y-3.5">

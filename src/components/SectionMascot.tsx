@@ -60,9 +60,9 @@ const SECTION_MASCOT_MAP: Record<AppTab, SectionMascotMeta> = {
       es: 'Coleccionista de Palabras',
     },
     tip: {
-      fa: '«از اسپانیاییِ خیابانیِ مادرید تا صرف ۸ زمان فعل توی کوله‌ام هست!»',
-      en: '"From authentic Madrid slang to 8 verb tenses — tap to listen!"',
-      es: '"¡Tengo expresiones de Madrid y 8 tiempos verbales en mi bolsa!"',
+      fa: '«از اسپانیاییِ خیابانیِ مادرید تا صرف ۱۶ زمان فعل توی کوله‌ام هست!»',
+      en: '"From authentic Madrid slang to 16 verb tenses — tap to listen!"',
+      es: '"¡Tengo expresiones de Madrid y 16 tiempos verbales en mi bolsa!"',
     },
     accentClass:
       'from-[#F2EBFF] via-[#FAF6FF] to-[#FFF4E0] dark:from-[#211545] dark:via-[#181133] dark:to-[#2B1C34]',

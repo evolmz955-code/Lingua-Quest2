@@ -907,6 +907,11 @@ async function startServer() {
       // Image generation can incur API charges. Keep a conservative per-IP daily cap.
       const clientKey = req.ip || req.socket.remoteAddress || 'unknown';
       const day = new Date().toISOString().slice(0, 10);
+      if (storyCoverUsage.size > 200) {
+        for (const [key, entry] of storyCoverUsage.entries()) {
+          if (entry.day !== day) storyCoverUsage.delete(key);
+        }
+      }
       const usage = storyCoverUsage.get(clientKey);
       if (usage?.day === day && usage.count >= 8) {
         res.status(429).json({ error: 'سقف روزانهٔ ساخت کاور برای این اتصال پر شده است. فردا دوباره امتحان کنید.' });
@@ -1061,6 +1066,8 @@ async function startServer() {
     let useSpanishAsrHint = true;
     let useMinimalThinkingConfig = true;
 
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
     const connectUpstreamSession = async (resumeHandle?: string, isResume = false) => {
       const thisSessionId = ++activeSessionId;
       const nextSession = await liveAi.live.connect({
@@ -1187,7 +1194,9 @@ async function startServer() {
               reconnectingUpstream = true;
               resumptionAttempts += 1;
               sendJsonToClient({ type: 'reconnecting' });
-              setTimeout(() => {
+              if (reconnectTimer) clearTimeout(reconnectTimer);
+              reconnectTimer = setTimeout(() => {
+                reconnectTimer = null;
                 if (clientClosed || clientWs.readyState !== WebSocket.OPEN) {
                   reconnectingUpstream = false;
                   return;
@@ -1256,16 +1265,17 @@ async function startServer() {
           }
           return;
         }
-        const msg = JSON.parse(raw.toString());
+        const msg = JSON.parse(raw.toString()) as { type?: unknown; data?: unknown; text?: unknown };
+        if (!msg || typeof msg !== 'object') return;
         if (msg.type === 'ping') {
           sendJsonToClient({ type: 'pong' });
           return;
         }
-        if (msg.type === 'audio' && msg.data) {
+        if (msg.type === 'audio' && typeof msg.data === 'string' && msg.data.length > 0) {
           session.sendRealtimeInput({
             audio: { data: msg.data, mimeType: 'audio/pcm;rate=16000' },
           });
-        } else if (msg.type === 'text' && msg.text) {
+        } else if (msg.type === 'text' && typeof msg.text === 'string' && msg.text.length > 0) {
           session.sendRealtimeInput({
             text: msg.text,
           });
@@ -1278,6 +1288,10 @@ async function startServer() {
     clientWs.on('close', () => {
       clientClosed = true;
       clearInterval(pingInterval);
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
       try {
         session?.close();
       } catch {

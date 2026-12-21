@@ -563,7 +563,7 @@ export const GRAMMAR_IRREGULAR_VERBS: Record<string, IrregularVerbGuide> = {
         entries: [
           { infinitive: 'ser', meaningFa: 'بودن', formsEs: 'es → era · fue → había sido · será → sería · sé → fuera' },
           { infinitive: 'ir', meaningFa: 'رفتن', formsEs: 'voy → iba · fui → había ido · iré → iría · ve → fuera' },
-          { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'veo → veía · vi → había visto · veré → vería · mira → viera' },
+          { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'veo → veía · vi → había visto · veré → vería · ve / mira → viera' },
           { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tengo → tenía · tuve → había tenido · tendré → tendría · ten → tuviera' },
           { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'vengo → venía · vine → había venido · vendré → vendría · ven → viniera' },
           { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'digo → decía · dije → había dicho · diré → diría · di → dijera' },

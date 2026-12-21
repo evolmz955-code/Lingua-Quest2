@@ -461,22 +461,27 @@ const CORE_GRAMMAR_CROSSWORD_WORDS: CrosswordCandidate[] = [
   { answer: 'MADRID', displayEs: 'Madrid', clueFa: 'پایتخت اسپانیا', categoryFa: 'فرهنگ' },
 ];
 
+export const CROSSWORD_COL_OPTIONS = [6, 7, 8, 9, 10, 11, 12] as const;
+export const DEFAULT_CROSSWORD_COLS = 9;
+
 export function buildSpanishCrosswordPuzzle(
   vocab: VocabItem[],
   verbs: VerbEntry[],
   grammar: GrammarLesson[],
   seed = 0,
   prioritizeInput = false,
-  excludeAnswers: string[] = []
+  excludeAnswers: string[] = [],
+  targetCols: number = DEFAULT_CROSSWORD_COLS
 ): CrosswordPuzzle {
-  const rand = seededRand(seed);
+  const desiredCols = Math.max(6, Math.min(12, Math.round(targetCols || DEFAULT_CROSSWORD_COLS)));
   const candidateMap = new Map<string, CrosswordCandidate>();
 
   const addCandidate = (displayEs: string, clueFa: string, categoryFa: string) => {
     const cleanEs = displayEs.trim();
     if (!cleanEs || /\s/.test(cleanEs)) return;
     const answer = normalizeWordForCrossword(cleanEs);
-    if (!/^[A-ZÑ]{3,8}$/.test(answer)) return;
+    const maxLen = Math.min(9, desiredCols >= 9 ? 9 : 8);
+    if (answer.length < 3 || answer.length > maxLen || !/^[A-ZÑ]+$/.test(answer)) return;
     if (!candidateMap.has(answer)) {
       candidateMap.set(answer, { answer, displayEs: cleanEs, clueFa, categoryFa });
     }
@@ -516,31 +521,9 @@ export function buildSpanishCrosswordPuzzle(
   const unseenRaw = orderedRaw.filter((c) => !excludedSet.has(c.answer));
   const seenRaw = orderedRaw.filter((c) => excludedSet.has(c.answer));
 
-  const shuffleTier = (items: CrosswordCandidate[]) =>
-    prioritizeInput
-      ? [
-          ...shuffleWithRand(items.slice(0, Math.min(24, items.length)), rand),
-          ...shuffleWithRand(items.slice(Math.min(24, items.length)), rand),
-        ]
-      : shuffleWithRand(items, rand);
-
-  const prioritizedUnseen = unseenRaw.length >= 8 ? shuffleTier(unseenRaw) : [...shuffleTier(unseenRaw), ...shuffleTier(seenRaw)];
-  // Keep unseen words first, then favor mid-length words within each freshness tier
-  const pool = [
-    ...prioritizedUnseen.sort((a, b) => {
-      const unseenA = excludedSet.has(a.answer) ? 1 : 0;
-      const unseenB = excludedSet.has(b.answer) ? 1 : 0;
-      if (unseenA !== unseenB) return unseenA - unseenB;
-      const scoreA = a.answer.length >= 4 && a.answer.length <= 7 ? 0 : 1;
-      const scoreB = b.answer.length >= 4 && b.answer.length <= 7 ? 0 : 1;
-      return scoreA - scoreB;
-    }),
-  ];
-
-  const GRID_N = 11;
-  const board: (string | null)[][] = Array.from({ length: GRID_N }, () =>
-    Array(GRID_N).fill(null)
-  );
+  const GRID_COLS = desiredCols;
+  const GRID_ROWS = Math.max(10, desiredCols + 2);
+  const TARGET_WORDS = Math.max(5, Math.min(10, desiredCols - 1));
 
   interface RawPlacement {
     candidate: CrosswordCandidate;
@@ -548,154 +531,283 @@ export function buildSpanishCrosswordPuzzle(
     row: number;
     col: number;
   }
-  const placements: RawPlacement[] = [];
-  const usedAnswers = new Set<string>();
 
-  const canPlace = (
-    word: string,
-    row: number,
-    col: number,
-    dir: CrosswordDirection,
-    requireIntersection: boolean
-  ): number => {
-    const dr = dir === 'down' ? 1 : 0;
-    const dc = dir === 'across' ? 1 : 0;
-    const pr = dir === 'down' ? 0 : 1;
-    const pc = dir === 'down' ? 1 : 0;
+  const buildAttempt = (attemptOffset: number) => {
+    const rand = seededRand(seed + attemptOffset);
+    const shuffleTier = (items: CrosswordCandidate[]) =>
+      prioritizeInput
+        ? [
+            ...shuffleWithRand(items.slice(0, Math.min(24, items.length)), rand),
+            ...shuffleWithRand(items.slice(Math.min(24, items.length)), rand),
+          ]
+        : shuffleWithRand(items, rand);
 
-    if (
-      row < 0 ||
-      col < 0 ||
-      row + dr * (word.length - 1) >= GRID_N ||
-      col + dc * (word.length - 1) >= GRID_N
-    ) {
-      return -1;
-    }
+    const prioritizedUnseen =
+      unseenRaw.length >= 8
+        ? shuffleTier(unseenRaw)
+        : [...shuffleTier(unseenRaw), ...shuffleTier(seenRaw)];
 
-    // Cells immediately before start and after end must be empty
-    const beforeR = row - dr;
-    const beforeC = col - dc;
-    if (beforeR >= 0 && beforeC >= 0 && board[beforeR][beforeC] !== null) return -1;
+    const pool = [
+      ...prioritizedUnseen.sort((a, b) => {
+        const unseenA = excludedSet.has(a.answer) ? 1 : 0;
+        const unseenB = excludedSet.has(b.answer) ? 1 : 0;
+        if (unseenA !== unseenB) return unseenA - unseenB;
+        const idealMin = desiredCols <= 7 ? 4 : 5;
+        const idealMax = Math.min(desiredCols, 8);
+        const scoreA = a.answer.length >= idealMin && a.answer.length <= idealMax ? 0 : 1;
+        const scoreB = b.answer.length >= idealMin && b.answer.length <= idealMax ? 0 : 1;
+        return scoreA - scoreB;
+      }),
+    ];
 
-    const afterR = row + dr * word.length;
-    const afterC = col + dc * word.length;
-    if (afterR < GRID_N && afterC < GRID_N && board[afterR][afterC] !== null) return -1;
+    const board: (string | null)[][] = Array.from({ length: GRID_ROWS }, () =>
+      Array(GRID_COLS).fill(null)
+    );
+    const placements: RawPlacement[] = [];
+    const usedAnswers = new Set<string>();
+    let curMinC = GRID_COLS;
+    let curMaxC = -1;
 
-    let intersections = 0;
-    for (let i = 0; i < word.length; i++) {
-      const r = row + dr * i;
-      const c = col + dc * i;
-      const existing = board[r][c];
-      if (existing !== null) {
-        if (existing !== word[i]) return -1;
-        intersections++;
-      } else {
-        // Ensure no parallel adjacent touches when cell is empty
-        const n1r = r - pr;
-        const n1c = c - pc;
-        const n2r = r + pr;
-        const n2c = c + pc;
-        if (n1r >= 0 && n1c >= 0 && n1r < GRID_N && n1c < GRID_N && board[n1r][n1c] !== null) {
-          return -1;
+    const canPlace = (
+      word: string,
+      row: number,
+      col: number,
+      dir: CrosswordDirection,
+      requireIntersection: boolean
+    ): number => {
+      const dr = dir === 'down' ? 1 : 0;
+      const dc = dir === 'across' ? 1 : 0;
+      const pr = dir === 'down' ? 0 : 1;
+      const pc = dir === 'down' ? 1 : 0;
+
+      if (
+        row < 0 ||
+        col < 0 ||
+        row + dr * (word.length - 1) >= GRID_ROWS ||
+        col + dc * (word.length - 1) >= GRID_COLS
+      ) {
+        return -1;
+      }
+
+      const beforeR = row - dr;
+      const beforeC = col - dc;
+      if (beforeR >= 0 && beforeC >= 0 && board[beforeR][beforeC] !== null) return -1;
+
+      const afterR = row + dr * word.length;
+      const afterC = col + dc * word.length;
+      if (afterR < GRID_ROWS && afterC < GRID_COLS && board[afterR][afterC] !== null) return -1;
+
+      let intersections = 0;
+      for (let i = 0; i < word.length; i++) {
+        const r = row + dr * i;
+        const c = col + dc * i;
+        const existing = board[r][c];
+        if (existing !== null) {
+          if (existing !== word[i]) return -1;
+          intersections++;
+        } else {
+          const n1r = r - pr;
+          const n1c = c - pc;
+          const n2r = r + pr;
+          const n2c = c + pc;
+          if (
+            n1r >= 0 &&
+            n1c >= 0 &&
+            n1r < GRID_ROWS &&
+            n1c < GRID_COLS &&
+            board[n1r][n1c] !== null
+          ) {
+            return -1;
+          }
+          if (
+            n2r >= 0 &&
+            n2c >= 0 &&
+            n2r < GRID_ROWS &&
+            n2c < GRID_COLS &&
+            board[n2r][n2c] !== null
+          ) {
+            return -1;
+          }
         }
-        if (n2r >= 0 && n2c >= 0 && n2r < GRID_N && n2c < GRID_N && board[n2r][n2c] !== null) {
-          return -1;
+      }
+
+      for (const p of placements) {
+        if (p.direction === dir && dir === 'across' && p.row === row) {
+          const pEnd = p.col + p.candidate.answer.length - 1;
+          const wEnd = col + word.length - 1;
+          if (!(wEnd + 1 < p.col || col > pEnd + 1)) return -1;
+        }
+        if (p.direction === dir && dir === 'down' && p.col === col) {
+          const pEnd = p.row + p.candidate.answer.length - 1;
+          const wEnd = row + word.length - 1;
+          if (!(wEnd + 1 < p.row || row > pEnd + 1)) return -1;
+        }
+      }
+
+      if (requireIntersection && intersections === 0) return -1;
+      return intersections;
+    };
+
+    const commitPlace = (
+      candidate: CrosswordCandidate,
+      row: number,
+      col: number,
+      dir: CrosswordDirection
+    ) => {
+      const dr = dir === 'down' ? 1 : 0;
+      const dc = dir === 'across' ? 1 : 0;
+      for (let i = 0; i < candidate.answer.length; i++) {
+        const rr = row + dr * i;
+        const cc = col + dc * i;
+        board[rr][cc] = candidate.answer[i];
+        curMinC = Math.min(curMinC, cc);
+        curMaxC = Math.max(curMaxC, cc);
+      }
+      placements.push({ candidate, direction: dir, row, col });
+      usedAnswers.add(candidate.answer);
+    };
+
+    const calcColGain = (len: number, col: number, dir: CrosswordDirection) => {
+      if (curMaxC < curMinC) return len;
+      const endC = dir === 'across' ? col + len - 1 : col;
+      const leftGain = col < curMinC ? curMinC - col : 0;
+      const rightGain = endC > curMaxC ? endC - curMaxC : 0;
+      return leftGain + rightGain;
+    };
+
+    const anchorCandidate =
+      pool.find(
+        (c) =>
+          c.answer.length <= GRID_COLS &&
+          c.answer.length >= Math.min(5, GRID_COLS) &&
+          c.answer.length <= Math.min(8, GRID_COLS)
+      ) ||
+      pool.find((c) => c.answer.length <= GRID_COLS) ||
+      pool[0];
+
+    if (anchorCandidate) {
+      const startCol = Math.max(0, Math.floor((GRID_COLS - anchorCandidate.answer.length) / 2));
+      commitPlace(anchorCandidate, Math.floor(GRID_ROWS / 2), startCol, 'across');
+    }
+
+    for (let pass = 0; pass < 3 && placements.length < TARGET_WORDS; pass++) {
+      for (const cand of pool) {
+        if (placements.length >= TARGET_WORDS) break;
+        if (usedAnswers.has(cand.answer)) continue;
+
+        let best: { row: number; col: number; dir: CrosswordDirection; score: number } | null = null;
+        const curWidth = curMaxC >= curMinC ? curMaxC - curMinC + 1 : 0;
+
+        for (const dir of ['down', 'across'] as const) {
+          if (dir === 'across' && cand.answer.length > GRID_COLS) continue;
+          for (let r = 0; r < GRID_ROWS; r++) {
+            for (let c = 0; c < GRID_COLS; c++) {
+              const inter = canPlace(cand.answer, r, c, dir, true);
+              if (inter > 0) {
+                const centerDist =
+                  Math.abs(r - GRID_ROWS / 2) + Math.abs(c - GRID_COLS / 2);
+                const colGain =
+                  curWidth < desiredCols ? calcColGain(cand.answer.length, c, dir) : 0;
+                const score = inter * 12 + colGain * 45 - centerDist;
+                if (!best || score > best.score) {
+                  best = { row: r, col: c, dir, score };
+                }
+              }
+            }
+          }
+        }
+
+        if (best) {
+          commitPlace(cand, best.row, best.col, best.dir);
         }
       }
     }
 
-    // Also prevent exact overlap with another placement of the same direction
-    for (const p of placements) {
-      if (p.direction === dir && dir === 'across' && p.row === row) {
-        const pEnd = p.col + p.candidate.answer.length - 1;
-        const wEnd = col + word.length - 1;
-        if (!(wEnd + 1 < p.col || col > pEnd + 1)) return -1;
-      }
-      if (p.direction === dir && dir === 'down' && p.col === col) {
-        const pEnd = p.row + p.candidate.answer.length - 1;
-        const wEnd = row + word.length - 1;
-        if (!(wEnd + 1 < p.row || row > pEnd + 1)) return -1;
-      }
-    }
+    type ExtCandidate = {
+      cand: CrosswordCandidate;
+      row: number;
+      col: number;
+      gain: number;
+      score: number;
+    };
 
-    if (requireIntersection && intersections === 0) return -1;
-    return intersections;
-  };
-
-  const commitPlace = (candidate: CrosswordCandidate, row: number, col: number, dir: CrosswordDirection) => {
-    const dr = dir === 'down' ? 1 : 0;
-    const dc = dir === 'across' ? 1 : 0;
-    for (let i = 0; i < candidate.answer.length; i++) {
-      board[row + dr * i][col + dc * i] = candidate.answer[i];
-    }
-    placements.push({ candidate, direction: dir, row, col });
-    usedAnswers.add(candidate.answer);
-  };
-
-  // Place first anchor word near center
-  const firstAnchor =
-    pool.find((c) => c.answer.length >= 5 && c.answer.length <= 7) || pool[0];
-  if (firstAnchor) {
-    const startCol = Math.max(1, Math.floor((GRID_N - firstAnchor.answer.length) / 2));
-    commitPlace(firstAnchor, Math.floor(GRID_N / 2), startCol, 'across');
-  }
-
-  // Place up to 5 more intersecting words alternating/preferring balanced across & down
-  const TARGET_WORDS = 6;
-  for (let pass = 0; pass < 2 && placements.length < TARGET_WORDS; pass++) {
-    for (const cand of pool) {
-      if (placements.length >= TARGET_WORDS) break;
-      if (usedAnswers.has(cand.answer)) continue;
-
-      let best: { row: number; col: number; dir: CrosswordDirection; score: number } | null = null;
-
-      for (const dir of ['down', 'across'] as const) {
-        for (let r = 0; r < GRID_N; r++) {
-          for (let c = 0; c < GRID_N; c++) {
-            const inter = canPlace(cand.answer, r, c, dir, true);
+    const findBestExtension = (): ExtCandidate | null => {
+      let bestExt: ExtCandidate | undefined;
+      for (const cand of pool) {
+        if (usedAnswers.has(cand.answer) || cand.answer.length > GRID_COLS) continue;
+        for (let r = 0; r < GRID_ROWS; r++) {
+          for (let c = 0; c <= GRID_COLS - cand.answer.length; c++) {
+            const gain = calcColGain(cand.answer.length, c, 'across');
+            if (gain <= 0) continue;
+            const inter = canPlace(cand.answer, r, c, 'across', true);
             if (inter > 0) {
-              const centerDist =
-                Math.abs(r - GRID_N / 2) + Math.abs(c - GRID_N / 2);
-              const score = inter * 10 - centerDist;
-              if (!best || score > best.score) {
-                best = { row: r, col: c, dir, score };
+              const score = gain * 50 + inter * 10;
+              if (!bestExt || score > bestExt.score) {
+                bestExt = { cand, row: r, col: c, gain, score };
+                if (curMaxC - curMinC + 1 + gain >= desiredCols) {
+                  return bestExt;
+                }
               }
             }
           }
         }
       }
+      return bestExt ?? null;
+    };
 
-      if (best) {
-        commitPlace(cand, best.row, best.col, best.dir);
+    // Edge-expansion pass: if the active grid hasn't reached desiredCols yet,
+    // place intersecting across words that widen [curMinC, curMaxC] to desiredCols.
+    for (
+      let extraPass = 0;
+      extraPass < 4 && curMaxC - curMinC + 1 < desiredCols;
+      extraPass++
+    ) {
+      const chosenExt = findBestExtension();
+      if (!chosenExt) break;
+      commitPlace(chosenExt.cand, chosenExt.row, chosenExt.col, 'across');
+    }
+
+    let minR = GRID_ROWS;
+    let maxR = -1;
+    let minC = GRID_COLS;
+    let maxC = -1;
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        if (board[r][c] !== null) {
+          minR = Math.min(minR, r);
+          maxR = Math.max(maxR, r);
+          minC = Math.min(minC, c);
+          maxC = Math.max(maxC, c);
+        }
       }
+    }
+
+    if (maxR < minR || maxC < minC) {
+      minR = 0;
+      maxR = 0;
+      minC = 0;
+      maxC = 0;
+    }
+
+    const rows = maxR - minR + 1;
+    const cols = maxC - minC + 1;
+    return { board, placements, minR, minC, rows, cols };
+  };
+
+  let bestResult = buildAttempt(0);
+  const RETRY_OFFSETS = [17, 53, 101, 199, 307];
+  for (const offset of RETRY_OFFSETS) {
+    if (bestResult.cols === desiredCols && bestResult.placements.length >= 4) break;
+    const nextResult = buildAttempt(offset);
+    if (
+      (nextResult.cols === desiredCols && bestResult.cols !== desiredCols) ||
+      (nextResult.cols > bestResult.cols && bestResult.cols !== desiredCols)
+    ) {
+      bestResult = nextResult;
     }
   }
 
-  // Crop to tight bounding box
-  let minR = GRID_N;
-  let maxR = -1;
-  let minC = GRID_N;
-  let maxC = -1;
-  for (let r = 0; r < GRID_N; r++) {
-    for (let c = 0; c < GRID_N; c++) {
-      if (board[r][c] !== null) {
-        minR = Math.min(minR, r);
-        maxR = Math.max(maxR, r);
-        minC = Math.min(minC, c);
-        maxC = Math.max(maxC, c);
-      }
-    }
-  }
-
-  if (maxR < minR || maxC < minC) {
-    minR = 0;
-    maxR = 0;
-    minC = 0;
-    maxC = 0;
-  }
-
-  const rows = maxR - minR + 1;
-  const cols = maxC - minC + 1;
+  const { board, placements, minR, minC, rows, cols } = bestResult;
   const solutionGrid: (string | null)[][] = Array.from({ length: rows }, (_, r) =>
     Array.from({ length: cols }, (_, c) => board[minR + r][minC + c])
   );
@@ -735,7 +847,7 @@ export function buildSpanishCrosswordPuzzle(
   }));
 
   return {
-    id: `crossword-${seed}-${entries.length}`,
+    id: `crossword-${seed}-${desiredCols}-${entries.length}`,
     titleFa: 'جدول کلمات متقاطع گرامر و واژگان',
     rows,
     cols,

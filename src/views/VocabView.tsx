@@ -188,6 +188,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
     level?: boolean;
   }>({});
   const autoFillSeqRef = useRef(0);
+  const conjugateSeqRef = useRef(0);
   const verbManualEditedRef = useRef<{
     translationFa?: boolean;
     exampleEs?: boolean;
@@ -457,6 +458,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
     e.preventDefault();
     const cleaned = customVerbInput.trim().toLowerCase();
     if (!cleaned) return;
+    const conjSeq = ++conjugateSeqRef.current;
     setConjugateError(null);
     verbManualEditedRef.current = {};
 
@@ -467,6 +469,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
       setCustomVerbEntry(localEntry);
     } else {
       playSfx('wrong');
+      setConjugating(false);
       setConjugateError('لطفاً مصدر فعل اسپانیایی را کامل وارد کنید (پایان‌یافته به -ar، -er، -ir یا -se برای افعال انعکاسی).');
       return;
     }
@@ -502,6 +505,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
           ''
         ),
       ]);
+
+      if (conjSeq !== conjugateSeqRef.current) return;
 
       const conj = conjRes.status === 'fulfilled' ? conjRes.value : {};
       const auto = autoRes.status === 'fulfilled' ? autoRes.value : {};
@@ -542,7 +547,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
     } catch {
       // Keep offline table smoothly
     } finally {
-      setConjugating(false);
+      if (conjSeq === conjugateSeqRef.current) {
+        setConjugating(false);
+      }
     }
   };
 
@@ -1680,6 +1687,8 @@ export const VocabView: React.FC<VocabViewProps> = ({
 
                 const selectVerb = () => {
                   playSfx('pop');
+                  conjugateSeqRef.current += 1;
+                  setConjugating(false);
                   const idx = verbs.findIndex(
                     (item) =>
                       item.infinitive.toLowerCase() === v.infinitive.toLowerCase()

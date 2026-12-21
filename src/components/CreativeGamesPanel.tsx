@@ -357,7 +357,11 @@ export const DETECTIVE_CASES: DetectiveCase[] = [
   },
 ];
 
-function buildDynamicDetectivePool(
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function buildDynamicDetectivePool(
   grammar: GrammarLesson[],
   verbs: VerbEntry[],
   vocab: VocabItem[]
@@ -395,7 +399,7 @@ function buildDynamicDetectivePool(
       if (!example?.es || forms.length < 4) continue;
       const exEs = example.es.trim();
       const matchedForm = forms.find((f) =>
-        new RegExp(`(^|[^a-záéíóúüñ])${f.form}([^a-záéíóúüñ]|$)`, 'i').test(exEs)
+        new RegExp(`(^|[^a-záéíóúüñ])${escapeRegExp(f.form)}([^a-záéíóúüñ]|$)`, 'i').test(exEs)
       );
       const decoyForm = forms.find(
         (f) => f.form !== matchedForm?.form && f.pronoun !== matchedForm?.pronoun
@@ -404,7 +408,7 @@ function buildDynamicDetectivePool(
 
       const swapWord = (sentence: string, fromWord: string, toWord: string) =>
         sentence.replace(
-          new RegExp(`(^|[^a-záéíóúüñ])(${fromWord})([^a-záéíóúüñ]|$)`, 'i'),
+          new RegExp(`(^|[^a-záéíóúüñ])(${escapeRegExp(fromWord)})([^a-záéíóúüñ]|$)`, 'i'),
           (_, pre, orig, post) => {
             const cased =
               orig[0] === orig[0].toUpperCase()

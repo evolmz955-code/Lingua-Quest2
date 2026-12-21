@@ -56,6 +56,8 @@ import {
 import {
   buildSpanishCrosswordPuzzle,
   buildWordSudokuPuzzle,
+  CROSSWORD_COL_OPTIONS,
+  DEFAULT_CROSSWORD_COLS,
   getSudokuConflicts,
   normalizeSpanishCrosswordLetter,
   type CrosswordDirection,
@@ -113,6 +115,30 @@ type GameMode =
 const ACCENT_CHARS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
 
 const SEEN_GAMES_STORAGE_KEY = 'lq_games_seen_ids_v1';
+const CROSSWORD_COLS_STORAGE_KEY = 'lq_crossword_cols_v1';
+
+function loadSavedCrosswordCols(): number {
+  if (typeof window === 'undefined') return DEFAULT_CROSSWORD_COLS;
+  try {
+    const raw = window.localStorage.getItem(CROSSWORD_COLS_STORAGE_KEY);
+    const parsed = raw ? Number.parseInt(raw, 10) : NaN;
+    if ((CROSSWORD_COL_OPTIONS as readonly number[]).includes(parsed)) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_CROSSWORD_COLS;
+}
+
+function saveCrosswordCols(cols: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CROSSWORD_COLS_STORAGE_KEY, String(cols));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function loadSeenGameIds(): Record<string, string[]> {
   if (typeof window === 'undefined') return {};
@@ -169,6 +195,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [correctCount, setCorrectCount] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
+  const [cwCols, setCwCols] = useState<number>(() => loadSavedCrosswordCols());
   const [finished, setFinished] = useState(false);
   const [foxHop, setFoxHop] = useState(false);
 
@@ -367,9 +394,10 @@ export const GamesView: React.FC<GamesViewProps> = ({
         effectiveGrammar,
         roundSeed,
         effectiveOnlyLearned || hasLearnedItems,
-        seenSnapshot.crossword ?? []
+        seenSnapshot.crossword ?? [],
+        cwCols
       ),
-    [effectiveVocab, effectiveVerbs, effectiveGrammar, roundSeed, effectiveOnlyLearned, hasLearnedItems, seenSnapshot.crossword]
+    [effectiveVocab, effectiveVerbs, effectiveGrammar, roundSeed, effectiveOnlyLearned, hasLearnedItems, seenSnapshot.crossword, cwCols]
   );
   const createEmptyCwGrid = (puzzle: typeof crosswordPuzzle) =>
     puzzle.solutionGrid.map((row) => row.map(() => ''));
@@ -1976,6 +2004,56 @@ const handleCrosswordCheck = () => {
                   </div>
                 </div>
 
+                {/* Crossword Column Count Selector */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white/75 dark:bg-[#191132]/85 px-3 py-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-purple-900 dark:text-purple-100">
+                    <Grid3x3 className="h-3.5 w-3.5 text-purple-600 dark:text-amber-300 shrink-0" />
+                    <span>
+                      {uiLang === 'fa'
+                        ? 'تعداد ستون جدول:'
+                        : uiLang === 'es'
+                          ? 'Columnas:'
+                          : 'Columns:'}
+                    </span>
+                  </div>
+                  <div
+                    role="group"
+                    aria-label={
+                      uiLang === 'fa'
+                        ? 'انتخاب تعداد ستون جدول کلمات'
+                        : uiLang === 'es'
+                          ? 'Seleccionar número de columnas'
+                          : 'Select crossword columns'
+                    }
+                    className="flex flex-wrap items-center gap-1 rounded-xl bg-purple-100/70 dark:bg-[#110B24] p-1"
+                  >
+                    {CROSSWORD_COL_OPTIONS.map((colCount) => {
+                      const active = cwCols === colCount;
+                      return (
+                        <button
+                          key={colCount}
+                          type="button"
+                          data-testid={`crossword-cols-${colCount}`}
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (cwCols === colCount) return;
+                            playSfx('pop');
+                            setCwCols(colCount);
+                            saveCrosswordCols(colCount);
+                          }}
+                          className={`min-w-[34px] min-h-[34px] px-2 rounded-lg text-xs font-extrabold tabular-nums transition-colors ${
+                            active
+                              ? 'bg-purple-700 text-white shadow-xs'
+                              : 'text-purple-900 dark:text-purple-200 hover:bg-white/80 dark:hover:bg-purple-900/50'
+                          }`}
+                        >
+                          {colCount}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {cwSolved && (
                   <div className="rounded-2xl bg-gradient-to-br from-purple-50 to-amber-50 dark:from-purple-950/60 dark:to-amber-950/35 border border-purple-300 dark:border-amber-500/60 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -2027,9 +2105,12 @@ const handleCrosswordCheck = () => {
                 {/* Crossword Interactive Grid */}
                 <div dir="ltr" className="w-full pb-1">
                   <div
-                    className="mx-auto grid w-full max-w-[440px] gap-[3px] p-2 rounded-2xl border border-violet-200/80 dark:border-violet-800/70 bg-gradient-to-br from-purple-100/80 via-white to-amber-50/80 dark:from-[#17112E] dark:via-[#0D081D] dark:to-[#211431] shadow-inner"
+                    data-testid="crossword-grid"
+                    data-cols={crosswordPuzzle.cols}
+                    className="mx-auto grid w-full gap-[3px] p-2 rounded-2xl border border-violet-200/80 dark:border-violet-800/70 bg-gradient-to-br from-purple-100/80 via-white to-amber-50/80 dark:from-[#17112E] dark:via-[#0D081D] dark:to-[#211431] shadow-inner"
                     style={{
                       gridTemplateColumns: `repeat(${crosswordPuzzle.cols}, minmax(0, 1fr))`,
+                      maxWidth: `${Math.min(540, Math.max(276, crosswordPuzzle.cols * 46))}px`,
                     }}
                   >
                     {crosswordPuzzle.solutionGrid.map((row, r) =>
@@ -2139,7 +2220,7 @@ const handleCrosswordCheck = () => {
                                 const lastChar = Array.from(added).pop() || '';
                                 if (lastChar) applyCrosswordChar(lastChar);
                               }}
-                              className="w-full h-full bg-transparent text-center font-es text-[clamp(11px,3vw,16px)] font-extrabold text-inherit caret-transparent focus:outline-none cursor-pointer uppercase p-0 m-0"
+                              className="w-full h-full bg-transparent text-center font-es text-[clamp(10px,2.7vw,16px)] font-extrabold text-inherit caret-transparent focus:outline-none cursor-pointer uppercase p-0 m-0"
                             />
                           </div>
                         );
@@ -2817,7 +2898,13 @@ const handleCrosswordCheck = () => {
                           className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-purple-200"
                         >
                           <HelpCircle className="h-4 w-4" />
-                          <span>{t.common.showTranslation}</span>
+                          <span>
+                            {uiLang === 'fa'
+                              ? 'نمایش پاسخ'
+                              : uiLang === 'es'
+                                ? 'Ver respuesta'
+                                : 'Show Answer'}
+                          </span>
                         </button>
                         <button
                           type="submit"

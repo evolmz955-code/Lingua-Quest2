@@ -200,6 +200,7 @@ export default function App() {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupSource, setLookupSource] = useState<string>('Lingua Quest');
   const lastTapRef = useRef<{ cleanWord: string; contextSentence: string; sourceLabel?: string } | null>(null);
+  const lookupRequestSeqRef = useRef(0);
 
   const t = getUiStrings(uiLang);
   const userLevel = resolveUserLevel(stats.currentLevel, stats.xp);
@@ -749,15 +750,18 @@ export default function App() {
   );
 
   const ensureExampleTranslation = useCallback(
-    async (wordKey: string, result: WordLookupResult) => {
+    async (wordKey: string, result: WordLookupResult, requestSeq: number) => {
       const exampleEs = (result.exampleEs || '').trim();
       if (!exampleEs || (result.exampleFa && result.exampleFa.trim())) {
-        setLookupExampleLoading(false);
+        if (requestSeq === lookupRequestSeqRef.current) {
+          setLookupExampleLoading(false);
+        }
         return;
       }
 
       const localFa = findLocalSentenceTranslation(exampleEs);
       if (localFa) {
+        if (requestSeq !== lookupRequestSeqRef.current) return;
         setSelectedWordInfo((curr) =>
           curr && curr.word === wordKey && !curr.exampleFa?.trim()
             ? { ...curr, exampleFa: localFa }
@@ -768,7 +772,9 @@ export default function App() {
       }
 
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setLookupExampleLoading(false);
+        if (requestSeq === lookupRequestSeqRef.current) {
+          setLookupExampleLoading(false);
+        }
         return;
       }
 
@@ -783,6 +789,7 @@ export default function App() {
           },
           ''
         );
+        if (requestSeq !== lookupRequestSeqRef.current) return;
         const translated = (tr.translation || '').trim();
         if (translated) {
           setSelectedWordInfo((curr) =>
@@ -794,7 +801,9 @@ export default function App() {
       } catch {
         // Non-fatal fallback
       } finally {
-        setLookupExampleLoading(false);
+        if (requestSeq === lookupRequestSeqRef.current) {
+          setLookupExampleLoading(false);
+        }
       }
     },
     [findLocalSentenceTranslation]
@@ -804,6 +813,7 @@ export default function App() {
     async (cleanWord: string, contextSentence: string, sourceLabel?: string) => {
       const normalized = cleanWord.trim();
       if (!normalized) return;
+      const requestSeq = ++lookupRequestSeqRef.current;
       lastTapRef.current = { cleanWord: normalized, contextSentence, sourceLabel };
       playSfx('pop');
       setLookupError(null);
@@ -831,7 +841,7 @@ export default function App() {
             ? { ...dictMatch, word: normalized, exampleEs: ctxTrim, exampleFa: localCtxFa }
             : { ...dictMatch, word: normalized };
         setSelectedWordInfo(info);
-        void ensureExampleTranslation(info.word, info);
+        void ensureExampleTranslation(info.word, info, requestSeq);
         return;
       }
 
@@ -851,7 +861,7 @@ export default function App() {
           exampleFa: useCtx ? localCtxFa : vocabMatch.exampleFa,
         };
         setSelectedWordInfo(info);
-        void ensureExampleTranslation(info.word, info);
+        void ensureExampleTranslation(info.word, info, requestSeq);
         return;
       }
 
@@ -868,7 +878,7 @@ export default function App() {
           exampleFa: slangMatch.exampleFa,
         };
         setSelectedWordInfo(info);
-        void ensureExampleTranslation(info.word, info);
+        void ensureExampleTranslation(info.word, info, requestSeq);
         return;
       }
 
@@ -887,7 +897,7 @@ export default function App() {
             exampleFa: localCtxFa || presentEx?.fa || '',
           };
           setSelectedWordInfo(info);
-          void ensureExampleTranslation(info.word, info);
+          void ensureExampleTranslation(info.word, info, requestSeq);
           return;
         }
         for (const [tenseKey, forms] of Object.entries(verb.tenses)) {
@@ -910,7 +920,7 @@ export default function App() {
               exampleFa: localCtxFa || tenseEx?.fa || matchedForm.translationFa,
             };
             setSelectedWordInfo(info);
-            void ensureExampleTranslation(info.word, info);
+            void ensureExampleTranslation(info.word, info, requestSeq);
             return;
           }
         }
@@ -931,7 +941,7 @@ export default function App() {
           exampleFa: localCtxFa,
         };
         setSelectedWordInfo(info);
-        void ensureExampleTranslation(info.word, info);
+        void ensureExampleTranslation(info.word, info, requestSeq);
         return;
       }
 
@@ -956,14 +966,16 @@ export default function App() {
           },
           'معنی کلمه دریافت نشد.'
         );
+        if (requestSeq !== lookupRequestSeqRef.current) return;
         const resolved: WordLookupResult = {
           ...data,
           exampleEs: (data.exampleEs || ctxTrim || normalized).trim(),
           exampleFa: (data.exampleFa || localCtxFa || '').trim(),
         };
         setSelectedWordInfo(resolved);
-        void ensureExampleTranslation(resolved.word, resolved);
+        void ensureExampleTranslation(resolved.word, resolved, requestSeq);
       } catch (err) {
+        if (requestSeq !== lookupRequestSeqRef.current) return;
         // Fallback to quick translation endpoint before showing lookup error
         try {
           const tr = await safeFetchJson<{ translation?: string }>(
@@ -975,6 +987,7 @@ export default function App() {
             },
             ''
           );
+          if (requestSeq !== lookupRequestSeqRef.current) return;
           const meaningFa = (tr.translation || '').trim();
           if (meaningFa) {
             const resolved: WordLookupResult = {
@@ -987,15 +1000,18 @@ export default function App() {
               exampleFa: localCtxFa,
             };
             setSelectedWordInfo(resolved);
-            void ensureExampleTranslation(resolved.word, resolved);
+            void ensureExampleTranslation(resolved.word, resolved, requestSeq);
             return;
           }
         } catch {
           // continue to error display
         }
+        if (requestSeq !== lookupRequestSeqRef.current) return;
         setLookupError(normalizeClientErrorMessage(err, 'معنی کلمه دریافت نشد.'));
       } finally {
-        setLookupLoading(false);
+        if (requestSeq === lookupRequestSeqRef.current) {
+          setLookupLoading(false);
+        }
       }
     },
     [allVocab, allSlangs, allVerbs, allStories, findLocalSentenceTranslation, ensureExampleTranslation]
@@ -1574,7 +1590,13 @@ export default function App() {
         vocab={allVocab}
         slangs={allSlangs}
         verbs={allVerbs}
-        onClose={() => setSelectedWordInfo(null)}
+        onClose={() => {
+          lookupRequestSeqRef.current += 1;
+          setLookupLoading(false);
+          setLookupExampleLoading(false);
+          setLookupError(null);
+          setSelectedWordInfo(null);
+        }}
         onRetry={() => {
           const last = lastTapRef.current;
           if (last) {

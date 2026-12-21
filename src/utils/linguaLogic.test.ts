@@ -26,6 +26,11 @@ import {
   buildStaticDeepDiveNarrationFa,
   capNarrationOnSentenceBoundary,
 } from './grammarAudio';
+import {
+  buildSpanishCrosswordPuzzle,
+  CROSSWORD_COL_OPTIONS,
+} from './wordPuzzleLogic';
+import { buildDynamicDetectivePool } from '../components/CreativeGamesPanel';
 
 
 test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
@@ -1950,3 +1955,87 @@ test('grammar extended explanations build clean Persian narration separately and
   assert.ok(capped.length <= 60);
   assert.ok(capped.endsWith('.'), `expected sentence boundary ending, got: ${capped}`);
 });
+
+test('crossword generator respects selectable column counts (6 to 12) and preserves valid intersecting grid invariants', () => {
+  for (const targetCols of CROSSWORD_COL_OPTIONS) {
+    for (let seed = 0; seed < 12; seed++) {
+      const cw = buildSpanishCrosswordPuzzle(
+        INITIAL_VOCAB,
+        INITIAL_VERBS,
+        INITIAL_GRAMMAR_LESSONS,
+        seed,
+        false,
+        [],
+        targetCols
+      );
+      assert.equal(
+        cw.cols,
+        targetCols,
+        `expected cols=${targetCols} for seed=${seed}, got ${cw.cols}`
+      );
+      assert.equal(cw.solutionGrid.length, cw.rows);
+      assert.equal(cw.numberGrid.length, cw.rows);
+      for (let r = 0; r < cw.rows; r++) {
+        assert.equal(cw.solutionGrid[r].length, targetCols);
+        assert.equal(cw.numberGrid[r].length, targetCols);
+      }
+      assert.ok(cw.entries.length >= 4, `expected >= 4 entries for cols=${targetCols}, seed=${seed}`);
+      for (const entry of cw.entries) {
+        const dr = entry.direction === 'down' ? 1 : 0;
+        const dc = entry.direction === 'across' ? 1 : 0;
+        for (let i = 0; i < entry.answer.length; i++) {
+          const r = entry.row + dr * i;
+          const c = entry.col + dc * i;
+          assert.ok(r >= 0 && r < cw.rows && c >= 0 && c < cw.cols);
+          assert.equal(cw.solutionGrid[r][c], entry.answer[i]);
+        }
+      }
+    }
+  }
+});
+
+test('buildDynamicDetectivePool safely handles regex metacharacters inside verb forms', () => {
+  const trickyVerb = {
+    ...INITIAL_VERBS[0],
+    infinitive: 'probar',
+    translationFa: 'امتحان کردن',
+    exampleSentences: {
+      Presente: { es: 'Yo (pruebo)+ hoy.', fa: 'امروز امتحان می‌کنم.' },
+    },
+    tenses: {
+      ...INITIAL_VERBS[0].tenses,
+      Presente: [
+        { pronoun: 'yo', form: '(pruebo)+', translationFa: 'من امتحان می‌کنم' },
+        { pronoun: 'tú', form: 'pruebas/test?', translationFa: 'تو امتحان می‌کنی' },
+        { pronoun: 'él/ella', form: 'prueba.*', translationFa: 'او امتحان می‌کند' },
+        { pronoun: 'nosotros', form: '[probamos]', translationFa: 'ما امتحان می‌کنیم' },
+        { pronoun: 'vosotros', form: 'probáis', translationFa: 'شما امتحان می‌کنید' },
+        { pronoun: 'ellos', form: 'prueban', translationFa: 'آن‌ها امتحان می‌کنند' },
+      ],
+    },
+  };
+
+  assert.doesNotThrow(() => {
+    const cases = buildDynamicDetectivePool(INITIAL_GRAMMAR_LESSONS, [trickyVerb], INITIAL_VOCAB);
+    assert.ok(cases.length > 0);
+  });
+});
+
+test('full expanded curriculum, slang, verbs, and grammar data have unique IDs and valid options', async () => {
+  const { GRAMMAR_IRREGULAR_VERBS } = await import('../data/grammarIrregularVerbs');
+  const allVocab = [...INITIAL_VOCAB, ...EXPANDED_VOCAB];
+  const allSlangs = [...(await import('../data/curriculum')).INITIAL_SLANGS, ...EXPANDED_SLANGS];
+  const allVerbs = [...INITIAL_VERBS, ...EXPANDED_VERBS];
+  const allGrammar = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS];
+
+  assert.equal(new Set(allVocab.map((v) => v.id)).size, allVocab.length);
+  assert.equal(new Set(allSlangs.map((s) => s.id)).size, allSlangs.length);
+  assert.equal(new Set(allVerbs.map((v) => v.infinitive)).size, allVerbs.length);
+  assert.equal(new Set(allGrammar.map((g) => g.id)).size, allGrammar.length);
+
+  const grammarIds = new Set(allGrammar.map((g) => g.id));
+  for (const key of Object.keys(GRAMMAR_IRREGULAR_VERBS)) {
+    assert.ok(grammarIds.has(key), `GRAMMAR_IRREGULAR_VERBS references unknown lesson: ${key}`);
+  }
+});
+

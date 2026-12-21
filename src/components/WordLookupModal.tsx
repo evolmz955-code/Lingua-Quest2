@@ -61,12 +61,16 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
   const [verbHintInput, setVerbHintInput] = useState('');
   const [verbInlineMsg, setVerbInlineMsg] = useState<string | null>(null);
 
+  const activeWordKey = wordInfo
+    ? `${wordInfo.word.trim().toLowerCase()}::${(wordInfo.lemma || '').trim().toLowerCase()}`
+    : '';
+
   useEffect(() => {
-    if (!wordInfo) return;
+    if (!activeWordKey || !wordInfo) return;
     const candidate = (wordInfo.lemma || wordInfo.word || '').trim().toLowerCase();
     setVerbHintInput(candidate);
     setVerbInlineMsg(null);
-  }, [wordInfo]);
+  }, [activeWordKey]);
 
   useEffect(() => {
     if (!wordInfo) return;
@@ -95,8 +99,9 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
     (s) => s.es.toLowerCase() === targetEsLower || s.es.toLowerCase() === targetLemmaLower
   );
   const resolvedVerbCandidate = verbHintInput.trim().toLowerCase();
-  const isInfinitiveCandidate =
-    resolvedVerbCandidate.length >= 3 && /(ar|er|ir)$/.test(resolvedVerbCandidate);
+  const isVerbInfinitiveShape = (val: string) =>
+    val.length >= 3 && /(?:ar|er|ir|ír)(?:se)?$/.test(val);
+  const isInfinitiveCandidate = isVerbInfinitiveShape(resolvedVerbCandidate);
   const inVerbs = verbs.some(
     (v) =>
       v.infinitive.toLowerCase() === resolvedVerbCandidate ||
@@ -106,12 +111,12 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
   const handleAddVerbAction = async () => {
     if (!ready || inVerbs) return;
     const candidate = resolvedVerbCandidate;
-    if (!/(ar|er|ir)$/.test(candidate)) {
+    if (!isVerbInfinitiveShape(candidate)) {
       playSfx('wrong');
       setVerbInlineMsg(
         uiLang === 'fa'
-          ? 'مصدر فعل باید به -ar، -er یا -ir ختم شود (مثلاً: hablar).'
-          : 'Infinitive must end in -ar, -er, or -ir.'
+          ? 'مصدر فعل باید به -ar، -er، -ir یا -se ختم شود (مثلاً: hablar).'
+          : 'Infinitive must end in -ar, -er, -ir, or -se.'
       );
       return;
     }
@@ -148,7 +153,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
         };
       }
     } catch {
-      // Keep crisp 8-tense Castilian offline table
+      // Keep crisp 16-tense Castilian offline table
     } finally {
       setAddingVerb(false);
     }
@@ -157,7 +162,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
     onAddToVerbs(entry);
     setVerbInlineMsg(
       uiLang === 'fa'
-        ? `فعل «${candidate}» با ۸ زمان صرف به بخش افعال اضافه شد.`
+        ? `فعل «${candidate}» با ۱۶ زمان صرف به بخش افعال اضافه شد.`
         : `Added "${candidate}" to Verbs.`
     );
   };
