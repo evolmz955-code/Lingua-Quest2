@@ -1163,15 +1163,28 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     ],
   },
   {
+      {
     id: 'gr-b2-pronombres',
     level: 'A2',
-    titleFa: 'ضمایر مفعولی مستقیم و غیرمستقیم',
-    titleEs: 'Pronombres de Objeto (lo, la, le, se)',
-    summaryFa: 'جایگزینی مفعول در جمله و قانون طلایی تبدیل le به se.',
-    explanationFa:
-      'ضمیر مستقیم (lo, la, los, las) جای مفعولی را می‌گیرد که عمل مستقیماً روی آن انجام می‌شود. ضمیر غیرمستقیم (me, te, le, nos, les) گیرنده را نشان می‌دهد. وقتی le/les کنار lo/la قرار می‌گیرد، به se تبدیل می‌شود.',
+    titleFa: 'ضمایر مفعولی مستقیم و غیرمستقیم پایه',
+    titleEs: 'Pronombres de Objeto Directo e Indirecto',
+    summaryFa: 'جایگزین‌کردن اسم‌های تکراری با ضمیرهای مستقیم و غیرمستقیم در جمله‌های ساده.',
+    explanationFa: 'در اسپانیایی ضمیر مفعولی مستقیم چیزی یا کسی را نشان می‌دهد که عمل مستقیماً روی آن انجام می‌شود: veo el libro → lo veo. ضمیر مفعولی غیرمستقیم دریافت‌کننده را نشان می‌دهد: doy el libro a Ana → le doy el libro. در این درس هر ضمیر را جداگانه و در جمله‌های ساده تمرین می‌کنیم؛ ترکیب دو ضمیر مثل se lo در درس پیشرفته‌تر می‌آید.',
     rules: [
-      { label: 'مفعول مستقیم', formulaEs: '¿Has visto el libro? Sí, lo he visto', meaningFa: 'کتاب را دیده‌ای؟ بله، آن را دیده‌ام' },
+      { label: 'مفعول مستقیم مفرد', formulaEs: 'Veo el libro → Lo veo', meaningFa: 'کتاب را می‌بینم ← آن را می‌بینم' },
+      { label: 'مفعول مستقیم مؤنث', formulaEs: 'Conozco a Marta → La conozco', meaningFa: 'مارتا را می‌شناسم ← او را می‌شناسم' },
+      { label: 'مفعول غیرمستقیم', formulaEs: 'Doy el libro a Ana → Le doy el libro', meaningFa: 'کتاب را به آنا می‌دهم ← به او کتاب می‌دهم' },
+    ],
+    examples: [
+      { es: '¿Tienes las llaves? Sí, las tengo.', fa: 'کلیدها را داری؟ بله، دارمشان.', noteFa: 'llaves مؤنث جمع است؛ ضمیر مستقیم آن‌ها las است.' },
+      { es: '¿Conoces a Pablo? Sí, lo conozco.', fa: 'پابلو را می‌شناسی؟ بله، او را می‌شناسم.', noteFa: 'برای مفعول مستقیم مذکر مفرد از lo استفاده می‌کنیم.' },
+      { es: 'A Marta le gusta el café.', fa: 'مارتا قهوه را دوست دارد.', noteFa: 'le دریافت‌کنندهٔ تجربه را نشان می‌دهد؛ ساختار gustar را در درس خودش آموختی.' },
+    ],
+    quiz: [
+      { questionFa: 'برای جایگزینی «las revistas» کدام ضمیر مستقیم درست است؟', promptEs: '¿Compras las revistas? Sí, ___ compro.', options: ['lo', 'la', 'las', 'le'], correctIndex: 2, explanationFa: 'revistas مؤنث جمع است؛ بنابراین ضمیر مفعولی مستقیم آن las است.' },
+      { questionFa: 'در جملهٔ «به کارلوس کتاب می‌دهم»، کدام ضمیر غیرمستقیم درست است؟', promptEs: 'A Carlos ___ doy el libro.', options: ['lo', 'le', 'la', 'los'], correctIndex: 1, explanationFa: 'کارلوس دریافت‌کننده است؛ برای سوم‌شخص مفرد غیرمستقیم از le استفاده می‌کنیم.' },
+    ],
+  }
       { label: 'قانون Se + lo', formulaEs: 'Le doy el regalo a Ana → Se lo doy', meaningFa: 'هدیه را به آنا می‌دهم ← آن را به او می‌دهم' },
     ],
     examples: [
@@ -1189,15 +1202,28 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     ],
   },
   {
+      {
     id: 'gr-b2-condicional',
     level: 'B1',
-    titleFa: 'وجه شرطی و درخواست مؤدبانه (Condicional)',
+    titleFa: 'وجه شرطی ساده: درخواست مؤدبانه، آرزو و توصیه',
     titleEs: 'Condicional Simple',
-    summaryFa: 'ساخت جملات فرضی و درخواست‌های بسیار محترمانه در اسپانیایی.',
-    explanationFa:
-      'Condicional simple با افزودن پسوندهای -ía, -ías, -ía, -íamos, -íais, -ían به مصدر ساخته می‌شود. برای بیان آرزوی مؤدبانه (Me gustaría) یا موقعیت‌های فرضی بسیار پرکاربرد است.',
+    summaryFa: 'ساخت درخواست‌های مؤدبانه، بیان خواسته‌ها و توصیه‌ها و حدس دربارهٔ گذشته.',
+    explanationFa: 'Condicional Simple با افزودن پسوندهای -ía, -ías, -ía, -íamos, -íais, -ían به مصدر ساخته می‌شود. در سطح B1 آن را برای درخواست مؤدبانه، خواسته، توصیه و حدس دربارهٔ گذشته به کار می‌بریم. جمله‌های شرطی فرضی با si + imperfecto de subjuntivo در درس پیشرفته‌تر بررسی می‌شوند.',
     rules: [
       { label: 'درخواست مؤدبانه', formulaEs: '¿Podrías hablar más despacio?', meaningFa: 'ممکن است آهسته‌تر صحبت کنی؟' },
+      { label: 'خواسته و علاقه', formulaEs: 'Me gustaría estudiar en España.', meaningFa: 'دوست دارم در اسپانیا تحصیل کنم.' },
+      { label: 'توصیه', formulaEs: 'Yo en tu lugar hablaría con la profesora.', meaningFa: 'اگر جای تو بودم، با استاد صحبت می‌کردم.' },
+    ],
+    examples: [
+      { es: '¿Podrías repetir la última frase, por favor?', fa: 'ممکن است لطفاً جملهٔ آخر را تکرار کنی؟', noteFa: 'poder ریشهٔ بی‌قاعدهٔ podr- می‌گیرد و درخواست را مؤدبانه می‌کند.' },
+      { es: 'Me gustaría estudiar en una universidad española.', fa: 'دوست دارم در یک دانشگاه اسپانیایی تحصیل کنم.', noteFa: 'me gustaría برای بیان خواستهٔ مؤدبانه و ملایم رایج است.' },
+      { es: 'Yo en tu lugar hablaría con la profesora.', fa: 'اگر جای تو بودم، با استاد صحبت می‌کردم.', noteFa: 'شرطی برای توصیهٔ ملایم به کار رفته است؛ ساختار شرطی با si را بعداً می‌آموزیم.' },
+    ],
+    quiz: [
+      { questionFa: 'برای درخواست مؤدبانه «ممکن است آهسته‌تر صحبت کنی؟» کدام گزینه درست است؟', promptEs: '¿___ hablar más despacio, por favor?', options: ['Puedes', 'Podrías', 'Pudiste', 'Podías'], correctIndex: 1, explanationFa: 'Podrías شکل شرطی سادهٔ poder است و درخواست را مؤدبانه‌تر می‌کند.' },
+      { questionFa: 'ریشهٔ بی‌قاعدهٔ فعل tener در Condicional Simple کدام است؟', promptEs: 'Yo ___ más tiempo para estudiar.', options: ['tenería', 'tendría', 'tenía', 'tendré'], correctIndex: 1, explanationFa: 'ریشهٔ tener در شرطی به tendr- تبدیل می‌شود: tendría.' },
+    ],
+  }
       { label: 'جمله فرضی', formulaEs: 'Yo viajaría más si tuviera tiempo', meaningFa: 'اگر وقت داشتم بیشتر سفر می‌کردم' },
     ],
     examples: [
