@@ -25,7 +25,7 @@ const BANK: Record<string, QuestionDraft[]> = {
   ],
   'st-granada-courtyard': [
     q('نور خورشید در داستان روی چه چیزهایی منعکس می‌شود؟', '¿Dónde se refleja la luz dorada?', ['En la fuente y los arcos.', 'En los barcos y las ventanas.', 'En los libros y las mesas.'], 0, 'شخصیت به فوارهٔ مرکزی و طاق‌های قدیمی اشاره می‌کند.'),
-    q('دو شخصیت دربارهٔ چه چیزی صحبت می‌کنند؟', '¿De qué hablan los personajes?', ['De la arquitectura y del paso del tiempo.', 'De un partido de fútbol.', 'De una receta familiar.'], 0, 'گفت‌وگو دربارهٔ معماری و این است که مردم قرن‌ها پیش هم صدای آب را می‌شنیدند.'),
+    q('حیاط قرن‌ها پیش بخشی از چه مکانی بوده است؟', '¿De qué lugar formaba parte el patio hace siglos?', ['De una casa familiar.', 'De una estación de tren.', 'De una escuela moderna.'], 0, 'راهنما توضیح می‌دهد که این حیاط قرن‌ها پیش بخشی از یک خانهٔ خانوادگی بوده است.'),
     q('فضای حیاط در آغاز عصر چگونه توصیف می‌شود؟', '¿Cómo se vuelve el patio al atardecer?', ['Ruidoso y lleno de gente.', 'Silencioso y tranquilo.', 'Oscuro y peligroso.'], 1, 'با پایین رفتن خورشید، حیاط آرام و ساکت می‌شود.'),
   ],
   'st-toledo-clock': [
@@ -56,7 +56,7 @@ const BANK: Record<string, QuestionDraft[]> = {
   'classic-a1-princess': [
     q('دختر جوان چه زمانی به قلعه می‌رسد؟', '¿Cuándo llega la joven al castillo?', ['Una noche de lluvia.', 'Una mañana de verano.', 'Al mediodía.'], 0, 'داستان با یک شب بارانی آغاز می‌شود.'),
     q('ملکه زیر تشک‌ها چه چیزی می‌گذارد؟', '¿Qué pone la reina debajo de los colchones?', ['Una moneda.', 'Un pequeño guisante.', 'Una flor.'], 1, 'نخودفرنگی کوچک زیر تشک‌ها پنهان می‌شود.'),
-    q('صبح روز بعد، دختر چه می‌گوید؟', '¿Qué dice la joven por la mañana?', ['Que ha dormido muy bien.', 'Que casi no ha dormido.', 'Que quiere volver a casa.'], 1, 'او می‌گوید تقریباً نتوانسته بخوابد.'),
+    q('دختر صبح دربارهٔ تخت چه می‌گوید؟', '¿Qué dice la joven sobre la cama?', ['Que es muy blanda, pero algo pequeño le molesta.', 'Que es muy dura y quiere otra cama.', 'Que es pequeña y está rota.'], 0, 'او می‌گوید تخت بسیار نرم است، اما چیز کوچکی اذیتش می‌کند.'),
   ],
   'classic-a1-rana': [
     q('شاهزاده کنار چاه با چه چیزی بازی می‌کند؟', '¿Con qué juega la princesa?', ['Con una pelota dorada.', 'Con una muñeca.', 'Con una corona.'], 0, 'توپ طلایی هنگام بازی در چاه می‌افتد.'),
