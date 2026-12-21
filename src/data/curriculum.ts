@@ -1233,26 +1233,36 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
   {
     id: 'gr-b2-condicional',
     level: 'B1',
-    titleFa: 'وجه شرطی و درخواست مؤدبانه (Condicional)',
+    titleFa: 'وجه شرطی ساده: درخواست مؤدبانه و آینده از دیدگاه گذشته',
     titleEs: 'Condicional Simple',
-    summaryFa: 'ساخت جملات فرضی و درخواست‌های بسیار محترمانه در اسپانیایی.',
+    summaryFa: 'ساخت Condicional Simple برای درخواست مؤدبانه، پیشنهاد، حدس دربارهٔ گذشته و گزارش آینده از دیدگاه گذشته.'
     explanationFa:
-      'Condicional simple با افزودن پسوندهای -ía, -ías, -ía, -íamos, -íais, -ían به مصدر ساخته می‌شود. برای بیان آرزوی مؤدبانه (Me gustaría) یا موقعیت‌های فرضی بسیار پرکاربرد است.',
+      'Condicional simple با افزودن پسوندهای -ía, -ías, -ía, -íamos, -íais, -ían به مصدر کامل ساخته می‌شود. در B1 کاربردهای اصلی آن درخواست مؤدبانه، پیشنهاد، بیان خواسته و گزارش آینده از دیدگاه گذشته است. شرط‌های فرضی با imperfecto de subjuntivo در درس شرطی‌های B2 بررسی می‌شوند.',
     rules: [
+      { label: 'ساخت', formulaEs: 'infinitivo + -ía, -ías, -ía, -íamos, -íais, -ían', meaningFa: 'پسوندها به مصدر کامل اضافه می‌شوند.' },
       { label: 'درخواست مؤدبانه', formulaEs: '¿Podrías hablar más despacio?', meaningFa: 'ممکن است آهسته‌تر صحبت کنی؟' },
-      { label: 'جمله فرضی', formulaEs: 'Yo viajaría más si tuviera tiempo', meaningFa: 'اگر وقت داشتم بیشتر سفر می‌کردم' },
+      { label: 'پیشنهاد', formulaEs: 'Yo hablaría con la profesora.', meaningFa: 'من جای تو با معلم صحبت می‌کردم.' },
+      { label: 'آینده از دیدگاه گذشته', formulaEs: 'Dijo que vendría al día siguiente.', meaningFa: 'گفت روز بعد خواهد آمد.' },
     ],
     examples: [
-      { es: 'Me gustaría estudiar arquitectura en España.', fa: 'دوست داشتم در اسپانیا معماری بخوانم.', noteFa: 'شکل بسیار مودبانه و رایج برای بیان علاقه.' },
-      { es: 'Si pudiera, viviría cerca del mar.', fa: 'اگر می‌توانستم، نزدیک دریا زندگی می‌کردم.', noteFa: 'نتیجه فرضی با شرطی ساده.' },
+      { es: 'Me gustaría estudiar arquitectura en España.', fa: 'دوست دارم در اسپانیا معماری بخوانم.', noteFa: 'برای بیان خواسته با لحنی مؤدبانه.' },
+      { es: '¿Podrías repetir la última frase, por favor?', fa: 'ممکن است لطفاً جملهٔ آخر را تکرار کنی؟', noteFa: 'درخواست مؤدبانه با poder در شرطی ساده.' },
+      { es: 'La directora dijo que anunciaría los resultados el lunes.', fa: 'مدیر گفت که دوشنبه نتایج را اعلام خواهد کرد.', noteFa: 'آنونس در آینده نسبت به یک لحظهٔ گذشته قرار دارد.' },
     ],
     quiz: [
       {
-        questionFa: 'برای نتیجهٔ فرضی «اگر وقت داشتم بیشتر سفر می‌کردم» کدام گزینه درست است؟',
-        promptEs: 'Yo ___ más si tuviera tiempo.',
-        options: ['viajaré', 'viajaría', 'viajaba', 'viajo'],
+        questionFa: 'پسوند درست برای اول‌شخص مفرد شرطی ساده کدام است؟',
+        promptEs: 'Con más tiempo, yo ___ por Europa.',
+        options: ['viajaré', 'viajaría', 'viajaba', 'he viajado'],
         correctIndex: 1,
-        explanationFa: 'برای نتیجهٔ فرضی با «si tuviera» از condicional simple استفاده می‌کنیم: viajaría.',
+        explanationFa: 'برای ساخت condicional simple، پسوند -ía به مصدر کامل viajar اضافه می‌شود: viajaría.',
+      },
+      {
+        questionFa: 'فعل را در آینده از دیدگاه گذشته کامل کن.',
+        promptEs: 'Ana dijo que ___ al día siguiente.',
+        options: ['vendrá', 'vino', 'vendría', 'viene'],
+        correctIndex: 2,
+        explanationFa: 'بعد از فعل گزارشی در گذشته، آیندهٔ ساده معمولاً به condicional تبدیل می‌شود: vendría.',
       },
     ],
   },
