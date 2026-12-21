@@ -244,42 +244,6 @@ const TOPICS: Topic[] = [
     ],
   },
   {
-    id: 'gr-b2-futuro-perfecto',
-    level: 'B2',
-    titleFa: 'آیندهٔ کامل: کاری که تا زمان مشخصی تمام شده خواهد بود',
-    titleEs: 'Futuro Perfecto',
-    summaryFa: 'بیان کامل‌شدن یک کار پیش از نقطه‌ای در آینده و حدس دربارهٔ اتفاقی در گذشته.',
-    explanationFa: 'Futuro Perfecto از haber در آینده و اسم مفعول ساخته می‌شود. از یک نقطه در آینده به عقب نگاه می‌کنیم و می‌گوییم کاری تا آن زمان کامل شده خواهد بود؛ همچنین می‌تواند برای حدس دربارهٔ گذشته به کار برود.',
-    rules: [
-      { label: 'ساختار', formulaEs: 'haber en futuro + participio', meaningFa: 'habré، habrás، habrá، habremos، habréis، habrán + اسم مفعول' },
-      { label: 'تکمیل تا مهلت آینده', formulaEs: 'Para junio habré terminado el curso.', meaningFa: 'تا ماه ژوئن دوره را تمام کرده خواهم بود.' },
-      { label: 'حدس دربارهٔ گذشته', formulaEs: 'Habrá perdido el autobús.', meaningFa: 'احتمالاً اتوبوس را از دست داده است.' },
-    ],
-    examples: [
-      { es: 'Para junio habré terminado mis estudios.', fa: 'تا ماه ژوئن تحصیلاتم را تمام کرده خواهم بود.', noteFa: 'اتمام کار پیش از یک مهلت آینده.' },
-      { es: 'A estas horas mañana ya habremos llegado a Valencia.', fa: 'فردا همین ساعت به والنسیا رسیده خواهیم بود.', noteFa: 'از نقطه‌ای در آینده به کامل‌شدن سفر نگاه می‌کنیم.' },
-      { es: 'No contesta; habrá perdido el autobús.', fa: 'جواب نمی‌دهد؛ احتمالاً اتوبوس را از دست داده است.', noteFa: 'Futuro Perfecto برای حدس دربارهٔ گذشته.' },
-    ],
-    quiz: [
-      { questionFa: 'برای کاری که تا جمعه تمام شده خواهد بود، کدام شکل مناسب است؟', promptEs: 'Para el viernes ya ___ el informe.', options: ['terminaré', 'habré terminado', 'terminaba', 'he terminado'], correctIndex: 1, explanationFa: '«تا جمعه» مهلت آینده است؛ به haber در آینده و participio نیاز داریم.' },
-      { questionFa: 'کدام جمله دربارهٔ گذشته حدس می‌زند؟', promptEs: 'No está en casa; ___ al trabajo.', options: ['habrá ido', 'irá', 'iba', 'ha ido'], correctIndex: 0, explanationFa: 'habrá ido می‌تواند حدس دربارهٔ اتفاقی در گذشته باشد.' },
-    ],
-    sections: [
-      { title: '۱) از آینده به گذشته نگاه کن', body: 'در جملهٔ Para las ocho habré terminado، ساعت هشت یک نقطه در آینده است؛ کار تا آن موقع کامل خواهد شد.' },
-      { title: '۲) haber را صرف کن، participio را ثابت نگه دار', body: 'habré، habrás، habrá، habremos، habréis، habrán با participio می‌آیند. participio با جنس و شمار فاعل هماهنگ نمی‌شود: Las cartas que habré escrito؛ نه escritas.', pattern: 'habré(n) + participio' },
-      { title: '۳) حدس دربارهٔ گذشته', body: 'Habrá salido ya یعنی احتمالاً تا حالا خارج شده است. این کاربرد، حدس و نتیجه‌گیری دربارهٔ رویدادی پیش از زمان صحبت است.' },
-      { title: '۴) شکل‌های بی‌قاعدهٔ مهم', body: 'اسم مفعول فعل‌هایی مثل hacer، decir، ver، escribir، poner، volver و abrir را حفظ کن: hecho، dicho، visto، escrito، puesto، vuelto، abierto.' },
-    ],
-    commonMistakes: [
-      { wrong: 'Para mañana terminaré el informe (با تأکید بر کامل‌شدن تا مهلت).', correct: 'Para mañana habré terminado el informe.', why: 'وقتی کامل‌شدن پیش از یک نقطهٔ آینده مهم است، futuro perfecto دقیق‌تر است.' },
-      { wrong: 'Habré hacido la tarea.', correct: 'Habré hecho la tarea.', why: 'اسم مفعول hacer بی‌قاعده است: hecho.' },
-    ],
-    practice: [
-      { question: 'بگو «تا پایان سال سطح B2 را تمام کرده خواهم بود».', answer: 'Para finales de año habré terminado el nivel B2.', translation: 'تا پایان سال سطح B2 را تمام کرده خواهم بود.', explanation: 'یک کار کامل‌شده تا مهلت آینده با futuro perfecto ساخته می‌شود.' },
-      { question: 'از دیر رسیدن دوستی که به ایستگاه نیامده حدس بزن اتوبوس را از دست داده باشد.', answer: 'No ha llegado; habrá perdido el autobús.', translation: 'نرسیده است؛ احتمالاً اتوبوس را از دست داده است.', explanation: 'Futuro Perfecto برای حدس دربارهٔ یک اتفاق گذشته به کار می‌رود.' },
-    ],
-  },
-  {
     id: 'gr-b1-perifrasis-verbales',
     level: 'B1',
     titleFa: 'ساختارهای فعلی پرکاربرد',
