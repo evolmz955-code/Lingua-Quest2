@@ -25,7 +25,7 @@ const BANK: Record<string, QuestionDraft[]> = {
   ],
   'st-granada-courtyard': [
     q('نور خورشید در داستان روی چه چیزهایی منعکس می‌شود؟', '¿Dónde se refleja la luz dorada?', ['En la fuente y los arcos.', 'En los barcos y las ventanas.', 'En los libros y las mesas.'], 0, 'شخصیت به فوارهٔ مرکزی و طاق‌های قدیمی اشاره می‌کند.'),
-    q('دو شخصیت دربارهٔ چه چیزی صحبت می‌کنند؟', '¿De qué hablan los personajes?', ['De la arquitectura y del paso del tiempo.', 'De un partido de fútbol.', 'De una receta familiar.'], 0, 'گفت‌وگو دربارهٔ معماری و این است که مردم قرن‌ها پیش هم صدای آب را می‌شنیدند.'),
+    q('حیاط قرن‌ها پیش بخشی از چه مکانی بوده است؟', '¿De qué lugar formaba parte el patio hace siglos?', ['De una casa familiar.', 'De una estación de tren.', 'De una escuela moderna.'], 0, 'راهنما توضیح می‌دهد که این حیاط قرن‌ها پیش بخشی از یک خانهٔ خانوادگی بوده است.'),
     q('فضای حیاط در آغاز عصر چگونه توصیف می‌شود؟', '¿Cómo se vuelve el patio al atardecer?', ['Ruidoso y lleno de gente.', 'Silencioso y tranquilo.', 'Oscuro y peligroso.'], 1, 'با پایین رفتن خورشید، حیاط آرام و ساکت می‌شود.'),
   ],
   'st-toledo-clock': [
