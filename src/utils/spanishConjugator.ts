@@ -38,6 +38,12 @@ const PRESENT_IRREGULAR: Record<string, string[]> = {
   freír: ['frío', 'fríes', 'fríe', 'freímos', 'freís', 'fríen'],
   caer: ['caigo', 'caes', 'cae', 'caemos', 'caéis', 'caen'],
   traer: ['traigo', 'traes', 'trae', 'traemos', 'traéis', 'traen'],
+  conocer: ['conozco', 'conoces', 'conoce', 'conocemos', 'conocéis', 'conocen'],
+  conducir: ['conduzco', 'conduces', 'conduce', 'conducimos', 'conducís', 'conducen'],
+  ofrecer: ['ofrezco', 'ofreces', 'ofrece', 'ofrecemos', 'ofrecéis', 'ofrecen'],
+  traducir: ['traduzco', 'traduces', 'traduce', 'traducimos', 'traducís', 'traducen'],
+  producir: ['produzco', 'produces', 'produce', 'producimos', 'producís', 'producen'],
+  reducir: ['reduzco', 'reduces', 'reduce', 'reducimos', 'reducís', 'reducen'],
 };
 
 const PRETERITE_IRREGULAR: Record<string, string[]> = {
@@ -92,6 +98,12 @@ const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
   freír: ['fría', 'frías', 'fría', 'friamos', 'friáis', 'frían'],
   caer: ['caiga', 'caigas', 'caiga', 'caigamos', 'caigáis', 'caigan'],
   traer: ['traiga', 'traigas', 'traiga', 'traigamos', 'traigáis', 'traigan'],
+  conocer: ['conozca', 'conozcas', 'conozca', 'conozcamos', 'conozcáis', 'conozcan'],
+  conducir: ['conduzca', 'conduzcas', 'conduzca', 'conduzcamos', 'conduzcáis', 'conduzcan'],
+  ofrecer: ['ofrezca', 'ofrezcas', 'ofrezca', 'ofrezcamos', 'ofrezcáis', 'ofrezcan'],
+  traducir: ['traduzca', 'traduzcas', 'traduzca', 'traduzcamos', 'traduzcáis', 'traduzcan'],
+  producir: ['produzca', 'produzcas', 'produzca', 'produzcamos', 'produzcáis', 'produzcan'],
+  reducir: ['reduzca', 'reduzcas', 'reduzca', 'reduzcamos', 'reduzcáis', 'reduzcan'],
 };
 
 const FUTURE_STEMS: Record<string, string> = {
