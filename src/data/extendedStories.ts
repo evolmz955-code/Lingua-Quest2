@@ -119,9 +119,9 @@ export const EXTENDED_STORIES: StoryItem[] = [
       { speaker: 'narrator', es: "Un día ve una luz pequeña junto a un árbol. Se acerca despacio y encuentra una caja de madera.", fa: "روزی نور کوچکی کنار درخت می‌بیند. آرام نزدیک می‌شود و جعبه‌ای چوبی پیدا می‌کند." },
       { speaker: 'narrator', es: "¿Hay alguien aquí? —pregunta Alba. El bosque está tranquilo y nadie responde.", fa: "آلبا می‌پرسد: «کسی اینجاست؟» جنگل آرام است و کسی جواب نمی‌دهد." },
       { speaker: 'narrator', es: "Un zorro sale de detrás de una piedra. No tiene miedo. Mira a Alba y mueve la cola.", fa: "روباهی از پشت سنگی بیرون می‌آید. نمی‌ترسد. به آلبا نگاه می‌کند و دمش را تکان می‌دهد." },
-      { speaker: 'narrator', es: "Alba abre la caja. Dentro hay una pequeña lámpara y una nota que dice: «Enciéndela cuando estés perdido».", fa: "آلبا جعبه را باز می‌کند. داخل آن چراغ کوچکی و یادداشتی است که می‌گوید: «وقتی راه را گم کردی، آن را روشن کن.»" },
+      { speaker: 'narrator', es: "Alba abre la caja. Dentro hay una pequeña lámpara y una nota que dice: «Es una lámpara para la noche».", fa: "آلبا جعبه را باز می‌کند. داخل آن چراغ کوچکی و یادداشتی است که می‌گوید: «این چراغ برای شب است.»" },
       { speaker: 'narrator', es: "La enciende y el camino se llena de una luz dorada. El zorro camina delante de ella hasta el final del bosque.", fa: "چراغ را روشن می‌کند و مسیر پر از نور طلایی می‌شود. روباه جلوتر از او تا انتهای جنگل راه می‌رود." },
-      { speaker: 'narrator', es: "Alba llega a casa antes de que anochezca. Desde entonces lleva la lámpara en su mochila y nunca vuelve a tener miedo del camino.", fa: "آلبا پیش از تاریک‌شدن هوا به خانه می‌رسد. از آن روز چراغ را در کوله‌اش می‌گذارد و دیگر از آن مسیر نمی‌ترسد." },
+      { speaker: 'narrator', es: "Alba llega a casa y todavía hay luz. Desde entonces lleva la lámpara en su mochila y camina tranquila por el bosque.", fa: "آلبا به خانه می‌رسد و هنوز هوا روشن است. از آن روز چراغ را در کوله‌اش می‌گذارد و با آرامش در جنگل قدم می‌زند." },
     ],
     glossary: [
       { word: 'bosque', meaningFa: 'جنگل', pronunciation: 'بوسکه' },
