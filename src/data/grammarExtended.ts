@@ -18,6 +18,45 @@ type Topic = {
 
 const TOPICS: Topic[] = [
   {
+    id: 'gr-a2-gerundio',
+    level: 'A2',
+    titleFa: 'Gerundio و ساختار Estar + Gerundio',
+    titleEs: 'Gerundio y Estar + Gerundio',
+    summaryFa: 'ساخت شکل gerundio و گفتن کاری که همین حالا یا در یک بازهٔ موقت در جریان است.',
+    explanationFa: 'Gerundio شکل غیرشخصی فعل برای بیان عمل در جریان یا شیوهٔ انجام کار است. برای عمل در حال انجام، estar را صرف می‌کنیم و سپس gerundio می‌آوریم. این درس بر شکل‌سازی و کاربرد پایه تمرکز دارد؛ کاربردهای پیشرفته‌تر و محدودیت‌های دستوری در درس جداگانهٔ B2 آمده‌اند.',
+    rules: [
+      { label: 'ساخت فعل‌های -ar', formulaEs: '-ar → -ando: hablar → hablando', meaningFa: 'پایان -ar به -ando تبدیل می‌شود.' },
+      { label: 'ساخت فعل‌های -er / -ir', formulaEs: '-er / -ir → -iendo: comer → comiendo · vivir → viviendo', meaningFa: 'پایان -er و -ir به -iendo تبدیل می‌شود.' },
+      { label: 'عمل در حال انجام', formulaEs: 'estar (presente) + gerundio', meaningFa: 'Estoy leyendo: دارم کتاب می‌خوانم.' },
+      { label: 'چند شکل بی‌قاعدهٔ رایج', formulaEs: 'leer → leyendo · dormir → durmiendo · ir → yendo', meaningFa: 'این شکل‌های پرکاربرد را جداگانه یاد بگیر.' },
+    ],
+    examples: [
+      { es: 'Ahora estoy estudiando español.', fa: 'الان دارم اسپانیایی می‌خوانم.', noteFa: 'estar در زمان حال صرف شده و بعد از آن gerundio آمده است.' },
+      { es: 'Mi hermana está preparando la cena.', fa: 'خواهرم دارد شام آماده می‌کند.', noteFa: 'عمل در همین لحظه در جریان است.' },
+      { es: '¿Qué estás haciendo? Estoy leyendo un libro.', fa: 'چه کار می‌کنی؟ دارم کتاب می‌خوانم.', noteFa: 'برای پرسیدن و پاسخ‌دادن دربارهٔ کار در حال انجام.' },
+      { es: 'Estoy escribiéndole un mensaje a Ana.', fa: 'دارم برای آنا پیامی می‌نویسم.', noteFa: 'ضمیر مفعولی می‌تواند به gerundio بچسبد؛ همچنین می‌توان گفت: Le estoy escribiendo un mensaje.' },
+    ],
+    quiz: [
+      { questionFa: 'شکل gerundio فعل hablar کدام است؟', promptEs: 'Estoy ___ con mi profesora.', options: ['hablar', 'hablando', 'hablado', 'hablé'], correctIndex: 1, explanationFa: 'فعل‌های -ar در gerundio پایان -ando می‌گیرند: hablando.' },
+      { questionFa: 'ساختار درست برای «دارم می‌خوابم» کدام است؟', promptEs: 'Yo ___ durmiendo.', options: ['estoy', 'soy', 'tengo', 'hago'], correctIndex: 0, explanationFa: 'برای ساخت زمان استمراری از estar صرف‌شده + gerundio استفاده می‌کنیم: estoy durmiendo.' },
+      { questionFa: 'شکل gerundio فعل leer کدام است؟', promptEs: 'Está ___ una novela.', options: ['leiendo', 'leyendo', 'leído', 'leer'], correctIndex: 1, explanationFa: 'فعل leer شکل املایی ویژهٔ leyendo دارد.' },
+    ],
+    sections: [
+      { title: '۱) gerundio چگونه ساخته می‌شود؟', body: 'برای فعل‌های -ar پایان -ando می‌آید؛ برای فعل‌های -er و -ir پایان -iendo: hablar → hablando، comer → comiendo، vivir → viviendo.' },
+      { title: '۲) estar + gerundio', body: 'estar را بر اساس فاعل و زمان صرف کن و بعد gerundio بیاور: estoy hablando، estás comiendo، estamos viviendo. این ساختار روی در جریان بودن عمل تأکید می‌کند.' },
+      { title: '۳) شکل‌های پرکاربرد بی‌قاعده', body: 'leyendo، oyendo، yendo، durmiendo، pidiendo و diciendo از شکل‌های پرتکرارند. دقت کن که leer به شکل leiendo نوشته نمی‌شود.' },
+      { title: '۴) جای ضمیر', body: 'ضمیر می‌تواند قبل از estar بیاید یا به gerundio بچسبد: Lo estoy leyendo / Estoy leyéndolo. در حالت دوم معمولاً آکسان نوشتاری لازم می‌شود.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Estoy leer un libro.', correct: 'Estoy leyendo un libro.', why: 'بعد از estar در ساختار استمراری، gerundio می‌آید نه مصدر.' },
+      { wrong: 'Está leiendo.', correct: 'Está leyendo.', why: 'leer در gerundio شکل ویژهٔ leyendo دارد.' },
+    ],
+    practice: [
+      { question: 'بگو «الان دارم غذا می‌پزم».', answer: 'Ahora estoy cocinando.', translation: 'الان دارم آشپزی می‌کنم.', explanation: 'estar در حال + gerundio.' },
+      { question: 'با فعل escribir بگو «دارم برای دوستم می‌نویسم».', answer: 'Estoy escribiéndole a mi amigo. / Le estoy escribiendo a mi amigo.', translation: 'دارم برای دوستم می‌نویسم.', explanation: 'هر دو جایگاه ضمیر درست‌اند: چسبیده به gerundio یا پیش از estar.' },
+    ],
+  },
+  {
     id: 'gr-b1-imperativo-negativo',
     level: 'B1',
     titleFa: 'امر منفی (Imperativo Negativo)',
@@ -961,9 +1000,9 @@ const TOPICS: Topic[] = [
   {
     id: 'gr-b2-gerundio-participio',
     level: 'B2',
-    titleFa: 'Gerundio پیشرفته',
-    titleEs: 'Gerundio: usos y restricciones',
-    summaryFa: 'کاربرد Gerundio برای هم‌زمانی، شیوه و روند تدریجی، همراه با محدودیت‌های دستوری آن.',
+    titleFa: 'کاربردهای پیشرفته و محدودیت‌های Gerundio',
+    titleEs: 'Gerundio: usos avanzados y restricciones',
+    summaryFa: 'کاربردهای پیشرفتهٔ Gerundio برای رابطه‌های زمانی و قیدی، و پرهیز از ساخت‌های نامعیار.',
     explanationFa: 'Gerundio شکل غیرشخصی فعل است که معمولاً شیوه، هم‌زمانی یا روند ادامه‌دار را بیان می‌کند. باید فاعل آن با فاعل جملهٔ اصلی روشن و سازگار باشد؛ همچنین معمولاً برای توصیف مستقیم یک اسم به کار نمی‌رود.',
     rules: [
       { label: 'ساخت باقاعده', formulaEs: '-ar → -ando · -er/-ir → -iendo', meaningFa: 'hablar → hablando؛ comer → comiendo؛ vivir → viviendo.' },
