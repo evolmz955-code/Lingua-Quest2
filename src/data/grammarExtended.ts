@@ -18,6 +18,82 @@ type Topic = {
 
 const TOPICS: Topic[] = [
   {
+    id: 'gr-b1-imperativo-negativo',
+    level: 'B1',
+    titleFa: 'امر منفی (Imperativo Negativo)',
+    titleEs: 'Imperativo Negativo',
+    summaryFa: 'ساخت دستورهای منفی با Presente de Subjuntivo و جایگاه ضمیرها.',
+    explanationFa: 'برای منع یا درخواست منفی، از no به‌علاوهٔ Presente de Subjuntivo استفاده می‌کنیم. این قاعده برای tú، vosotros، usted و ustedes کاربرد دارد. برخلاف امر مثبت، ضمیرها در امر منفی پیش از فعل قرار می‌گیرند.',
+    rules: [
+      { label: 'امر منفی tú', formulaEs: 'no + presente de subjuntivo: no hables · no comas · no vivas', meaningFa: 'صحبت نکن · غذا نخور · زندگی نکن (به‌عنوان دستور منفی).' },
+      { label: 'امر منفی vosotros', formulaEs: 'no habléis · no comáis · no viváis', meaningFa: 'برای خطاب منفی به چند دوست در اسپانیا.' },
+      { label: 'امر منفی رسمی', formulaEs: 'no hable (usted) · no hablen (ustedes)', meaningFa: 'برای خطاب رسمی مفرد و جمع.' },
+      { label: 'جای ضمیر', formulaEs: 'No me lo digas.', meaningFa: 'ضمیرها قبل از فعل می‌آیند؛ به فعل نمی‌چسبند.' },
+    ],
+    examples: [
+      { es: 'No te preocupes; todo va a salir bien.', fa: 'نگران نباش؛ همه‌چیز خوب پیش می‌رود.', noteFa: 'امر منفی tú با no + subjuntivo ساخته می‌شود.' },
+      { es: 'No habléis todos a la vez, por favor.', fa: 'لطفاً همه با هم صحبت نکنید.', noteFa: 'امر منفی vosotros در اسپانیا: no habléis.' },
+      { es: 'No me lo digas ahora; explícamelo mañana.', fa: 'الان آن را به من نگو؛ فردا برایم توضیح بده.', noteFa: 'در امر منفی، ضمیرها قبل از فعل می‌آیند؛ در امر مثبت به انتهای فعل می‌چسبند.' },
+      { es: 'No entre todavía, señora; espere un momento.', fa: 'خانم، هنوز وارد نشوید؛ یک لحظه صبر کنید.', noteFa: 'امر منفی رسمی usted: no entre.' },
+    ],
+    quiz: [
+      { questionFa: 'امر منفی tú فعل hablar را کامل کن.', promptEs: 'No ___ tan rápido.', options: ['habla', 'hables', 'hablas', 'habló'], correctIndex: 1, explanationFa: 'امر منفی tú از presente de subjuntivo می‌آید: no hables.' },
+      { questionFa: 'در اسپانیا امر منفی vosotros فعل salir کدام است؟', promptEs: 'No ___ sin abrigo.', options: ['salid', 'salís', 'salgáis', 'salgan'], correctIndex: 2, explanationFa: 'امر منفی vosotros از subjuntivo می‌آید: no salgáis.' },
+      { questionFa: 'جای ضمیر را در امر منفی درست انتخاب کن.', promptEs: 'No ___ lo digas todavía.', options: ['me', 'di', 'dime', 'te'], correctIndex: 0, explanationFa: 'ضمیر پیش از فعل قرار می‌گیرد: No me lo digas.' },
+    ],
+    sections: [
+      { title: '۱) امر منفی از subjuntivo می‌آید', body: 'در امر مثبت tú می‌گوییم habla، اما برای منفی‌کردن می‌گوییم no hables. پایان فعل را بر اساس صرف presente de subjuntivo بساز؛ شکل امر مثبت را فقط با افزودن no منفی نکن.' , pattern: 'no + presente de subjuntivo' },
+      { title: '۲) شکل‌های مخاطب را جدا تمرین کن', body: 'tú: no hables؛ vosotros: no habléis؛ usted: no hable؛ ustedes: no hablen. در اسپانیا vosotros برای جمع دوستانه به کار می‌رود؛ ustedes بیشتر رسمی است یا در بعضی مناطق رایج‌تر.' },
+      { title: '۳) ضمیرها پیش از فعل می‌آیند', body: 'امر مثبت: Dímelo. امر منفی: No me lo digas. در منفی، ضمیرهای مستقیم و غیرمستقیم قبل از فعل صرف‌شده قرار می‌گیرند و به آن نمی‌چسبند.' },
+      { title: '۴) امر منفی را با درخواست مؤدبانه اشتباه نگیر', body: 'No cierres la puerta یعنی در را نبند. برای درخواست مثبت و مؤدبانه می‌توانی بگویی ¿Puedes cerrar la puerta? یا ¿Podrías cerrar la puerta?؛ این‌ها ساختار شرطی یا پرسشی‌اند، نه امر.' },
+    ],
+    commonMistakes: [
+      { wrong: 'No habla tan rápido.', correct: 'No hables tan rápido.', why: 'برای امر منفی tú باید presente de subjuntivo به کار رود.' },
+      { wrong: 'No te levántate tan tarde.', correct: 'No te levantes tan tarde.', why: 'در امر منفی، ضمیر قبل از فعل صرف‌شده قرار می‌گیرد.' },
+      { wrong: 'No salid todavía.', correct: 'No salgáis todavía.', why: 'امر منفی vosotros از presente de subjuntivo ساخته می‌شود.' },
+    ],
+    practice: [
+      { question: 'به یک دوست بگو «نگران نباش».', answer: 'No te preocupes.', translation: 'نگران نباش.', explanation: 'برای tú از no + presente de subjuntivo استفاده می‌کنیم.' },
+      { question: 'به چند دوست در اسپانیا بگو «هنوز نروید».', answer: 'No os vayáis todavía.', translation: 'هنوز نروید.', explanation: 'امر منفی vosotros از subjuntivo است و ضمیر os قبل از فعل می‌آید.' },
+    ],
+  },
+  {
+    id: 'gr-b1-conectores-discursivos',
+    level: 'B1',
+    titleFa: 'اتصال‌دهنده‌های متنی و گفتاری',
+    titleEs: 'Conectores Discursivos',
+    summaryFa: 'پیوند دادن ایده‌ها با ابزارهای افزودن، تضاد و نتیجه در گفتار و نوشتار.',
+    explanationFa: 'اتصال‌دهنده‌ها رابطهٔ معنایی میان جمله‌ها را روشن می‌کنند. برای افزودن اطلاعات از además، برای نشان‌دادن تضاد از sin embargo و aun así، و برای بیان نتیجه از por eso و por lo tanto استفاده می‌کنیم. انتخاب اتصال‌دهنده باید با رابطهٔ واقعی دو ایده هماهنگ باشد.',
+    rules: [
+      { label: 'افزودن اطلاعات', formulaEs: 'además · también · de hecho', meaningFa: 'علاوه بر این · همچنین · در واقع.' },
+      { label: 'تضاد', formulaEs: 'sin embargo · aun así · no obstante', meaningFa: 'بااین‌حال · با وجود این · بااین‌وجود.' },
+      { label: 'نتیجه', formulaEs: 'por eso · por lo tanto · así que', meaningFa: 'به همین دلیل · بنابراین · پس.' },
+    ],
+    examples: [
+      { es: 'No tengo mucho tiempo; sin embargo, practico diez minutos cada día.', fa: 'وقت زیادی ندارم؛ بااین‌حال هر روز ده دقیقه تمرین می‌کنم.', noteFa: 'sin embargo تضاد یا تقابل دو ایده را نشان می‌دهد.' },
+      { es: 'La exposición es gratuita y, además, está abierta los domingos.', fa: 'نمایشگاه رایگان است و علاوه بر این، یکشنبه‌ها هم باز است.', noteFa: 'además اطلاعات دیگری به جمله اضافه می‌کند.' },
+      { es: 'El tren estaba cancelado; por lo tanto, fuimos en autobús.', fa: 'قطار لغو شده بود؛ بنابراین با اتوبوس رفتیم.', noteFa: 'por lo tanto نتیجهٔ موقعیت قبلی را بیان می‌کند.' },
+    ],
+    quiz: [
+      { questionFa: 'برای نشان‌دادن تضاد، کدام اتصال‌دهنده مناسب است؟', promptEs: 'Estaba cansada; ___, terminó el trabajo.', options: ['además', 'sin embargo', 'por lo tanto', 'porque'], correctIndex: 1, explanationFa: 'sin embargo تضاد میان خستگی و تمام‌کردن کار را نشان می‌دهد.' },
+      { questionFa: 'برای بیان نتیجه، کدام عبارت درست است؟', promptEs: 'No había autobuses; ___, cogimos un taxi.', options: ['por lo tanto', 'sin embargo', 'además', 'aunque'], correctIndex: 0, explanationFa: 'por lo tanto نتیجهٔ نبودن اتوبوس‌ها را معرفی می‌کند.' },
+    ],
+    sections: [
+      { title: '۱) افزودن اطلاعات', body: 'además و también برای اضافه‌کردن اطلاعات‌اند. además معمولاً در آغاز جمله یا پس از فعل می‌آید: Además, necesito comprar pan؛ También quiero visitar el museo.' },
+      { title: '۲) تضاد و امتیاز', body: 'sin embargo و no obstante رسمی‌ترند؛ aun así یعنی «با وجود این». آن‌ها را با porque که دلیل می‌آورد اشتباه نکن: Quería salir; sin embargo, llovía.' },
+      { title: '۳) رابطهٔ علت و نتیجه', body: 'por eso و por lo tanto نتیجه را معرفی می‌کنند؛ porque علت را بیان می‌کند. مقایسه کن: No salí porque llovía (علت)؛ Llovía; por eso no salí (نتیجه).' },
+      { title: '۴) نشانه‌گذاری', body: 'اتصال‌دهنده‌هایی مانند sin embargo و por lo tanto اغلب با ویرگول از ادامهٔ جمله جدا می‌شوند. میان دو جملهٔ مستقل می‌توان از نقطه‌ویرگول یا نقطه استفاده کرد.' },
+    ],
+    commonMistakes: [
+      { wrong: 'No tenía dinero, además no fui al concierto (وقتی رابطه نتیجه است).', correct: 'No tenía dinero; por eso, no fui al concierto.', why: 'por eso نتیجه را بیان می‌کند؛ además فقط اطلاعات اضافه می‌کند.' },
+      { wrong: 'Quería salir porque estaba lloviendo (وقتی منظور تضاد است).', correct: 'Quería salir; sin embargo, estaba lloviendo.', why: 'sin embargo تضاد را نشان می‌دهد، اما porque دلیل را معرفی می‌کند.' },
+    ],
+    practice: [
+      { question: 'دو جمله را با sin embargo به هم وصل کن: «باران می‌بارید؛ ما بیرون رفتیم».', answer: 'Llovía; sin embargo, salimos.', translation: 'باران می‌بارید؛ بااین‌حال بیرون رفتیم.', explanation: 'دو ایده با هم تضاد دارند؛ پس sin embargo مناسب است.' },
+      { question: 'با por eso نتیجهٔ یک مشکل را بیان کن.', answer: 'Perdí el autobús; por eso, llegué tarde.', translation: 'اتوبوس را از دست دادم؛ به همین دلیل دیر رسیدم.', explanation: 'بخش دوم نتیجهٔ بخش اول است.' },
+    ],
+  },
+  {
     id: 'gr-b1-pluscuamperfecto',
     level: 'B1',
     titleFa: 'گذشتهٔ بعید: کاری که پیش از گذشته‌ای دیگر انجام شده بود',
@@ -82,7 +158,7 @@ const TOPICS: Topic[] = [
       { title: '۴) برای حدس دربارهٔ اکنون', body: '¿Dónde estará Ana? یعنی «به نظرت آنا کجاست؟»؛ Serán las nueve یعنی «احتمالاً ساعت نه است». این کاربرد را با معنای واقعی آینده اشتباه نگیر.' },
     ],
     commonMistakes: [
-      { wrong: 'Mañana hablaré con ella (بدون آکسان روی é).', correct: 'Mañana hablaré con ella.', why: 'پسوندهای futuro simple آکسان دارند؛ جای آکسان بخشی از املای درست فعل است.' },
+      { wrong: 'Mañana hablare con ella.', correct: 'Mañana hablaré con ella.', why: 'پسوندهای futuro simple آکسان دارند؛ جای آکسان بخشی از املای درست فعل است.' },
       { wrong: 'Teneré más tiempo.', correct: 'Tendré más tiempo.', why: 'tener در آینده ریشهٔ بی‌قاعدهٔ tendr- می‌گیرد.' },
     ],
     practice: [
