@@ -1,588 +1,250 @@
-export interface IrregularVerbEntry {
-  infinitive: string;
-  meaningFa: string;
-  formsEs: string;
-  noteFa?: string;
-}
+import type { StoryItem } from '../types';
 
-export interface IrregularVerbGroup {
-  titleFa: string;
-  ruleFa: string;
-  ruleEs?: string;
-  entries: IrregularVerbEntry[];
-}
-
-export interface IrregularVerbGuide {
-  titleFa: string;
-  introFa: string;
-  groups: IrregularVerbGroup[];
-}
-
-const IRREGULAR_PARTICIPLES_ENTRIES: IrregularVerbEntry[] = [
-  { infinitive: 'abrir', meaningFa: 'باز کردن', formsEs: 'abierto' },
-  { infinitive: 'cubrir', meaningFa: 'پوشاندن', formsEs: 'cubierto', noteFa: 'مشتقات: descubrir → descubierto' },
-  { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'dicho', noteFa: 'مشتقات: predecir → predicho · contradecir → contradicho' },
-  { infinitive: 'escribir', meaningFa: 'نوشتن', formsEs: 'escrito', noteFa: 'مشتقات: describir → descrito · inscribir → inscrito' },
-  { infinitive: 'hacer', meaningFa: 'انجام دادن / ساختن', formsEs: 'hecho', noteFa: 'مشتقات: deshacer → deshecho · rehacer → rehecho · satisfacer → satisfecho' },
-  { infinitive: 'morir', meaningFa: 'مردن', formsEs: 'muerto' },
-  { infinitive: 'poner', meaningFa: 'گذاشتن', formsEs: 'puesto', noteFa: 'مشتقات: proponer → propuesto · suponer → supuesto · exponer → expuesto · componer → compuesto · disponer → dispuesto · oponer → opuesto' },
-  { infinitive: 'resolver', meaningFa: 'حل کردن', formsEs: 'resuelto', noteFa: 'مشتق: absolver → absuelto' },
-  { infinitive: 'romper', meaningFa: 'شکستن', formsEs: 'roto' },
-  { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'visto', noteFa: 'مشتقات: prever → previsto · entrever → entrevisto' },
-  { infinitive: 'volver', meaningFa: 'برگشتن', formsEs: 'vuelto', noteFa: 'مشتقات: devolver → devuelto · envolver → envuelto · revolver → revuelto' },
-  { infinitive: 'pudrir / podrir', meaningFa: 'پوسیدن', formsEs: 'podrido' },
-];
-
-const DOUBLE_PARTICIPLES_ENTRIES: IrregularVerbEntry[] = [
-  { infinitive: 'freír', meaningFa: 'سرخ کردن', formsEs: 'freído / frito', noteFa: 'در اسپانیای محاوره «frito» بسیار رایج‌تر است (patatas fritas).' },
-  { infinitive: 'imprimir', meaningFa: 'چاپ کردن', formsEs: 'imprimido / impreso', noteFa: 'هر دو در زمان مرکب درست هستند؛ به‌عنوان صفت همیشه «impreso».' },
-  { infinitive: 'proveer', meaningFa: 'تأمین کردن', formsEs: 'proveído / provisto', noteFa: 'در زمان مرکب هر دو مجاز است؛ به‌عنوان صفت «provisto».' },
-];
-
-const FUTURO_CONDICIONAL_STEMS = (endingNoteFa: string): IrregularVerbEntry[] => [
-  { infinitive: 'caber', meaningFa: 'جا شدن', formsEs: 'cabr-', noteFa: `حذف e از مصدر · ${endingNoteFa}` },
-  { infinitive: 'haber', meaningFa: 'داشتن (کمکی) / وجود داشتن', formsEs: 'habr-', noteFa: 'حذف e از مصدر' },
-  { infinitive: 'poder', meaningFa: 'توانستن', formsEs: 'podr-', noteFa: 'حذف e از مصدر' },
-  { infinitive: 'querer', meaningFa: 'خواستن', formsEs: 'querr-', noteFa: 'حذف e (دو r پشت سر هم)' },
-  { infinitive: 'saber', meaningFa: 'دانستن', formsEs: 'sabr-', noteFa: 'حذف e از مصدر' },
-  { infinitive: 'poner', meaningFa: 'گذاشتن', formsEs: 'pondr-', noteFa: 'جایگزینی e با d · مشتقات: proponer, suponer, exponer, componer, disponer, oponer' },
-  { infinitive: 'salir', meaningFa: 'خارج شدن', formsEs: 'saldr-', noteFa: 'جایگزینی i با d · مشتق: sobresalir → sobresaldr-' },
-  { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tendr-', noteFa: 'جایگزینی e با d · مشتقات: mantener, obtener, contener, detener, retener, sostener, entretener' },
-  { infinitive: 'valer', meaningFa: 'ارزش داشتن', formsEs: 'valdr-', noteFa: 'جایگزینی e با d · مشتق: equivaler → equivaldr-' },
-  { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'vendr-', noteFa: 'جایگزینی i با d · مشتقات: prevenir, convenir, intervenir, provenir, devenir' },
-  { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'dir-', noteFa: 'ریشه کوتاه‌شده · مشتقات: predecir → predir-/predecir-, contradecir → contradir-/contradecir-' },
-  { infinitive: 'hacer', meaningFa: 'انجام دادن / ساختن', formsEs: 'har-', noteFa: 'ریشه کوتاه‌شده · مشتقات: deshacer → deshar-, rehacer → rehar-, satisfacer → satisfar-' },
-];
-
-const INDEFINIDO_IRREGULARS_GROUPS: IrregularVerbGroup[] = [
+// Eight original graded readers in Peninsular Spanish (es-ES), with aligned Persian translations.
+export const MORE_STORIES: StoryItem[] = [
   {
-    titleFa: 'افعال کاملاً بی‌قاعده (ser / ir / dar / ver)',
-    ruleFa: 'دقت کنید صرف «ser» و «ir» در گذشته ساده کاملاً یکسان است و فقط از بافت جمله تشخیص داده می‌شوند. همچنین dar و ver در این زمان هیچ آکسانی نمی‌گیرند.',
-    entries: [
-      { infinitive: 'ser / ir', meaningFa: 'بودن / رفتن', formsEs: 'fui, fuiste, fue, fuimos, fuisteis, fueron' },
-      { infinitive: 'dar', meaningFa: 'دادن', formsEs: 'di, diste, dio, dimos, disteis, dieron', noteFa: 'بدون آکسان' },
-      { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'vi, viste, vio, vimos, visteis, vieron', noteFa: 'بدون آکسان' },
+    id: 'story-a1-paraguas-azul',
+    level: 'A1',
+    titleEs: 'El paraguas azul',
+    titleFa: 'چتر آبی',
+    summaryFa: 'در یک روز بارانی، آنا چتری پیدا می‌کند و با همسایه‌ای مهربان آشنا می‌شود.',
+    readingMinutes: 3,
+    paragraphs: [
+      { speaker: 'narrator', es: 'Hoy llueve mucho en Madrid. Ana sale de casa, pero no lleva paraguas.', fa: 'امروز در مادرید باران زیادی می‌بارد. آنا از خانه بیرون می‌رود، اما چتر همراهش نیست.' },
+      { speaker: 'narrator', es: 'En la parada del autobús ve un paraguas azul junto a un banco. Mira alrededor, pero no hay nadie.', fa: 'در ایستگاه اتوبوس، چتری آبی کنار نیمکت می‌بیند. اطراف را نگاه می‌کند، اما کسی آنجا نیست.' },
+      { speaker: 'female', es: 'Perdone, ¿es suyo este paraguas? —pregunta a una mujer que llega corriendo.', fa: 'از خانمی که با عجله می‌رسد می‌پرسد: «ببخشید، این چتر مال شماست؟»' },
+      { speaker: 'female', es: '¡Sí, muchas gracias! Pensaba que lo había perdido. ¿Quiere compartirlo hasta la próxima calle?', fa: 'زن می‌گوید: «بله، خیلی ممنون! فکر می‌کردم گمش کرده‌ام. دوست دارید تا خیابان بعدی زیر آن با هم برویم؟»' },
+      { speaker: 'narrator', es: 'Las dos caminan juntas y llegan a una cafetería. La lluvia continúa, pero Ana ya no está sola.', fa: 'آن دو با هم راه می‌روند و به کافه‌ای می‌رسند. باران همچنان می‌بارد، اما آنا دیگر تنها نیست.' },
+      { speaker: 'narrator', es: 'La mujer se llama Elena y vive cerca de la parada. Ana también vive en el barrio, pero las dos no se conocen.', fa: 'نام زن الناست و نزدیک ایستگاه زندگی می‌کند. آنا هم در همان محله زندگی می‌کند، اما آن دو همدیگر را نمی‌شناسند.' },
+      { speaker: 'female', es: 'Me llamo Elena. ¿Vas al centro? Podemos caminar juntas.', fa: 'النا می‌گوید: «اسم من الناست. به مرکز شهر می‌روی؟ می‌توانیم با هم پیاده برویم.»' },
+      { speaker: 'narrator', es: 'Ana acepta. Por el camino hablan del trabajo, de la lluvia y de las cafeterías del barrio. La lluvia baja poco a poco.', fa: 'آنا قبول می‌کند. در راه دربارهٔ کار، باران و کافه‌های محله صحبت می‌کنند. باران کم‌کم آرام می‌شود.' },
+      { speaker: 'narrator', es: 'Al llegar a la esquina, Elena entra en una tienda y Ana continúa hacia el autobús. Las dos se despiden y prometen tomar un café otro día.', fa: 'وقتی به گوشهٔ خیابان می‌رسند، النا وارد مغازه‌ای می‌شود و آنا به سمت اتوبوس ادامه می‌دهد. هر دو خداحافظی می‌کنند و قول می‌دهند روز دیگری با هم قهوه بخورند.' },
+    ],
+    readingQuestions: [
+      { id: 'story-a1-paraguas-azul-q1', questionFa: 'چرا آنا در ابتدا به چتر نیاز دارد؟', questionEs: '¿Por qué necesita Ana un paraguas?', options: ['Porque llueve mucho.', 'Porque hace mucho calor.', 'Porque va a la playa.'], correctIndex: 0, explanationFa: 'در ابتدای داستان باران شدیدی می‌بارد و آنا چتر ندارد.' },
+      { id: 'story-a1-paraguas-azul-q2', questionFa: 'آنا چتر را کجا می‌بیند؟', questionEs: '¿Dónde encuentra Ana el paraguas?', options: ['Dentro de una cafetería.', 'En el asiento del autobús.', 'Junto a un banco en la parada del autobús.'], correctIndex: 2, explanationFa: 'چتر آبی کنار نیمکت ایستگاه اتوبوس است.' },
+      { id: 'story-a1-paraguas-azul-q3', questionFa: 'صاحب چتر در پایان چه پیشنهادی می‌دهد؟', questionEs: '¿Qué propone la mujer al final?', options: ['Esperar sola dentro del autobús.', 'Compartir el paraguas hasta la próxima calle.', 'Regalarle otro paraguas a Ana.'], correctIndex: 1, explanationFa: 'زن پیشنهاد می‌کند تا خیابان بعدی چتر را با هم استفاده کنند.' },
+    ],
+    glossary: [
+      { word: 'llueve', meaningFa: 'باران می‌بارد' },
+      { word: 'parada', meaningFa: 'ایستگاه' },
+      { word: 'banco', meaningFa: 'نیمکت / بانک' },
+      { word: 'compartir', meaningFa: 'شریک شدن / با هم استفاده کردن' },
     ],
   },
   {
-    titleFa: 'گروه ریشه با U و UV',
-    ruleFa: 'پسوندهای مشترک بدون آکسان:',
-    ruleEs: '-e, -iste, -o, -imos, -isteis, -ieron',
-    entries: [
-      { infinitive: 'estar', meaningFa: 'بودن (مکان/حالت)', formsEs: 'estuv- → estuve, estuviste, estuvo, estuvimos, estuvisteis, estuvieron' },
-      { infinitive: 'andar', meaningFa: 'راه رفتن', formsEs: 'anduv- → anduve, anduviste, anduvo, anduvimos, anduvisteis, anduvieron' },
-      { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tuv- → tuve, tuviste, tuvo, tuvimos, tuvisteis, tuvieron', noteFa: 'مشتقات: mantener, obtener, detener, contener, sostener, retener' },
-      { infinitive: 'haber', meaningFa: 'وجود داشتن / کمکی', formsEs: 'hub- → hube, hubiste, hubo, hubimos, hubisteis, hubieron', noteFa: 'غیرشخصی: hubo (وجود داشت)' },
-      { infinitive: 'poder', meaningFa: 'توانستن', formsEs: 'pud- → pude, pudiste, pudo, pudimos, pudisteis, pudieron' },
-      { infinitive: 'poner', meaningFa: 'گذاشتن', formsEs: 'pus- → puse, pusiste, puso, pusimos, pusisteis, pusieron', noteFa: 'مشتقات: proponer, suponer, exponer, componer, disponer, oponer' },
-      { infinitive: 'saber', meaningFa: 'دانستن', formsEs: 'sup- → supe, supiste, supo, supimos, supisteis, supieron' },
-      { infinitive: 'caber', meaningFa: 'جا شدن', formsEs: 'cup- → cupe, cupiste, cupo, cupimos, cupisteis, cupieron' },
+    id: 'story-a1-bicicleta-lucia',
+    level: 'A1',
+    titleEs: 'La bicicleta de Lucía',
+    titleFa: 'دوچرخهٔ لوسیا',
+    summaryFa: 'لوسیا برای رفتن به پارک دوچرخه‌اش را آماده می‌کند و مسیر تازه‌ای را کشف می‌کند.',
+    readingMinutes: 3,
+    paragraphs: [
+      { speaker: 'narrator', es: 'Lucía tiene una bicicleta roja. Cada sábado va en bici al parque con su hermano Pablo.', fa: 'لوسیا یک دوچرخهٔ قرمز دارد. هر شنبه با برادرش پابلو با دوچرخه به پارک می‌رود.' },
+      { speaker: 'narrator', es: 'Antes de salir, Lucía comprueba los frenos y pone agua en una botella pequeña.', fa: 'لوسیا پیش از بیرون رفتن ترمزها را بررسی می‌کند و در بطری کوچکی آب می‌ریزد.' },
+      { speaker: 'male', es: '¿Vamos por el camino del río? Hoy hace buen tiempo.', fa: 'پابلو می‌پرسد: «از مسیر کنار رودخانه برویم؟ امروز هوا خوب است.»' },
+      { speaker: 'narrator', es: 'En el camino encuentran un puente de madera y paran para hacer una foto.', fa: 'در مسیر به پلی چوبی می‌رسند و برای گرفتن عکس توقف می‌کنند.' },
+      { speaker: 'narrator', es: 'Por la tarde vuelven a casa cansados y contentos. Lucía quiere repetir la excursión la semana que viene.', fa: 'بعدازظهر خسته اما خوشحال به خانه برمی‌گردند. لوسیا می‌خواهد هفتهٔ بعد هم این گردش را تکرار کند.' },
+      { speaker: 'narrator', es: 'En el parque, Pablo ve un camino nuevo junto al río. Los dos deciden seguirlo porque hay muchos árboles y poca gente.', fa: 'در پارک، پابلو مسیر تازه‌ای کنار رودخانه می‌بیند. آن دو تصمیم می‌گیرند آن را دنبال کنند، چون درختان زیادی وجود دارد و آدم‌های کمی آنجا هستند.' },
+      { speaker: 'female', es: 'Mira, hay patos en el agua. Vamos a parar un momento.', fa: 'لوسیا می‌گوید: «نگاه کن، اردک‌ها در آب هستند. بیا یک لحظه توقف کنیم.»' },
+      { speaker: 'narrator', es: 'Lucía hace una foto y Pablo comparte una manzana. Después revisan las bicicletas y continúan hasta un puente pequeño.', fa: 'لوسیا عکسی می‌گیرد و پابلو یک سیب را با او تقسیم می‌کند. بعد دوچرخه‌ها را بررسی می‌کنند و تا پل کوچکی ادامه می‌دهند.' },
+      { speaker: 'narrator', es: 'Cuando vuelven a casa, cuentan la excursión a sus padres. Lucía guarda la foto y escribe el nombre del camino para recordarlo.', fa: 'وقتی به خانه برمی‌گردند، گردششان را برای پدر و مادر تعریف می‌کنند. لوسیا عکس را ذخیره می‌کند و نام مسیر را می‌نویسد تا آن را به یاد داشته باشد.' },
+    ],
+    readingQuestions: [
+      { id: 'story-a1-bicicleta-lucia-q1', questionFa: 'لوسیا پیش از حرکت چه چیزی را بررسی می‌کند؟', questionEs: '¿Qué comprueba Lucía antes de salir?', options: ['Los frenos de la bicicleta.', 'La rueda del autobús.', 'El mapa del tren.'], correctIndex: 0, explanationFa: 'او پیش از بیرون رفتن ترمزهای دوچرخه را بررسی می‌کند.' },
+      { id: 'story-a1-bicicleta-lucia-q2', questionFa: 'لوسیا و پابلو کدام مسیر را انتخاب می‌کنند؟', questionEs: '¿Por qué camino van?', options: ['Por el centro comercial.', 'Por la carretera principal.', 'Por el camino del río.'], correctIndex: 2, explanationFa: 'پابلو پیشنهاد مسیر کنار رودخانه را می‌دهد.' },
+      { id: 'story-a1-bicicleta-lucia-q3', questionFa: 'آن‌ها برای چه چیزی کنار پل توقف می‌کنند؟', questionEs: '¿Por qué paran junto al puente?', options: ['Para reparar la bicicleta.', 'Para hacer una foto.', 'Para comprar comida.'], correctIndex: 1, explanationFa: 'در مسیر پلی چوبی پیدا می‌کنند و برای عکس گرفتن می‌ایستند.' },
+    ],
+    glossary: [
+      { word: 'bicicleta', meaningFa: 'دوچرخه' },
+      { word: 'frenos', meaningFa: 'ترمزها' },
+      { word: 'camino', meaningFa: 'مسیر' },
+      { word: 'excursión', meaningFa: 'گردش / سفر کوتاه' },
     ],
   },
   {
-    titleFa: 'گروه ریشه با I و J',
-    ruleFa: 'در گروه J سوم شخص جمع به‌جای «-ieron» به «-eron» ختم می‌شود (dijeron، trajeron، condujeron). همچنین در hacer، سوم شخص مفرد «hizo» است.',
-    entries: [
-      { infinitive: 'hacer', meaningFa: 'انجام دادن / ساختن', formsEs: 'hic- / hiz- → hice, hiciste, hizo, hicimos, hicisteis, hicieron', noteFa: 'مشتقات: deshacer, rehacer, satisfacer (satisfizo)' },
-      { infinitive: 'querer', meaningFa: 'خواستن', formsEs: 'quis- → quise, quisiste, quiso, quisimos, quisisteis, quisieron' },
-      { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'vin- → vine, viniste, vino, vinimos, vinisteis, vinieron', noteFa: 'مشتقات: prevenir, convenir, intervenir, provenir' },
-      { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'dij- → dije, dijiste, dijo, dijimos, dijisteis, dijeron', noteFa: 'مشتقات: predecir, contradecir, bendecir, maldecir' },
-      { infinitive: 'traer', meaningFa: 'آوردن', formsEs: 'traj- → traje, trajiste, trajo, trajimos, trajisteis, trajeron', noteFa: 'مشتقات: atraer, distraer, extraer, contraer, retraer' },
-      { infinitive: 'conducir (-ducir)', meaningFa: 'رانندگی کردن / هدایت کردن', formsEs: 'conduj- → conduje, condujiste, condujo, condujimos, condujisteis, condujeron', noteFa: 'همه افعال -ducir: producir, traducir, reducir, introducir, deducir' },
+    id: 'story-a2-receta-abuela',
+    level: 'A2',
+    titleEs: 'La receta de la abuela',
+    titleFa: 'دستور پخت مادربزرگ',
+    summaryFa: 'مارتا در تعطیلات به مادربزرگش کمک می‌کند تا غذای خانوادگی مورد علاقه‌شان را بپزد.',
+    readingMinutes: 4,
+    paragraphs: [
+      { speaker: 'narrator', es: 'Marta pasa unos días en casa de su abuela, en un pueblo cerca de Salamanca. La cocina huele a tomate, ajo y aceite de oliva.', fa: 'مارتا چند روزی را در خانهٔ مادربزرگش، در روستایی نزدیک سالامانکا، می‌گذراند. آشپزخانه بوی گوجه‌فرنگی، سیر و روغن زیتون می‌دهد.' },
+      { speaker: 'female', es: 'Hoy vamos a preparar la receta que hacía tu bisabuela. Primero, corta las verduras en trozos pequeños.', fa: 'مادربزرگ می‌گوید: «امروز دستور غذایی را درست می‌کنیم که مادربزرگِ مادربزرگت می‌پخت. اول سبزیجات را به قطعات کوچک خرد کن.»' },
+      { speaker: 'narrator', es: 'Marta sigue las instrucciones, aunque al principio corta la cebolla demasiado grande. Su abuela se ríe y le enseña cómo hacerlo.', fa: 'مارتا دستورها را دنبال می‌کند، هرچند در ابتدا پیاز را بیش از حد درشت خرد می‌کند. مادربزرگش می‌خندد و روش درست را به او نشان می‌دهد.' },
+      { speaker: 'female', es: 'No tengas prisa. Cocinar también consiste en disfrutar del momento.', fa: 'مادربزرگ می‌گوید: «عجله نکن. آشپزی یعنی از لحظه هم لذت ببری.»' },
+      { speaker: 'narrator', es: 'Cuando la familia se sienta a la mesa, Marta reconoce el sabor de siempre. Ha aprendido una receta, pero también una historia familiar.', fa: 'وقتی خانواده دور میز می‌نشینند، مارتا همان طعم همیشگی را تشخیص می‌دهد. او هم یک دستور غذا و هم داستانی خانوادگی یاد گرفته است.' },
+      { speaker: 'narrator', es: 'Marta lava los tomates y prepara una sartén. Su abuela le explica que primero hay que calentar un poco de aceite y después añadir la cebolla.', fa: 'مارتا گوجه‌ها را می‌شوید و یک ماهیتابه آماده می‌کند. مادربزرگش توضیح می‌دهد که اول باید کمی روغن گرم کرد و بعد پیاز را افزود.' },
+      { speaker: 'female', es: 'Ahora baja el fuego y remueve despacio. Si tenemos paciencia, la salsa tendrá mejor sabor.', fa: 'مادربزرگ می‌گوید: «حالا شعله را کم کن و آرام هم بزن. اگر صبور باشیم، سس طعم بهتری خواهد داشت.»' },
+      { speaker: 'narrator', es: 'Mientras esperan, Marta pregunta por la bisabuela. Su abuela recuerda que preparaba el mismo plato los domingos y que siempre invitaba a los vecinos.', fa: 'وقتی منتظر می‌مانند، مارتا دربارهٔ مادربزرگِ مادربزرگش سؤال می‌کند. مادربزرگ به یاد می‌آورد که او هر یکشنبه همین غذا را درست می‌کرد و همیشه همسایه‌ها را دعوت می‌کرد.' },
+      { speaker: 'narrator', es: 'La familia come junta y Marta apunta la receta en un cuaderno. Escribe también el nombre de la bisabuela para que la historia no se pierda.', fa: 'خانواده با هم غذا می‌خورند و مارتا دستور پخت را در دفترچه‌ای می‌نویسد. نام مادربزرگِ مادربزرگش را هم می‌نویسد تا داستان فراموش نشود.' },
+    ],
+    readingQuestions: [
+      { id: 'story-a2-receta-abuela-q1', questionFa: 'مارتا تعطیلات را کجا می‌گذراند؟', questionEs: '¿Dónde pasa Marta unos días?', options: ['En casa de su abuela, cerca de Salamanca.', 'En un hotel de Madrid.', 'En casa de una amiga en Valencia.'], correctIndex: 0, explanationFa: 'او در روستایی نزدیک سالامانکا مهمان مادربزرگش است.' },
+      { id: 'story-a2-receta-abuela-q2', questionFa: 'مارتا در ابتدا کدام اشتباه را انجام می‌دهد؟', questionEs: '¿Qué error comete Marta al principio?', options: ['Añade demasiada sal.', 'Quema el aceite.', 'Corta la cebolla demasiado grande.'], correctIndex: 2, explanationFa: 'او پیاز را به قطعات بیش از حد بزرگ خرد می‌کند.' },
+      { id: 'story-a2-receta-abuela-q3', questionFa: 'مارتا علاوه بر دستور غذا چه چیزی به دست می‌آورد؟', questionEs: '¿Qué aprende además de una receta?', options: ['Una dirección secreta.', 'Una historia familiar.', 'Una nueva profesión.'], correctIndex: 1, explanationFa: 'پایان داستان می‌گوید او داستان خانوادگی پشت غذا را هم می‌آموزد.' },
+    ],
+    glossary: [
+      { word: 'pueblo', meaningFa: 'روستا / شهر کوچک' },
+      { word: 'ajo', meaningFa: 'سیر' },
+      { word: 'trozos', meaningFa: 'تکه‌ها' },
+      { word: 'tener prisa', meaningFa: 'عجله داشتن' },
+      { word: 'mesa', meaningFa: 'میز' },
     ],
   },
   {
-    titleFa: 'تغییر حرف صدادار در افعال -ir و تغییر املایی',
-    ruleFa: 'در افعال -ir با تغییر ریشه، فقط در سوم شخص مفرد و جمع تغییر رخ می‌دهد. افعال -car/-gar/-zar فقط در اول شخص مفرد (yo) تغییر املایی دارند.',
-    entries: [
-      { infinitive: 'pedir (e → i)', meaningFa: 'درخواست کردن / سفارش دادن', formsEs: 'pedí, pediste, pidió, pedimos, pedisteis, pidieron', noteFa: 'هم‌الگو: seguir, conseguir, elegir, repetir, servir, vestir, sentir (sintió), preferir (prefirió), mentir (mintió), divertir (divirtió), convertir (convirtió), reír (rió), sonreír (sonrió)' },
-      { infinitive: 'dormir / morir (o → u)', meaningFa: 'خوابیدن / مردن', formsEs: 'dormí, dormiste, durmió, dormimos, dormisteis, durmieron · murió, murieron' },
-      { infinitive: 'leer / oír / caer / creer / construir (i → y)', meaningFa: 'خواندن / شنیدن / افتادن / باور داشتن / ساختن', formsEs: 'leyó / leyeron · oyó / oyeron · cayó / cayeron · creyó / creyeron · construyó / construyeron', noteFa: 'هم‌الگو: destruir, concluir, incluir, sustituir, distribuir' },
-      { infinitive: '-car / -gar / -zar (فقط yo)', meaningFa: 'حفظ صدای تلفظ در اول شخص مفرد', formsEs: 'buscar → busqué · llegar → llegué · empezar → empecé', noteFa: 'سایر نمونه‌ها: tocar → toqué · pagar → pagué · jugar → jugué · almorzar → almorcé · cruzar → crucé' },
+    id: 'story-a2-tarde-sin-movil',
+    level: 'A2',
+    titleEs: 'Una tarde sin móvil',
+    titleFa: 'عصری بدون موبایل',
+    summaryFa: 'دو دوست تصمیم می‌گیرند چند ساعت تلفن‌هایشان را کنار بگذارند و شهر را جور دیگری ببینند.',
+    readingMinutes: 4,
+    paragraphs: [
+      { speaker: 'narrator', es: 'Después de una semana de mucho trabajo, Diego y Nuria quedan en el centro de Zaragoza. Los dos llegan mirando la pantalla del móvil.', fa: 'پس از هفته‌ای پرکار، دیه‌گو و نوریا در مرکز ساراگوسا قرار می‌گذارند. هر دو در حالی می‌رسند که به صفحهٔ موبایل نگاه می‌کنند.' },
+      { speaker: 'female', es: '¿Y si guardamos los teléfonos durante una hora? Podemos pasear sin mirar las notificaciones.', fa: 'نوریا می‌گوید: «اگر یک ساعت تلفن‌هایمان را کنار بگذاریم چه؟ می‌توانیم بدون نگاه کردن به اعلان‌ها قدم بزنیم.»' },
+      { speaker: 'narrator', es: 'Al principio, Diego no sabe qué hacer con las manos. Luego observa los balcones, escucha a los músicos de la plaza y descubre una librería pequeña.', fa: 'دیه‌گو در ابتدا نمی‌داند با دست‌هایش چه کند. بعد به بالکن‌ها نگاه می‌کند، به موسیقی‌دان‌های میدان گوش می‌دهد و کتاب‌فروشی کوچکی کشف می‌کند.' },
+      { speaker: 'male', es: 'No había entrado nunca aquí. ¡Qué sitio tan bonito!', fa: 'دیه‌گو می‌گوید: «تا حالا وارد اینجا نشده بودم. چه جای قشنگی!»' },
+      { speaker: 'narrator', es: 'Cuando vuelven a mirar sus teléfonos, tienen varios mensajes, pero también una idea: repetir la tarde sin pantallas cada mes.', fa: 'وقتی دوباره به تلفن‌هایشان نگاه می‌کنند، چند پیام دارند، اما یک ایده هم پیدا کرده‌اند: هر ماه یک عصر بدون صفحه‌نمایش تکرار کنند.' },
+      { speaker: 'narrator', es: 'En la librería, Diego encuentra una novela de misterio. Nuria elige un libro de fotografía porque le recuerda a los viajes que hacía con su padre.', fa: 'در کتاب‌فروشی، دیه‌گو رمانی معمایی پیدا می‌کند. نوریا کتابی دربارهٔ عکاسی انتخاب می‌کند، چون سفرهایی را به یادش می‌آورد که با پدرش می‌رفت.' },
+      { speaker: 'female', es: 'Podemos sentarnos en la plaza y mirar los libros. Hoy no tenemos que correr a ningún sitio.', fa: 'نوریا می‌گوید: «می‌توانیم در میدان بنشینیم و کتاب‌ها را نگاه کنیم. امروز لازم نیست برای رسیدن به جایی عجله کنیم.»' },
+      { speaker: 'narrator', es: 'Compran algo para beber y hablan de sus planes. Diego cuenta que quiere aprender a dibujar y Nuria propone visitar una exposición el sábado.', fa: 'چیزی برای نوشیدن می‌خرند و دربارهٔ برنامه‌هایشان صحبت می‌کنند. دیه‌گو می‌گوید می‌خواهد طراحی یاد بگیرد و نوریا پیشنهاد می‌کند شنبه به نمایشگاهی بروند.' },
+      { speaker: 'narrator', es: 'Cuando termina la tarde, los dos están más tranquilos. Deciden repetir el paseo una vez al mes y dejar el móvil en el bolso durante la primera hora.', fa: 'وقتی بعدازظهر تمام می‌شود، هر دو آرام‌تر هستند. تصمیم می‌گیرند ماهی یک بار این گردش را تکرار کنند و در ساعت اول تلفن همراه را در کیف بگذارند.' },
+    ],
+    readingQuestions: [
+      { id: 'story-a2-tarde-sin-movil-q1', questionFa: 'دیه‌گو و نوریا در کدام شهر قرار می‌گذارند؟', questionEs: '¿En qué ciudad quedan Diego y Nuria?', options: ['En Zaragoza.', 'En Sevilla.', 'En Bilbao.'], correctIndex: 0, explanationFa: 'قرار آن‌ها در مرکز ساراگوساست.' },
+      { id: 'story-a2-tarde-sin-movil-q2', questionFa: 'چرا نوریا پیشنهاد می‌کند تلفن‌ها را کنار بگذارند؟', questionEs: '¿Por qué propone guardar los teléfonos?', options: ['Para ahorrar batería durante un viaje.', 'Porque han perdido sus teléfonos.', 'Para pasear sin mirar las notificaciones.'], correctIndex: 2, explanationFa: 'او می‌خواهد یک ساعت بدون اعلان‌ها و صفحه‌نمایش قدم بزنند.' },
+      { id: 'story-a2-tarde-sin-movil-q3', questionFa: 'دیه‌گو در این گردش چه جای تازه‌ای کشف می‌کند؟', questionEs: '¿Qué lugar descubre Diego?', options: ['Una estación antigua.', 'Una librería pequeña.', 'Un museo de ciencias.'], correctIndex: 1, explanationFa: 'او در مسیر یک کتاب‌فروشی کوچک پیدا می‌کند.' },
+    ],
+    glossary: [
+      { word: 'quedar', meaningFa: 'قرار گذاشتن' },
+      { word: 'notificaciones', meaningFa: 'اعلان‌ها' },
+      { word: 'balcones', meaningFa: 'بالکن‌ها' },
+      { word: 'librería', meaningFa: 'کتاب‌فروشی' },
+    ],
+  },
+  {
+    id: 'story-b1-llave-taller',
+    level: 'B1',
+    titleEs: 'La llave del taller',
+    titleFa: 'کلید کارگاه',
+    summaryFa: 'ایرنه پس از سال‌ها به کارگاه قدیمی پدربزرگش برمی‌گردد و نامه‌ای غیرمنتظره پیدا می‌کند.',
+    readingMinutes: 5,
+    paragraphs: [
+      { speaker: 'narrator', es: 'Cuando Irene volvió al barrio donde había crecido, encontró la calle mucho más silenciosa de lo que recordaba. El taller de su abuelo llevaba cerrado varios años.', fa: 'وقتی ایرنه به محله‌ای که در آن بزرگ شده بود برگشت، خیابان را بسیار ساکت‌تر از چیزی یافت که به یاد داشت. کارگاه پدربزرگش چند سالی بود بسته مانده بود.' },
+      { speaker: 'narrator', es: 'Su madre le entregó una llave oxidada y una caja con fotografías. Entre ellas había una nota: «Abre el cajón del banco de trabajo cuando estés preparada».', fa: 'مادرش کلیدی زنگ‌زده و جعبه‌ای از عکس‌ها به او داد. میان عکس‌ها یادداشتی بود: «وقتی آماده بودی، کشوی میز کار را باز کن».' },
+      { speaker: 'narrator', es: 'Irene tardó unos minutos en encontrar el cajón. Dentro había dibujos de muebles, medidas escritas a lápiz y una carta dirigida a ella.', fa: 'ایرنه چند دقیقه طول کشید تا کشو را پیدا کند. داخل آن طرح‌هایی از مبلمان، اندازه‌هایی با مداد و نامه‌ای خطاب به خودش بود.' },
+      { speaker: 'male', es: 'No quería que heredases solo mis herramientas. Quería que supieras que puedes construir algo propio, aunque tengas que empezar desde cero.', fa: 'در نامه نوشته بود: «نمی‌خواستم فقط ابزارهایم را به ارث ببری. می‌خواستم بدانی می‌توانی چیزی از خودت بسازی، حتی اگر مجبور باشی از صفر شروع کنی.»' },
+      { speaker: 'narrator', es: 'Irene cerró la carta con cuidado. Por primera vez no vio el taller como un lugar abandonado, sino como una posibilidad.', fa: 'ایرنه نامه را با دقت بست. برای نخستین بار کارگاه را مکانی متروک ندید، بلکه آن را فرصتی تازه دانست.' },
+      { speaker: 'narrator', es: 'Irene leyó la carta varias veces. Su abuelo explicaba que había guardado los dibujos para que ella pudiera continuar un proyecto que él nunca terminó: una mesa para el centro cultural del barrio.', fa: 'ایرنه نامه را چند بار خواند. پدربزرگش توضیح داده بود که طرح‌ها را نگه داشته تا او بتواند پروژه‌ای را ادامه دهد که خودش هرگز تمام نکرده بود: میزی برای مرکز فرهنگی محله.' },
+      { speaker: 'narrator', es: 'Al día siguiente volvió con su madre y midió las piezas de madera. Algunas estaban dañadas, pero muchas todavía podían utilizarse.', fa: 'روز بعد همراه مادرش برگشت و قطعات چوب را اندازه گرفت. بعضی آسیب دیده بودند، اما بسیاری هنوز قابل استفاده بودند.' },
+      { speaker: 'female', es: 'No tienes que hacerlo todo sola. Los vecinos pueden ayudarte si se lo pides.', fa: 'مادرش گفت: «لازم نیست همه‌چیز را تنها انجام بدهی. اگر از همسایه‌ها بخواهی، می‌توانند کمکت کنند.»' },
+      { speaker: 'narrator', es: 'Irene organizó un pequeño taller de fin de semana. Cuando terminaron la mesa, la llevaron a la biblioteca. La llave oxidada quedó colgada en la pared como recuerdo del comienzo.', fa: 'ایرنه کارگاه کوچکی برای آخر هفته ترتیب داد. وقتی میز را تمام کردند، آن را به کتابخانه بردند. کلید زنگ‌زده روی دیوار آویزان ماند تا یادآور آغاز این کار باشد.' },
+    ],
+    readingQuestions: [
+      { id: 'story-b1-llave-taller-q1', questionFa: 'کارگاه متعلق به چه کسی بوده است؟', questionEs: '¿De quién era el taller?', options: ['Del abuelo de Irene.', 'De la madre de Irene.', 'De un vecino del barrio.'], correctIndex: 0, explanationFa: 'کارگاه قدیمی متعلق به پدربزرگ ایرنه بوده است.' },
+      { id: 'story-b1-llave-taller-q2', questionFa: 'در کشو چه چیزهایی پیدا می‌شود؟', questionEs: '¿Qué encuentra Irene en el cajón?', options: ['Dinero y joyas.', 'Herramientas nuevas y un mapa.', 'Dibujos, medidas y una carta.'], correctIndex: 2, explanationFa: 'داخل کشو طرح مبلمان، اندازه‌ها و نامه‌ای برای ایرنه قرار دارد.' },
+      { id: 'story-b1-llave-taller-q3', questionFa: 'نگاه ایرنه به کارگاه در پایان چگونه تغییر می‌کند؟', questionEs: '¿Cómo cambia su forma de ver el taller?', options: ['Lo considera un lugar peligroso.', 'Lo ve como una posibilidad para empezar algo propio.', 'Decide venderlo inmediatamente.'], correctIndex: 1, explanationFa: 'او دیگر کارگاه را متروک نمی‌بیند، بلکه فرصتی برای ساختن چیزی تازه می‌داند.' },
+    ],
+    glossary: [
+      { word: 'oxidada', meaningFa: 'زنگ‌زده' },
+      { word: 'cajón', meaningFa: 'کشو' },
+      { word: 'heredar', meaningFa: 'به ارث بردن' },
+      { word: 'desde cero', meaningFa: 'از صفر' },
+      { word: 'abandonado', meaningFa: 'متروک' },
+    ],
+  },
+  {
+    id: 'story-b1-estacion-pequena',
+    level: 'B1',
+    titleEs: 'La estación pequeña',
+    titleFa: 'ایستگاه کوچک',
+    summaryFa: 'در ایستگاهی دورافتاده، دو مسافر به خاطر تأخیر قطار گفت‌وگویی پیدا می‌کنند که نگاهشان را تغییر می‌دهد.',
+    readingMinutes: 5,
+    paragraphs: [
+      { speaker: 'narrator', es: 'El tren hacia León se retrasó casi una hora. En el andén apenas había gente y la máquina de café hacía más ruido que los viajeros.', fa: 'قطار به مقصد لئون تقریباً یک ساعت تأخیر داشت. روی سکو تقریباً کسی نبود و دستگاه قهوه از مسافران صدای بیشتری تولید می‌کرد.' },
+      { speaker: 'female', es: '¿También va a León? Parece que hoy tendremos que aprender a esperar.', fa: 'زنی پرسید: «شما هم به لئون می‌روید؟ انگار امروز باید صبر کردن را یاد بگیریم.»' },
+      { speaker: 'male', es: 'Sí. Voy a visitar a mi hermana. Hace tiempo que no hablamos sin prisas.', fa: 'مرد جواب داد: «بله. می‌روم خواهرم را ببینم. مدت‌هاست بدون عجله با هم صحبت نکرده‌ایم.»' },
+      { speaker: 'narrator', es: 'La conversación continuó hasta que anunciaron el tren. Ambos descubrieron que tenían más en común de lo que pensaban.', fa: 'گفت‌وگو تا زمان اعلام قطار ادامه پیدا کرد. هر دو فهمیدند بیشتر از آنچه تصور می‌کردند وجه اشتراک دارند.' },
+      { speaker: 'narrator', es: 'Al despedirse, intercambiaron una sonrisa. El retraso no había sido agradable, pero les había regalado una conversación inesperada.', fa: 'هنگام خداحافظی به هم لبخند زدند. تأخیر خوشایند نبود، اما گفت‌وگویی غیرمنتظره به آن‌ها هدیه داده بود.' },
+      { speaker: 'narrator', es: 'La mujer se llamaba Isabel y viajaba a León para presentar un proyecto en una escuela. El hombre, David, escuchó con interés porque su hermana trabajaba en educación.', fa: 'نام زن ایزابل بود و برای ارائهٔ پروژه‌ای در یک مدرسه به لئون می‌رفت. مرد، داوید، با علاقه گوش می‌داد، چون خواهرش در حوزهٔ آموزش کار می‌کرد.' },
+      { speaker: 'female', es: 'Quizá tu hermana conozca a la directora del centro. ¿Podrías darle mi correo?', fa: 'ایزابل گفت: «شاید خواهرت مدیر آن مرکز را بشناسد. می‌توانی ایمیلم را به او بدهی؟»' },
+      { speaker: 'narrator', es: 'David aceptó. Antes de subir al tren, intercambiaron los datos de contacto y prometieron hablar después de la reunión.', fa: 'داوید قبول کرد. پیش از سوارشدن به قطار، اطلاعات تماسشان را ردوبدل کردند و قول دادند بعد از جلسه صحبت کنند.' },
+      { speaker: 'narrator', es: 'Una semana más tarde, David recibió un mensaje: el proyecto había encontrado una escuela interesada. La espera en la estación había dado lugar a una colaboración inesperada.', fa: 'یک هفته بعد، داوید پیامی دریافت کرد: پروژه مدرسه‌ای علاقه‌مند پیدا کرده بود. انتظار در ایستگاه زمینهٔ همکاری غیرمنتظره‌ای را فراهم کرده بود.' },
+    ],
+    readingQuestions: [
+      { id: 'story-b1-estacion-pequena-q1', questionFa: 'قطار به کدام شهر می‌رود؟', questionEs: '¿Adónde va el tren?', options: ['A León.', 'A Zaragoza.', 'A Salamanca.'], correctIndex: 0, explanationFa: 'در جملهٔ نخست مقصد قطار لئون ذکر شده است.' },
+      { id: 'story-b1-estacion-pequena-q2', questionFa: 'مرد چرا به لئون سفر می‌کند؟', questionEs: '¿Por qué viaja el hombre a León?', options: ['Para empezar un trabajo nuevo.', 'Para visitar un museo.', 'Para visitar a su hermana.'], correctIndex: 2, explanationFa: 'او می‌خواهد خواهرش را ببیند و با او بدون عجله صحبت کند.' },
+      { id: 'story-b1-estacion-pequena-q3', questionFa: 'تأخیر قطار چه نتیجهٔ غیرمنتظره‌ای دارد؟', questionEs: '¿Qué consecuencia inesperada tiene el retraso?', options: ['La estación cierra durante la noche.', 'Los viajeros mantienen una conversación agradable.', 'Los viajeros pierden todo su equipaje.'], correctIndex: 1, explanationFa: 'دو مسافر در زمان انتظار گفت‌وگویی پیدا می‌کنند و متوجه وجه اشتراکشان می‌شوند.' },
+    ],
+    glossary: [
+      { word: 'retrasarse', meaningFa: 'تأخیر داشتن' },
+      { word: 'andén', meaningFa: 'سکوی ایستگاه' },
+      { word: 'sin prisas', meaningFa: 'بدون عجله' },
+      { word: 'intercambiar', meaningFa: 'ردوبدل کردن' },
+    ],
+  },
+  {
+    id: 'story-b2-archivo-voces',
+    level: 'B2',
+    titleEs: 'El archivo de las voces',
+    titleFa: 'آرشیو صداها',
+    summaryFa: 'یک پژوهشگر آرشیوی از پیام‌های صوتی قدیمی می‌فهمد که حذف شدن یک صدا، بخشی از تاریخ محله را پنهان کرده است.',
+    readingMinutes: 6,
+    paragraphs: [
+      { speaker: 'narrator', es: 'A Clara le encargaron digitalizar las grabaciones de una emisora local que había cerrado hacía décadas. Al principio creyó que el trabajo consistiría únicamente en limpiar el sonido y ordenar las fechas.', fa: 'به کلارا مأموریت داده بودند ضبط‌های یک رادیوی محلی را که چند دهه پیش تعطیل شده بود دیجیتالی کند. در ابتدا تصور می‌کرد کار فقط پاک‌سازی صدا و مرتب کردن تاریخ‌هاست.' },
+      { speaker: 'narrator', es: 'Sin embargo, en varias cintas encontró fragmentos borrados justo antes de una entrevista. El silencio no era casual: alguien había intervenido las grabaciones.', fa: 'اما در چند نوار، درست پیش از یک مصاحبه، بخش‌هایی حذف‌شده پیدا کرد. این سکوت اتفاقی نبود: کسی در ضبط‌ها دست برده بود.' },
+      { speaker: 'female', es: 'Si publicamos el material sin verificarlo, podríamos acusar injustamente a personas que ya no pueden defenderse —advirtió Clara.', fa: 'کلارا هشدار داد: «اگر بدون بررسی، این مواد را منتشر کنیم، ممکن است ناعادلانه افرادی را متهم کنیم که دیگر نمی‌توانند از خود دفاع کنند.»' },
+      { speaker: 'narrator', es: 'Tras comparar las copias con los registros municipales, descubrió que la voz eliminada pertenecía a una vecina que había denunciado el cierre de un centro cultural.', fa: 'پس از مقایسه نسخه‌ها با اسناد شهرداری، فهمید صدای حذف‌شده متعلق به زنی از محله بوده که تعطیلی یک مرکز فرهنگی را افشا کرده بود.' },
+      { speaker: 'narrator', es: 'Clara decidió publicar el hallazgo acompañado de documentos y una explicación de sus límites. No pretendía resolver todo el pasado, sino devolver una voz a la memoria colectiva.', fa: 'کلارا تصمیم گرفت کشف خود را همراه با اسناد و توضیح محدودیت‌های پژوهش منتشر کند. قصد نداشت تمام گذشته را حل کند؛ فقط می‌خواست صدایی را به حافظهٔ جمعی بازگرداند.' },
+      { speaker: 'narrator', es: 'Antes de publicar nada, Clara localizó a la antigua vecina y le explicó lo que había encontrado. La mujer pidió escuchar la grabación completa y revisar los documentos.', fa: 'کلارا پیش از انتشار هر چیزی، زن همسایهٔ قدیمی را پیدا کرد و آنچه را کشف کرده بود برایش توضیح داد. زن خواست ضبط کامل را بشنود و اسناد را بررسی کند.' },
+      { speaker: 'female', es: 'No quiero que se utilice mi voz para iniciar otra discusión. Pero sí quiero que se sepa por qué cerraron el centro cultural.', fa: 'زن گفت: «نمی‌خواهم از صدایم برای آغاز بحث دیگری استفاده شود. اما می‌خواهم دلیل تعطیلی مرکز فرهنگی روشن شود.»' },
+      { speaker: 'narrator', es: 'Clara preparó una exposición con fragmentos autorizados, fechas y copias de las actas municipales. También incluyó una nota sobre lo que aún no podía demostrar.', fa: 'کلارا نمایشگاهی با بخش‌های ضبط‌شدهٔ مورد تأیید، تاریخ‌ها و نسخه‌هایی از صورت‌جلسه‌های شهرداری آماده کرد. یادداشتی هم دربارهٔ چیزهایی که هنوز نمی‌توانست ثابت کند افزود.' },
+      { speaker: 'narrator', es: 'Cuando la exposición abrió, varios vecinos reconocieron lugares y voces de su infancia. Clara comprendió que un archivo no está completo hasta que las personas pueden explicar qué significan sus documentos.', fa: 'وقتی نمایشگاه افتتاح شد، چند همسایه مکان‌ها و صداهای دوران کودکی خود را شناختند. کلارا فهمید آرشیو زمانی کامل می‌شود که مردم بتوانند معنای اسنادش را توضیح دهند.' },
+    ],
+    readingQuestions: [
+      { id: 'story-b2-archivo-voces-q1', questionFa: 'وظیفهٔ کلارا در آغاز چه بود؟', questionEs: '¿Cuál era el encargo inicial de Clara?', options: ['Digitalizar grabaciones de una emisora local.', 'Escribir un libro sobre arquitectura.', 'Restaurar fotografías familiares.'], correctIndex: 0, explanationFa: 'او مأمور دیجیتالی کردن ضبط‌های یک رادیوی محلی تعطیل‌شده بود.' },
+      { id: 'story-b2-archivo-voces-q2', questionFa: 'چه چیزی باعث می‌شود کلارا به دست‌کاری نوارها شک کند؟', questionEs: '¿Qué le hace sospechar que alguien manipuló las cintas?', options: ['Todas las grabaciones tienen la misma fecha.', 'Faltan las etiquetas de las cajas.', 'Hay fragmentos borrados antes de una entrevista.'], correctIndex: 2, explanationFa: 'بخش‌هایی درست پیش از مصاحبه حذف شده‌اند و این سکوت تصادفی نیست.' },
+      { id: 'story-b2-archivo-voces-q3', questionFa: 'چرا کلارا یافته‌اش را همراه اسناد منتشر می‌کند؟', questionEs: '¿Por qué publica el hallazgo con documentos?', options: ['Para ocultar el origen de las grabaciones.', 'Para contextualizarlo y explicar los límites de la investigación.', 'Para acusar públicamente a una persona sin pruebas.'], correctIndex: 1, explanationFa: 'او می‌خواهد شواهد و محدودیت‌های پژوهش روشن باشد و از اتهام ناعادلانه جلوگیری کند.' },
+    ],
+    glossary: [
+      { word: 'emisora', meaningFa: 'ایستگاه رادیویی' },
+      { word: 'cinta', meaningFa: 'نوار ضبط' },
+      { word: 'intervenir', meaningFa: 'دست بردن / مداخله کردن' },
+      { word: 'denunciar', meaningFa: 'افشا کردن / شکایت کردن' },
+      { word: 'hallazgo', meaningFa: 'کشف' },
+      { word: 'memoria colectiva', meaningFa: 'حافظهٔ جمعی' },
+    ],
+  },
+  {
+    id: 'story-b2-ciudad-escucha',
+    level: 'B2',
+    titleEs: 'La ciudad que escucha',
+    titleFa: 'شهری که گوش می‌دهد',
+    summaryFa: 'معمار جوانی در طرح بازسازی یک میدان با ساکنان محله روبه‌رو می‌شود و یاد می‌گیرد طراحی فقط زیبایی نیست.',
+    readingMinutes: 6,
+    paragraphs: [
+      { speaker: 'narrator', es: 'Elena presentó un proyecto impecable para renovar la plaza del barrio: bancos nuevos, iluminación eficiente y una zona peatonal más amplia. Sobre el papel, todo parecía funcionar.', fa: 'النا طرحی بی‌نقص برای بازسازی میدان محله ارائه کرد: نیمکت‌های تازه، روشنایی کارآمد و محدودهٔ پیاده‌روی وسیع‌تر. روی کاغذ، همه‌چیز درست به نظر می‌رسید.' },
+      { speaker: 'narrator', es: 'Durante la primera reunión, los vecinos señalaron problemas que el plano no mostraba. Las personas mayores necesitaban sombra; los comerciantes, espacio para descargar; y los niños, un lugar seguro donde jugar.', fa: 'در نخستین جلسه، ساکنان مشکلاتی را مطرح کردند که نقشه نشان نمی‌داد. سالمندان به سایه نیاز داشتند؛ مغازه‌داران فضایی برای تخلیه بار؛ و کودکان مکانی امن برای بازی.' },
+      { speaker: 'female', es: 'Había diseñado una plaza para mirarla, no para vivirla —reconoció Elena—. Tendré que volver a escuchar antes de volver a dibujar.', fa: 'النا پذیرفت: «من میدانی طراحی کرده بودم که فقط به آن نگاه کنند، نه اینکه در آن زندگی کنند. باید پیش از دوباره طراحی کردن، دوباره گوش بدهم.»' },
+      { speaker: 'narrator', es: 'El segundo proyecto fue menos espectacular, pero incorporó árboles, rutas accesibles y horarios de carga acordados con los comercios.', fa: 'طرح دوم کمتر چشمگیر بود، اما درختان، مسیرهای قابل‌دسترس و زمان‌بندی تخلیه بار با توافق مغازه‌ها را در بر می‌گرفت.' },
+      { speaker: 'narrator', es: 'Cuando terminaron las obras, Elena volvió a la plaza sin llevar planos. Se sentó un rato y comprendió que el verdadero diseño empezaba cuando la gente podía apropiarse del espacio.', fa: 'وقتی کار ساخت تمام شد، النا بدون نقشه به میدان برگشت. مدتی نشست و فهمید طراحی واقعی از جایی آغاز می‌شود که مردم بتوانند فضا را از آنِ خود بدانند.' },
+      { speaker: 'narrator', es: 'Elena invitó a los vecinos a revisar el nuevo plano antes de aprobarlo. Una mujer mayor pidió bancos con respaldo; un comerciante propuso una zona de carga que no bloqueara el paso.', fa: 'النا از ساکنان دعوت کرد پیش از تصویب، نقشهٔ تازه را بررسی کنند. زنی سالمند نیمکت‌هایی با تکیه‌گاه خواست و مغازه‌داری محدوده‌ای برای تخلیه بار پیشنهاد کرد که مسیر رفت‌وآمد را نبندد.' },
+      { speaker: 'narrator', es: 'El equipo incorporó las sugerencias y explicó cuáles no podían aplicarse por razones de seguridad. Aunque no todos estuvieron de acuerdo, la conversación fue más útil que la primera presentación.', fa: 'گروه پیشنهادها را وارد طرح کرد و توضیح داد کدام‌یک به دلایل ایمنی قابل اجرا نیستند. با اینکه همه موافق نبودند، این گفت‌وگو از ارائهٔ نخست مفیدتر بود.' },
+      { speaker: 'narrator', es: 'Durante las obras, Elena visitó la plaza cada semana. Comprobó que los caminos fueran accesibles y que los árboles no bloquearan la luz de las viviendas.', fa: 'در طول ساخت‌وساز، النا هر هفته از میدان بازدید کرد. بررسی کرد که مسیرها قابل‌دسترس باشند و درختان نور خانه‌ها را مسدود نکنند.' },
+      { speaker: 'narrator', es: 'En la inauguración, los vecinos utilizaron el espacio de formas distintas. Elena entendió que un buen proyecto no impone una única manera de vivir la ciudad: crea condiciones para que muchas personas la compartan.', fa: 'در افتتاحیه، ساکنان به شکل‌های مختلف از فضا استفاده کردند. النا فهمید یک طرح خوب شیوهٔ واحدی برای زندگی شهری تحمیل نمی‌کند، بلکه شرایطی می‌سازد تا افراد زیادی بتوانند شهر را با هم شریک شوند.' },
+    ],
+    readingQuestions: [
+      { id: 'story-b2-ciudad-escucha-q1', questionFa: 'مشکل اصلی طرح نخست النا چه بود؟', questionEs: '¿Cuál era el principal problema del primer proyecto?', options: ['No tenía en cuenta las necesidades reales de los vecinos.', 'Era demasiado caro para iluminar la plaza.', 'No incluía suficientes bancos.'], correctIndex: 0, explanationFa: 'طرح روی کاغذ زیبا بود، اما نیازهای واقعی ساکنان را نادیده می‌گرفت.' },
+      { id: 'story-b2-ciudad-escucha-q2', questionFa: 'سالمندان در جلسه چه نیازی را مطرح می‌کنند؟', questionEs: '¿Qué necesitan las personas mayores?', options: ['Más espacio para descargar mercancías.', 'Una zona para jugar al fútbol.', 'Sombra.'], correctIndex: 2, explanationFa: 'ساکنان مسن به سایه نیاز دارند.' },
+      { id: 'story-b2-ciudad-escucha-q3', questionFa: 'النا در پایان دربارهٔ طراحی چه نتیجه‌ای می‌گیرد؟', questionEs: '¿Qué comprende Elena al final?', options: ['Que los planos son más importantes que las personas.', 'Que diseñar también exige escuchar a quienes usan el espacio.', 'Que la estética siempre debe ser lo primero.'], correctIndex: 1, explanationFa: 'او می‌فهمد طراحی واقعی وقتی آغاز می‌شود که مردم بتوانند از فضا استفاده و آن را از آن خود کنند.' },
+    ],
+    glossary: [
+      { word: 'impecable', meaningFa: 'بی‌نقص' },
+      { word: 'vecinos', meaningFa: 'همسایه‌ها / ساکنان محله' },
+      { word: 'descargar', meaningFa: 'تخلیه کردن بار' },
+      { word: 'accesible', meaningFa: 'قابل‌دسترس' },
+      { word: 'apropiarse de', meaningFa: 'از آنِ خود کردن / تصاحب کردن' },
     ],
   },
 ];
-
-const IMPERFECTO_SUBJUNTIVO_ENTRIES: IrregularVerbEntry[] = [
-  { infinitive: 'ser / ir', meaningFa: 'بودن / رفتن', formsEs: 'fuera / fuese, fueras, fuera, fuéramos, fuerais, fueran' },
-  { infinitive: 'estar', meaningFa: 'بودن (مکان/حالت)', formsEs: 'estuviera / estuviese ... estuviéramos' },
-  { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tuviera / tuviese ... (+ مشتقات: mantuviera, obtuviera, detuviera)' },
-  { infinitive: 'andar', meaningFa: 'راه رفتن', formsEs: 'anduviera / anduviese ...' },
-  { infinitive: 'haber', meaningFa: 'کمکی / وجود داشتن', formsEs: 'hubiera / hubiese ... hubiéramos' },
-  { infinitive: 'poder', meaningFa: 'توانستن', formsEs: 'pudiera / pudiese ... pudiéramos' },
-  { infinitive: 'poner', meaningFa: 'گذاشتن', formsEs: 'pusiera / pusiese ... (+ propusiera, supusiera, expusiera)' },
-  { infinitive: 'saber', meaningFa: 'دانستن', formsEs: 'supiera / supiese ...' },
-  { infinitive: 'caber', meaningFa: 'جا شدن', formsEs: 'cupiera / cupiese ...' },
-  { infinitive: 'hacer', meaningFa: 'انجام دادن / ساختن', formsEs: 'hiciera / hiciese ... (+ deshiciera, rehiciera, satisficiera)' },
-  { infinitive: 'querer', meaningFa: 'خواستن', formsEs: 'quisiera / quisiese ...' },
-  { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'viniera / viniese ... (+ previniera, conviniera, interviniera)' },
-  { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'dijera / dijese ... dijéramos (بدون i)' },
-  { infinitive: 'traer', meaningFa: 'آوردن', formsEs: 'trajera / trajese ... (بدون i، + atrajera, distrajera, extrajera)' },
-  { infinitive: 'conducir (-ducir)', meaningFa: 'رانندگی کردن / تولید کردن', formsEs: 'condujera / condujese ... (produjera, tradujera, redujera)' },
-  { infinitive: 'dar', meaningFa: 'دادن', formsEs: 'diera / diese, dieras, diera, diéramos, dierais, dieran' },
-  { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'viera / viese ...' },
-  { infinitive: 'pedir / dormir / leer / oír', meaningFa: 'افعال تغییر ریشه در Indefinido', formsEs: 'pidiera · sintiera · prefiriera · durmiera · muriera · leyera · oyera · cayera · construyera' },
-];
-
-export const GRAMMAR_IRREGULAR_VERBS: Record<string, IrregularVerbGuide> = {
-  'gr-a1-ser-estar': {
-    titleFa: 'افعال بی‌قاعدهٔ زمان حال و صرف کامل ser / estar',
-    introFa: 'در زمان حال ساده (Presente de Indicativo)، دو فعل پایهٔ ser و estar کاملاً بی‌قاعده هستند. در ادامه صرف کامل این دو فعل و مهم‌ترین گروه‌های افعال بی‌قاعده زمان حال آورده شده تا در همان قدم اول کل نقشه را در اختیار داشته باشی.',
-    groups: [
-      {
-        titleFa: 'صرف کامل ser و estar در زمان حال',
-        ruleFa: 'دقت کنید در فعل estar، تمام صیغه‌ها به‌جز yo و nosotros/as دارای آکسان روی حرف a هستند.',
-        entries: [
-          { infinitive: 'ser', meaningFa: 'بودن (هویت/ماهیت)', formsEs: 'soy, eres, es, somos, sois, son' },
-          { infinitive: 'estar', meaningFa: 'بودن (مکان/حالت)', formsEs: 'estoy, estás, está, estamos, estáis, están' },
-        ],
-      },
-      {
-        titleFa: 'مهم‌ترین افعال تماماً بی‌قاعده و با yo بی‌قاعده در حال ساده',
-        ruleFa: 'این افعال در اول شخص مفرد یا کل صرف زمان حال از الگوی باقاعده پیروی نمی‌کنند و برای تمام مکالمات روزمره ضروری‌اند.',
-        entries: [
-          { infinitive: 'ir', meaningFa: 'رفتن', formsEs: 'voy, vas, va, vamos, vais, van' },
-          { infinitive: 'haber', meaningFa: 'کمکی / وجود داشتن', formsEs: 'he, has, ha, hemos, habéis, han · غیرشخصی: hay' },
-          { infinitive: 'dar', meaningFa: 'دادن', formsEs: 'doy, das, da, damos, dais, dan' },
-          { infinitive: 'saber', meaningFa: 'دانستن', formsEs: 'sé, sabes, sabe, sabemos, sabéis, saben' },
-          { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'veo, ves, ve, vemos, veis, ven' },
-          { infinitive: 'caber', meaningFa: 'جا شدن', formsEs: 'quepo, cabes, cabe, cabemos, cabéis, caben' },
-          { infinitive: 'hacer', meaningFa: 'انجام دادن / ساختن', formsEs: 'hago, haces, hace ...', noteFa: 'گروه yo-go' },
-          { infinitive: 'poner', meaningFa: 'گذاشتن', formsEs: 'pongo, pones, pone ...', noteFa: 'مشتقات: proponer, suponer, exponer, componer' },
-          { infinitive: 'salir', meaningFa: 'خارج شدن', formsEs: 'salgo, sales, sale ...' },
-          { infinitive: 'valer', meaningFa: 'ارزش داشتن', formsEs: 'valgo, vales, vale ...' },
-          { infinitive: 'traer / caer', meaningFa: 'آوردن / افتادن', formsEs: 'traigo, traes ... · caigo, caes ...' },
-          { infinitive: 'oír', meaningFa: 'شنیدن', formsEs: 'oigo, oyes, oye, oímos, oís, oyen' },
-          { infinitive: 'tener / venir / decir', meaningFa: 'داشتن / آمدن / گفتن', formsEs: 'tengo, tienes... · vengo, vienes... · digo, dices...', noteFa: 'هم بی‌قاعده در yo و هم تغییر صدادار' },
-          { infinitive: 'conocer / parecer / conducir (-cer/-cir)', meaningFa: 'شناختن / به‌نظر رسیدن / راندن', formsEs: 'conozco · parezco · conduzco · traduzco · produzco', noteFa: 'اضافه شدن z قبل از c در اول شخص مفرد' },
-          { infinitive: 'construir / incluir (-uir)', meaningFa: 'ساختن / شامل شدن', formsEs: 'construyo, construyes, construye, construimos, construís, construyen' },
-        ],
-      },
-      {
-        titleFa: 'افعال تغییر ریشه در حال ساده (فقط در yo/tú/él/ellos)',
-        ruleFa: 'در صیغه‌های nosotros و vosotros ریشه دست‌نخورده می‌ماند (شکل چکمه / boot verbs).',
-        entries: [
-          { infinitive: 'e → ie', meaningFa: 'تغییر e به ie', formsEs: 'querer (quiero) · pensar (pienso) · empezar (empiezo) · cerrar (cierro) · entender (entiendo) · perder (pierdo) · sentir (siento) · preferir (prefiero) · mentir (miento) · comenzar (comienzo)' },
-          { infinitive: 'o / u → ue', meaningFa: 'تغییر o و u به ue', formsEs: 'poder (puedo) · volver (vuelvo) · dormir (duermo) · morir (muero) · encontrar (encuentro) · recordar (recuerdo) · contar (cuento) · costar (cuesta) · jugar (juego)' },
-          { infinitive: 'e → i', meaningFa: 'تغییر e به i', formsEs: 'pedir (pido) · seguir (sigo) · conseguir (consigo) · elegir (elijo) · repetir (repito) · servir (sirvo) · vestir (visto) · reír (río)' },
-        ],
-      },
-    ],
-  },
-
-  'gr-a2-perfecto-indefinido': {
-    titleFa: 'تمام افعال بی‌قاعدهٔ Pretérito Perfecto و Pretérito Indefinido',
-    introFa: 'در Pretérito Perfecto فعل کمکی haber همیشه ثابت است (he, has, ha, hemos, habéis, han) و بی‌قاعدگی فقط در اسم مفعول (participio) رخ می‌دهد. در Pretérito Indefinido ریشه‌های بی‌قاعده، افعال تماماً بی‌قاعده، تغییر ریشه -ir و تغییر املایی همگی باید حفظ شوند.',
-    groups: [
-      {
-        titleFa: 'Pretérito Perfecto — تمام اسم‌های مفعول (Participios) بی‌قاعده',
-        ruleFa: 'همه مشتقاتی که با پیشوند ساخته می‌شوند (مثل proponer، devolver، descubrir) دقیقاً از همان participio بی‌قاعده تبعیت می‌کنند.',
-        entries: IRREGULAR_PARTICIPLES_ENTRIES,
-      },
-      {
-        titleFa: 'Participios دوگانه (باقاعده و بی‌قاعده)',
-        ruleFa: 'سه فعل زیر دو شکل معتبر دارند که شکل بی‌قاعده‌شان در اسپانیای روزمره بسیار پرکاربردتر است.',
-        entries: DOUBLE_PARTICIPLES_ENTRIES,
-      },
-      ...INDEFINIDO_IRREGULARS_GROUPS,
-    ],
-  },
-
-  'gr-b1-preterito-imperfecto': {
-    titleFa: 'تمام افعال بی‌قاعدهٔ Pretérito Imperfecto (فقط ۳ فعل!)',
-    introFa: 'خوشبختانه Pretérito Imperfecto منظم‌ترین زمان اسپانیایی است و در کل زبان فقط و فقط ۳ فعل بی‌قاعده دارد! اگر با گذشته ساده (Indefinido) قاطی‌شان نکنی، این بخش بی‌دردسرترین زمان اسپانیایی است.',
-    groups: [
-      {
-        titleFa: '۳ فعل بی‌قاعدهٔ کل زبان در Imperfecto',
-        ruleFa: 'هیچ فعل بی‌قاعده دیگری در کل Pretérito Imperfecto وجود ندارد! دقت کنید فقط اول شخص جمع (nosotros) آکسان می‌گیرد.',
-        entries: [
-          { infinitive: 'ser', meaningFa: 'بودن', formsEs: 'era, eras, era, éramos, erais, eran' },
-          { infinitive: 'ir', meaningFa: 'رفتن', formsEs: 'iba, ibas, iba, íbamos, ibais, iban' },
-          { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'veía, veías, veía, veíamos, veíais, veían', noteFa: 'روی حرف í در تمام صیغه‌ها آکسان دارد' },
-        ],
-      },
-      {
-        titleFa: 'مقایسه سریع با حالت غیرشخصی و مشتقات',
-        ruleFa: 'افعال پرکاربرد دیگر مثل haber، tener، hacer، poder، decir و estar در Imperfecto کاملاً باقاعده صرف می‌شوند.',
-        entries: [
-          { infinitive: 'haber (وجود داشت)', meaningFa: 'حالت غیرشخصی پیوسته', formsEs: 'había (کاملاً باقاعده)', noteFa: 'در مقابل Indefinido: hubo' },
-          { infinitive: 'prever / entrever', meaningFa: 'مشتقات ver', formsEs: 'preveía, preveías... · entreveía...' },
-        ],
-      },
-    ],
-  },
-
-  'gr-b1-pluscuamperfecto': {
-    titleFa: 'تمام افعال بی‌قاعده در Pretérito Pluscuamperfecto',
-    introFa: 'این زمان از «había, habías, había, habíamos, habíais, habían» + اسم مفعول (participio) ساخته می‌شود. فعل haber در گذشته استمراری کاملاً باقاعده است، بنابراین کل بی‌قاعدگی‌ها همان لیست کامل participios بی‌قاعده است.',
-    groups: [
-      {
-        titleFa: 'تمام Participios بی‌قاعده (به همراه مشتقات)',
-        ruleFa: 'کافی است قبل از هرکدام یکی از صیغه‌های había / habías / había / habíamos / habíais / habían را بگذاری.',
-        entries: IRREGULAR_PARTICIPLES_ENTRIES,
-      },
-      {
-        titleFa: 'Participios دوگانه',
-        ruleFa: 'در زمان ماضی بعید هر دو شکل پذیرفته هستند؛ شکل کوتاه معمولاً طبیعی‌تر شنیده می‌شود.',
-        entries: DOUBLE_PARTICIPLES_ENTRIES,
-      },
-    ],
-  },
-
-  'gr-b1-futuro-simple-perfecto': {
-    titleFa: 'تمام افعال بی‌قاعدهٔ Futuro Simple و Futuro Perfecto',
-    introFa: 'در Futuro Simple تمام افعال (حتی بی‌قاعده‌ها!) از یک سری پسوند مشترک استفاده می‌کنند: -é, -ás, -á, -emos, -éis, -án. در کل زبان فقط ۱۲ ریشهٔ بی‌قاعده (+ مشتقاتشان) وجود دارد. در Futuro Perfecto هم «habré, habrás, habrá, habremos, habréis, habrán» + participio می‌آید.',
-    groups: [
-      {
-        titleFa: 'تمام ۱۲ ریشهٔ بی‌قاعدهٔ Futuro Simple (به همراه مشتقات)',
-        ruleFa: 'این ۱۲ ریشه را حفظ کن و پسوندهای زیر را به انتهایشان بچسبان:',
-        ruleEs: '-é, -ás, -á, -emos, -éis, -án',
-        entries: FUTURO_CONDICIONAL_STEMS('پسوندها: -é, -ás, -á, -emos, -éis, -án'),
-      },
-      {
-        titleFa: 'Futuro Perfecto — تمام Participios بی‌قاعده',
-        ruleFa: 'ساختار: habré / habrás / habrá / habremos / habréis / habrán + participio.',
-        entries: IRREGULAR_PARTICIPLES_ENTRIES,
-      },
-      {
-        titleFa: 'Participios دوگانه',
-        ruleFa: 'شکل‌های دوگانه معتبر در Futuro Perfecto:',
-        entries: DOUBLE_PARTICIPLES_ENTRIES,
-      },
-    ],
-  },
-
-  'gr-b1-imperativo': {
-    titleFa: 'تمام افعال بی‌قاعدهٔ امر (Imperativo afirmativo و negativo)',
-    introFa: 'در امر مثبت فقط ۸ فعل در صیغهٔ tú شکل کاملاً بی‌قاعده و کوتاه دارند (و فعل ir در vosotros شکل ویژهٔ idos می‌گیرد). اما در امر منفی، و همچنین در صیغه‌های usted، ustedes و nosotros، از همان ساختار Presente de Subjuntivo استفاده می‌شود.',
-    groups: [
-      {
-        titleFa: '۸ فعل بی‌قاعدهٔ امر مثبت برای tú (به همراه رمز حفظ کردن)',
-        ruleFa: 'رمز معروف اسپانیایی: «Ven di sal haz ten ve pon sé» (بیا، بگو، برو بیرون، انجام بده، نگه دار، برو، بگذار، باش).',
-        entries: [
-          { infinitive: 'decir', meaningFa: 'بگو', formsEs: 'tú: di · tú (منفی): no digas' },
-          { infinitive: 'hacer', meaningFa: 'انجام بده', formsEs: 'tú: haz · tú (منفی): no hagas', noteFa: 'مشتقات: deshaz, rehaz, satisfaz' },
-          { infinitive: 'ir', meaningFa: 'برو', formsEs: 'tú: ve · vosotros: id / idos (انعکاسی) · tú (منفی): no vayas', noteFa: '¡Vete! (برو گم شو/برگرد) · ¡Vámonos! (بریم!)' },
-          { infinitive: 'poner', meaningFa: 'بگذار', formsEs: 'tú: pon · tú (منفی): no pongas', noteFa: 'مشتقات: propón, supón, dispón, expón' },
-          { infinitive: 'salir', meaningFa: 'خارج شو', formsEs: 'tú: sal · tú (منفی): no salgas' },
-          { infinitive: 'ser', meaningFa: 'باش', formsEs: 'tú: sé · tú (منفی): no seas', noteFa: '«sé» بدون آکسان نیست — با ضمیر se اشتباه نشود' },
-          { infinitive: 'tener', meaningFa: 'داشته باش / بگیر', formsEs: 'tú: ten · tú (منفی): no tengas', noteFa: 'مشتقات: mantén, obtén, detén, contén' },
-          { infinitive: 'venir', meaningFa: 'بیا', formsEs: 'tú: ven · tú (منفی): no vengas', noteFa: 'مشتقات: prevén, intervén' },
-        ],
-      },
-      {
-        titleFa: 'افعال بی‌قاعدهٔ امر رسمی (usted / ustedes)، ما (nosotros) و منفی (no tú)',
-        ruleFa: 'تمام این صیغه‌ها مستقیماً از Presente de Subjuntivo گرفته می‌شوند، پس هر فعلی که در Subjuntivo بی‌قاعده باشد اینجا هم بی‌قاعده است.',
-        entries: [
-          { infinitive: 'dar', meaningFa: 'دادن', formsEs: 'dé / den / demos · no des' },
-          { infinitive: 'estar', meaningFa: 'بودن', formsEs: 'esté / estén / estemos · no estés' },
-          { infinitive: 'saber', meaningFa: 'دانستن', formsEs: 'sepa / sepan / sepamos · no sepas' },
-          { infinitive: 'ser', meaningFa: 'بودن', formsEs: 'sea / sean / seamos · no seas' },
-          { infinitive: 'ir', meaningFa: 'رفتن', formsEs: 'vaya / vayan / vamos (یا vayamos) · no vayas', noteFa: 'در مثبت برای nosotros تقریباً همیشه «vamos» به‌کار می‌رود' },
-          { infinitive: 'yo-go و تغییر ریشه', meaningFa: 'افعال مثل traer، oír، pedir، dormir', formsEs: 'traiga · oiga · pida · duerma · conduzca · conozca' },
-        ],
-      },
-    ],
-  },
-
-  'gr-b2-condicional': {
-    titleFa: 'تمام ۱۲ ریشهٔ بی‌قاعدهٔ Condicional Simple',
-    introFa: 'Condicional Simple دقیقاً همان ۱۲ ریشهٔ بی‌قاعدهٔ Futuro Simple (+ تمام مشتقاتشان) را دارد! فقط پسوندها به «-ía, -ías, -ía, -íamos, -íais, -ían» تغییر می‌کنند.',
-    groups: [
-      {
-        titleFa: 'تمام ۱۲ ریشهٔ بی‌قاعدهٔ Condicional (به همراه مشتقات)',
-        ruleFa: 'به هر ریشه پسوندهای زیر را اضافه کنید (همه با آکسان روی í):',
-        ruleEs: '-ía, -ías, -ía, -íamos, -íais, -ían',
-        entries: FUTURO_CONDICIONAL_STEMS('پسوندها: -ía, -ías, -ía, -íamos, -íais, -ían'),
-      },
-    ],
-  },
-
-  'gr-b2-condicional-compuesto': {
-    titleFa: 'تمام افعال بی‌قاعده در Condicional Compuesto',
-    introFa: 'ساختار همیشه «habría, habrías, habría, habríamos, habríais, habrían» + participio است. چون ریشهٔ haber در شرطی همان «habr-» است، تنها تغییر بی‌قاعده مربوط به اسم مفعول (participio) است.',
-    groups: [
-      {
-        titleFa: 'تمام Participios بی‌قاعده',
-        ruleFa: 'مثال: Yo habría dicho la verdad. / Habríamos vuelto antes.',
-        entries: IRREGULAR_PARTICIPLES_ENTRIES,
-      },
-      {
-        titleFa: 'Participios دوگانه',
-        ruleFa: 'هر دو صورت معتبر هستند:',
-        entries: DOUBLE_PARTICIPLES_ENTRIES,
-      },
-    ],
-  },
-
-  'gr-b2-subjuntivo': {
-    titleFa: 'تمام افعال بی‌قاعدهٔ Presente de Subjuntivo',
-    introFa: 'قاعدهٔ طلایی: ریشهٔ Presente de Subjuntivo از شکل «yo» در حال ساده ساخته می‌شود و فقط ۶ فعل DISHES کاملاً بی‌قاعده‌اند. پس هر بی‌قاعدگی در yo یا تغییر صدادار در حال ساده مستقیم به Subjuntivo منتقل می‌شود.',
-    groups: [
-      {
-        titleFa: '۶ فعل کاملاً بی‌قاعده — قانون DISHES',
-        ruleFa: 'حروف اول: Dar, Ir, Ser, Haber, Estar, Saber. این ۶ فعل را کامل حفظ کن.',
-        entries: [
-          { infinitive: 'D — dar', meaningFa: 'دادن', formsEs: 'dé, des, dé, demos, deis, den', noteFa: 'دقت کنید dé در اول و سوم شخص مفرد آکسان دارد' },
-          { infinitive: 'I — ir', meaningFa: 'رفتن', formsEs: 'vaya, vayas, vaya, vayamos, vayáis, vayan' },
-          { infinitive: 'S — ser', meaningFa: 'بودن', formsEs: 'sea, seas, sea, seamos, seáis, sean' },
-          { infinitive: 'H — haber', meaningFa: 'کمکی / وجود داشتن', formsEs: 'haya, hayas, haya, hayamos, hayáis, hayan' },
-          { infinitive: 'E — estar', meaningFa: 'بودن (مکان/حالت)', formsEs: 'esté, estés, esté, estemos, estéis, estén' },
-          { infinitive: 'S — saber', meaningFa: 'دانستن', formsEs: 'sepa, sepas, sepa, sepamos, sepáis, sepan' },
-        ],
-      },
-      {
-        titleFa: 'افعال با ریشهٔ yo بی‌قاعده (yo-go، -zco، -igo، -y)',
-        ruleFa: 'مصوت پایانی پسوند را برعکس کن: برای افعال -ar از e و برای افعال -er/-ir از a استفاده کن.',
-        entries: [
-          { infinitive: 'hacer / poner / salir / tener / venir / valer', meaningFa: 'گروه yo-go', formsEs: 'haga · ponga · salga · tenga · venga · valga', noteFa: 'به همراه تمام مشتقات (proponga, mantenga, prevenga, deshaga...)' },
-          { infinitive: 'decir / traer / caer / oír / ver / caber', meaningFa: 'سایر yo های بی‌قاعده', formsEs: 'diga · traiga · caiga · oiga · vea · quepa' },
-          { infinitive: 'conocer / parecer / conducir (-cer/-cir)', meaningFa: 'اضافه شدن z', formsEs: 'conozca · parezca · conduzca · produzca · traduzca · reduzca' },
-          { infinitive: 'construir / incluir (-uir)', meaningFa: 'اضافه شدن y', formsEs: 'construya, construyas, construya, construyamos, construyáis, construyan' },
-        ],
-      },
-      {
-        titleFa: 'تغییر حرف صدادار و تغییر املایی در Subjuntivo',
-        ruleFa: 'در افعال -ar/-er صیغه‌های nosotros و vosotros تغییر نمی‌کنند، اما در افعال -ir حتی در nosotros و vosotros هم یک تغییر کوتاه (e→i یا o→u) داریم!',
-        entries: [
-          { infinitive: 'sentir / preferir / mentir / divertir (-ir, e→ie→i)', meaningFa: 'تغییر در تمام صیغه‌ها', formsEs: 'sienta, sientas, sienta, sintamos, sintáis, sientan' },
-          { infinitive: 'dormir / morir (-ir, o→ue→u)', meaningFa: 'تغییر در تمام صیغه‌ها', formsEs: 'duerma, duermas, duerma, durmamos, durmáis, duerman' },
-          { infinitive: 'pedir / seguir / elegir / servir (-ir, e→i)', meaningFa: 'تغییر i در تمام صیغه‌ها', formsEs: 'pida, pidas, pida, pidamos, pidáis, pidan · siga · elija · sirva' },
-          { infinitive: '-car / -gar / -zar / -ger / -guir', meaningFa: 'تغییر املایی در تمام صیغه‌ها', formsEs: 'busque · llegue · empiece · coja (coger) · siga (seguir)' },
-        ],
-      },
-    ],
-  },
-
-  'gr-b2-imperfecto-subjuntivo': {
-    titleFa: 'تمام افعال بی‌قاعدهٔ Imperfecto de Subjuntivo (-ra / -se)',
-    introFa: 'قاعدهٔ ۱۰۰٪ بی‌استثنا: صیغهٔ «ellos» در Pretérito Indefinido را بردار، «-ron» را حذف کن و پسوندهای «-ra, -ras, -ra, -ramos, -rais, -ran» (یا «-se, -ses, -se, -semos, -seis, -sen») را بچسبان. در کل زبان حتی یک استثنا هم وجود ندارد! پس لیست بی‌قاعده‌های این زمان دقیقاً همان بی‌قاعده‌های Indefinido است.',
-    groups: [
-      {
-        titleFa: 'تمام ریشه‌های بی‌قاعدهٔ Imperfecto de Subjuntivo',
-        ruleFa: 'دقت کنید صیغهٔ nosotros همیشه قبل از پسوند آکسان می‌گیرد (fuéramos, tuviéramos, pudiéramos, hiciéramos, dijéramos).',
-        entries: IMPERFECTO_SUBJUNTIVO_ENTRIES,
-      },
-    ],
-  },
-
-  'gr-b2-perfecto-subjuntivo': {
-    titleFa: 'تمام افعال بی‌قاعده در Pretérito Perfecto de Subjuntivo',
-    introFa: 'ساختار همیشه «haya, hayas, haya, hayamos, hayáis, hayan» + participio است. بنابراین بی‌قاعدگی‌ها دقیقاً همان لیست کامل اسم‌های مفعول (participios) بی‌قاعده هستند.',
-    groups: [
-      {
-        titleFa: 'تمام Participios بی‌قاعده',
-        ruleFa: 'مثال: Espero que hayas hecho los deberes. / Ojalá hayan abierto ya.',
-        entries: IRREGULAR_PARTICIPLES_ENTRIES,
-      },
-      {
-        titleFa: 'Participios دوگانه',
-        ruleFa: 'در زمان ماضی نقلی التزامی هر دو صورت مجازند:',
-        entries: DOUBLE_PARTICIPLES_ENTRIES,
-      },
-    ],
-  },
-
-  'gr-b2-pluscuamperfecto-subjuntivo': {
-    titleFa: 'تمام افعال بی‌قاعده در Pluscuamperfecto de Subjuntivo',
-    introFa: 'ساختار همیشه «hubiera / hubiese» (hubieras, hubiera, hubiéramos, hubierais, hubieran) + participio است. کل بی‌قاعدگی‌ها همان لیست کامل participios بی‌قاعده است.',
-    groups: [
-      {
-        titleFa: 'تمام Participios بی‌قاعده',
-        ruleFa: 'مثال: Si hubiera sabido la verdad, te habría llamado.',
-        entries: IRREGULAR_PARTICIPLES_ENTRIES,
-      },
-      {
-        titleFa: 'Participios دوگانه',
-        ruleFa: 'شکل‌های دوگانه معتبر:',
-        entries: DOUBLE_PARTICIPLES_ENTRIES,
-      },
-    ],
-  },
-
-  'gr-b2-gerundio-participio': {
-    titleFa: 'تمام Gerundios و Participios بی‌قاعده زبان اسپانیایی',
-    introFa: 'هر دو شکل غیرشخصی فعل در اسپانیایی مجموعه‌ای بسته و مشخص از افعال بی‌قاعده دارند. با یادگیری گروه‌های زیر عملاً هیچ فعل بی‌قاعده‌ای در کل ساختارهای استمراری و مرکب از دستت در نمی‌رود.',
-    groups: [
-      {
-        titleFa: 'تمام Gerundios بی‌قاعده — گروه تغییر صدادار e → i و o → u',
-        ruleFa: 'تقریباً همه افعال -ir که در حال ساده یا گذشته ساده تغییر ریشه دارند، در gerundio هم تغییر می‌دهند.',
-        entries: [
-          { infinitive: 'e → i', meaningFa: 'تبدیل e به i در ریشه', formsEs: 'decir → diciendo · pedir → pidiendo · sentir → sintiendo · preferir → prefiriendo · mentir → mintiendo · divertir → divirtiendo · convertir → convirtiendo · seguir → siguiendo · conseguir → consiguiendo · elegir → eligiendo · repetir → repitiendo · servir → sirviendo · vestir → vistiendo · venir → viniendo · reír → riendo · sonreír → sonriendo' },
-          { infinitive: 'o → u', meaningFa: 'تبدیل o به u در ریشه', formsEs: 'dormir → durmiendo · morir → muriendo · poder → pudiendo' },
-        ],
-      },
-      {
-        titleFa: 'تمام Gerundios بی‌قاعده — گروه املایی -yendo',
-        ruleFa: 'وقتی ریشه فعل به حرف صدادار ختم می‌شود (یا فعل ir باشد)، «i» بین دو مصوت به «y» تبدیل می‌شود.',
-        entries: [
-          { infinitive: 'ir', meaningFa: 'رفتن', formsEs: 'yendo' },
-          { infinitive: 'مصوت + -er / -ir', meaningFa: 'تبدیل iendo به yendo', formsEs: 'leer → leyendo · oír → oyendo · caer → cayendo · creer → creyendo · traer → trayendo · construir → construyendo · destruir → destruyendo · incluir → incluyendo · concluir → concluyendo · influir → influyendo · huir → huyendo · distribuir → distribuyendo' },
-        ],
-      },
-      {
-        titleFa: 'تمام Participios بی‌قاعده (به همراه مشتقات)',
-        ruleFa: 'این ۱۲ ریشه کل participio های بی‌قاعده زبان اسپانیایی را می‌سازند.',
-        entries: IRREGULAR_PARTICIPLES_ENTRIES,
-      },
-      {
-        titleFa: 'Participios دوگانه',
-        ruleFa: 'سه فعل با دو شکل معتبر:',
-        entries: DOUBLE_PARTICIPLES_ENTRIES,
-      },
-    ],
-  },
-
-  'gr-b2-condicionales': {
-    titleFa: 'افعال بی‌قاعدهٔ کلیدی در جملات شرطی (Si-clauses)',
-    introFa: 'در جملات شرطی نوع دوم و سوم، بخش «si» از Imperfecto / Pluscuamperfecto de Subjuntivo استفاده می‌کند و بخش نتیجه از Condicional Simple / Compuesto. این فهرست سریع همهٔ ریشه‌های بی‌قاعده‌ای را که هم‌زمان در دو طرف شرطی می‌آیند کنار هم می‌گذارد.',
-    groups: [
-      {
-        titleFa: 'بخش اول: si + Imperfecto de Subjuntivo (تمام ریشه‌های بی‌قاعده)',
-        ruleFa: 'در نوع دوم (غیرواقعی حال/آینده)، از ریشهٔ Indefinido + پسوندهای -ra/-se استفاده می‌شود.',
-        entries: IMPERFECTO_SUBJUNTIVO_ENTRIES,
-      },
-      {
-        titleFa: 'بخش دوم: جواب شرطی — ۱۲ ریشهٔ بی‌قاعده Condicional',
-        ruleFa: 'به ریشه پسوندهای زیر را اضافه کنید:',
-        ruleEs: '-ía, -ías, -ía, -íamos, -íais, -ían',
-        entries: FUTURO_CONDICIONAL_STEMS('نتیجه شرطی نوع ۲'),
-      },
-      {
-        titleFa: 'نوع سوم (گذشته) — Participios بی‌قاعده',
-        ruleFa: 'ساختار: Si + hubiera/hubiese + participio, habría + participio.',
-        entries: IRREGULAR_PARTICIPLES_ENTRIES,
-      },
-    ],
-  },
-
-  'gr-a2-reflexivos': {
-    titleFa: 'افعال انعکاسی بی‌قاعده و تغییر ریشه در کارهای روزمره',
-    introFa: 'ضمایر انعکاسی (me, te, se, nos, os, se) همیشه منظم‌اند، اما بسیاری از پرکاربردترین افعال انعکاسی روزمره تغییر ریشه دارند یا در صیغهٔ اول شخص مفرد و امر بی‌قاعده‌اند.',
-    groups: [
-      {
-        titleFa: 'تغییر ریشه در حال ساده و Subjuntivo (e→ie · o→ue · e→i)',
-        ruleFa: 'در حال ساده فقط در صیغه‌های yo / tú / él / ellos تغییر رخ می‌دهد؛ در nosotros و vosotros ریشه ثابت است.',
-        entries: [
-          { infinitive: 'despertarse (e → ie)', meaningFa: 'بیدار شدن', formsEs: 'me despierto, te despiertas, se despierta, nos despertamos, os despertáis, se despiertan' },
-          { infinitive: 'acostarse (o → ue)', meaningFa: 'به رختخواب رفتن', formsEs: 'me acuesto, te acuestas, se acuesta, nos acostamos, os acostáis, se acuestan' },
-          { infinitive: 'dormirse (o → ue / u)', meaningFa: 'خوابش بردن', formsEs: 'me duermo ... nos dormimos · Indefinido: se durmió, se durmieron' },
-          { infinitive: 'vestirse (e → i)', meaningFa: 'لباس پوشیدن', formsEs: 'me visto ... nos vestimos · Indefinido: se vistió, se vistieron' },
-          { infinitive: 'sentirse (e → ie / i)', meaningFa: 'احساس کردن', formsEs: 'me siento ... nos sentimos · Indefinido: se sintió, se sintieron' },
-          { infinitive: 'divertirse (e → ie / i)', meaningFa: 'لذت بردن / سرگرم شدن', formsEs: 'me divierto ... nos divertimos · Indefinido: se divirtió, se divirtieron' },
-          { infinitive: 'sentarse (e → ie)', meaningFa: 'نشستن', formsEs: 'me siento, te sientas, se sienta, nos sentamos, os sentáis, se sientan' },
-          { infinitive: 'acordarse (o → ue)', meaningFa: 'به یاد آوردن', formsEs: 'me acuerdo, te acuerdas, se acuerda, nos acordamos, os acordáis, se acuerdan' },
-        ],
-      },
-      {
-        titleFa: 'افعال انعکاسی کاملاً بی‌قاعده و با yo بی‌قاعده',
-        ruleFa: 'این افعال علاوه بر ضمیر انعکاسی، در خودِ فعل هم الگوی بی‌قاعده دارند و در امر مثبت ضمیر به انتهای فعل می‌چسبد.',
-        entries: [
-          { infinitive: 'irse', meaningFa: 'رفتن / ترک کردن', formsEs: 'me voy, te vas, se va, nos vamos, os vais, se van · امر: vete / idos / vámonos' },
-          { infinitive: 'ponerse', meaningFa: 'پوشیدن / گذاشتن / شدن', formsEs: 'me pongo ... · Indefinido: me puse · Participio: puesto · امر: ponte' },
-          { infinitive: 'hacerse', meaningFa: 'شدن / وانمود کردن', formsEs: 'me hago ... · Indefinido: me hice · Participio: hecho · امر: hazte' },
-          { infinitive: 'caerse', meaningFa: 'افتادن', formsEs: 'me caigo ... · Indefinido: se cayó, se cayeron · Gerundio: cayéndose' },
-          { infinitive: 'reírse / sonreírse', meaningFa: 'خندیدن / لبخند زدن', formsEs: 'me río, te ríes ... · Indefinido: se rio, se rieron · Gerundio: riéndose' },
-          { infinitive: 'despedirse (e → i)', meaningFa: 'خداحافظی کردن', formsEs: 'me despido ... · Indefinido: se despidió, se despidieron' },
-        ],
-      },
-    ],
-  },
-
-  'gr-b2-ser-estar-avanzado': {
-    titleFa: 'صرف کامل ser و estar در تمام ۹ زمان و وجه پرکاربرد',
-    introFa: 'در سطح B2 برای استفادهٔ دقیق از تغییرات معنایی ser و estar باید صرف هر دو فعل را در تمام زمان‌های اخباری، شرطی و التزامی بدون مکث بشناسی.',
-    groups: [
-      {
-        titleFa: 'صرف کامل ser در تمام زمان‌های اصلی',
-        ruleFa: 'دقت کنید ser در Indefinido و Imperfecto de Subjuntivo دقیقاً هم‌شکل ir است.',
-        entries: [
-          { infinitive: 'Presente', meaningFa: 'حال ساده', formsEs: 'soy, eres, es, somos, sois, son' },
-          { infinitive: 'Pretérito Indefinido', meaningFa: 'گذشته ساده', formsEs: 'fui, fuiste, fue, fuimos, fuisteis, fueron' },
-          { infinitive: 'Pretérito Imperfecto', meaningFa: 'گذشته استمراری', formsEs: 'era, eras, era, éramos, erais, eran' },
-          { infinitive: 'Pretérito Perfecto', meaningFa: 'ماضی نقلی', formsEs: 'he sido, has sido, ha sido, hemos sido, habéis sido, han sido' },
-          { infinitive: 'Futuro Simple', meaningFa: 'آینده ساده', formsEs: 'seré, serás, será, seremos, seréis, serán' },
-          { infinitive: 'Condicional Simple', meaningFa: 'شرطی ساده', formsEs: 'sería, serías, sería, seríamos, seríais, serían' },
-          { infinitive: 'Presente de Subjuntivo', meaningFa: 'حال التزامی', formsEs: 'sea, seas, sea, seamos, seáis, sean' },
-          { infinitive: 'Imperfecto de Subjuntivo', meaningFa: 'گذشته التزامی', formsEs: 'fuera / fuese, fueras, fuera, fuéramos, fuerais, fueran' },
-          { infinitive: 'Imperativo (tú / usted / nosotros / vos. / ustedes)', meaningFa: 'امری مثبت و منفی', formsEs: 'sé / sea / seamos / sed / sean · no seas, no sea' },
-        ],
-      },
-      {
-        titleFa: 'صرف کامل estar در تمام زمان‌های اصلی',
-        ruleFa: 'در estar ریشهٔ «estuv-» در گذشته ساده و گذشته التزامی می‌آید و در حال التزامی همه‌جا آکسان روی é است.',
-        entries: [
-          { infinitive: 'Presente', meaningFa: 'حال ساده', formsEs: 'estoy, estás, está, estamos, estáis, están' },
-          { infinitive: 'Pretérito Indefinido', meaningFa: 'گذشته ساده', formsEs: 'estuve, estuviste, estuvo, estuvimos, estuvisteis, estuvieron' },
-          { infinitive: 'Pretérito Imperfecto', meaningFa: 'گذشته استمراری', formsEs: 'estaba, estabas, estaba, estábamos, estabais, estaban' },
-          { infinitive: 'Pretérito Perfecto', meaningFa: 'ماضی نقلی', formsEs: 'he estado, has estado, ha estado, hemos estado, habéis estado, han estado' },
-          { infinitive: 'Futuro Simple', meaningFa: 'آینده ساده', formsEs: 'estaré, estarás, estará, estaremos, estaréis, estarán' },
-          { infinitive: 'Condicional Simple', meaningFa: 'شرطی ساده', formsEs: 'estaría, estarías, estaría, estaríamos, estaríais, estarían' },
-          { infinitive: 'Presente de Subjuntivo', meaningFa: 'حال التزامی', formsEs: 'esté, estés, esté, estemos, estéis, estén' },
-          { infinitive: 'Imperfecto de Subjuntivo', meaningFa: 'گذشته التزامی', formsEs: 'estuviera / estuviese, estuvieras, estuviera, estuviéramos, estuvierais, estuvieran' },
-          { infinitive: 'Imperativo (tú / usted / nosotros / vos. / ustedes)', meaningFa: 'امری مثبت و منفی', formsEs: 'estate / esté / estemos / estad / estén · no estés, no esté' },
-        ],
-      },
-    ],
-  },
-
-  'gr-b2-pasiva': {
-    titleFa: 'تمام Participios بی‌قاعده در مجهول با ser و estar',
-    introFa: 'برخلاف زمان‌های مرکب با haber (که participio همیشه ثابت می‌ماند)، در ساختار مجهول با ser و وصف حالت با estar، اسم مفعول حتماً با جنس و عدد فاعل مطابقت می‌کند:',
-    groups: [
-      {
-        titleFa: 'تمام Participios بی‌قاعده با مطابقت جنس و عدد',
-        ruleFa: 'پسوندهای مطابقت با فاعل:',
-        ruleEs: '-o, -a, -os, -as',
-        entries: IRREGULAR_PARTICIPLES_ENTRIES.map((e) => ({
-          ...e,
-          formsEs: e.formsEs.endsWith('o')
-            ? `${e.formsEs} / ${e.formsEs.slice(0, -1)}a / ${e.formsEs}s / ${e.formsEs.slice(0, -1)}as`
-            : e.formsEs,
-        })),
-      },
-      {
-        titleFa: 'Participios دوگانه در ساختار مجهول و صفت',
-        ruleFa: 'در مجهول با ser و به‌ویژه به‌عنوان صفت پس از estar تقریباً همیشه از شکل کوتاه بی‌قاعده استفاده می‌شود.',
-        entries: [
-          { infinitive: 'freír', meaningFa: 'سرخ کردن', formsEs: 'frito / frita / fritos / fritas', noteFa: 'Las patatas están fritas.' },
-          { infinitive: 'imprimir', meaningFa: 'چاپ کردن', formsEs: 'impreso / impresa / impresos / impresas', noteFa: 'Los libros fueron impresos en Madrid.' },
-          { infinitive: 'proveer', meaningFa: 'تأمین کردن', formsEs: 'provisto / provista / provistos / provistas', noteFa: 'La oficina está provista de material.' },
-        ],
-      },
-    ],
-  },
-
-  'gr-b2-estilo-indirecto': {
-    titleFa: 'افعال بی‌قاعدهٔ کلیدی در زنجیرهٔ تغییر زمان (Estilo Indirecto)',
-    introFa: 'در نقل‌قول غیرمستقیم گذشته (Dijo que... / Me pidió que...)، افعال بی‌قاعده یک پله به عقب می‌روند: Presente به Imperfecto، Pretérito Indefinido / Perfecto به Pluscuamperfecto، Futuro به Condicional و Imperativo به Imperfecto de Subjuntivo.',
-    groups: [
-      {
-        titleFa: 'تبدیل سریع زمان‌های بی‌قاعده در نقل‌قول غیرمستقیم',
-        ruleFa: 'شکل سمت چپ حرف اصلی گوینده است و شکل سمت راست گزارش آن در زمان گذشته.',
-        entries: [
-          { infinitive: 'ser', meaningFa: 'بودن', formsEs: 'es → era · fue → había sido · será → sería · sé → fuera' },
-          { infinitive: 'ir', meaningFa: 'رفتن', formsEs: 'voy → iba · fui → había ido · iré → iría · ve → fuera' },
-          { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'veo → veía · vi → había visto · veré → vería · ve / mira → viera' },
-          { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tengo → tenía · tuve → había tenido · tendré → tendría · ten → tuviera' },
-          { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'vengo → venía · vine → había venido · vendré → vendría · ven → viniera' },
-          { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'digo → decía · dije → había dicho · diré → diría · di → dijera' },
-          { infinitive: 'hacer', meaningFa: 'انجام دادن / ساختن', formsEs: 'hago → hacía · hice → había hecho · haré → haría · haz → hiciera' },
-          { infinitive: 'poner', meaningFa: 'گذاشتن', formsEs: 'pongo → ponía · puse → había puesto · pondré → pondría · pon → pusiera' },
-          { infinitive: 'poder', meaningFa: 'توانستن', formsEs: 'puedo → podía · pude → había podido · podré → podría' },
-          { infinitive: 'querer', meaningFa: 'خواستن', formsEs: 'quiero → quería · quise → había querido · querré → querría' },
-          { infinitive: 'saber', meaningFa: 'دانستن', formsEs: 'sé → sabía · supe → había sabido · sabré → sabría' },
-          { infinitive: 'salir', meaningFa: 'خارج شدن', formsEs: 'salgo → salía · salí → había salido · saldré → saldría · sal → saliera' },
-          { infinitive: 'traer', meaningFa: 'آوردن', formsEs: 'traigo → traía · traje → había traído · traeré → traería · trae → trajera' },
-          { infinitive: 'dar', meaningFa: 'دادن', formsEs: 'doy → daba · di → había dado · daré → daría · da → diera' },
-          { infinitive: 'estar', meaningFa: 'بودن (حالت/مکان)', formsEs: 'estoy → estaba · estuve → había estado · estaré → estaría · estate → estuviera' },
-        ],
-      },
-      {
-        titleFa: 'ریشه‌های اصلی عقب‌گرد در گزارش گذشته',
-        ruleFa: 'اگر دستور مستقیم (Imperativo) را گزارش می‌کنی، تمام بی‌قاعده‌های Imperfecto de Subjuntivo دوباره به‌کار می‌آیند:',
-        entries: IMPERFECTO_SUBJUNTIVO_ENTRIES,
-      },
-    ],
-  },
-};
