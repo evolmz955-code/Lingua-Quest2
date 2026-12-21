@@ -298,7 +298,7 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
       { question: 'درخواست مؤدبانهٔ «می‌توانی آهسته‌تر صحبت کنی؟» را بنویس.', answer: '¿Podrías hablar más despacio?', translation: 'ممکن است آهسته‌تر صحبت کنی؟', explanation: 'poder ریشهٔ بی‌قاعدهٔ podr- و پسوند -ías می‌گیرد.' },
       { question: 'جمله را از نقل آینده در زمان حال به نقل آینده از گذشته تبدیل کن: «Mañana vendrá».', answer: 'Dijo que vendría al día siguiente.', translation: 'گفت که روز بعد خواهد آمد.', explanation: 'futuro simple در نقل‌قول غیرمستقیم پس از فعل گزارشی گذشته به condicional simple تبدیل می‌شود.' }
     ]
-  }
+  },
   'gr-b2-subjuntivo': {
     sections: [
       { title: '۱) Subjuntivo زمان نیست؛ وجه است', body: 'Presente de subjuntivo نشان می‌دهد گوینده موضوع را به شکل آرزو، خواسته، احساس، توصیه، شک یا ارزیابی مطرح می‌کند. معمولاً پس از que می‌آید و اغلب دو فاعل متفاوت داریم: Quiero que tú vengas. اگر فاعل یکی باشد، معمولاً مصدر می‌آید: Quiero venir.' },
