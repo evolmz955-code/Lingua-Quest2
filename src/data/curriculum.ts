@@ -1170,8 +1170,8 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     summaryFa: 'جایگزین‌کردن اسم‌های تکراری با ضمیرهای مستقیم و غیرمستقیم در جمله‌های ساده.',
     explanationFa: 'در اسپانیایی ضمیر مفعولی مستقیم چیزی یا کسی را نشان می‌دهد که عمل مستقیماً روی آن انجام می‌شود: veo el libro → lo veo. ضمیر مفعولی غیرمستقیم دریافت‌کننده را نشان می‌دهد: doy el libro a Ana → le doy el libro. در این درس هر ضمیر را جداگانه و در جمله‌های ساده تمرین می‌کنیم؛ ترکیب دو ضمیر مثل se lo در درس پیشرفته‌تر می‌آید.',
     rules: [
-      { label: 'مفعول مستقیم مفرد', formulaEs: 'Veo el libro → Lo veo', meaningFa: 'کتاب را می‌بینم ← آن را می‌بینم' },
-      { label: 'مفعول مستقیم مؤنث', formulaEs: 'Conozco a Marta → La conozco', meaningFa: 'مارتا را می‌شناسم ← او را می‌شناسم' },
+      { label: 'مفعول مستقیم مفرد', formulaEs: 'Lo veo', meaningFa: 'آن را می‌بینم؛ lo جایگزین el libro شده است' },
+      { label: 'مفعول مستقیم مؤنث', formulaEs: 'La conozco', meaningFa: 'او را می‌شناسم؛ la جایگزین نام یک شخص مؤنث شده است' },
       { label: 'مفعول غیرمستقیم', formulaEs: 'Doy el libro a Ana → Le doy el libro', meaningFa: 'کتاب را به آنا می‌دهم ← به او کتاب می‌دهم' },
     ],
     examples: [
