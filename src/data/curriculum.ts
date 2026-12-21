@@ -1183,7 +1183,8 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
       { questionFa: 'برای جایگزینی «las revistas» کدام ضمیر مستقیم درست است؟', promptEs: '¿Compras las revistas? Sí, ___ compro.', options: ['lo', 'la', 'las', 'le'], correctIndex: 2, explanationFa: 'revistas مؤنث جمع است؛ بنابراین ضمیر مفعولی مستقیم آن las است.' },
       { questionFa: 'در جملهٔ «به کارلوس کتاب می‌دهم»، کدام ضمیر غیرمستقیم درست است؟', promptEs: 'A Carlos ___ doy el libro.', options: ['lo', 'le', 'la', 'los'], correctIndex: 1, explanationFa: 'کارلوس دریافت‌کننده است؛ برای سوم‌شخص مفرد غیرمستقیم از le استفاده می‌کنیم.' },
     ],
-  }
+  },
+
   {
     id: 'gr-b2-condicional',
     level: 'B1',
@@ -1205,7 +1206,8 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
       { questionFa: 'برای درخواست مؤدبانه «ممکن است آهسته‌تر صحبت کنی؟» کدام گزینه درست است؟', promptEs: '¿___ hablar más despacio, por favor?', options: ['Puedes', 'Podrías', 'Pudiste', 'Podías'], correctIndex: 1, explanationFa: 'Podrías شکل شرطی سادهٔ poder است و درخواست را مؤدبانه‌تر می‌کند.' },
       { questionFa: 'ریشهٔ بی‌قاعدهٔ فعل tener در Condicional Simple کدام است؟', promptEs: 'Yo ___ más tiempo para estudiar.', options: ['tenería', 'tendría', 'tenía', 'tendré'], correctIndex: 1, explanationFa: 'ریشهٔ tener در شرطی به tendr- تبدیل می‌شود: tendría.' },
     ],
-  }
+  },
+
   {
     id: 'gr-b2-subjuntivo',
     level: 'B1',
