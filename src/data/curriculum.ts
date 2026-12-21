@@ -1380,7 +1380,7 @@ export const INITIAL_STORIES: StoryItem[] = [
     titleEs: 'El cuadro desaparecido',
     titleFa: 'تابلوی گم‌شده در گالری',
     summaryFa: 'تابلویی که در یک گالری کوچک ناپدید می‌شود.',
-    readingMinutes: 5,
+    readingMinutes: 3,
     paragraphs: [
       { speaker: 'narrator', es: "Lucía trabaja en una pequeña galería de arte del centro. Esa semana preparaba una exposición de pintura y tenía que colocar las obras antes de la inauguración.", fa: "لوسیا در گالری هنری کوچکی در مرکز شهر کار می‌کند. آن هفته نمایشگاه نقاشی آماده می‌کرد و باید پیش از افتتاح، آثار را نصب می‌کرد." },
       { speaker: 'narrator', es: "Una tarde llegó temprano para revisar las etiquetas y encender las luces. Cuando abrió la sala principal, se dio cuenta de que faltaba un cuadro.", fa: "یک عصر زودتر رسید تا برچسب‌ها را بررسی کند و چراغ‌ها را روشن کند. وقتی سالن اصلی را باز کرد، متوجه شد یک تابلو نیست." },
@@ -1403,7 +1403,7 @@ export const INITIAL_STORIES: StoryItem[] = [
     titleEs: 'La librería de la plaza',
     titleFa: 'کتاب‌فروشی میدان',
     summaryFa: 'کتاب‌فروشی قدیمی و تصمیمی که زندگی صاحبش را تغییر می‌دهد.',
-    readingMinutes: 5,
+    readingMinutes: 4,
     paragraphs: [
       { speaker: 'narrator', es: "En una plaza tranquila había una librería que casi nadie visitaba. Su dueño, Andrés, pensaba cerrarla porque las ventas habían bajado mucho.", fa: "در میدانی آرام کتاب‌فروشی‌ای بود که تقریباً کسی به آن سر نمی‌زد. صاحبش، آندرس، به‌خاطر افت شدید فروش قصد داشت آن را ببندد." },
       { speaker: 'narrator', es: "Una tarde, una estudiante llamada Julia entró para buscar una novela. Al ver los estantes llenos, preguntó por qué la tienda tenía tan pocos clientes.", fa: "یک عصر، دانشجویی به نام جولیا برای پیدا کردن رمانی وارد شد. وقتی قفسه‌های پر را دید، پرسید چرا کتاب‌فروشی این‌قدر مشتری کمی دارد." },
