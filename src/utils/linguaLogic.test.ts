@@ -2070,7 +2070,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
   assert.equal(new Set(allVerbs.map((v) => v.infinitive)).size, allVerbs.length);
   assert.equal(new Set(allGrammar.map((g) => g.id)).size, allGrammar.length);
   const normalizeHeadword = (value: string) =>
-    value.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/^(el|la|los|las|un|una)\\s+/, '').trim();
+    value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(el|la|los|las|un|una)\s+/, '').trim();
   assert.equal(
     new Set(allVocab.map((item) => normalizeHeadword(item.es))).size,
     allVocab.length,
@@ -2090,9 +2090,9 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
   for (const story of allReaders) {
     const normalizedParagraphs = story.paragraphs.map((paragraph) =>
       paragraph.es.toLowerCase().normalize('NFD')
-        .replace(/[\\u0300-\\u036f]/g, '')
+        .replace(/[\u0300-\u036f]/g, '')
         .replace(/[¿?¡!.,;:—"'“”]/g, '')
-        .replace(/\\s+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim(),
     );
     assert.equal(
