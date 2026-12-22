@@ -2165,11 +2165,11 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
   assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-se-impersonal')?.level, 'B1');
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-verbos-de-cambio'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-se-accidental'));
-  const levelCounts = Object.fromEntries(['A1', 'A2', 'B1', 'B2'].map((level) => [
+  const cefrLessonTally = Object.fromEntries(['A1', 'A2', 'B1', 'B2'].map((level) => [
     level,
     allLessons.filter((lesson) => lesson.level === level).length,
   ]));
-  assert.deepEqual(levelCounts, { A1: 14, A2: 16, B1: 20, B2: 26 });
+  assert.deepEqual(cefrLessonTally, { A1: 14, A2: 16, B1: 20, B2: 26 });
 });
 
 
