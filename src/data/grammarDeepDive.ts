@@ -324,8 +324,7 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
       { question: 'فعل venir را درست صرف کن: «امیدوارم فردا بیایی».', prompt: 'Espero que ___ mañana.', answer: 'Espero que vengas mañana.', translation: 'امیدوارم فردا بیایی.', explanation: 'فاعل‌ها متفاوت‌اند؛ venir در subjuntivo به vengas تبدیل می‌شود.' },
       { question: 'با فاعل یکسان بگو: «می‌خواهم اسپانیایی یاد بگیرم».', answer: 'Quiero aprender español.', translation: 'می‌خواهم اسپانیایی یاد بگیرم.', explanation: 'وقتی فاعل querer و aprender یکی است، از مصدر استفاده می‌کنیم.' }
     ]
-  }
-
+  },
   'gr-a2-pronombres-objeto': {
     sections: [
       { title: '۱) اول نقش اسم را تشخیص بده', body: 'مفعول مستقیم همان شخص یا چیزی است که عمل مستقیماً روی آن انجام می‌شود: Compro el libro؛ ¿Qué compro? el libro. مفعول غیرمستقیم دریافت‌کننده یا شخصی است که چیزی برای او/به او انجام می‌شود: Escribo a Ana؛ ¿A quién escribo? a Ana. ترجمهٔ فارسی همیشه کافی نیست؛ نقش دستوری را از ساختار فعل و جمله تشخیص بده.' },
