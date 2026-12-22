@@ -21,7 +21,7 @@ const WORD_ROWS: WordRow[] = [
   ['el tobillo', 'مچ پا', 'توبییو', 'A2', 'سلامت و بدن', 'Me duele el tobillo al caminar.', 'وقتی راه می‌روم مچ پایم درد می‌کند.'],
   ['el síntoma', 'نشانه / علامت بیماری', 'سینتوما', 'B1', 'سلامت و بدن', 'La fiebre es uno de los síntomas.', 'تب یکی از علائم است.'],
   ['la asignatura', 'درس / واحد درسی', 'آسیناتورا', 'A2', 'تحصیل و آموزش', 'Este semestre tengo cinco asignaturas.', 'این ترم پنج درس دارم.'],
-  ['la matrícula', 'ثبت‌نام / شهریه ثبت‌نام', 'ماتریکولا', 'B1', 'تحصیل و آموزش', 'La matrícula de la universidad se abre en julio.', 'ثبت‌نام دانشگاه در ژوئیه باز می‌شود.'],
+  ['la matrícula', 'ثبت‌نام / شهریهٔ ثبت‌نام', 'ماتریکولا', 'B1', 'تحصیل و آموزش', 'El plazo de matrícula empieza en julio.', 'مهلت ثبت‌نام در ژوئیه آغاز می‌شود.'],
   ['los apuntes', 'جزوه‌ها / یادداشت‌های درسی', 'آپونتِس', 'A2', 'تحصیل و آموزش', '¿Me puedes pasar tus apuntes?', 'می‌توانی جزوه‌هایت را برایم بفرستی؟'],
   ['la beca', 'بورسیه تحصیلی', 'بِکا', 'B1', 'تحصیل و آموزش', 'Ha conseguido una beca para estudiar en España.', 'برای تحصیل در اسپانیا بورسیه گرفته است.'],
   ['el plazo', 'مهلت / بازه زمانی', 'پلاثو', 'B1', 'تحصیل و آموزش', 'El plazo de solicitud termina el viernes.', 'مهلت درخواست جمعه تمام می‌شود.'],

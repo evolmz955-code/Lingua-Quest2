@@ -16,7 +16,7 @@ const BANK: Record<string, QuestionDraft[]> = {
   'st-madrid-cafe': [
     q('سوفیا در کدام میدان قدم می‌زند؟', '¿Por dónde camina Sofía?', ['Por la Plaza Mayor.', 'Por el puerto.', 'Por el Parque del Retiro.'], 0, 'پاراگراف اول صریحاً Plaza Mayor را نام می‌برد.'),
     q('سوفیا در کافه چه چیزی سفارش می‌دهد؟', '¿Qué pide Sofía en la cafetería?', ['Una infusión y una tostada.', 'Un café con leche y dos churros.', 'Un zumo y un bocadillo.'], 1, 'سوفیا یک قهوه با شیر و دو چوروس می‌خواهد.'),
-    q('در پایان، سوفیا چه کاری انجام می‌دهد؟', '¿Qué hace Sofía al final?', ['Compra un libro.', 'Escribe tres palabras nuevas.', 'Llama a su hermano.'], 1, 'او دفترچه را باز می‌کند و سه کلمهٔ تازه می‌نویسد.'),
+    q('سوفیا در پایان به کجا می‌رود؟', '¿Adónde va Sofía al final?', ['Al museo.', 'A la estación.', 'A casa de su amiga.'], 0, 'کارلوس مسیر را توضیح می‌دهد و سوفیا از کافه بیرون می‌رود تا به موزه برود.'),
   ],
   'st-barcelona-market': [
     q('بازار در کدام منطقه قرار دارد؟', '¿Dónde está el mercado?', ['En la Barceloneta, cerca del mar.', 'En el centro de Toledo.', 'Junto a la estación de Granada.'], 0, 'داستان بازار را نزدیک دریا و در Barceloneta معرفی می‌کند.'),
@@ -120,7 +120,7 @@ const BANK: Record<string, QuestionDraft[]> = {
   ],
   'story-b1-estacion-pequena': [
     q('قطار به مقصد کدام شهر تأخیر دارد؟', '¿Hacia dónde va el tren retrasado?', ['A León.', 'A Sevilla.', 'A Valencia.'], 0, 'در پاراگراف نخست قطار به لئون معرفی می‌شود.'),
-    q('زن چرا به لئون سفر می‌کند؟', '¿Por qué viaja la mujer a León?', ['Para visitar a su hermana.', 'Para empezar un trabajo.', 'Para ver un museo.'], 0, 'او می‌خواهد خواهرش را ببیند و با او بدون عجله حرف بزند.'),
+    q('زن چرا به لئون سفر می‌کند؟', '¿Por qué viaja Isabel a León?', ['Para presentar un proyecto educativo.', 'Para visitar a su hermana.', 'Para asistir a un concierto.'], 0, 'ایزابل برای ارائهٔ یک طرح آموزشی به لئون می‌رود.'),
     q('تأخیر قطار در پایان چه نتیجه‌ای دارد؟', '¿Qué les regala finalmente la espera?', ['Una conversación inesperada.', 'Un billete gratuito.', 'Una visita guiada.'], 0, 'با وجود ناخوشایند بودن تأخیر، آن‌ها گفت‌وگویی تازه پیدا می‌کنند.'),
   ],
   'story-b2-archivo-voces': [
@@ -166,7 +166,7 @@ const BANK: Record<string, QuestionDraft[]> = {
   'story-b1-jardin-silencioso': [
     q('چرا در باغ صدای پرندگان شنیده نمی‌شد؟', '¿Por qué no llegaba suficiente agua a los árboles?', ['Porque una tubería estaba bloqueada.', 'Porque Marina cortó los árboles.', 'Porque el estanque estaba lleno.'], 0, 'لوله‌ای مسدود شده بود و آب به ریشه‌ها نمی‌رسید.'),
     q('پس از تعمیر لوله چه اتفاقی افتاد؟', '¿Qué ocurrió después de reparar la tubería?', ['Volvieron los pájaros.', 'El jardín se cerró.', 'Llegó una tormenta.'], 0, 'چند روز بعد پرندگان به باغ برگشتند.'),
-    q('چه کسی در تعمیر لوله به مارینا کمک می‌کند؟', '¿Quién ayuda a Marina a reparar la tubería?', ['El bibliotecario.', 'Su abuelo.', 'Un vecino del mercado.'], 0, 'در پاراگراف آخر آمده است که مارینا با کمک کتابدار لوله را تعمیر کرد.'),
+    q('کتابدار چه کمکی به مارینا می‌کند؟', '¿Qué ayuda ofrece el bibliotecario a Marina?', ['Conoce a un fontanero del barrio.', 'Compra plantas nuevas.', 'Limpia el estanque sin ayuda.'], 0, 'کتابدار یک لوله‌کش محلی را می‌شناسد و او را به مارینا معرفی می‌کند.'),
   ],
   'story-b2-casa-espejos': [
     q('الویرا در آینه‌ها چه چیزی پیدا می‌کند؟', '¿Qué esconden los espejos?', ['Notas y recuerdos.', 'Joyas antiguas.', 'Mapas de la ciudad.'], 0, 'هر آینه یادداشتی دربارهٔ خاطره یا حرفی ناگفته پنهان کرده بود.'),

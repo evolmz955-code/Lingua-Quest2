@@ -18,6 +18,8 @@ import { DEFAULT_VOCAB_CATEGORIES, INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INI
 import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from '../data/expandedVocabulary';
 import { inferVocabularyCategory } from './vocabCategorizer';
 import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/grammarExtended';
+import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
+import { FOUNDATION_GRAMMAR_DEEP_DIVE, FOUNDATION_GRAMMAR_LESSONS } from '../data/grammarFoundations';
 import { EXTENDED_STORIES } from '../data/extendedStories';
 import { MORE_STORIES } from '../data/moreStories';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
@@ -112,6 +114,17 @@ test('curriculum, new readers and all conjugation tables have complete learning 
     'Imperativo',
     'Imperativo negativo',
   ] as const;
+
+  const supportedKeys = Object.keys(buildOfflineVerbEntry('hablar', 'صحبت کردن').tenses);
+  assert.equal(supportedKeys.length, 16, 'the conjugator should expose sixteen current forms');
+  assert.deepEqual(new Set(supportedKeys), new Set(tenseKeys));
+  for (const obsolete of [
+    'Futuro de Subjuntivo',
+    'Futuro Perfecto de Subjuntivo',
+    'Pretérito Anterior',
+  ]) {
+    assert.equal(Object.prototype.hasOwnProperty.call(buildOfflineVerbEntry('hablar', 'صحبت کردن').tenses, obsolete), false);
+  }
 
   for (const verb of INITIAL_VERBS) {
     for (const tense of tenseKeys) {
@@ -922,6 +935,11 @@ test('all initial A1/A2 grammar lessons have complete bilingual teaching data an
       assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length, `Invalid answer key in ${lesson.id}`);
       assert.ok(question.explanationFa.trim(), `Missing answer explanation in ${lesson.id}`);
     }
+    const deepDive = GRAMMAR_DEEP_DIVE[lesson.id];
+    assert.ok(deepDive, `Initial grammar lesson ${lesson.id} needs deep-dive content`);
+    assert.ok(deepDive.sections.length >= 2, `Initial grammar lesson ${lesson.id} needs explanatory sections`);
+    assert.ok(deepDive.commonMistakes.length >= 1, `Initial grammar lesson ${lesson.id} needs common-mistake guidance`);
+    assert.ok(deepDive.practice.length >= 2, `Initial grammar lesson ${lesson.id} needs written practice`);
   }
 });
 
@@ -936,7 +954,8 @@ test('starter vocabulary and Spain-specific slang contain bilingual learning fie
 });
 
 test('all extended B1/B2 grammar lessons have complete rules, examples, quizzes and deep-dive practice', () => {
-  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 36);
+  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 38);
+  assert.ok(EXTENDED_GRAMMAR_LESSONS.some((lesson) => lesson.id === 'gr-b2-subordinadas-lugar-modo'));
 
   for (const lesson of EXTENDED_GRAMMAR_LESSONS) {
     assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Lesson ${lesson.id} needs a bilingual title`);
@@ -2052,13 +2071,45 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
   const allVocab = [...INITIAL_VOCAB, ...EXPANDED_VOCAB];
   const allSlangs = [...(await import('../data/curriculum')).INITIAL_SLANGS, ...EXPANDED_SLANGS];
   const allVerbs = [...INITIAL_VERBS, ...EXPANDED_VERBS];
-  const allGrammar = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS];
+  const allGrammar = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS, ...FOUNDATION_GRAMMAR_LESSONS];
 
   assert.equal(new Set(allVocab.map((v) => v.id)).size, allVocab.length);
   assert.equal(new Set(allSlangs.map((s) => s.id)).size, allSlangs.length);
   assert.equal(new Set(allVerbs.map((v) => v.infinitive)).size, allVerbs.length);
   assert.equal(new Set(allGrammar.map((g) => g.id)).size, allGrammar.length);
-  assert.equal(allGrammar.length, 52);
+  const normalizeHeadword = (value: string) =>
+    value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(el|la|los|las|un|una)\s+/, '').trim();
+  assert.equal(
+    new Set(allVocab.map((item) => normalizeHeadword(item.es))).size,
+    allVocab.length,
+    'built-in vocabulary must not repeat the same Spanish headword',
+  );
+  assert.equal(
+    new Set(allSlangs.map((item) => normalizeHeadword(item.es))).size,
+    allSlangs.length,
+    'built-in slang phrases must be unique',
+  );
+
+  const allReaders = [
+    ...INITIAL_STORIES,
+    ...MORE_STORIES,
+    ...EXTENDED_STORIES,
+  ];
+  for (const story of allReaders) {
+    const normalizedParagraphs = story.paragraphs.map((paragraph) =>
+      paragraph.es.toLowerCase().normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[¿?¡!.,;:—"'“”]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+    assert.equal(
+      new Set(normalizedParagraphs).size,
+      normalizedParagraphs.length,
+      `Story ${story.id} must not contain exact repeated paragraphs`,
+    );
+  }
+  assert.equal(allGrammar.length, 84);
 
   const grammarIds = new Set(allGrammar.map((g) => g.id));
   for (const key of Object.keys(GRAMMAR_IRREGULAR_VERBS)) {
@@ -2066,3 +2117,88 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
   }
 });
 
+
+test('complete grammar curriculum covers A1 through B2 with bilingual lessons and valid answer keys', () => {
+  const allLessons = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS, ...FOUNDATION_GRAMMAR_LESSONS];
+  assert.equal(allLessons.length, 84);
+  assert.equal(new Set(allLessons.map((lesson) => lesson.id)).size, allLessons.length);
+  assert.deepEqual(
+    [...new Set(allLessons.map((lesson) => lesson.level))].sort(),
+    ['A1', 'A2', 'B1', 'B2'],
+  );
+  for (const lesson of FOUNDATION_GRAMMAR_LESSONS) {
+    assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Foundation lesson ${lesson.id} needs bilingual titles`);
+    assert.ok(lesson.summaryFa.trim() && lesson.explanationFa.trim(), `Foundation lesson ${lesson.id} needs a complete explanation`);
+    assert.ok(lesson.rules.length >= 2, `Foundation lesson ${lesson.id} needs at least two grammar rules`);
+    assert.ok(lesson.examples.length >= 2, `Foundation lesson ${lesson.id} needs bilingual examples`);
+    assert.ok(lesson.quiz.length >= 2, `Foundation lesson ${lesson.id} needs at least two quiz questions`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim() && example.noteFa.trim(), `Foundation example in ${lesson.id} is incomplete`);
+    }
+    for (const question of lesson.quiz) {
+      assert.ok(question.options.length >= 3);
+      assert.ok(new Set(question.options).size === question.options.length);
+      assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length);
+      assert.ok(question.explanationFa.trim());
+    }
+    assert.ok(FOUNDATION_GRAMMAR_DEEP_DIVE[lesson.id], `Foundation lesson ${lesson.id} needs a deep-dive explanation`);
+    const deepDive = FOUNDATION_GRAMMAR_DEEP_DIVE[lesson.id];
+    assert.ok(deepDive.sections.length >= 2);
+    assert.ok(deepDive.commonMistakes.length >= 1);
+    assert.ok(deepDive.practice.length >= 2);
+  }
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-noun-gender'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-adjective-position'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-demonstratives'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-negation'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-personal-a'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-indefinido'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-pronombres-indirectos'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-subordinadas-lugar-modo'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-present-indicativo'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-imperfecto'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b1-temporal-subjunctive'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-relative-pronouns'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-numerals'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-tambien-tampoco'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-exclamatives'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-impersonal-hacer'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-real-conditionals'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-infinitive-clauses'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-relativas-basicas'));
+  assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-imperfecto-subjuntivo')?.level, 'B1');
+  assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-estilo-indirecto')?.level, 'B1');
+  assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-subjuntivo-indicativo')?.level, 'B1');
+  assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-subordinadas-sustantivas')?.level, 'B1');
+  assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-relativas-subjuntivo')?.level, 'B1');
+  assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-se-impersonal')?.level, 'B1');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-verbos-de-cambio'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-se-accidental'));
+  const cefrLessonTally = Object.fromEntries(['A1', 'A2', 'B1', 'B2'].map((level) => [
+    level,
+    allLessons.filter((lesson) => lesson.level === level).length,
+  ]));
+  assert.deepEqual(cefrLessonTally, { A1: 19, A2: 18, B1: 20, B2: 27 });
+});
+
+
+test('irregular preterite forms of reír and sonreír follow standard accentuation', async () => {
+  const { GRAMMAR_IRREGULAR_VERBS } = await import('../data/grammarIrregularVerbs');
+  const source = JSON.stringify(GRAMMAR_IRREGULAR_VERBS);
+  assert.match(source, /reír \(rio\)/);
+  assert.match(source, /sonreír \(sonrio\)/);
+  assert.ok(!source.includes('reír (rió)'), 'preterite reír form must be rio, without a written accent');
+  assert.ok(!source.includes('sonreír (sonrió)'), 'preterite sonreír form must be sonrio, without a written accent');
+});
+
+
+test('B2 unknown-place clause quiz uses non-interrogative donde with subjunctive', () => {
+  const lesson = EXTENDED_GRAMMAR_LESSONS.find((item) => item.id === 'gr-b2-subordinadas-lugar-modo');
+  assert.ok(lesson, 'B2 place and manner lesson must exist');
+  const question = lesson.quiz.find((item) => item.promptEs.includes('Buscaré un lugar'));
+  assert.ok(question, 'The unknown-place question must exist');
+  assert.match(question.promptEs, /lugar ___ podamos hablar/);
+  assert.equal(question.options[question.correctIndex], 'donde');
+  assert.ok(question.explanationFa.includes('podamos'));
+  assert.ok(question.explanationFa.includes('مکان هنوز مشخص نیست'));
+});

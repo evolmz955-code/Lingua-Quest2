@@ -22,6 +22,7 @@ import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
+import { FOUNDATION_GRAMMAR_DEEP_DIVE } from '../data/grammarFoundations';
 import { GRAMMAR_IRREGULAR_VERBS } from '../data/grammarIrregularVerbs';
 import otterMascotImg from '../assets/images/character_grammar_otter_1797662854587.jpg';
 
@@ -210,14 +211,17 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   const [deepError, setDeepError] = useState<string | null>(null);
 
   const filteredLessons = useMemo(() => {
-    if (levelFilter === 'ALL') return lessons;
-    return lessons.filter((l) => l.level === levelFilter);
+    const selected = levelFilter === 'ALL'
+      ? lessons
+      : lessons.filter((lesson) => lesson.level === levelFilter);
+    const levelOrder: Record<CefrLevel, number> = { A1: 0, A2: 1, B1: 2, B2: 3 };
+    return [...selected].sort((a, b) => levelOrder[a.level] - levelOrder[b.level]);
   }, [lessons, levelFilter]);
 
   const activeLesson =
     filteredLessons.find((l) => l.id === selectedId) || filteredLessons[0] || lessons[0];
   const activeDeepDive = activeLesson
-    ? GRAMMAR_DEEP_DIVE[activeLesson.id] || EXTENDED_GRAMMAR_DEEP_DIVE[activeLesson.id]
+    ? GRAMMAR_DEEP_DIVE[activeLesson.id] || EXTENDED_GRAMMAR_DEEP_DIVE[activeLesson.id] || FOUNDATION_GRAMMAR_DEEP_DIVE[activeLesson.id]
     : undefined;
   const activeIrregularGuide = activeLesson
     ? GRAMMAR_IRREGULAR_VERBS[activeLesson.id]

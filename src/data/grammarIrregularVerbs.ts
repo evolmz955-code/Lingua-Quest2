@@ -35,8 +35,8 @@ const IRREGULAR_PARTICIPLES_ENTRIES: IrregularVerbEntry[] = [
 
 const DOUBLE_PARTICIPLES_ENTRIES: IrregularVerbEntry[] = [
   { infinitive: 'freír', meaningFa: 'سرخ کردن', formsEs: 'freído / frito', noteFa: 'در اسپانیای محاوره «frito» بسیار رایج‌تر است (patatas fritas).' },
-  { infinitive: 'imprimir', meaningFa: 'چاپ کردن', formsEs: 'imprimido / impreso', noteFa: 'هر دو در زمان مرکب درست هستند؛ به‌عنوان صفت همیشه «impreso».' },
-  { infinitive: 'proveer', meaningFa: 'تأمین کردن', formsEs: 'proveído / provisto', noteFa: 'در زمان مرکب هر دو مجاز است؛ به‌عنوان صفت «provisto».' },
+  { infinitive: 'imprimir', meaningFa: 'چاپ کردن', formsEs: 'imprimido / impreso', noteFa: 'در زمان‌های مرکب هر دو صورت درست‌اند؛ در نقش صفت، impreso در اسپانیا رایج‌تر است، اما imprimido نیز صورت معتبر participio است.' },
+  { infinitive: 'proveer', meaningFa: 'تأمین کردن', formsEs: 'proveído / provisto', noteFa: 'در زمان‌های مرکب هر دو صورت مجازند؛ در کاربرد وصفی، provisto رایج‌تر است.' },
 ];
 
 const FUTURO_CONDICIONAL_STEMS = (endingNoteFa: string): IrregularVerbEntry[] => [
@@ -50,7 +50,7 @@ const FUTURO_CONDICIONAL_STEMS = (endingNoteFa: string): IrregularVerbEntry[] =>
   { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tendr-', noteFa: 'جایگزینی e با d · مشتقات: mantener, obtener, contener, detener, retener, sostener, entretener' },
   { infinitive: 'valer', meaningFa: 'ارزش داشتن', formsEs: 'valdr-', noteFa: 'جایگزینی e با d · مشتق: equivaler → equivaldr-' },
   { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'vendr-', noteFa: 'جایگزینی i با d · مشتقات: prevenir, convenir, intervenir, provenir, devenir' },
-  { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'dir-', noteFa: 'ریشه کوتاه‌شده · مشتقات: predecir → predir-/predecir-, contradecir → contradir-/contradecir-' },
+  { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'dir-', noteFa: 'ریشه کوتاه‌شده · مشتقات: predecir → predir-, contradecir → contradir-' },
   { infinitive: 'hacer', meaningFa: 'انجام دادن / ساختن', formsEs: 'har-', noteFa: 'ریشه کوتاه‌شده · مشتقات: deshacer → deshar-, rehacer → rehar-, satisfacer → satisfar-' },
 ];
 
@@ -95,7 +95,7 @@ const INDEFINIDO_IRREGULARS_GROUPS: IrregularVerbGroup[] = [
     titleFa: 'تغییر حرف صدادار در افعال -ir و تغییر املایی',
     ruleFa: 'در افعال -ir با تغییر ریشه، فقط در سوم شخص مفرد و جمع تغییر رخ می‌دهد. افعال -car/-gar/-zar فقط در اول شخص مفرد (yo) تغییر املایی دارند.',
     entries: [
-      { infinitive: 'pedir (e → i)', meaningFa: 'درخواست کردن / سفارش دادن', formsEs: 'pedí, pediste, pidió, pedimos, pedisteis, pidieron', noteFa: 'هم‌الگو: seguir, conseguir, elegir, repetir, servir, vestir, sentir (sintió), preferir (prefirió), mentir (mintió), divertir (divirtió), convertir (convirtió), reír (rió), sonreír (sonrió)' },
+      { infinitive: 'pedir (e → i)', meaningFa: 'درخواست کردن / سفارش دادن', formsEs: 'pedí, pediste, pidió, pedimos, pedisteis, pidieron', noteFa: 'هم‌الگو: seguir, conseguir, elegir, repetir, servir, vestir, sentir (sintió), preferir (prefirió), mentir (mintió), divertir (divirtió), convertir (convirtió), reír (rio), sonreír (sonrio). در گذشتهٔ ساده، این دو شکل طبق املای معیار بدون تکیه نوشته می‌شوند: rio و sonrio؛ با حال سادهٔ río و sonrío اشتباه نشوند.' },
       { infinitive: 'dormir / morir (o → u)', meaningFa: 'خوابیدن / مردن', formsEs: 'dormí, dormiste, durmió, dormimos, dormisteis, durmieron · murió, murieron' },
       { infinitive: 'leer / oír / caer / creer / construir (i → y)', meaningFa: 'خواندن / شنیدن / افتادن / باور داشتن / ساختن', formsEs: 'leyó / leyeron · oyó / oyeron · cayó / cayeron · creyó / creyeron · construyó / construyeron', noteFa: 'هم‌الگو: destruir, concluir, incluir, sustituir, distribuir' },
       { infinitive: '-car / -gar / -zar (فقط yo)', meaningFa: 'حفظ صدای تلفظ در اول شخص مفرد', formsEs: 'buscar → busqué · llegar → llegué · empezar → empecé', noteFa: 'سایر نمونه‌ها: tocar → toqué · pagar → pagué · jugar → jugué · almorzar → almorcé · cruzar → crucé' },
@@ -171,18 +171,58 @@ export const GRAMMAR_IRREGULAR_VERBS: Record<string, IrregularVerbGuide> = {
   },
 
   'gr-a2-perfecto-indefinido': {
-    titleFa: 'تمام افعال بی‌قاعدهٔ Pretérito Perfecto و Pretérito Indefinido',
-    introFa: 'در Pretérito Perfecto فعل کمکی haber همیشه ثابت است (he, has, ha, hemos, habéis, han) و بی‌قاعدگی فقط در اسم مفعول (participio) رخ می‌دهد. در Pretérito Indefinido ریشه‌های بی‌قاعده، افعال تماماً بی‌قاعده، تغییر ریشه -ir و تغییر املایی همگی باید حفظ شوند.',
+    titleFa: 'افعال بی‌قاعدهٔ Pretérito Perfecto',
+    introFa: 'Pretérito Perfecto با haber در زمان حال و participio ساخته می‌شود. در شکل‌های مرکب با haber، participio تغییر جنس و شمار نمی‌کند. بنابراین مهم‌ترین بی‌قاعدگی‌ها در خود participio هستند؛ صورت‌های رایج و دوگانه را در ادامه ببین.',
     groups: [
       {
-        titleFa: 'Pretérito Perfecto — تمام اسم‌های مفعول (Participios) بی‌قاعده',
-        ruleFa: 'همه مشتقاتی که با پیشوند ساخته می‌شوند (مثل proponer، devolver، descubrir) دقیقاً از همان participio بی‌قاعده تبعیت می‌کنند.',
+        titleFa: 'اسم‌های مفعول بی‌قاعده (Participios)',
+        ruleFa: 'در همهٔ صیغه‌ها پس از haber شکل participio ثابت می‌ماند: he escrito، has escrito، han escrito.',
         entries: IRREGULAR_PARTICIPLES_ENTRIES,
       },
       {
-        titleFa: 'Participios دوگانه (باقاعده و بی‌قاعده)',
-        ruleFa: 'سه فعل زیر دو شکل معتبر دارند که شکل بی‌قاعده‌شان در اسپانیای روزمره بسیار پرکاربردتر است.',
+        titleFa: 'Participios دوگانه',
+        ruleFa: 'برخی افعال دو صورت معتبر دارند؛ انتخاب آن‌ها به بافت و کاربرد فعلی/وصفی بستگی دارد.',
         entries: DOUBLE_PARTICIPLES_ENTRIES,
+      },
+    ],
+  },
+
+  'gr-a2-indefinido': {
+    titleFa: 'افعال بی‌قاعدهٔ Pretérito Indefinido',
+    introFa: 'در گذشتهٔ ساده، گروه‌هایی از افعال ریشهٔ ویژه، صرف کاملاً بی‌قاعده، تغییر ریشه در افعال -ir یا تغییر املایی دارند. ریشه‌های اصلی و صرف کامل هر گروه را همراه با مثال یاد بگیر.',
+    groups: [
+      {
+        titleFa: 'گروه‌های اصلی افعال بی‌قاعده',
+        ruleFa: 'ser و ir در این زمان صرف یکسان دارند؛ بسیاری از ریشه‌های بی‌قاعده پسوندهای بدون آکسان -e، -iste، -o، -imos، -isteis، -ieron می‌گیرند. در گروه j، سوم‌شخص جمع به -eron ختم می‌شود.',
+        entries: [
+          { infinitive: 'ser / ir', meaningFa: 'بودن / رفتن', formsEs: 'fui, fuiste, fue, fuimos, fuisteis, fueron' },
+          { infinitive: 'estar', meaningFa: 'بودن (حالت/مکان)', formsEs: 'estuve, estuviste, estuvo, estuvimos, estuvisteis, estuvieron' },
+          { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tuve, tuviste, tuvo, tuvimos, tuvisteis, tuvieron' },
+          { infinitive: 'hacer', meaningFa: 'انجام دادن', formsEs: 'hice, hiciste, hizo, hicimos, hicisteis, hicieron' },
+          { infinitive: 'poder', meaningFa: 'توانستن', formsEs: 'pude, pudiste, pudo, pudimos, pudisteis, pudieron' },
+          { infinitive: 'poner', meaningFa: 'گذاشتن', formsEs: 'puse, pusiste, puso, pusimos, pusisteis, pusieron' },
+          { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'vine, viniste, vino, vinimos, vinisteis, vinieron' },
+          { infinitive: 'querer', meaningFa: 'خواستن', formsEs: 'quise, quisiste, quiso, quisimos, quisisteis, quisieron' },
+          { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'dije, dijiste, dijo, dijimos, dijisteis, dijeron' },
+          { infinitive: 'traer', meaningFa: 'آوردن', formsEs: 'traje, trajiste, trajo, trajimos, trajisteis, trajeron' },
+        ],
+      },
+      {
+        titleFa: 'تغییر ریشه در سوم‌شخص افعال -ir',
+        ruleFa: 'در برخی افعال -ir، تغییر ریشه فقط در سوم‌شخص مفرد و جمع رخ می‌دهد: e → i یا o → u.',
+        entries: [
+          { infinitive: 'pedir', meaningFa: 'درخواست کردن', formsEs: 'pedí, pediste, pidió, pedimos, pedisteis, pidieron' },
+          { infinitive: 'dormir', meaningFa: 'خوابیدن', formsEs: 'dormí, dormiste, durmió, dormimos, dormisteis, durmieron' },
+          { infinitive: 'sentir', meaningFa: 'احساس کردن', formsEs: 'sentí, sentiste, sintió, sentimos, sentisteis, sintieron' },
+        ],
+      },
+      {
+        titleFa: 'تغییر املایی و شکل‌های بدون آکسان',
+        ruleFa: 'برای حفظ صدا در اول‌شخص مفرد: -car → -qué، -gar → -gué، -zar → -cé. شکل‌های fui، fue، dio و vio آکسان نمی‌گیرند.',
+        entries: [
+          { infinitive: 'buscar / llegar / empezar', meaningFa: 'جست‌وجو کردن / رسیدن / شروع کردن', formsEs: 'busqué · llegué · empecé' },
+          { infinitive: 'dar / ver', meaningFa: 'دادن / دیدن', formsEs: 'di, diste, dio, dimos, disteis, dieron · vi, viste, vio, vimos, visteis, vieron', noteFa: 'dio و vio بدون آکسان نوشته می‌شوند.' },
+        ],
       },
       ...INDEFINIDO_IRREGULARS_GROUPS,
     ],
@@ -570,7 +610,7 @@ export const GRAMMAR_IRREGULAR_VERBS: Record<string, IrregularVerbGuide> = {
         entries: [
           { infinitive: 'ser', meaningFa: 'بودن', formsEs: 'es → era · fue → había sido · será → sería · sé → fuera' },
           { infinitive: 'ir', meaningFa: 'رفتن', formsEs: 'voy → iba · fui → había ido · iré → iría · ve → fuera' },
-          { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'veo → veía · vi → había visto · veré → vería · ve / mira → viera' },
+          { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'veo → veía · vi → había visto · veré → vería · ve (امر ver) → viera' },
           { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tengo → tenía · tuve → había tenido · tendré → tendría · ten → tuviera' },
           { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'vengo → venía · vine → había venido · vendré → vendría · ven → viniera' },
           { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'digo → decía · dije → había dicho · diré → diría · di → dijera' },

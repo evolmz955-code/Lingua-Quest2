@@ -29,7 +29,7 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
   },
   'gr-a1-articulos': {
     sections: [
-      { title: '۱) جنسیت اسم را همراه خود اسم یاد بگیر', body: 'هر اسم در اسپانیایی جنس دستوری دارد. بسیاری از اسم‌های ختم‌شده به -o مذکر و بسیاری از اسم‌های ختم‌شده به -a مؤنث‌اند، اما این فقط یک الگوست. پایان‌های -ción، -sión، -dad و -tad اغلب مؤنث‌اند: la información، la televisión، la ciudad، la libertad.\nاستثناهای پرتکرار: el día، el mapa، el problema، el sistema، el tema. واژه را همراه حرف تعریف حفظ کن: el problema، نه فقط problema.' },
+      { title: '۱) جنسیت اسم را همراه خود اسم یاد بگیر', body: 'هر اسم در اسپانیایی جنس دستوری دارد. بسیاری از اسم‌های ختم‌شده به -o مذکر و بسیاری از اسم‌های ختم‌شده به -a مؤنث‌اند، اما این فقط یک الگوست. پایان‌های -ción، -sión، -dad و -tad اغلب مؤنث‌اند: la información، la televisión، la ciudad، la libertad.\nاستثناهای پرتکرارِ مذکر: el día، el mapa، el problema، el sistema، el tema. همچنین اسم‌های مؤنثی که با آوای /a/ تکیه‌دار آغاز می‌شوند در مفرد el می‌گیرند: el agua، el águila؛ اما جنس آن‌ها مؤنث می‌ماند: el agua fría، las aguas frías. واژه را همراه حرف تعریف و صفت حفظ کن.' },
       { title: '۲) معین و نامعین را از هم جدا کن', body: 'حروف معین el، la، los، las به چیزی مشخص یا شناخته‌شده اشاره می‌کنند. حروف نامعین un، una، unos، unas برای معرفی یا اشاره غیرمشخص‌اند. در جمع، unos/unas می‌توانند معنی «چند تا» بدهند. معمولاً پیش از اسم مفرد قابل‌شمارش در جمله به حرف تعریف یا تعیین‌کننده نیاز داریم.' },
       { title: '۳) صفت با اسم هماهنگ می‌شود', body: 'حرف تعریف و صفت باید با جنس و شمار اسم هماهنگ باشند: el libro rojo، la casa roja، los libros rojos، las casas rojas. بیشتر صفت‌های ختم‌شده به -o شکل مؤنث -a می‌گیرند؛ صفت‌های ختم‌شده به -e معمولاً برای مذکر و مؤنث یکسان‌اند: el coche grande، la casa grande.' },
       { title: '۴) دو ترکیب مهم', body: 'a + el = al و de + el = del: Voy al museo؛ Vengo del trabajo. این ادغام با la/los/las انجام نمی‌شود.' }
@@ -37,15 +37,18 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
     examples: [
       { es: 'La información es importante.', fa: 'اطلاعات مهم است.', noteFa: 'کلمه‌های ختم‌شده به -ción معمولاً مؤنث‌اند.' },
       { es: 'Tengo unos libros y una revista.', fa: 'چند کتاب و یک مجله دارم.', noteFa: 'unos جمع مذکر و una مفرد مؤنث است.' },
+      { es: 'El águila blanca vuela sobre el río.', fa: 'عقاب سفید بر فراز رودخانه پرواز می‌کند.', noteFa: 'águila مؤنث است؛ در مفرد el می‌گیرد، اما blanca با جنس مؤنث هماهنگ می‌شود.' },
       { es: 'Vamos al cine después del trabajo.', fa: 'بعد از کار به سینما می‌رویم.', noteFa: 'al و del از ادغام حرف اضافه با el ساخته شده‌اند.' }
     ],
     commonMistakes: [
       { wrong: 'La problema es difícil.', correct: 'El problema es difícil.', why: 'problema با وجود پایان -a مذکر است.' },
-      { wrong: 'La casas blancas.', correct: 'Las casas blancas.', why: 'حرف تعریف و صفت باید با اسم مؤنث جمع هماهنگ شوند.' }
+      { wrong: 'La casas blancas.', correct: 'Las casas blancas.', why: 'حرف تعریف و صفت باید با اسم مؤنث جمع هماهنگ شوند.' },
+      { wrong: 'El agua frío.', correct: 'El agua fría.', why: 'agua مؤنث است؛ el فقط شکل ویژهٔ حرف تعریف مفرد پیش از آوای a تکیه‌دار است و جنس صفت را عوض نمی‌کند.' }
     ],
     practice: [
       { question: 'حرف تعریف و صفت را درست کن: «خانه‌های سفید».', prompt: '___ casas ___', answer: 'Las casas blancas.', translation: 'خانه‌های سفید.', explanation: 'casa مؤنث است؛ در جمع، las و blancas می‌آیند.' },
-      { question: 'دو جمله را با al و del کامل کن.', prompt: 'Voy ___ museo. Vengo ___ supermercado.', answer: 'Voy al museo. Vengo del supermercado.', translation: 'به موزه می‌روم. از سوپرمارکت می‌آیم.', explanation: 'a + el برابر al و de + el برابر del است.' }
+      { question: 'دو جمله را با al و del کامل کن.', prompt: 'Voy ___ museo. Vengo ___ supermercado.', answer: 'Voy al museo. Vengo del supermercado.', translation: 'به موزه می‌روم. از سوپرمارکت می‌آیم.', explanation: 'a + el برابر al و de + el برابر del است.' },
+      { question: 'عبارت «آب سرد» را درست بنویس.', answer: 'el agua fría', translation: 'آب سرد', explanation: 'agua اسم مؤنث است؛ برای اسم مفردِ آغازشده با آوای a تکیه‌دار از el استفاده می‌شود، اما صفت همچنان مؤنث است.' }
     ]
   },
   'gr-a1-hay-estar': {
@@ -154,24 +157,28 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
   },
   'gr-a2-perfecto-indefinido': {
     sections: [
-      { title: '۱) Pretérito Perfecto را بساز', body: 'ساخت: haber در حال + participio. صرف haber: he، has، ha، hemos، habéis، han. برای فعل باقاعده، -ar به -ado و -er/-ir به -ido تبدیل می‌شود: hablar → hablado، comer → comido، vivir → vivido. برای تجربه زندگی و بازه هنوز باز یا مرتبط با اکنون کاربرد دارد.' },
-      { title: '۲) Pretérito Indefinido برای بازه بسته', body: 'Indefinido اتفاق کامل‌شده را در یک بازه گذشته و بسته روایت می‌کند: ayer، anoche، la semana pasada، en 2020، hace dos días. پایان باقاعده -ar: é, aste, ó, amos, asteis, aron؛ -er/-ir: í, iste, ió, imos, isteis, ieron.' },
-      { title: '۳) کاربرد رایج در اسپانیای اسپانیا', body: 'در بسیاری از موقعیت‌های اسپانیای اسپانیا: Hoy he hablado con Ana؛ Esta semana hemos trabajado. با بازه بسته: Ayer hablé con Ana؛ La semana pasada trabajamos. فقط به واژه نشانه تکیه نکن؛ منطقه و نگاه گوینده نیز مؤثر است. کاربرد این دو زمان در بخش‌هایی از آمریکای لاتین متفاوت است.' },
-      { title: '۴) Participio بی‌قاعده', body: 'شکل‌های پرتکرار: hacer → hecho، ver → visto، escribir → escrito، decir → dicho، poner → puesto، volver → vuelto، abrir → abierto، romper → roto، morir → muerto. بعد از haber، participio با جنس و شمار هماهنگ نمی‌شود: Ella ha escrito.' }
+      { title: '۱) ساخت Pretérito Perfecto', body: 'این زمان از haber در حال ساده و participio ساخته می‌شود: he، has، ha، hemos، habéis، han + participio. برای فعل‌های باقاعده: hablar → hablado، comer → comido، vivir → vivido. فعل haber صرف می‌شود، اما participio در تمام اشخاص ثابت می‌ماند.' },
+      { title: '۲) کاربرد برای تجربه تا اکنون', body: 'برای پرسیدن یا گفتن تجربه‌ای تا زمان حال: ¿Has estado alguna vez en Granada?؛ Nunca he probado ese plato. معمولاً زمان دقیق و بسته‌ای مانند ayer ذکر نمی‌شود، مگر اینکه ساختار جمله معنای دیگری داشته باشد.' },
+      { title: '۳) بازهٔ زمانی هنوز باز یا مرتبط با اکنون', body: 'در بسیاری از موقعیت‌های اسپانیای اسپانیا، برای hoy، esta semana، este mes و بازه‌های هنوز ادامه‌دار از perfecto استفاده می‌شود: Hoy he hablado con Ana؛ Esta semana hemos trabajado mucho. اما فقط به قید زمان تکیه نکن؛ ارتباط معنایی گوینده با اکنون هم مهم است و کاربرد منطقه‌ای تفاوت دارد.' },
+      { title: '۴) قیدهای رایج', body: 'ya، todavía no، alguna vez، nunca، recientemente و últimamente زیاد با perfecto دیده می‌شوند: ¿Ya has comido?؛ Todavía no he recibido el correo. جای قیدها به ساخت جمله بستگی دارد.' },
+      { title: '۵) Participios بی‌قاعده و هماهنگی', body: 'شکل‌های پرتکرار: hacer → hecho، ver → visto، escribir → escrito، decir → dicho، poner → puesto، volver → vuelto، abrir → abierto، romper → roto، morir → muerto. بعد از haber، participio تغییر جنس و شمار نمی‌کند: Ella ha escrito dos cartas؛ Las hemos visto.' },
+      { title: '۶) تفاوت منطقه‌ای', body: 'در اسپانیای اسپانیا، perfecto در بسیاری از جمله‌های مربوط به امروز یا بازهٔ جاری رایج است؛ در بخش‌هایی از آمریکای لاتین، indefinido در همین موقعیت‌ها گسترده‌تر به کار می‌رود. این تفاوت را باید به‌عنوان تنوع منطقه‌ای شناخت، نه اینکه یک منطقه را نادرست بدانیم.' },
     ],
     examples: [
-      { es: 'Hoy he terminado dos ejercicios.', fa: 'امروز دو تمرین را تمام کرده‌ام.', noteFa: 'امروز هنوز بازه جاری است؛ کاربرد رایج perfecto در اسپانیا.' },
-      { es: 'Ayer terminé los deberes a las ocho.', fa: 'دیروز تکالیف را ساعت هشت تمام کردم.', noteFa: 'دیروز بازه بسته است؛ indefinido.' },
-      { es: '¿Has estado alguna vez en Sevilla?', fa: 'تا به حال در سویا بوده‌ای؟', noteFa: 'پرسش درباره تجربه تا این لحظه.' }
+      { es: 'Hoy he terminado dos ejercicios.', fa: 'امروز دو تمرین را تمام کرده‌ام.', noteFa: 'بازهٔ امروز هنوز ادامه دارد؛ کاربرد رایج perfecto در اسپانیا.' },
+      { es: '¿Has estado alguna vez en Sevilla?', fa: 'تا به حال در سویا بوده‌ای؟', noteFa: 'پرسش دربارهٔ تجربه تا این لحظه.' },
+      { es: 'Todavía no hemos recibido la respuesta.', fa: 'هنوز پاسخ را دریافت نکرده‌ایم.', noteFa: 'نتیجه تا اکنون رخ نداده است.' },
+      { es: 'He escrito tres correos esta mañana.', fa: 'امروز صبح سه ایمیل نوشته‌ام.', noteFa: 'برای بازه‌ای که از دید گوینده هنوز به زمان حال پیوند دارد.' },
     ],
     commonMistakes: [
-      { wrong: 'Ayer he visto a Marta.', correct: 'Ayer vi a Marta.', why: 'در الگوی رایج اسپانیای اسپانیا، ayer بازه بسته و با indefinido است.' },
-      { wrong: 'Ella ha escribida una carta.', correct: 'Ella ha escrito una carta.', why: 'بعد از haber، participio تغییر جنس و شمار نمی‌کند.' }
+      { wrong: 'Ella ha escribida una carta.', correct: 'Ella ha escrito una carta.', why: 'بعد از haber، participio تغییر جنس و شمار نمی‌کند.' },
+      { wrong: 'Nunca he veído esa película.', correct: 'Nunca he visto esa película.', why: 'participio بی‌قاعدهٔ ver برابر visto است.' },
+      { wrong: 'He visitado Sevilla ayer. (در الگوی رایج اسپانیای اسپانیا)', correct: 'Visité Sevilla ayer.', why: 'وقتی ayer یک زمان مشخص و بسته را تعیین می‌کند، در اسپانیای اسپانیا معمولاً indefinido مناسب‌تر است؛ کاربرد منطقه‌ای را نیز بشناس.' },
     ],
     practice: [
-      { question: 'بگو «این هفته سه کتاب خوانده‌ام».', prompt: 'Esta semana ___ tres libros.', answer: 'Esta semana he leído tres libros.', translation: 'این هفته سه کتاب خوانده‌ام.', explanation: 'esta semana اگر هنوز ادامه دارد، معمولاً perfecto می‌گیرد.' },
-      { question: 'بگو «سال گذشته به گرانادا سفر کردم».', answer: 'El año pasado viajé a Granada.', translation: 'سال گذشته به گرانادا سفر کردم.', explanation: 'el año pasado بازه تمام‌شده است؛ indefinido.' }
-    ]
+      { question: 'بگو: «این هفته سه کتاب خوانده‌ام».', prompt: 'Esta semana ___ tres libros.', answer: 'Esta semana he leído tres libros.', translation: 'این هفته سه کتاب خوانده‌ام.', explanation: 'esta semana اگر هنوز ادامه دارد، در اسپانیای اسپانیا معمولاً perfecto می‌گیرد.' },
+      { question: 'با nunca یک تجربهٔ منفی بساز: «هرگز غذای ژاپنی نچشیده‌ام».', answer: 'Nunca he probado comida japonesa.', translation: 'هرگز غذای ژاپنی نچشیده‌ام.', explanation: 'تجربهٔ زندگی تا اکنون با nunca + Pretérito Perfecto بیان می‌شود.' },
+    ],
   },
   'gr-b1-preterito-imperfecto': {
     sections: [
@@ -321,5 +328,79 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
       { question: 'فعل venir را درست صرف کن: «امیدوارم فردا بیایی».', prompt: 'Espero que ___ mañana.', answer: 'Espero que vengas mañana.', translation: 'امیدوارم فردا بیایی.', explanation: 'فاعل‌ها متفاوت‌اند؛ venir در subjuntivo به vengas تبدیل می‌شود.' },
       { question: 'با فاعل یکسان بگو: «می‌خواهم اسپانیایی یاد بگیرم».', answer: 'Quiero aprender español.', translation: 'می‌خواهم اسپانیایی یاد بگیرم.', explanation: 'وقتی فاعل querer و aprender یکی است، از مصدر استفاده می‌کنیم.' }
     ]
+  },
+  'gr-a2-pronombres-objeto': {
+    sections: [
+      { title: '۱) مفعول مستقیم چه نقشی دارد؟', body: 'مفعول مستقیم شخص یا چیزی است که عمل مستقیماً روی آن انجام می‌شود: Compro el libro؛ ¿Qué compro? el libro. ضمیر مستقیم جای این اسم را می‌گیرد و جنس و شمار آن را حفظ می‌کند.' },
+      { title: '۲) چهار ضمیر مستقیم را حفظ کن', body: 'lo = مذکر مفرد؛ la = مؤنث مفرد؛ los = مذکر جمع؛ las = مؤنث جمع. نمونه: el informe → lo؛ la carta → la؛ los zapatos → los؛ las llaves → las. اگر شخص مشخص مفعول مستقیم باشد، معمولاً a شخصی می‌آید: Veo a Marta → La veo.' },
+      { title: '۳) lo خنثی', body: 'lo گاهی به اسم مذکر اشاره نمی‌کند؛ بلکه یک گفته، ایده، واقعیت یا وضعیت کامل را به‌صورت خنثی بازمی‌تاباند: No lo sé؛ No lo entiendo؛ No lo veo así. آن را با lo + صفت و ساختار lo que مقایسه کن: Lo importante es descansar؛ No entiendo lo que dices.' },
+      { title: '۴) جایگاه ضمیر', body: 'در جملهٔ معمول، ضمیر پیش از فعل صرف‌شده است: La conozco؛ Lo tengo. کنار مصدر دو جایگاه ممکن است: Lo quiero comprar / Quiero comprarlo. با gerundio نیز: Lo estoy leyendo / Estoy leyéndolo. در امر مثبت به انتهای فعل می‌چسبد: Cómpralo؛ در امر منفی پیش از فعل است: No lo compres.' },
+      { title: '۵) a شخصی و leísmo', body: 'a پیش از مفعول مستقیمِ شخص مشخص می‌آید، اما این a به معنی مفعول غیرمستقیم نیست: Veo a Javier → Lo veo. در بخش‌هایی از اسپانیا، leísmo برای شخص مذکر مفرد پذیرفته است: Le conozco. برای یادگیری نقش دستوری، ابتدا الگوی پایهٔ lo/la/los/las را مسلط شو و leísmo را به اشیا یا همهٔ جمع‌ها تعمیم نده.' },
+    ],
+    examples: [
+      { es: '¿Tienes el informe? Sí, lo tengo en el ordenador.', fa: 'گزارش را داری؟ بله، آن را در رایانه دارم.', noteFa: 'el informe مذکر مفرد و مفعول مستقیم است؛ lo جای آن آمده است.' },
+      { es: '¿Has visto a Lucía? Sí, la vi ayer.', fa: 'لوسیا را دیده‌ای؟ بله، دیروز او را دیدم.', noteFa: 'Lucía شخص مؤنث و مفعول مستقیم است؛ a شخصی می‌آید و ضمیر la است.' },
+      { es: 'No sé lo que ocurrió y no lo entiendo.', fa: 'نمی‌دانم چه اتفاقی افتاد و آن را درک نمی‌کنم.', noteFa: 'lo دوم به کل موقعیت اشاره می‌کند، نه به یک اسم مذکر.' },
+      { es: 'Quiero comprar las entradas. → Quiero comprarlas.', fa: 'می‌خواهم بلیت‌ها را بخرم.', noteFa: 'ضمیر مؤنث جمع به مصدر می‌چسبد.' },
+    ],
+    commonMistakes: [
+      { wrong: '¿Tienes la llave? Sí, le tengo.', correct: '¿Tienes la llave? Sí, la tengo.', why: 'la llave مؤنث مفرد و مفعول مستقیم است؛ ضمیر مناسب la است.' },
+      { wrong: 'Veo la todos los días.', correct: 'La veo todos los días.', why: 'ضمیر مفعولی پیش از فعل صرف‌شده می‌آید.' },
+      { wrong: 'No sé la que ocurrió.', correct: 'No sé lo que ocurrió.', why: 'lo que برای ارجاع به «آنچه/اتفاقی که» به کار می‌رود.' },
+    ],
+    practice: [
+      { question: 'ضمیر مستقیم را جایگزین کن: «Compro las entradas».', answer: 'Las compro.', translation: 'بلیت‌ها را می‌خرم.', explanation: 'las entradas مؤنث جمع و مفعول مستقیم است؛ las پیش از فعل می‌آید.' },
+      { question: 'با lo خنثی بگو: «نمی‌فهمم چه اتفاقی افتاد».', answer: 'No entiendo lo que pasó. / No lo entiendo.', translation: 'نمی‌فهمم چه اتفاقی افتاد / آن را نمی‌فهمم.', explanation: 'lo می‌تواند به کل وضعیت یا ایدهٔ مطرح‌شده اشاره کند.' },
+    ],
+  },
+  'gr-a2-pronombres-indirectos': {
+    sections: [
+      { title: '۱) مفعول غیرمستقیم چه کسی است؟', body: 'مفعول غیرمستقیم معمولاً دریافت‌کننده، مخاطب یا شخص متأثر از عمل است: Doy el libro a Ana؛ شخص دریافت‌کننده Ana است. سؤال «به چه کسی؟ / برای چه کسی؟» می‌تواند کمک کند، اما همیشه باید ساخت فعل را هم بررسی کنی.' },
+      { title: '۲) ضمیرهای غیرمستقیم', body: 'me، te، le، nos، os، les. این ضمیرها با جنس شخص تغییر نمی‌کنند: Le escribo a Ana؛ Le escribo a Carlos. برای جمع: Les escribo a mis padres. در اسپانیا، os برای خطاب غیررسمی جمع رایج است.' },
+      { title: '۳) فعل‌های پرکاربرد', body: 'dar، enviar، escribir، decir، contar، enseñar، prestar و regalar معمولاً دریافت‌کنندهٔ غیرمستقیم می‌گیرند: Le doy el libro؛ Les envío un mensaje. در ساختار gustar و فعل‌های مشابه، شخص تجربه‌کننده با ضمیر غیرمستقیم می‌آید: A Marta le gustan los museos.' },
+      { title: '۴) گروه a + شخص همراه ضمیر', body: 'در اسپانیایی، گروه مفعول غیرمستقیمِ مشخص اغلب همراه با ضمیر متناظر می‌آید: A Ana le escribo؛ A mis padres les mando una foto. این تکرار برای روشن‌کردن مرجع یا تأکید نیز مفید است. اگر گروه a + شخص را در آغاز بیاوری، ضمیر همچنان در جمله باقی می‌ماند.' },
+      { title: '۵) جایگاه ضمیر', body: 'با فعل صرف‌شده ضمیر پیش از فعل می‌آید: Te escribo؛ Le mando un mensaje. با مصدر می‌توان آن را به مصدر چسباند یا پیش از فعل صرف‌شده آورد: Voy a escribirte / Te voy a escribir. در امر مثبت به فعل می‌چسبد: Dile la verdad. ترکیب هم‌زمان ضمیر مستقیم و غیرمستقیم و تبدیل le/les به se در درس B1 آموزش داده می‌شود.' },
+      { title: '۶) فرق مفعول مستقیم و غیرمستقیم', body: 'Compro el libro a Ana: el libro مفعول مستقیم است و a Ana دریافت‌کنندهٔ غیرمستقیم. می‌توان گفت: Le compro el libro؛ در سطح B1 هر دو را کنار هم می‌آوریم: Se lo compro. در A2 فعلاً نقش هر کدام را جدا تشخیص بده.' },
+    ],
+    examples: [
+      { es: 'Escribo a mis padres. Les escribo cada domingo.', fa: 'به والدینم نامه می‌نویسم. هر یکشنبه به آن‌ها می‌نویسم.', noteFa: 'a mis padres دریافت‌کننده‌اند؛ پس les می‌آید.' },
+      { es: 'A mi hermana le gusta el arte.', fa: 'خواهرم هنر را دوست دارد.', noteFa: 'شخص تجربه‌کننده با le نشان داده می‌شود؛ el arte فاعل دستوری است.' },
+      { es: 'Voy a enviarles una foto esta tarde.', fa: 'امروز بعدازظهر قرار است عکسی برایشان بفرستم.', noteFa: 'ضمیر les به مصدر enviar می‌چسبد.' },
+      { es: 'A Marta le he contado la noticia.', fa: 'خبر را به مارتا گفته‌ام.', noteFa: 'گروه a Marta با ضمیر le همراه است.' },
+    ],
+    commonMistakes: [
+      { wrong: 'A Marta la doy el libro.', correct: 'A Marta le doy el libro.', why: 'Marta دریافت‌کننده است؛ ضمیر غیرمستقیم le می‌آید، نه ضمیر مستقیم la.' },
+      { wrong: 'Escribo mis padres cada semana.', correct: 'Escribo a mis padres cada semana. / Les escribo a mis padres cada semana.', why: 'پیش از شخص به‌عنوان مفعول غیرمستقیم a می‌آید؛ ضمیر les نیز می‌تواند همراه آن باشد.' },
+      { wrong: 'A mi hermana gustan los museos.', correct: 'A mi hermana le gustan los museos.', why: 'در ساختار gustar ضمیر غیرمستقیمِ تجربه‌کننده لازم است؛ فعل با اسم جمع los museos جمع می‌آید.' },
+    ],
+    practice: [
+      { question: 'جمله را با ضمیر غیرمستقیم جایگزین کن: «Doy las llaves a mi hermana».', answer: 'Le doy las llaves.', translation: 'کلیدها را به خواهرم می‌دهم.', explanation: 'a mi hermana دریافت‌کننده است؛ ضمیر غیرمستقیم سوم‌شخص مفرد le می‌آید.' },
+      { question: 'جمله را با ضمیر مناسب کامل کن: «A mis amigos ___ gusta el cine».', answer: 'A mis amigos les gusta el cine.', translation: 'دوستانم سینما را دوست دارند.', explanation: 'گروه a mis amigos با les همراه می‌شود؛ el cine مفرد است، پس gusta می‌آید.' },
+    ],
+  },
+  'gr-a2-indefinido': {
+    sections: [
+      { title: '۱) چه وقت از Indefinido استفاده می‌کنیم؟', body: 'Pretérito indefinido رویدادی را در گذشته به‌صورت کامل و محدود روایت می‌کند: ayer، anoche، el lunes pasado، en 2023، hace dos días. در روایت، زنجیرهٔ اتفاق‌ها را نیز با این زمان جلو می‌بریم. تفاوت دقیق آن با imperfecto در درس B1 جداگانه بررسی می‌شود.' },
+      { title: '۲) پایان‌های باقاعده', body: 'برای -ar: -é، -aste، -ó، -amos، -asteis، -aron. برای -er/-ir: -í، -iste، -ió، -imos، -isteis، -ieron. در الگوی باقاعده، yo و él/ella/usted آکسان دارند: hablé/habló؛ comí/comió.' },
+      { title: '۳) بی‌قاعده‌های اصلی', body: 'پرکاربردها: ser/ir → fui, fuiste, fue, fuimos, fuisteis, fueron؛ tener → tuve؛ estar → estuve؛ hacer → hice (سوم‌شخص: hizo)؛ poder → pude؛ poner → puse؛ venir → vine؛ querer → quise؛ decir → dije (سوم‌شخص جمع: dijeron)؛ traer → traje (trajeron). این ریشه‌ها معمولاً پسوندهای بدون آکسان -e، -iste، -o، -imos، -isteis، -ieron می‌گیرند؛ گروه j در سوم‌شخص جمع -eron دارد.' },
+      { title: '۴) تغییر املایی و تغییر ریشه', body: 'برای حفظ صدا: buscar → busqué، llegar → llegué، empezar → empecé. در بعضی افعال -ir تغییر ریشه فقط در سوم‌شخص رخ می‌دهد: pedir → pidió/pidieron؛ dormir → durmió/durmieron؛ sentir → sintió/sintieron. افعال خواندن و شنیدن در سوم‌شخص i را به y تبدیل می‌کنند: leyó/leyeron، oyó/oyeron.' },
+      { title: '۵) آکسان‌ها و شکل‌های بدون آکسان', body: 'در افعال باقاعدهٔ -ar و -er/-ir، اول‌شخص و سوم‌شخص مفرد آکسان دارند: hablé، habló، comí، comió. اما fui، fue، dio و vio آکسان نمی‌گیرند. در حال ساده، rio و sonrio نیز طبق املای معیار بدون آکسان نوشته می‌شوند؛ با río/sonrío در زمان حال اشتباه نکن.' },
+      { title: '۶) تفاوت منطقه‌ای با Pretérito Perfecto', body: 'در اسپانیای اسپانیا، برای بسیاری از بازه‌های هنوز باز مثل hoy و esta semana، perfecto رایج است و برای ayer و بازه‌های بسته، indefinido. در برخی مناطق آمریکای لاتین، indefinido دامنهٔ کاربرد گسترده‌تری دارد. انتخاب زمان فقط به یک قید محدود نیست و نگاه گوینده به بازهٔ زمانی نیز مهم است.' },
+    ],
+    examples: [
+      { es: 'Ayer fui al museo y vi una exposición interesante.', fa: 'دیروز به موزه رفتم و نمایشگاه جالبی دیدم.', noteFa: 'fui و vi شکل‌های بی‌قاعده و بدون آکسان‌اند.' },
+      { es: 'El sábado hice una tarta y la llevé a casa de Ana.', fa: 'شنبه کیکی درست کردم و آن را به خانهٔ آنا بردم.', noteFa: 'hice ریشهٔ بی‌قاعده دارد؛ llevé فعل باقاعدهٔ -ar است.' },
+      { es: 'Primero llegamos, cenamos y después salimos.', fa: 'اول رسیدیم، شام خوردیم و بعد بیرون رفتیم.', noteFa: 'زنجیرهٔ رویدادهای کامل‌شده با indefinido روایت می‌شود.' },
+      { es: 'La semana pasada dormí poco y me sentí cansada.', fa: 'هفتهٔ گذشته کم خوابیدم و احساس خستگی کردم.', noteFa: 'dormí و sentí در اینجا به رویدادهای محدود گذشته اشاره دارند.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Ayer he visto una película.', correct: 'Ayer vi una película.', why: 'در الگوی رایج اسپانیای اسپانیا، ayer بازهٔ بسته است و معمولاً indefinido می‌گیرد.' },
+      { wrong: 'Ayer yo hablò con Ana.', correct: 'Ayer hablé con Ana.', why: 'اول‌شخص مفرد -ar به -é ختم می‌شود؛ شکل سوم‌شخص habló است.' },
+      { wrong: 'Ayer fui al cine y he cenado fuera.', correct: 'Ayer fui al cine y cené fuera.', why: 'در روایت یک بازهٔ بستهٔ گذشته، indefinido را در زنجیرهٔ رویدادها حفظ کن.' },
+    ],
+    practice: [
+      { question: 'بگو: «دیروز به مادرید رفتم و با دوستم شام خوردم».', answer: 'Ayer fui a Madrid y cené con mi amiga.', translation: 'دیروز به مادرید رفتم و با دوستم شام خوردم.', explanation: 'fui بی‌قاعدهٔ ser/ir و cené باقاعدهٔ -ar است.' },
+      { question: 'صرف درست فعل tener را در جمله بنویس: «هفتهٔ گذشته وقت زیادی داشتم».', answer: 'La semana pasada tuve mucho tiempo.', translation: 'هفتهٔ گذشته وقت زیادی داشتم.', explanation: 'tener در indefinido ریشهٔ tuv- می‌گیرد: tuve.' },
+    ],
   }
 };
