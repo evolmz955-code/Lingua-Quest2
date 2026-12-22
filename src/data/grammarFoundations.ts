@@ -520,7 +520,7 @@ const TOPICS: FoundationTopic[] = [
       { question: 'بگو: «موزه‌ای که درباره‌اش حرف زدیم بسته است».', answer: 'El museo del que hablamos está cerrado.', translation: 'موزه‌ای که درباره‌اش حرف زدیم بسته است.', explanation: 'حرف اضافهٔ de با el que ترکیب می‌شود: del que.' },
       { question: 'بگو: «این همان چیزی است که می‌خواستم توضیح بدهم».', answer: 'Esto es lo que quería explicar.', translation: 'این همان چیزی است که می‌خواستم توضیح بدهم.', explanation: 'lo que به محتوای کامل بند وابسته اشاره دارد.' },
     ],
-  },,
+  },
   {
     id: 'gr-b2-verbos-de-cambio',
     level: 'B2',
