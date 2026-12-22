@@ -609,6 +609,121 @@ const TOPICS: FoundationTopic[] = [
       { question: 'بگو: «گوشی‌ام از دستم افتاد».', answer: 'Se me cayó el móvil.', translation: 'گوشی‌ام از دستم افتاد.', explanation: 'el móvil فاعل دستوری مفرد؛ me شخص متأثر؛ se ساختار رخداد ناخواسته.' },
     ],
   }
+
+  {
+    id: 'gr-a1-numerals',
+    level: 'A1',
+    titleFa: 'اعداد اصلی و ترتیبی پایه',
+    titleEs: 'Numerales cardinales y ordinales',
+    summaryFa: 'گفتن عدد، سن، قیمت و ترتیب با اعداد اصلی و ترتیبی تا دهم.',
+    explanationFa: 'اعداد اصلی برای شمارش و مقدار و اعداد ترتیبی برای ترتیب به کار می‌روند. عدد یک پیش از اسم مذکر مفرد معمولاً به شکل un و پیش از اسم مؤنث به شکل una می‌آید؛ اعداد صدتایی نیز در موارد لازم با اسم از نظر جنس هماهنگ می‌شوند.',
+    rules: [
+      { label: 'اعداد اصلی', formulaEs: 'uno, dos, tres... veinte, treinta, cien, mil', meaningFa: 'برای شمارش، سن، قیمت و مقدار.' },
+      { label: 'عدد یک پیش از اسم', formulaEs: 'veintiún libros · treinta y una casas', meaningFa: 'uno پیش از اسم مذکر مفرد به un و در مؤنث به una تبدیل می‌شود.' },
+      { label: 'هماهنگی صدتایی‌ها', formulaEs: 'doscientos libros · doscientas páginas', meaningFa: 'اعدادی مانند doscientos با اسم از نظر جنس هماهنگ می‌شوند.' },
+      { label: 'اعداد ترتیبی', formulaEs: 'primero, segundo, tercero... décimo', meaningFa: 'برای نشان‌دادن رتبه یا ترتیب؛ primero و tercero پیش از اسم مذکر مفرد به primer و tercer تبدیل می‌شوند.' },
+    ],
+    examples: [
+      { es: 'Tengo veintitrés años y vivo en el tercer piso.', fa: 'بیست‌وسه سال دارم و در طبقهٔ سوم زندگی می‌کنم.', noteFa: 'veintitrés عدد اصلی است؛ tercero پیش از اسم مذکر مفرد به tercer تبدیل شده است.' },
+      { es: 'La biblioteca tiene doscientas sillas.', fa: 'کتابخانه دویست صندلی دارد.', noteFa: 'doscientas با اسم مؤنث جمع sillas هماهنگ شده است.' },
+      { es: 'Hoy es el primer día del curso.', fa: 'امروز اولین روز دوره است.', noteFa: 'primero پیش از اسم مذکر مفرد به primer کوتاه می‌شود.' },
+    ],
+    quiz: [
+      { questionFa: 'شکل درست عدد یک پیش از اسم مذکر را انتخاب کن.', promptEs: 'Tengo ___ hermano.', options: ['uno', 'un', 'una', 'unos'], correctIndex: 1, explanationFa: 'uno پیش از اسم مذکر مفرد به un تبدیل می‌شود: un hermano.' },
+      { questionFa: 'عدد صدتایی را با اسم مؤنث هماهنگ کن.', promptEs: 'Hay ___ personas en la sala.', options: ['doscientos', 'doscientas', 'doscientasos', 'doscientas de'], correctIndex: 1, explanationFa: 'personas مؤنث جمع است؛ doscientos به doscientas تبدیل می‌شود.' },
+      { questionFa: 'شکل ترتیبی درست پیش از اسم مذکر مفرد کدام است؟', promptEs: 'Es el ___ capítulo.', options: ['primero', 'primer', 'primera', 'primero de'], correctIndex: 1, explanationFa: 'primero پیش از اسم مذکر مفرد به primer کوتاه می‌شود.' },
+    ],
+    sections: [
+      { title: '۱) اعداد اصلی برای شمارش', body: 'اعداد اصلی مقدار را نشان می‌دهند: uno، dos، tres، diez، veinte، treinta، cien، mil. از ۳۱ به بالا معمولاً دهگان و یکان با y وصل می‌شوند: treinta y uno، cuarenta y dos. عددها برای سن نیز با فعل tener می‌آیند: Tengo treinta años.' },
+      { title: '۲) uno پیش از اسم', body: 'وقتی uno مستقیماً پیش از اسم مذکر مفرد قرار می‌گیرد، به un تبدیل می‌شود: un libro، veintiún días، treinta y un estudiantes. برای مؤنث una می‌آید: una casa، veintiuna personas. این قاعده را با پاسخ مستقل «uno» اشتباه نکن.' },
+      { title: '۳) صدتایی‌ها و جنس', body: 'اعداد مانند doscientos، trescientos و cuatrocientos با اسم از نظر جنس هماهنگ می‌شوند: doscientos euros، doscientas páginas. mil در این ساختار تغییر جنس ندارد: mil personas.' },
+      { title: '۴) ترتیب و رتبه', body: 'اعداد ترتیبی پایه: primero/a، segundo/a، tercero/a، cuarto/a، quinto/a، sexto/a، séptimo/a، octavo/a، noveno/a، décimo/a. primero و tercero پیش از اسم مذکر مفرد به primer و tercer تبدیل می‌شوند: el primer día، el tercer libro.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Tengo uno hermano.', correct: 'Tengo un hermano.', why: 'uno پیش از اسم مذکر مفرد به un کوتاه می‌شود.' },
+      { wrong: 'El primero capítulo.', correct: 'El primer capítulo.', why: 'primero پیش از اسم مذکر مفرد به primer تبدیل می‌شود.' },
+    ],
+    practice: [
+      { question: 'بگو: «سی‌ویک کتاب دارم».', answer: 'Tengo treinta y un libros.', translation: 'سی‌ویک کتاب دارم.', explanation: 'uno پیش از اسم مذکر جمع نیز به un تبدیل می‌شود.' },
+      { question: 'بگو: «این سومین روز من در مادرید است».', answer: 'Es mi tercer día en Madrid.', translation: 'این سومین روز من در مادرید است.', explanation: 'tercero پیش از اسم مذکر مفرد به tercer کوتاه می‌شود.' },
+    ],
+  },
+  {
+    id: 'gr-a1-tambien-tampoco',
+    level: 'A1',
+    titleFa: 'موافقت و مخالفت هم‌جهت: También و Tampoco',
+    titleEs: 'También y tampoco',
+    summaryFa: 'گفتن «من هم» و «من هم نه» و پاسخ‌دادن طبیعی به جمله‌های مثبت و منفی.',
+    explanationFa: 'برای پیوستن به یک جملهٔ مثبت و نشان‌دادن موافقت از también و برای پیوستن به جملهٔ منفی از tampoco استفاده می‌کنیم. انتخاب این دو به مثبت یا منفی بودن جملهٔ قبلی بستگی دارد.',
+    rules: [
+      { label: 'هم در جملهٔ مثبت', formulaEs: 'Yo también. · A mí también.', meaningFa: 'برای گفتن اینکه همان موضوع دربارهٔ من هم صدق می‌کند.' },
+      { label: 'هم در جملهٔ منفی', formulaEs: 'Yo tampoco. · A mí tampoco.', meaningFa: 'برای موافقت با یک جملهٔ منفی.' },
+      { label: 'الگوی موافقت با gustar', formulaEs: 'Me gusta el arte. — A mí también.', meaningFa: 'با gustar از ضمیر غیرمستقیم مناسب استفاده می‌شود.' },
+      { label: 'تفاوت با sí و no', formulaEs: 'también = هم؛ tampoco = هم نه', meaningFa: 'برای پاسخ کوتاه، جملهٔ قبلی را از نظر مثبت یا منفی بودن بررسی کن.' },
+    ],
+    examples: [
+      { es: 'Me gusta la pintura. — A mí también.', fa: 'نقاشی را دوست دارم. — من هم همین‌طور.', noteFa: 'جملهٔ اول مثبت است؛ پاسخ با también می‌آید.' },
+      { es: 'No tengo coche. — Yo tampoco.', fa: 'ماشین ندارم. — من هم ندارم.', noteFa: 'جملهٔ اول منفی است؛ پاسخ با tampoco می‌آید.' },
+      { es: 'Estudio español y también aprendo inglés.', fa: 'اسپانیایی می‌خوانم و انگلیسی هم یاد می‌گیرم.', noteFa: 'también می‌تواند داخل جمله و پیش از بخش افزوده‌شده بیاید.' },
+    ],
+    quiz: [
+      { questionFa: 'جملهٔ مثبت است؛ پاسخ هم‌جهت را انتخاب کن.', promptEs: '— Me encanta el cine. — A mí ___.', options: ['tampoco', 'también', 'nunca', 'nada'], correctIndex: 1, explanationFa: 'برای موافقت با جملهٔ مثبت از también استفاده می‌کنیم.' },
+      { questionFa: 'جملهٔ منفی است؛ پاسخ هم‌جهت را انتخاب کن.', promptEs: '— No fumo. — Yo ___.', options: ['también', 'tampoco', 'sí', 'muy'], correctIndex: 1, explanationFa: 'برای موافقت با جملهٔ منفی از tampoco استفاده می‌کنیم.' },
+      { questionFa: 'کدام جمله طبیعی و درست است؟', promptEs: 'No me gusta el café y a mi hermana ___ .', options: ['también', 'tampoco', 'muy', 'mucho'], correctIndex: 1, explanationFa: 'هر دو نفر قهوه را دوست ندارند؛ بنابراین tampoco مناسب است.' },
+    ],
+    sections: [
+      { title: '۱) جملهٔ مثبت → también', body: 'اگر جملهٔ قبل مثبت باشد و بخواهی بگویی همان موضوع دربارهٔ تو نیز درست است، از también استفاده کن: Me gusta el arte. — A mí también. Vivo en Madrid. — Yo también.' },
+      { title: '۲) جملهٔ منفی → tampoco', body: 'اگر جملهٔ قبل منفی باشد، برای موافقت از tampoco استفاده کن: No tengo hermanos. — Yo tampoco. No me gusta el frío. — A mí tampoco.' },
+      { title: '۳) ساختارهای gustar', body: 'در پاسخ به جمله‌های gustar، ضمیر را حفظ کن: Me gusta el café. — A mí también؛ No me gusta el café. — A mí tampoco. گفتن A mí gusta نادرست است.' },
+      { title: '۴) جایگاه در جمله', body: 'también و tampoco اغلب پیش از فعل یا بخش مورد تأکید قرار می‌گیرند: Yo también quiero ir؛ Tampoco tengo tiempo. در پاسخ کوتاه، معمولاً به شکل مستقل می‌آیند: Yo también؛ Yo tampoco.' },
+    ],
+    commonMistakes: [
+      { wrong: 'No me gusta el té. — Yo también.', correct: 'No me gusta el té. — Yo tampoco.', why: 'جملهٔ اول منفی است؛ برای موافقت با آن باید از tampoco استفاده شود.' },
+      { wrong: 'A mí gusta también.', correct: 'A mí también me gusta.', why: 'در ساختار gustar ضمیر me/te/le... ضروری است و جایگاه طبیعی también پیش از me gusta است.' },
+    ],
+    practice: [
+      { question: 'به جملهٔ «Me gusta España» بگو «من هم».', answer: 'A mí también.', translation: 'من هم.', explanation: 'با جملهٔ مثبت از también استفاده می‌شود.' },
+      { question: 'به جملهٔ «No entiendo la pregunta» بگو «من هم نه».', answer: 'Yo tampoco.', translation: 'من هم نمی‌فهمم.', explanation: 'با جملهٔ منفی از tampoco استفاده می‌شود.' },
+    ],
+  },
+  {
+    id: 'gr-a2-exclamatives',
+    level: 'A2',
+    titleFa: 'جمله‌های تعجبی با Qué، Cómo و Cuánto',
+    titleEs: 'Oraciones exclamativas',
+    summaryFa: 'بیان شگفتی، تحسین و شدت احساس با ساختارهای تعجبی و علامت‌های ¡ !.',
+    explanationFa: 'جمله‌های تعجبی برای نشان‌دادن شگفتی، تحسین یا شدت احساس به کار می‌روند. واژه‌های تعجبی qué، cómo و cuánto در این کاربرد علامت تکیه دارند و جمله با ¡ آغاز می‌شود.',
+    rules: [
+      { label: 'چه + صفت/قید', formulaEs: '¡Qué bonito! · ¡Qué bien!', meaningFa: 'برای ابراز تحسین یا واکنش دربارهٔ کیفیت یا شیوه.' },
+      { label: 'چه + اسم', formulaEs: '¡Qué sorpresa! · ¡Qué día tan largo!', meaningFa: 'برای واکنش دربارهٔ یک شخص، چیز یا موقعیت.' },
+      { label: 'چه‌قدر + فعل', formulaEs: '¡Cómo llueve! · ¡Cuánto trabaja!', meaningFa: 'برای برجسته‌کردن شدت یک فعل.' },
+      { label: 'تطبیق cuánto', formulaEs: '¡Cuánta gente! · ¡Cuántos libros!', meaningFa: 'وقتی cuánto پیش از اسم می‌آید، با جنس و شمار آن هماهنگ می‌شود.' },
+    ],
+    examples: [
+      { es: '¡Qué bonito es este cuadro!', fa: 'این تابلو چه زیباست!', noteFa: 'qué پیش از صفت قرار گرفته و در کاربرد تعجبی تکیه دارد.' },
+      { es: '¡Qué bien hablas español!', fa: 'چه خوب اسپانیایی صحبت می‌کنی!', noteFa: 'qué پیش از قید bien آمده است.' },
+      { es: '¡Cuántas estrellas hay esta noche!', fa: 'امشب چه‌قدر ستاره هست!', noteFa: 'cuántas با اسم مؤنث جمع estrellas هماهنگ است.' },
+    ],
+    quiz: [
+      { questionFa: 'برای تحسین یک نقاشی کدام درست است؟', promptEs: '¡___ bonito!', options: ['Que', 'Qué', 'Como', 'Cuanto'], correctIndex: 1, explanationFa: 'در جملهٔ تعجبی qué با علامت تکیه می‌آید: ¡Qué bonito!' },
+      { questionFa: 'شکل درست را با اسم مؤنث جمع هماهنگ کن.', promptEs: '¡___ flores tan bonitas!', options: ['Cuánto', 'Cuánta', 'Cuántos', 'Cuántas'], correctIndex: 3, explanationFa: 'flores مؤنث جمع است؛ cuántas می‌آید.' },
+      { questionFa: 'برای برجسته‌کردن شدت باران کدام طبیعی است؟', promptEs: '¡___ llueve!', options: ['Cómo', 'Qué', 'Cuánta', 'Cuál'], correctIndex: 0, explanationFa: 'cómo + فعل می‌تواند شدت یا شیوه را در جملهٔ تعجبی نشان دهد.' },
+    ],
+    sections: [
+      { title: '۱) Qué با صفت و قید', body: 'برای واکنش به کیفیت یا شیوه: ¡Qué bonito!، ¡Qué interesante!، ¡Qué bien!، ¡Qué rápido! در این ساختار qué علامت تکیه دارد و جمله با علامت تعجب باز می‌شود.' },
+      { title: '۲) Qué با اسم', body: 'برای واکنش دربارهٔ یک اسم: ¡Qué sorpresa!، ¡Qué casa tan grande!، ¡Qué día más bonito! بعد از اسم می‌توان از tan یا más برای شدت استفاده کرد.' },
+      { title: '۳) Cómo با فعل', body: 'cómo + فعل می‌تواند شدت عمل را برجسته کند: ¡Cómo canta!، ¡Cómo llueve! در این کاربرد cómo با تکیه نوشته می‌شود.' },
+      { title: '۴) Cuánto با اسم یا فعل', body: 'پیش از اسم با آن هماهنگ می‌شود: ¡Cuánta paciencia!، ¡Cuántos libros!؛ در کاربرد قیدی پیش از فعل، cuánto ثابت می‌ماند: ¡Cuánto trabaja! آن را با cuánto پرسشی از نظر نوشتار یکسان اما از نظر نقش جمله متفاوت بدان.' },
+    ],
+    commonMistakes: [
+      { wrong: '¡Que bonito!', correct: '¡Qué bonito!', why: 'در جملهٔ تعجبی qué علامت تکیه دارد.' },
+      { wrong: '¡Cuánto flores!', correct: '¡Cuántas flores!', why: 'cuánto پیش از اسم با جنس و شمار آن هماهنگ می‌شود.' },
+    ],
+    practice: [
+      { question: 'بگو: «چه روز زیبایی!»', answer: '¡Qué día tan bonito!', translation: 'چه روز زیبایی!', explanation: 'qué + اسم + tan + صفت.' },
+      { question: 'بگو: «چه‌قدر خوب آواز می‌خواند!»', answer: '¡Cómo canta!', translation: 'چه‌قدر خوب آواز می‌خواند!', explanation: 'cómo + فعل برای برجسته‌کردن شدت یا شیوه.' },
+    ],
+  },
 ];
 
 export const FOUNDATION_GRAMMAR_LESSONS: GrammarLesson[] = TOPICS.map((topic) => ({
