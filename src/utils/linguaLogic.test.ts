@@ -2146,6 +2146,10 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-numerals'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-tambien-tampoco'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-exclamatives'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-impersonal-hacer'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-real-conditionals'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-infinitive-clauses'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-relativas-basicas'));
   assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-imperfecto-subjuntivo')?.level, 'B1');
   assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-estilo-indirecto')?.level, 'B1');
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-verbos-de-cambio'));
@@ -2154,7 +2158,7 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
     level,
     allLessons.filter((lesson) => lesson.level === level).length,
   ]));
-  assert.deepEqual(levelCounts, { A1: 11, A2: 12, B1: 14, B2: 32 });
+  assert.deepEqual(levelCounts, { A1: 14, A2: 16, B1: 16, B2: 30 });
 });
 
 
