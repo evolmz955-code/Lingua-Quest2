@@ -523,9 +523,17 @@ const TOPICS: FoundationTopic[] = [
   },
 ];
 
-export const FOUNDATION_GRAMMAR_LESSONS: GrammarLesson[] = TOPICS.map(
-  ({ sections: _sections, commonMistakes: _mistakes, practice: _practice, ...lesson }) => lesson
-);
+export const FOUNDATION_GRAMMAR_LESSONS: GrammarLesson[] = TOPICS.map((topic) => ({
+  id: topic.id,
+  level: topic.level,
+  titleFa: topic.titleFa,
+  titleEs: topic.titleEs,
+  summaryFa: topic.summaryFa,
+  explanationFa: topic.explanationFa,
+  rules: topic.rules,
+  examples: topic.examples,
+  quiz: topic.quiz,
+}));
 
 export const FOUNDATION_GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = Object.fromEntries(
   TOPICS.map((topic) => [
