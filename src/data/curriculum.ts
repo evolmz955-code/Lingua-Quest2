@@ -1159,8 +1159,8 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     level: 'A2',
     titleFa: 'امر مثبت (Imperativo Afirmativo)',
     titleEs: 'Imperativo Afirmativo',
-    summaryFa: 'ساخت امر مثبت برای tú، vosotros و شکل‌های رسمی usted و ustedes.',
-    explanationFa: 'امر مثبت برای دستور، درخواست یا راهنمایی به کار می‌رود. برای tú در فعل‌های باقاعده، شکل سوم‌شخص مفرد زمان حال را به کار می‌بریم: habla، come، vive. برای vosotros، حرف r مصدر را به d تبدیل می‌کنیم: hablad، comed، vivid. هشت شکل بی‌قاعدهٔ مهم tú را جداگانه حفظ کن.',
+    summaryFa: 'ساخت امر مثبت برای tú، vosotros، nosotros و شکل‌های رسمی usted و ustedes؛ همراه با جایگاه ضمیرها.',
+    explanationFa: 'امر مثبت برای دستور، درخواست، دعوت یا راهنمایی به کار می‌رود. برای tú در فعل‌های باقاعده شکل سوم‌شخص مفرد حال می‌آید: habla، come، vive. برای vosotros، r مصدر به d تبدیل می‌شود: hablad، comed، vivid. برای nosotros از presente de subjuntivo استفاده می‌کنیم: hablemos، comamos، vivamos؛ برای usted و ustedes نیز به‌ترتیب hable و hablen. هشت شکل بی‌قاعدهٔ مهم tú را جداگانه حفظ کن. در امر مثبت، ضمیر مفعولی به انتهای فعل می‌چسبد: dímelo، cómpralo، sentémonos.',
     rules: [
       { label: 'امر مثبت tú', formulaEs: 'habla · come · vive', meaningFa: 'برای فعل‌های باقاعده، همان شکل سوم‌شخص مفرد حال ساده.' },
       { label: 'امر مثبت vosotros', formulaEs: 'hablad · comed · vivid', meaningFa: 'برای خطاب دوستانه به چند نفر در اسپانیا؛ مصدر با پایان d.' },
