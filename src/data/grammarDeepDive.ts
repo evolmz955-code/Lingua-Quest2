@@ -157,23 +157,23 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
   },
   'gr-a2-perfecto-indefinido': {
     sections: [
-      { title: '۱) Pretérito Perfecto را بساز', body: 'ساخت: haber در حال + participio. صرف haber: he، has، ha، hemos، habéis، han. برای فعل باقاعده، -ar به -ado و -er/-ir به -ido تبدیل می‌شود: hablar → hablado، comer → comido، vivir → vivido. برای تجربه زندگی و بازه هنوز باز یا مرتبط با اکنون کاربرد دارد.' },
-      { title: '۲) Pretérito Indefinido برای بازه بسته', body: 'Indefinido اتفاق کامل‌شده را در یک بازه گذشته و بسته روایت می‌کند: ayer، anoche، la semana pasada، en 2020، hace dos días. پایان باقاعده -ar: é, aste, ó, amos, asteis, aron؛ -er/-ir: í, iste, ió, imos, isteis, ieron.' },
-      { title: '۳) کاربرد رایج در اسپانیای اسپانیا', body: 'در بسیاری از موقعیت‌های اسپانیای اسپانیا: Hoy he hablado con Ana؛ Esta semana hemos trabajado. با بازه بسته: Ayer hablé con Ana؛ La semana pasada trabajamos. فقط به واژه نشانه تکیه نکن؛ منطقه و نگاه گوینده نیز مؤثر است. کاربرد این دو زمان در بخش‌هایی از آمریکای لاتین متفاوت است.' },
-      { title: '۴) Participio بی‌قاعده', body: 'شکل‌های پرتکرار: hacer → hecho، ver → visto، escribir → escrito، decir → dicho، poner → puesto، volver → vuelto، abrir → abierto، romper → roto، morir → muerto. بعد از haber، participio با جنس و شمار هماهنگ نمی‌شود: Ella ha escrito.' }
+      { title: '۱) ساخت Pretérito Perfecto', body: 'ساخت: haber در زمان حال + participio. صرف haber: he، has، ha، hemos، habéis، han. برای فعل باقاعده، -ar به -ado و -er/-ir به -ido تبدیل می‌شود: hablar → hablado، comer → comido، vivir → vivido.' },
+      { title: '۲) تجربه تا زمان حال', body: 'برای پرسیدن یا گفتن تجربه‌ای که در بازهٔ زندگی تا اکنون رخ داده، از perfecto استفاده کن: ¿Has estado alguna vez en Sevilla?؛ Nunca he probado ese plato.' },
+      { title: '۳) بازهٔ زمانیِ هنوز باز یا مرتبط با اکنون', body: 'در بسیاری از بافت‌های اسپانیای اسپانیا، برای بازه‌هایی مانند hoy، esta semana و este año از perfecto استفاده می‌شود: Hoy he hablado con Ana؛ Esta semana hemos trabajado. انتخاب زمان فقط به قید وابسته نیست؛ نگاه گوینده و تفاوت‌های منطقه‌ای نیز مهم‌اند.' },
+      { title: '۴) Participio بی‌قاعده و ثابت', body: 'شکل‌های پرتکرار: hacer → hecho، ver → visto، escribir → escrito، decir → dicho، poner → puesto، volver → vuelto، abrir → abierto، romper → roto، morir → muerto. بعد از haber، participio با جنس و شمار هماهنگ نمی‌شود: Ella ha escrito.' }
     ],
     examples: [
-      { es: 'Hoy he terminado dos ejercicios.', fa: 'امروز دو تمرین را تمام کرده‌ام.', noteFa: 'امروز هنوز بازه جاری است؛ کاربرد رایج perfecto در اسپانیا.' },
-      { es: 'Ayer terminé los deberes a las ocho.', fa: 'دیروز تکالیف را ساعت هشت تمام کردم.', noteFa: 'دیروز بازه بسته است؛ indefinido.' },
-      { es: '¿Has estado alguna vez en Sevilla?', fa: 'تا به حال در سویا بوده‌ای؟', noteFa: 'پرسش درباره تجربه تا این لحظه.' }
+      { es: 'Hoy he terminado dos ejercicios.', fa: 'امروز دو تمرین را تمام کرده‌ام.', noteFa: 'امروز هنوز بازهٔ جاری است؛ کاربرد رایج perfecto در اسپانیا.' },
+      { es: '¿Has estado alguna vez en Sevilla?', fa: 'تا به حال در سویا بوده‌ای؟', noteFa: 'پرسش دربارهٔ تجربه تا این لحظه.' },
+      { es: 'Todavía no hemos recibido la respuesta.', fa: 'هنوز پاسخ را دریافت نکرده‌ایم.', noteFa: 'نتیجه تا زمان حال هنوز رخ نداده است.' }
     ],
     commonMistakes: [
-      { wrong: 'Ayer he visto a Marta.', correct: 'Ayer vi a Marta.', why: 'در الگوی رایج اسپانیای اسپانیا، ayer بازه بسته و با indefinido است.' },
-      { wrong: 'Ella ha escribida una carta.', correct: 'Ella ha escrito una carta.', why: 'بعد از haber، participio تغییر جنس و شمار نمی‌کند.' }
+      { wrong: 'Ella ha escribida una carta.', correct: 'Ella ha escrito una carta.', why: 'بعد از haber، participio تغییر جنس و شمار نمی‌کند.' },
+      { wrong: 'He rompido el vaso.', correct: 'He roto el vaso.', why: 'participio فعل romper بی‌قاعده است: roto.' }
     ],
     practice: [
-      { question: 'بگو «این هفته سه کتاب خوانده‌ام».', prompt: 'Esta semana ___ tres libros.', answer: 'Esta semana he leído tres libros.', translation: 'این هفته سه کتاب خوانده‌ام.', explanation: 'esta semana اگر هنوز ادامه دارد، معمولاً perfecto می‌گیرد.' },
-      { question: 'بگو «سال گذشته به گرانادا سفر کردم».', answer: 'El año pasado viajé a Granada.', translation: 'سال گذشته به گرانادا سفر کردم.', explanation: 'el año pasado بازه تمام‌شده است؛ indefinido.' }
+      { question: 'بگو «این هفته سه کتاب خوانده‌ام».', prompt: 'Esta semana ___ tres libros.', answer: 'Esta semana he leído tres libros.', translation: 'این هفته سه کتاب خوانده‌ام.', explanation: 'esta semana اگر هنوز ادامه دارد، در اسپانیای اسپانیا معمولاً perfecto می‌گیرد.' },
+      { question: 'بگو «تا به حال به سویا سفر کرده‌ای؟»', answer: '¿Has viajado alguna vez a Sevilla?', translation: 'تا به حال به سویا سفر کرده‌ای؟', explanation: 'برای پرسیدن تجربهٔ زندگی تا اکنون از perfecto استفاده می‌شود.' }
     ]
   },
   'gr-b1-preterito-imperfecto': {
