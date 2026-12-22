@@ -332,7 +332,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'gr-b1-relativos',
-    level: 'B1',
+    level: 'A2',
     titleFa: 'جمله‌های موصولی پایه: que، quien و donde',
     titleEs: 'Oraciones de Relativo: que, quien y donde',
     summaryFa: 'وصل‌کردن جمله‌ها برای توصیف دقیق‌تر اشخاص، مکان‌ها و چیزها بدون تکرار اسم.',
