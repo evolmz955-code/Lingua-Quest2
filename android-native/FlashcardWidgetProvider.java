@@ -351,7 +351,7 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         return resId != 0 ? resId : R.drawable.widget_flashcard_bg;
     }
 
-    private static JSONArray loadCards(SharedPreferences prefs) {
+    public static JSONArray loadCards(SharedPreferences prefs) {
         String raw = prefs.getString(KEY_CARDS_JSON, null);
         if (raw != null && !raw.trim().isEmpty()) {
             try {
@@ -442,6 +442,18 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
             views.setImageViewBitmap(R.id.widget_btn_prev_bg, prevNextBmp);
             views.setImageViewBitmap(R.id.widget_btn_next_bg, prevNextBmp);
 
+            Bitmap speakBmp = renderRoundedGradientBitmap(
+                44,
+                38,
+                10,
+                new int[] { Color.argb(240, 255, 255, 255), Color.argb(240, 255, 255, 255) },
+                new float[] { 0f, 1f },
+                palette.btnBorderColor,
+                1.2f,
+                true
+            );
+            views.setImageViewBitmap(R.id.widget_btn_speak_bg, speakBmp);
+
             Bitmap flipBmp = renderRoundedGradientBitmap(
                 112,
                 32,
@@ -498,10 +510,12 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         views.setTextColor(R.id.widget_btn_prev, palette.baseColor);
         views.setTextColor(R.id.widget_btn_next, palette.baseColor);
         views.setTextColor(R.id.widget_btn_flip, Color.WHITE);
+        views.setInt(R.id.widget_btn_speak_icon, "setColorFilter", palette.baseColor);
 
         int btnsVis = count > 0 ? View.VISIBLE : View.GONE;
         views.setViewVisibility(R.id.widget_btn_prev_wrap, btnsVis);
         views.setViewVisibility(R.id.widget_btn_flip_wrap, btnsVis);
+        views.setViewVisibility(R.id.widget_btn_speak_wrap, btnsVis);
         views.setViewVisibility(R.id.widget_btn_next_wrap, btnsVis);
 
         if (count == 0) {
@@ -564,6 +578,16 @@ public class FlashcardWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_btn_flip_wrap, buildBroadcastPendingIntent(context, ACTION_FLIP, 102));
         views.setOnClickPendingIntent(R.id.widget_btn_prev_wrap, buildBroadcastPendingIntent(context, ACTION_PREV, 103));
         views.setOnClickPendingIntent(R.id.widget_btn_next_wrap, buildBroadcastPendingIntent(context, ACTION_NEXT, 104));
+
+        Intent speakIntent = new Intent(context, WidgetSpeakService.class);
+        speakIntent.setAction(WidgetSpeakService.ACTION_SPEAK_ACTIVE);
+        PendingIntent speakPi = PendingIntent.getForegroundService(
+            context,
+            105,
+            speakIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        views.setOnClickPendingIntent(R.id.widget_btn_speak_wrap, speakPi);
 
         manager.updateAppWidget(appWidgetId, views);
     }

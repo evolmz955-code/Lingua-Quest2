@@ -16,7 +16,7 @@ import {
 import { buildOfflineVerbEntry, conjugateSpanishOffline, isKnownIrregularVerb, normalizeVerbEntry } from './spanishConjugator';
 import { DEFAULT_VOCAB_CATEGORIES, INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INITIAL_VERBS, INITIAL_VOCAB } from '../data/curriculum';
 import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from '../data/expandedVocabulary';
-import { inferVocabularyCategory } from './vocabCategorizer';
+import { inferVocabularyCategory, suggestVocabularyCategory } from './vocabCategorizer';
 import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/grammarExtended';
 import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 import { FOUNDATION_GRAMMAR_DEEP_DIVE, FOUNDATION_GRAMMAR_LESSONS } from '../data/grammarFoundations';
@@ -2202,3 +2202,46 @@ test('B2 unknown-place clause quiz uses non-interrogative donde with subjunctive
   assert.ok(question.explanationFa.includes('podamos'));
   assert.ok(question.explanationFa.includes('مکان هنوز مشخص نیست'));
 });
+
+test('verbs route to افعال پرکاربرد instead of food and unknown words never default to غذاها و میوه‌ها', () => {
+  for (const [es, fa, expected] of [
+    ['hablar', 'صحبت کردن', 'افعال پرکاربرد'],
+    ['comer', 'خوردن', 'افعال پرکاربرد'],
+    ['desayunar', 'صبحانه خوردن', 'افعال پرکاربرد'],
+    ['caminar', 'پیاده‌روی کردن', 'افعال پرکاربرد'],
+    ['levantarse', 'بلند شدن', 'افعال پرکاربرد'],
+    ['brillar', 'درخشیدن', 'افعال پرکاربرد'],
+    ['pagar', 'پرداخت کردن', 'افعال پرکاربرد'],
+    ['viajar', 'سفر کردن', 'سفر'],
+    ['trabajar', 'کار کردن', 'کار و زندگی'],
+  ] as const) {
+    assert.equal(
+      inferVocabularyCategory(es, DEFAULT_VOCAB_CATEGORIES, fa),
+      expected,
+      `Expected ${es} (${fa}) -> ${expected}`
+    );
+  }
+
+  // Unrecognized non-verb term with an unavailable fallback must never land in the first food category
+  const neutral = suggestVocabularyCategory('la lámpara', DEFAULT_VOCAB_CATEGORIES, 'واژه‌های منتخب', 'چراغ');
+  assert.notEqual(neutral, 'غذاها و میوه‌ها');
+  assert.notEqual(neutral, 'خوراکی و کافه');
+  assert.ok(neutral === 'اسم‌ها' || neutral === 'واژه‌های من', `Expected neutral fallback, got ${neutral}`);
+});
+
+test('verb conjugation dropdown excludes Futuro Próximo while Android widget includes pronunciation speak button', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+
+  const vocabViewSource = fs.readFileSync(path.resolve('src/views/VocabView.tsx'), 'utf8');
+  assert.equal(vocabViewSource.includes("Futuro Próximo (Ir a + infinitivo)"), false);
+  assert.equal(vocabViewSource.includes("آینده نزدیک (ir a + مصدر)"), false);
+
+  const patchAndroidSource = fs.readFileSync(path.resolve('scripts/patch-android.mjs'), 'utf8');
+  assert.ok(patchAndroidSource.includes('WidgetSpeakService.java'));
+  assert.ok(patchAndroidSource.includes('widget_btn_speak_wrap'));
+  assert.ok(patchAndroidSource.includes('widget_ic_speaker'));
+  assert.ok(patchAndroidSource.includes('FOREGROUND_SERVICE_MEDIA_PLAYBACK'));
+  assert.ok(fs.existsSync(path.resolve('android-native/WidgetSpeakService.java')));
+});
+

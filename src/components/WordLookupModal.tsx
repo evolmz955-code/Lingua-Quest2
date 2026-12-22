@@ -259,7 +259,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
               category: suggestVocabularyCategory(
                 wordInfo.lemma || wordInfo.word,
                 DEFAULT_VOCAB_CATEGORIES,
-                'واژه‌های منتخب',
+                'واژه‌های من',
                 wordInfo.persianMeaning
               ),
               exampleEs: wordInfo.exampleEs || wordInfo.word,

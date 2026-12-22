@@ -7,6 +7,7 @@ const requiredNativeFiles = [
   "PocketTtsPlugin.java",
   "FlashcardWidgetProvider.java",
   "FlashcardWidgetPlugin.java",
+  "WidgetSpeakService.java",
 ];
 
 if (!fs.existsSync(root)) throw new Error("Capacitor Android project was not generated.");
@@ -194,6 +195,17 @@ const widgetMagicEmblemXml = `<?xml version="1.0" encoding="utf-8"?>
     android:viewportHeight="44">
     <path android:fillColor="#7C3AED" android:pathData="M12,0 L32,0 A12,12 0 0,1 44,12 L44,32 A12,12 0 0,1 32,44 L12,44 A12,12 0 0,1 0,32 L0,12 A12,12 0 0,1 12,0 Z" />
     <path android:fillColor="#FFFFFF" android:pathData="M22,10 L25,19 L34,22 L25,25 L22,34 L19,25 L10,22 L19,19 Z" />
+</vector>`;
+
+const widgetIcSpeakerXml = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#7C3AED"
+        android:pathData="M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z" />
 </vector>`;
 
 const widgetCardGlassXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -418,7 +430,7 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
                 android:id="@+id/widget_btn_prev_wrap"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="5dp"
                 android:layout_weight="1">
 
                 <ImageView
@@ -444,8 +456,8 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
                 android:id="@+id/widget_btn_flip_wrap"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1.35">
+                android:layout_marginEnd="5dp"
+                android:layout_weight="1.45">
 
                 <ImageView
                     android:id="@+id/widget_btn_flip_bg"
@@ -460,10 +472,36 @@ const widgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center"
+                    android:maxLines="1"
                     android:text="مشاهده معنی"
                     android:textColor="#FFFFFF"
-                    android:textSize="12sp"
+                    android:textSize="11.5sp"
                     android:textStyle="bold" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/widget_btn_speak_wrap"
+                android:layout_width="40dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="5dp"
+                android:contentDescription="شنیدن تلفظ">
+
+                <ImageView
+                    android:id="@+id/widget_btn_speak_bg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_btn_bg" />
+
+                <ImageView
+                    android:id="@+id/widget_btn_speak_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="شنیدن تلفظ"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/widget_ic_speaker" />
             </FrameLayout>
 
             <FrameLayout
@@ -526,6 +564,7 @@ for (const th of widgetThemeDefs) {
 }
 fs.writeFileSync(path.join(resDir, "drawable/widget_card_glass.xml"), widgetCardGlassXml);
 fs.writeFileSync(path.join(resDir, "drawable/widget_magic_emblem.xml"), widgetMagicEmblemXml);
+fs.writeFileSync(path.join(resDir, "drawable/widget_ic_speaker.xml"), widgetIcSpeakerXml);
 fs.writeFileSync(path.join(resDir, "drawable/widget_btn_bg.xml"), widgetBtnBgXml);
 fs.writeFileSync(path.join(resDir, "drawable/widget_btn_accent.xml"), widgetBtnAccentXml);
 fs.writeFileSync(path.join(resDir, "layout/widget_flashcard.xml"), widgetLayoutXml);
@@ -661,6 +700,8 @@ const requiredPermissions = [
   "android.permission.INTERNET",
   "android.permission.RECORD_AUDIO",
   "android.permission.MODIFY_AUDIO_SETTINGS",
+  "android.permission.FOREGROUND_SERVICE",
+  "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
 ];
 for (const permission of requiredPermissions) {
   if (xml.includes(`android:name="${permission}"`)) continue;
@@ -689,6 +730,17 @@ if (!xml.includes(receiverClassName)) {
   xml = xml.slice(0, closeAppIdx) + receiverBlock + xml.slice(closeAppIdx);
 }
 
+const speakServiceClassName = "com.linguaquest.app.plugins.WidgetSpeakService";
+if (!xml.includes(speakServiceClassName)) {
+  const closeAppIdx = xml.lastIndexOf("</application>");
+  if (closeAppIdx < 0) throw new Error("Could not locate </application> in AndroidManifest.xml.");
+  const serviceBlock = `        <service
+            android:name="${speakServiceClassName}"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />\n`;
+  xml = xml.slice(0, closeAppIdx) + serviceBlock + xml.slice(closeAppIdx);
+}
+
 fs.writeFileSync(manifest, xml);
 const manifestText = fs.readFileSync(manifest, "utf8");
 const missingPermissions = requiredPermissions.filter(
@@ -699,5 +751,8 @@ if (missingPermissions.length > 0) {
 }
 if (!manifestText.includes(receiverClassName)) {
   throw new Error("FlashcardWidgetProvider receiver was not registered in AndroidManifest.xml.");
+}
+if (!manifestText.includes(speakServiceClassName)) {
+  throw new Error("WidgetSpeakService was not registered in AndroidManifest.xml.");
 }
 console.log("Patched Android project with PocketTTS & FlashcardWidget native plugins and verified registration.");

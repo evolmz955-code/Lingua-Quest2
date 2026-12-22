@@ -2764,7 +2764,7 @@ Return clean JSON with:
 - "pronunciation": Persian phonetic spelling matching Castilian Spain accent (use ث for z/ce/ci).
 - "exampleEs": one short, natural everyday sentence in Spain Spanish (es-ES) actually using "${cleanEs}".
 - "exampleFa": fluent natural Persian translation of "exampleEs".
-- "suggestedCategory": pick the closest fitting Persian category from [${categoriesList.map((c) => `"${c}"`).join(', ')}].
+- "suggestedCategory": pick the closest fitting Persian category from [${categoriesList.map((c) => `"${c}"`).join(', ')}]. If the entry is a Spanish verb infinitive (ending in -ar, -er, -ir, -ír, or reflexive -se), choose "افعال پرکاربرد" unless it unmistakably belongs to a domain category like "سفر" (viajar), "کار و زندگی" (trabajar), or "تحصیل و آموزش" (estudiar); NEVER classify general verbs under "غذاها و میوه‌ها" or "خوراکی و کافه". If uncertain for a noun/phrase, prefer "اسم‌ها" or "واژه‌های من".
 - "suggestedLevel": one of "A1", "A2", "B1", "B2".`,
           config: {
             thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
@@ -2798,12 +2798,15 @@ Return clean JSON with:
     const lvl = ['A1', 'A2', 'B1', 'B2'].includes(String(parsed.suggestedLevel || '').toUpperCase())
       ? (String(parsed.suggestedLevel).toUpperCase() as 'A1' | 'A2' | 'B1' | 'B2')
       : 'A2';
+    const rawCat = parsed.suggestedCategory?.trim() || '';
+    const neutralFallbackCat =
+      categoriesList.find((c) => c === 'واژه‌های من' || c === 'اسم‌ها') || categoriesList[0] || 'واژه‌های من';
     const result = {
       fa: parsed.fa?.trim() || cleanEs,
       pronunciation: parsed.pronunciation?.trim() || toBasicCastilianPronunciation(cleanEs),
       exampleEs: parsed.exampleEs?.trim() || `${cleanEs} es muy útil en español.`,
       exampleFa: parsed.exampleFa?.trim() || parsed.fa?.trim() || cleanEs,
-      suggestedCategory: parsed.suggestedCategory?.trim() || categoriesList[0] || 'واژه‌های من',
+      suggestedCategory: categoriesList.includes(rawCat) ? rawCat : neutralFallbackCat,
       suggestedLevel: lvl,
     };
     if (result.exampleEs && !result.exampleFa) {
@@ -2829,14 +2832,19 @@ Return clean JSON with:
           ? `امروز می‌خواهم با دوستانم در مادرید ${meaning} را انجام دهم.`
           : `وقتی هر روز اسپانیایی صحبت می‌کنم از «${meaning}» استفاده می‌کنم.`;
     const lowerEs = cleanEs.toLowerCase();
+    const isLikelyVerb =
+      params.kind === 'verb' ||
+      /^[a-záéíóúüñ]{2,}(?:ar|er|ir|ír)(?:se)?$/i.test(lowerEs);
     const guessCategory =
-      categoriesList.find((c) => c.includes('غذا') || c.includes('خوراکی')) &&
-      /(manzana|naranja|fresa|pan|queso|café|fruta|comida|leche|carne|pescado|paella)/.test(lowerEs)
-        ? categoriesList.find((c) => c.includes('غذا')) || categoriesList[0]
-        : categoriesList.find((c) => c.includes('حیوان')) &&
-            /(perro|gato|pájaro|caballo|pez|oso|león|tigre|conejo)/.test(lowerEs)
-          ? categoriesList.find((c) => c.includes('حیوان')) || categoriesList[0]
-          : categoriesList.find((category) => category === 'اسم‌ها') || 'اسم‌ها';
+      isLikelyVerb && categoriesList.includes('افعال پرکاربرد')
+        ? 'افعال پرکاربرد'
+        : categoriesList.find((c) => c.includes('غذا') || c.includes('خوراکی')) &&
+            /(manzana|naranja|fresa|pan|queso|café|fruta|comida|leche|carne|pescado|paella)/.test(lowerEs)
+          ? categoriesList.find((c) => c.includes('غذا')) || 'خوراکی و کافه'
+          : categoriesList.find((c) => c.includes('حیوان')) &&
+              /(perro|gato|pájaro|caballo|pez|oso|león|tigre|conejo)/.test(lowerEs)
+            ? categoriesList.find((c) => c.includes('حیوان')) || 'حیوانات'
+            : categoriesList.find((category) => category === 'اسم‌ها' || category === 'واژه‌های من') || 'اسم‌ها';
     const result = {
       fa: meaning,
       pronunciation: toBasicCastilianPronunciation(cleanEs) || cleanEs,

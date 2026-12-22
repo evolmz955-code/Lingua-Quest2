@@ -74,8 +74,8 @@ type VerbTenseGroup = {
   items: VerbTenseOption[];
 };
 
-// These are 16 selectable verb forms, not 16 tenses: 7 indicative tenses,
-// 2 conditional forms, 4 subjunctive tenses, 2 imperative forms and 1 periphrasis.
+// These are 15 selectable verb forms: 7 indicative tenses,
+// 2 conditional forms, 4 subjunctive tenses, and 2 imperative forms.
 const TENSE_GROUPS: VerbTenseGroup[] = [
   {
     id: 'indicativo',
@@ -114,13 +114,6 @@ const TENSE_GROUPS: VerbTenseGroup[] = [
     items: [
       { key: 'Imperativo', label: { fa: 'امر مثبت', en: 'Affirmative imperative', es: 'Imperativo afirmativo' } },
       { key: 'Imperativo negativo', label: { fa: 'امر منفی', en: 'Negative imperative', es: 'Imperativo negativo' } },
-    ],
-  },
-  {
-    id: 'perifrasis',
-    label: { fa: 'ساخت فعلی (Perífrasis verbal)', en: 'Verbal periphrasis', es: 'Perífrasis verbal' },
-    items: [
-      { key: 'Futuro Próximo (Ir a + infinitivo)', label: { fa: 'آینده نزدیک (ir a + مصدر)', en: 'Near future (ir a + infinitive)', es: 'Futuro próximo (ir a + infinitivo)' } },
     ],
   },
 ];
@@ -327,13 +320,14 @@ export const VocabView: React.FC<VocabViewProps> = ({
         if (data.exampleEs && (force || !edited.exampleEs)) setNewExampleEs(data.exampleEs);
         if (data.exampleFa && (force || !edited.exampleFa)) setNewExampleFa(data.exampleFa);
         if (kind === 'word') {
-          if (
-            !edited.category &&
-            data.suggestedCategory &&
-            allCategories.includes(data.suggestedCategory.trim())
-          ) {
+          if (!edited.category) {
             const localCategory = inferVocabularyCategory(cleanedEs, allCategories, data.fa || '');
-            setNewCategory(localCategory || data.suggestedCategory.trim());
+            const serverCategory = data.suggestedCategory?.trim();
+            if (localCategory) {
+              setNewCategory(localCategory);
+            } else if (serverCategory && allCategories.includes(serverCategory)) {
+              setNewCategory(serverCategory);
+            }
           }
           if (
             data.suggestedLevel &&
@@ -1370,10 +1364,10 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 </select>
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-500 dark:text-purple-300/75">
                   {uiLang === 'fa'
-                    ? 'این فهرست ۱۶ صورت را در پنج گروه جدا می‌کند: ۷ زمان اخباری، ۲ صورت شرطی، ۴ زمان التزامی، ۲ صورت امری و یک ساخت آیندهٔ نزدیک. زمان‌های تاریخی یا بسیار نادر مثل Futuro de Subjuntivo، Futuro Perfecto de Subjuntivo و Pretérito Anterior در فهرست نیستند.'
+                    ? 'این فهرست ۱۵ صورت را در چهار گروه جدا می‌کند: ۷ زمان اخباری، ۲ صورت شرطی، ۴ زمان التزامی و ۲ صورت امری. زمان‌های تاریخی یا بسیار نادر مثل Futuro de Subjuntivo، Futuro Perfecto de Subjuntivo و Pretérito Anterior در فهرست نیستند.'
                     : uiLang === 'es'
-                      ? 'Son 16 formas en cinco grupos: 7 indicativas, 2 condicionales, 4 subjuntivas, 2 imperativas y una perífrasis de futuro. No se incluyen formas históricas o muy poco frecuentes como el futuro de subjuntivo, el futuro perfecto de subjuntivo y el pretérito anterior.'
-                      : 'These are 16 forms in five groups: 7 indicative, 2 conditional, 4 subjunctive, 2 imperative and one near-future periphrasis. Historical or very rare forms such as the future subjunctive, future perfect subjunctive and preterite anterior are excluded.'}
+                      ? 'Son 15 formas en cuatro grupos: 7 indicativas, 2 condicionales, 4 subjuntivas y 2 imperativas. No se incluyen formas históricas o muy poco frecuentes como el futuro de subjuntivo, el futuro perfecto de subjuntivo y el pretérito anterior.'
+                      : 'These are 15 forms in four groups: 7 indicative, 2 conditional, 4 subjunctive and 2 imperative. Historical or very rare forms such as the future subjunctive, future perfect subjunctive and preterite anterior are excluded.'}
                 </p>
               </div>
 
