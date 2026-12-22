@@ -2190,3 +2190,14 @@ test('irregular preterite forms of reír and sonreír follow standard accentuati
   assert.ok(!source.includes('reír (rió)'), 'preterite reír form must be rio, without a written accent');
   assert.ok(!source.includes('sonreír (sonrió)'), 'preterite sonreír form must be sonrio, without a written accent');
 });
+
+
+test('B2 unknown-place clause quiz uses non-interrogative donde with subjunctive', () => {
+  const lesson = EXTENDED_GRAMMAR_LESSONS.find((item) => item.id === 'gr-b2-subordinadas-lugar-modo');
+  assert.ok(lesson, 'B2 place and manner lesson must exist');
+  const question = lesson.quiz.find((item) => item.promptEs.includes('Buscaré un lugar'));
+  assert.ok(question, 'The unknown-place question must exist');
+  assert.match(question.promptEs, /donde podamos hablar/);
+  assert.equal(question.options[question.correctIndex], 'donde');
+  assert.ok(question.explanationFa.includes('مکان هنوز مشخص نیست'));
+});
