@@ -1258,7 +1258,6 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
   },
 
   {
-      {
     id: 'gr-b2-subjuntivo',
     level: 'B1',
     titleFa: 'وجه التزامی حال: صرف و کاربردهای اصلی',
