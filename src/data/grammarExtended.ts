@@ -369,7 +369,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'gr-b2-imperfecto-subjuntivo',
-    level: 'B2',
+    level: 'B1',
     titleFa: 'وجه التزامی گذشته: آرزو، فرض و فاصله‌گرفتن از واقعیت',
     titleEs: 'Imperfecto de Subjuntivo',
     summaryFa: 'برای فرض‌های غیرواقعی، خواسته‌های گذشته، تردید و هماهنگی زمان‌ها.',
@@ -696,7 +696,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'gr-b2-estilo-indirecto',
-    level: 'B2',
+    level: 'B1',
     titleFa: 'نقل‌قول غیرمستقیم و تغییر زمان‌ها',
     titleEs: 'Estilo Indirecto',
     summaryFa: 'بازگویی حرف دیگران با تغییر زمان، ضمیر، قید مکان و زمان.',
