@@ -4,6 +4,7 @@ import { EXTENDED_STORIES } from './data/extendedStories';
 import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from './data/expandedVocabulary';
 import { MORE_STORIES } from './data/moreStories';
 import { EXTENDED_GRAMMAR_LESSONS } from './data/grammarExtended';
+import { FOUNDATION_GRAMMAR_LESSONS } from './data/grammarFoundations';
 import {
   AlertCircle,
   BookOpen,
@@ -520,6 +521,8 @@ export default function App() {
       ...customGrammar,
       ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
       ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
+    ...FOUNDATION_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
+      ...FOUNDATION_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
     ];
     void syncFlashcardWidgetCards({
       vocab: currentAllVocab,
