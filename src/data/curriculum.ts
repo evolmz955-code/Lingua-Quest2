@@ -201,8 +201,8 @@ export const INITIAL_VOCAB: VocabItem[] = [
     pronunciation: 'بِنتانا',
     level: 'A1',
     category: 'خانه و فضا',
-    exampleEs: 'Abre la ventana para que entre aire fresco.',
-    exampleFa: 'پنجره را باز کن تا هوای تازه بیاید.',
+    exampleEs: 'La ventana de mi habitación es grande.',
+    exampleFa: 'پنجرهٔ اتاق من بزرگ است.',
   },
   {
     id: 'v-14',
@@ -291,8 +291,8 @@ export const INITIAL_VOCAB: VocabItem[] = [
     pronunciation: 'اِل پاخارو',
     level: 'A2',
     category: 'حیوانات',
-    exampleEs: 'Por la mañana se oyen varios pájaros cantando en los árboles.',
-    exampleFa: 'صبح صدای چند پرنده شنیده می‌شود که روی درخت‌ها آواز می‌خوانند.',
+    exampleEs: 'Los pájaros cantan en los árboles por la mañana.',
+    exampleFa: 'پرنده‌ها صبح‌ها روی درخت‌ها آواز می‌خوانند.',
   },
   {
     id: 'v-23',
