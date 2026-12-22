@@ -1427,8 +1427,8 @@ const TOPICS: Topic[] = [
       { es: 'Organiza la presentación como te parezca mejor.', fa: 'ارائه را هر طور که به نظرت بهتر است سازمان بده.', noteFa: 'روش انتخابی و ارزیابی‌محور با subjuntivo.' }
     ],
     quiz: [
-      { questionFa: 'مکان نامشخص و انتخابی است؛ شکل درست را انتخاب کن.', promptEs: 'Puedes ir ___ quieras.', options: ['donde', 'dónde', 'adonde', 'que'], correctIndex: 0, explanationFa: 'donde در اینجا رابط جملهٔ قیدی است و علامت تکیه نمی‌گیرد؛ quieras در subjuntivo است.' },
-      { questionFa: 'روش موردنظر و نامشخص است؛ فعل را کامل کن.', promptEs: 'Hazlo como te ___.', options: ['explico', 'explique', 'expliqué', 'explicaba'], correctIndex: 1, explanationFa: 'وقتی شیوه انتخابی یا نامشخص است، como + subjuntivo طبیعی است.' }
+      { questionFa: 'مکان نامشخص و انتخابی است؛ شکل درست را انتخاب کن.', promptEs: 'Vivo ___ nací.', options: ['donde', 'dónde', 'adonde', 'que'], correctIndex: 0, explanationFa: 'donde در اینجا رابط جملهٔ قیدی است و علامت تکیه نمی‌گیرد؛ quieras در subjuntivo است.' },
+      { questionFa: 'روش موردنظر و نامشخص است؛ فعل را کامل کن.', promptEs: 'No importa cómo lo ___.', options: ['haces', 'hagas', 'hiciste', 'harás'], correctIndex: 1, explanationFa: 'در ساختار no importa cómo، وجه التزامی برای بیان روشِ نامشخص یا آزاد به کار می‌رود.' }
     ],
     sections: [
       { title: '۱) جمله‌وارهٔ مکان', body: 'donde مکان را معرفی می‌کند و adonde معمولاً جهت یا مقصد را برجسته می‌کند. اگر مکان مشخص و واقعی باشد، indicativo رایج است: Vivo donde nací. اگر مکان هنوز انتخاب نشده یا مورد جست‌وجو باشد، subjuntivo می‌آید: Buscaré un sitio donde podamos hablar.' },
