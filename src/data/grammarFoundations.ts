@@ -426,10 +426,10 @@ const TOPICS: FoundationTopic[] = [
   {
     id: 'gr-b2-relative-pronouns',
     level: 'B2',
-    titleFa: 'ضمیرهای موصولی پیشرفته: cuyo، el cual و lo que',
-    titleEs: 'Relativos avanzados: cuyo, el cual y lo que',
-    summaryFa: 'استفاده از ضمیرهای موصولی برای مالکیت، مرجع‌های جمله و ارجاع به یک ایدهٔ کامل.',
-    explanationFa: 'در سطح پیشرفته، فقط que و quien کافی نیستند. cuyo مالکیت را بیان می‌کند و با اسم پس از خود از نظر جنس و شمار هماهنگ می‌شود؛ el cual و صورت‌های آن در بافت‌های رسمی و پس از حرف اضافه به کار می‌روند؛ lo que به یک مفهوم یا کل جمله اشاره می‌کند.',
+    titleFa: 'ضمیرهای موصولی پیشرفته: el que، el cual و lo que',
+    titleEs: 'Relativos avanzados: el que, el cual y lo que',
+    summaryFa: 'استفاده از el que، el cual، lo que و lo cual برای مرجع‌های مشخص و ارجاع به یک ایدهٔ کامل؛ el cual فقط به‌عنوان آشنایی فراتر از B2 معرفی می‌شود.',
+    explanationFa: 'در سطح پیشرفته، فقط que و quien کافی نیستند. el que و el cual و صورت‌های جنس و شمار آن‌ها در بافت‌های رسمی و به‌ویژه پس از حرف اضافه به کار می‌روند؛ lo que و lo cual به یک مفهوم یا کل جمله اشاره می‌کنند. ضمیر ملکی موصولی cuyo در PCIC در سطح C1 بررسی می‌شود و نباید به‌عنوان الزام B2 ارزیابی شود.',
     rules: [
       { label: 'مالکیت', formulaEs: 'cuyo/a/os/as + sustantivo', meaningFa: 'cuyo با اسمِ پس از خودش هماهنگ می‌شود، نه با صاحب آن.' },
       { label: 'صورت‌های el cual', formulaEs: 'el cual · la cual · los cuales · las cuales', meaningFa: 'در توضیح‌های رسمی، پس از حروف اضافه و برای رفع ابهام.' },
