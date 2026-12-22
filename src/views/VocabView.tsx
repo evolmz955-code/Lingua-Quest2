@@ -67,72 +67,63 @@ interface VocabViewProps {
   onAudioError: (msg: string) => void;
 }
 
-const TENSES: Array<{ key: VerbTenseKey; label: Record<UiLanguage, string> }> = [
+type VerbTenseOption = { key: VerbTenseKey; label: Record<UiLanguage, string> };
+type VerbTenseGroup = {
+  id: string;
+  label: Record<UiLanguage, string>;
+  items: VerbTenseOption[];
+};
+
+// These are 16 selectable verb forms, not 16 tenses: 9 indicative/conditional
+// forms, 4 subjunctive tenses, 2 imperative forms, and 1 verbal periphrasis.
+const TENSE_GROUPS: VerbTenseGroup[] = [
   {
-    key: 'Presente',
-    label: { fa: 'حال ساده (Presente)', en: 'Present (Presente)', es: 'Presente' },
+    id: 'indicativo-condicional',
+    label: {
+      fa: 'وجه اخباری و شرطی',
+      en: 'Indicative and conditional',
+      es: 'Indicativo y condicional',
+    },
+    items: [
+      { key: 'Presente', label: { fa: 'حال ساده (Presente)', en: 'Present (Presente)', es: 'Presente' } },
+      { key: 'Pretérito Indefinido', label: { fa: 'گذشته ساده (Indefinido)', en: 'Preterite (Indefinido)', es: 'Pretérito Indefinido' } },
+      { key: 'Pretérito Imperfecto', label: { fa: 'گذشته توصیفی/عادتی (Imperfecto)', en: 'Imperfect (Imperfecto)', es: 'Pretérito Imperfecto' } },
+      { key: 'Futuro Simple', label: { fa: 'آینده ساده (Futuro)', en: 'Future (Futuro)', es: 'Futuro Simple' } },
+      { key: 'Condicional Simple', label: { fa: 'شرطی ساده (Condicional)', en: 'Conditional (Condicional)', es: 'Condicional Simple' } },
+      { key: 'Pretérito Perfecto', label: { fa: 'گذشته نقلی (Perfecto)', en: 'Present perfect (Perfecto)', es: 'Pretérito Perfecto' } },
+      { key: 'Pretérito Pluscuamperfecto', label: { fa: 'گذشته بعید (Pluscuamperfecto)', en: 'Past perfect (Pluscuamperfecto)', es: 'Pretérito Pluscuamperfecto' } },
+      { key: 'Futuro Perfecto', label: { fa: 'آینده کامل (Futuro Perfecto)', en: 'Future perfect', es: 'Futuro Perfecto' } },
+      { key: 'Condicional Perfecto', label: { fa: 'شرطی کامل (Condicional Perfecto)', en: 'Conditional perfect', es: 'Condicional Perfecto' } },
+    ],
   },
   {
-    key: 'Pretérito Indefinido',
-    label: { fa: 'گذشته ساده (Indefinido)', en: 'Preterite (Indefinido)', es: 'Pretérito Indefinido' },
+    id: 'subjuntivo',
+    label: { fa: 'وجه التزامی', en: 'Subjunctive', es: 'Subjuntivo' },
+    items: [
+      { key: 'Presente de Subjuntivo', label: { fa: 'حال التزامی', en: 'Present subjunctive', es: 'Presente de Subjuntivo' } },
+      { key: 'Pretérito Perfecto de Subjuntivo', label: { fa: 'گذشته نقلی التزامی', en: 'Present perfect subjunctive', es: 'Pretérito Perfecto de Subjuntivo' } },
+      { key: 'Imperfecto de Subjuntivo', label: { fa: 'گذشته التزامی', en: 'Imperfect subjunctive', es: 'Imperfecto de Subjuntivo' } },
+      { key: 'Pluscuamperfecto de Subjuntivo', label: { fa: 'گذشته بعید التزامی', en: 'Past perfect subjunctive', es: 'Pluscuamperfecto de Subjuntivo' } },
+    ],
   },
   {
-    key: 'Pretérito Imperfecto',
-    label: { fa: 'گذشته استمراری (Imperfecto)', en: 'Imperfect (Imperfecto)', es: 'Pretérito Imperfecto' },
+    id: 'imperativo',
+    label: { fa: 'وجه امری', en: 'Imperative', es: 'Imperativo' },
+    items: [
+      { key: 'Imperativo', label: { fa: 'امر مثبت', en: 'Affirmative imperative', es: 'Imperativo afirmativo' } },
+      { key: 'Imperativo negativo', label: { fa: 'امر منفی', en: 'Negative imperative', es: 'Imperativo negativo' } },
+    ],
   },
   {
-    key: 'Futuro Simple',
-    label: { fa: 'آینده ساده (Futuro)', en: 'Future (Futuro)', es: 'Futuro Simple' },
-  },
-  {
-    key: 'Condicional Simple',
-    label: { fa: 'شرطی ساده (Condicional)', en: 'Conditional (Condicional)', es: 'Condicional Simple' },
-  },
-  {
-    key: 'Pretérito Perfecto',
-    label: { fa: 'ماضی نقلی (Perfecto)', en: 'Present Perfect (Perfecto)', es: 'Pretérito Perfecto' },
-  },
-  {
-    key: 'Pretérito Perfecto de Subjuntivo',
-    label: { fa: 'ماضی نقلی التزامی (haya + participio)', en: 'Present Perfect Subjunctive', es: 'Pretérito Perfecto de Subjuntivo' },
-  },
-  {
-    key: 'Futuro Próximo (Ir a + infinitivo)',
-    label: { fa: 'آینده نزدیک (ir a + مصدر)', en: 'Near Future (ir a + infinitive)', es: 'Futuro Próximo' },
-  },
-  {
-    key: 'Pretérito Pluscuamperfecto',
-    label: { fa: 'ماضی بعید (Pluscuamperfecto)', en: 'Past Perfect (Pluscuamperfecto)', es: 'Pretérito Pluscuamperfecto' },
-  },
-  {
-    key: 'Futuro Perfecto',
-    label: { fa: 'آینده کامل (Futuro Perfecto)', en: 'Future Perfect (Futuro Perfecto)', es: 'Futuro Perfecto' },
-  },
-  {
-    key: 'Condicional Perfecto',
-    label: { fa: 'شرطی کامل (Condicional Perfecto)', en: 'Conditional Perfect (Condicional Perfecto)', es: 'Condicional Perfecto' },
-  },
-  {
-    key: 'Presente de Subjuntivo',
-    label: { fa: 'وجه‌التزامی حال (Subjuntivo)', en: 'Present Subjunctive', es: 'Presente de Subjuntivo' },
-  },
-  {
-    key: 'Imperfecto de Subjuntivo',
-    label: { fa: 'وجه‌التزامی گذشته (Imperfecto)', en: 'Imperfect Subjunctive', es: 'Imperfecto de Subjuntivo' },
-  },
-  {
-    key: 'Pluscuamperfecto de Subjuntivo',
-    label: { fa: 'التزامی ماضی بعید', en: 'Past Perfect Subjunctive', es: 'Pluscuamperfecto de Subjuntivo' },
-  },
-  {
-    key: 'Imperativo',
-    label: { fa: 'امری مثبت (Imperativo)', en: 'Affirmative imperative', es: 'Imperativo afirmativo' },
-  },
-  {
-    key: 'Imperativo negativo',
-    label: { fa: 'امری منفی (Imperativo negativo)', en: 'Negative imperative', es: 'Imperativo negativo' },
+    id: 'perifrasis',
+    label: { fa: 'ساخت فعلی (Perífrasis verbal)', en: 'Verbal periphrasis', es: 'Perífrasis verbal' },
+    items: [
+      { key: 'Futuro Próximo (Ir a + infinitivo)', label: { fa: 'آینده نزدیک (ir a + مصدر)', en: 'Near future (ir a + infinitive)', es: 'Futuro próximo (ir a + infinitivo)' } },
+    ],
   },
 ];
+
+const TENSES: VerbTenseOption[] = TENSE_GROUPS.flatMap((group) => group.items);
 
 export const VocabView: React.FC<VocabViewProps> = ({
   uiLang,
@@ -1350,14 +1341,14 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   className="block text-[11px] font-semibold text-slate-600 dark:text-purple-300/80"
                 >
                   {uiLang === 'fa'
-                    ? 'زمان صرف فعل'
+                    ? 'وجه و ساختار فعل'
                     : uiLang === 'es'
-                      ? 'Tiempo verbal'
-                      : 'Verb tense'}
+                      ? 'Modo y forma verbal'
+                      : 'Verb mood and form'}
                 </label>
                 <select
                   id="verb-tense-select"
-                  aria-label={uiLang === 'fa' ? 'زمان صرف فعل' : 'Verb tense'}
+                  aria-label={uiLang === 'fa' ? 'وجه و ساختار فعل' : 'Verb mood and form'}
                   value={selectedTense}
                   onChange={(e) => {
                     playSfx('pop');
@@ -1365,12 +1356,23 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   }}
                   className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1E1638] px-3 text-xs sm:text-sm font-semibold text-purple-950 dark:text-white"
                 >
-                  {TENSES.map((tense) => (
-                    <option key={tense.key} value={tense.key}>
-                      {tense.label[uiLang]}
-                    </option>
+                  {TENSE_GROUPS.map((group) => (
+                    <optgroup key={group.id} label={group.label[uiLang]}>
+                      {group.items.map((tense) => (
+                        <option key={tense.key} value={tense.key}>
+                          {tense.label[uiLang]}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-500 dark:text-purple-300/75">
+                  {uiLang === 'fa'
+                    ? 'این فهرست ۱۶ صورت را در چهار گروه جدا می‌کند: ۹ صورت اخباری/شرطی، ۴ زمان التزامی، ۲ صورت امری و یک ساخت آیندهٔ نزدیک.'
+                    : uiLang === 'es'
+                      ? 'Son 16 formas agrupadas: 9 indicativas/condicionales, 4 subjuntivas, 2 imperativas y una perífrasis de futuro.'
+                      : 'These are 16 forms in four groups: 9 indicative/conditional, 4 subjunctive, 2 imperative and one near-future periphrasis.'}
+                </p>
               </div>
 
               <div className="sm:col-span-2">
