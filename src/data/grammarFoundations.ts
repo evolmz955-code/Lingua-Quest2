@@ -87,13 +87,12 @@ const TOPICS: FoundationTopic[] = [
     level: 'A1',
     titleFa: 'هماهنگی جنس و شمار صفت با اسم',
     titleEs: 'Concordancia del adjetivo',
-    summaryFa: 'تطبیق صفت با اسم مذکر/مؤنث و مفرد/جمع و جایگاه معمول صفت.',
-    explanationFa: 'صفت توصیفی معمولاً از نظر جنس و شمار با اسمی که توصیف می‌کند هماهنگ می‌شود. جای معمول بسیاری از صفت‌های توصیفی بعد از اسم است؛ بعضی صفت‌ها با جابه‌جایی جایگاه معنی یا لحن متفاوتی پیدا می‌کنند که بعداً دقیق‌تر بررسی می‌شود.',
+    summaryFa: 'تطبیق صفت توصیفی با اسم از نظر جنس دستوری و شمار.',
+    explanationFa: 'صفت توصیفی از نظر جنس و شمار با اسمی که توصیف می‌کند هماهنگ می‌شود. بعضی صفت‌ها برای مذکر و مؤنث یک شکل دارند و برخی تغییر می‌کنند؛ صفت‌های ملیت و شکل‌های جمع نیز باید جداگانه تمرین شوند.'
     rules: [
       { label: 'مذکر و مؤنث', formulaEs: 'un chico alto · una chica alta', meaningFa: 'صفت‌های ختم‌شده به -o معمولاً برای مؤنث به -a تبدیل می‌شوند.' },
       { label: 'جمع', formulaEs: 'libros rojos · casas rojas', meaningFa: 'صفت نیز مانند اسم جمع بسته می‌شود.' },
       { label: 'صفت ختم‌شده به -e یا همخوان', formulaEs: 'un libro interesante · unas casas grandes', meaningFa: 'بسیاری از صفت‌های ختم‌شده به -e یا همخوان برای مذکر و مؤنث شکل یکسان دارند؛ جمع آن‌ها معمولاً -s یا -es است.' },
-      { label: 'جایگاه رایج', formulaEs: 'una película interesante · una casa blanca', meaningFa: 'در توصیف عادی، صفت غالباً پس از اسم می‌آید.' },
     ],
     examples: [
       { es: 'Tengo una mesa pequeña y dos sillas cómodas.', fa: 'یک میز کوچک و دو صندلی راحت دارم.', noteFa: 'pequeña با mesa و cómodas با sillas هماهنگ شده است.' },
@@ -108,7 +107,6 @@ const TOPICS: FoundationTopic[] = [
       { title: '۱) صفت‌های -o/-a', body: 'برای اسم مذکر معمولاً -o و برای اسم مؤنث -a می‌آید: un chico alto، una chica alta. در جمع: chicos altos، chicas altas.' },
       { title: '۲) صفت‌های بدون تغییر جنسیتی', body: 'بسیاری از صفت‌هایی که به -e یا همخوان ختم می‌شوند برای مذکر و مؤنث یکسان‌اند: un libro interesante، una película interesante؛ un chico feliz، una chica feliz. در جمع: interesantes، felices.' },
       { title: '۳) صفت‌های ملیت', body: 'بسیاری از صفت‌های ملیت با جنس و شمار هماهنگ می‌شوند: español/española/españoles/españolas؛ francés/francesa/franceses/francesas. برخی صفت‌ها مانند iraní برای هر دو جنس یک شکل دارند: una artista iraní، dos artistas iraníes.' },
-      { title: '۴) جای صفت', body: 'جای معمول صفت توصیفی پس از اسم است: una casa bonita. برخی صفت‌های کوتاه و پرکاربرد می‌توانند قبل از اسم بیایند و گاهی معنا یا تأکید تغییر می‌کند؛ این تفاوت‌ها را در سطح‌های بالاتر یاد می‌گیری.' },
     ],
     commonMistakes: [
       { wrong: 'una casa blanco', correct: 'una casa blanca', why: 'casa مؤنث مفرد است؛ صفت باید مؤنث باشد.' },
@@ -852,6 +850,76 @@ const TOPICS: FoundationTopic[] = [
     sections: [{"title":"۱) کاربرد اصلی","body":"پیش از مفعول مستقیمِ شخص مشخص a می‌آید: Veo a Ana؛ Busco al médico. این a نشانگر مفعول مستقیم است، نه مقصد."},{"title":"۲) تفاوت با مقصد","body":"Voy a Madrid یعنی مقصد حرکت؛ Veo a Marta یعنی شخصی که می‌بینم. هر دو a دارند اما نقش دستوری متفاوت است."},{"title":"۳) محدودیت‌ها","body":"برای اشیا معمولاً a نمی‌آید. با حیوانات، گروه‌های نامشخص و فعل‌هایی مثل tener کاربرد وابسته به معنا و مشخص‌بودن است؛ قاعدهٔ «هر انسان همیشه a می‌گیرد» بیش از حد ساده‌سازی است."}],
     commonMistakes: [{"wrong":"Veo la Marta.","correct":"Veo a Marta.","why":"نام شخص مشخص به‌عنوان مفعول مستقیم با a می‌آید."},{"wrong":"Veo a la casa.","correct":"Veo la casa.","why":"a شخصی برای مفعول مستقیمِ شیء معمولاً استفاده نمی‌شود."}],
     practice: [{"question":"بگو «مارتا را می‌شناسم».","answer":"Conozco a Marta.","translation":"مارتا را می‌شناسم.","explanation":"a پیش از مفعول مستقیم شخص مشخص می‌آید."},{"question":"بگو «کتاب را می‌بینم».","answer":"Veo el libro.","translation":"کتاب را می‌بینم.","explanation":"برای مفعول مستقیم شیء a شخصی نمی‌آید."}],
+  },
+  {
+    id: 'gr-a1-noun-gender',
+    level: 'A1',
+    titleFa: 'جنس دستوری اسم‌ها',
+    titleEs: 'El género de los sustantivos',
+    summaryFa: 'شناخت اسم‌های مذکر و مؤنث، الگوهای رایج و استثناهای مهم.',
+    explanationFa: 'اسم‌های اسپانیایی جنس دستوری دارند و باید همراه حرف تعریف یاد گرفته شوند. پایان -o اغلب مذکر و -a اغلب مؤنث است، اما این فقط یک راهنمای اولیه است و استثناهای زیادی دارد.',
+    rules: [
+      { label: 'الگوی رایج', formulaEs: 'el libro · la casa', meaningFa: 'بسیاری از اسم‌های -o مذکر و بسیاری از اسم‌های -a مؤنث‌اند.' },
+      { label: 'مذکرهای ختم‌شده به -ma', formulaEs: 'el problema · el sistema · el tema', meaningFa: 'بسیاری از واژه‌های یونانی‌تبارِ ختم‌شده به -ma مذکرند.' },
+      { label: 'مؤنث‌های ختم‌شده به -o', formulaEs: 'la mano · la foto · la moto', meaningFa: 'برخی استثناهای پرکاربرد مؤنث‌اند.' },
+      { label: 'جنس مشترک', formulaEs: 'el artista · la artista', meaningFa: 'برای بعضی اسم‌های اشخاص، حرف تعریف جنس را مشخص می‌کند.' }
+    ],
+    examples: [
+      { es: 'El problema es difícil, pero la solución es sencilla.', fa: 'مسئله دشوار است، اما راه‌حل ساده است.', noteFa: 'problema مذکر و solución مؤنث است.' },
+      { es: 'La mano derecha está fría.', fa: 'دست راست سرد است.', noteFa: 'mano با وجود پایان -o مؤنث است.' },
+      { es: 'Mi hermana es artista y mi hermano también es artista.', fa: 'خواهرم هنرمند است و برادرم هم هنرمند است.', noteFa: 'اسم artista تغییر نمی‌کند؛ حرف تعریف یا مرجع جنس را روشن می‌کند.' }
+    ],
+    quiz: [
+      { questionFa: 'حرف تعریف درست را انتخاب کن.', promptEs: '___ problema es urgente.', options: ['La', 'El', 'Una', 'Las'], correctIndex: 1, explanationFa: 'problema مذکر است: el problema.' },
+      { questionFa: 'کدام اسم مؤنث است؟', promptEs: '___ mano está limpia.', options: ['El', 'La', 'Los', 'Un'], correctIndex: 1, explanationFa: 'mano یک استثنای مؤنثِ ختم‌شده به -o است.' }
+    ],
+    sections: [
+      { title: '۱) اسم را با حرف تعریف حفظ کن', body: 'به‌جای حفظ‌کردن libro به‌تنهایی، el libro را یاد بگیر. حرف تعریف جنس دستوری را روشن می‌کند و به حافظه کمک می‌کند.' },
+      { title: '۲) الگوها راهنما هستند، نه قانون قطعی', body: 'پایان -o معمولاً مذکر و -a معمولاً مؤنث است؛ اما el día و el mapa مذکرند و la mano و la foto مؤنث‌اند. واژه‌های ختم‌شده به -e یا همخوان ممکن است هر دو جنس را داشته باشند.' },
+      { title: '۳) اسم‌های اشخاص', body: 'بعضی اسم‌ها با تغییر پایان جنس را نشان می‌دهند: el profesor / la profesora. بعضی شکل ثابتی دارند و حرف تعریف تعیین‌کننده است: el artista / la artista.' }
+    ],
+    commonMistakes: [
+      { wrong: 'la problema', correct: 'el problema', why: 'problema از اسم‌های مذکرِ ختم‌شده به -ma است.' },
+      { wrong: 'el mano', correct: 'la mano', why: 'mano یک استثنای مؤنث است.' }
+    ],
+    practice: [
+      { question: 'جنس اسم‌ها را با حرف تعریف بنویس: problema، mano، ciudad.', answer: 'el problema · la mano · la ciudad', translation: 'مسئله · دست · شهر', explanation: 'جنس اسم را همراه واژه حفظ کن.' },
+      { question: 'یک جمله با el artista و یک جمله با la artista بساز.', answer: 'El artista trabaja aquí. / La artista trabaja aquí.', translation: 'هنرمند مرد اینجا کار می‌کند. / هنرمند زن اینجا کار می‌کند.', explanation: 'اسم artista تغییر نمی‌کند؛ حرف تعریف جنس را نشان می‌دهد.' }
+    ]
+  },
+  {
+    id: 'gr-a1-adjective-position',
+    level: 'A1',
+    titleFa: 'جایگاه صفت در جمله',
+    titleEs: 'La posición del adjetivo',
+    summaryFa: 'جای معمول صفت پس از اسم و آشنایی با تفاوت معنایی در برخی صفت‌های پیش از اسم.',
+    explanationFa: 'در اسپانیایی، صفت توصیفی در کاربرد خنثی معمولاً پس از اسم می‌آید. بعضی صفت‌های پرکاربرد می‌توانند پیش از اسم قرار بگیرند و در برخی موارد معنا، تأکید یا برداشت گوینده را تغییر دهند.',
+    rules: [
+      { label: 'جای معمول', formulaEs: 'una casa blanca · un libro interesante', meaningFa: 'صفت توصیفی معمولاً پس از اسم می‌آید.' },
+      { label: 'صفت پیش از اسم', formulaEs: 'un buen día · una gran idea', meaningFa: 'برخی صفت‌های رایج پیش از اسم می‌آیند و شکل کوتاه می‌گیرند.' },
+      { label: 'تفاوت معنا', formulaEs: 'un viejo amigo · un amigo viejo', meaningFa: 'جای صفت گاهی برداشت معنایی را تغییر می‌دهد.' }
+    ],
+    examples: [
+      { es: 'Vivo en una ciudad pequeña.', fa: 'در شهری کوچک زندگی می‌کنم.', noteFa: 'صفت توصیفی پس از اسم آمده است.' },
+      { es: 'Hoy hace un buen día.', fa: 'امروز روز خوبی است.', noteFa: 'bueno پیش از اسم مذکر مفرد به buen تبدیل شده است.' },
+      { es: 'Es una gran oportunidad.', fa: 'این فرصت بزرگی است.', noteFa: 'grande پیش از اسم مفرد معمولاً به gran کوتاه می‌شود.' }
+    ],
+    quiz: [
+      { questionFa: 'جای طبیعی صفت را انتخاب کن.', promptEs: 'Es una película ___.', options: ['interesante', 'interesantes', 'interesanto', 'interesanta'], correctIndex: 0, explanationFa: 'صفت پس از اسم می‌آید و با آن از نظر شمار هماهنگ است.' },
+      { questionFa: 'شکل کوتاه درست را انتخاب کن.', promptEs: 'Fue un ___ día.', options: ['bueno', 'buen', 'buena', 'buenos'], correctIndex: 1, explanationFa: 'bueno پیش از اسم مذکر مفرد به buen تبدیل می‌شود.' }
+    ],
+    sections: [
+      { title: '۱) صفت پس از اسم', body: 'در توصیف خنثی معمولاً اسم اول و صفت بعد از آن می‌آید: una mesa redonda، un coche nuevo، unas calles estrechas.' },
+      { title: '۲) بعضی صفت‌ها پیش از اسم', body: 'bueno و malo پیش از اسم مذکر مفرد به buen و mal تبدیل می‌شوند: un buen amigo، un mal día. grande پیش از اسم مفرد معمولاً به gran تبدیل می‌شود: una gran artista.' },
+      { title: '۳) جابه‌جایی می‌تواند معنا را تغییر دهد', body: 'un viejo amigo معمولاً یعنی دوست قدیمی؛ un amigo viejo یعنی دوستی که سن بالایی دارد. جایگاه صفت را فقط با ترجمهٔ فارسی حدس نزن.' }
+    ],
+    commonMistakes: [
+      { wrong: 'un bueno amigo', correct: 'un buen amigo', why: 'bueno پیش از اسم مذکر مفرد به buen کوتاه می‌شود.' }
+    ],
+    practice: [
+      { question: 'با buen بگو «یک دوست خوب».', answer: 'un buen amigo', translation: 'یک دوست خوب', explanation: 'bueno پیش از اسم مذکر مفرد کوتاه می‌شود.' },
+      { question: 'جمله را با صفت پس از اسم بساز: «یک خانهٔ بزرگ».', answer: 'una casa grande', translation: 'یک خانهٔ بزرگ', explanation: 'جای خنثی و رایج صفت پس از اسم است.' }
+    ]
   },
 ];
 
