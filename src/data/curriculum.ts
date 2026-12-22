@@ -1163,15 +1163,18 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     explanationFa: 'امر مثبت برای دستور، درخواست، دعوت یا راهنمایی به کار می‌رود. برای tú در فعل‌های باقاعده شکل سوم‌شخص مفرد حال می‌آید: habla، come، vive. برای vosotros، r مصدر به d تبدیل می‌شود: hablad، comed، vivid. برای nosotros از presente de subjuntivo استفاده می‌کنیم: hablemos، comamos، vivamos؛ برای usted و ustedes نیز به‌ترتیب hable و hablen. هشت شکل بی‌قاعدهٔ مهم tú را جداگانه حفظ کن. در امر مثبت، ضمیر مفعولی به انتهای فعل می‌چسبد: dímelo، cómpralo، sentémonos.',
     rules: [
       { label: 'امر مثبت tú', formulaEs: 'habla · come · vive', meaningFa: 'برای فعل‌های باقاعده، همان شکل سوم‌شخص مفرد حال ساده.' },
-      { label: 'امر مثبت vosotros', formulaEs: 'hablad · comed · vivid', meaningFa: 'برای خطاب دوستانه به چند نفر در اسپانیا؛ مصدر با پایان d.' },
+      { label: 'امر مثبت vosotros', formulaEs: 'hablad · comed · vivid', meaningFa: 'برای خطاب غیررسمی جمع در اسپانیا؛ r مصدر به d تبدیل می‌شود.' },
+      { label: 'امر پیشنهادی nosotros', formulaEs: 'hablemos · comamos · vivamos', meaningFa: 'برای پیشنهاد انجام کار با هم؛ شکل presente de subjuntivo.' },
       { label: 'امر مثبت بی‌قاعدهٔ tú', formulaEs: 'di · haz · ve · pon · sal · sé · ten · ven', meaningFa: 'هشت شکل پرکاربرد بی‌قاعده.' },
-      { label: 'امر رسمی', formulaEs: 'hable (usted) · hablen (ustedes)', meaningFa: 'شکل‌های رسمی مفرد و جمع.' },
+      { label: 'امر رسمی', formulaEs: 'hable (usted) · hablen (ustedes)', meaningFa: 'شکل‌های رسمی از presente de subjuntivo می‌آیند.' },
+      { label: 'جای ضمیر', formulaEs: 'dímelo · cómpralo · sentémonos', meaningFa: 'در امر مثبت ضمیر به انتهای فعل می‌چسبد؛ گاهی آکسان لازم است.' },
     ],
     examples: [
       { es: 'Abre la ventana y respira aire fresco.', fa: 'پنجره را باز کن و هوای تازه نفس بکش.', noteFa: 'امر مثبت tú از abrir می‌شود abre.' },
       { es: 'Ven aquí un momento y dime qué piensas.', fa: 'یک لحظه بیا اینجا و به من بگو چه فکری می‌کنی.', noteFa: 'venir در امر مثبت tú به ven و decir به di تبدیل می‌شود.' },
       { es: 'Escuchad con atención y escribid estas frases.', fa: 'با دقت گوش دهید و این جمله‌ها را بنویسید.', noteFa: 'در اسپانیا برای vosotros پایان مصدر به d تبدیل می‌شود.' },
       { es: 'Pase, por favor. La doctora le atenderá enseguida.', fa: 'بفرمایید داخل، لطفاً. پزشک همین الان شما را می‌بیند.', noteFa: 'Pase امر رسمی برای usted است.' },
+      { es: 'Sentémonos aquí y hablemos un momento.', fa: 'بیایید اینجا بنشینیم و کمی صحبت کنیم.', noteFa: 'امر پیشنهادی nosotros؛ در sentémonos حرف s از پایان فعل حذف و آکسان افزوده شده است.' },
     ],
     quiz: [
       {
