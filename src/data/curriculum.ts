@@ -846,9 +846,9 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
   {
     id: 'gr-a1-articulos',
     level: 'A1',
-    titleFa: 'حروف تعریف و جنسیت اسم‌ها',
-    titleEs: 'Artículos y Género',
-    summaryFa: 'شناخت اسم‌های مذکر و مؤنث و کاربرد el, la, los, las و شکل‌های نامعین.',
+    titleFa: 'حروف تعریف معین و نامعین',
+    titleEs: 'Artículos definidos e indefinidos',
+    summaryFa: 'کاربرد el, la, los, las و un, una, unos, unas و زمان حذف حرف تعریف.'
     explanationFa:
       'در اسپانیایی اسم‌ها جنس دستوری دارند: بسیاری از اسم‌های ختم‌شده به -o مذکر و بسیاری از اسم‌های ختم‌شده به -a مؤنث‌اند، اما استثنا وجود دارد؛ مثل el problema و el día. اسم‌های مؤنثی که با آوای /a/ تکیه‌دار آغاز می‌شوند در مفرد معمولاً el می‌گیرند: el agua fría؛ با این حال صفت همچنان مؤنث می‌ماند. اسم را همراه حرف تعریف یاد بگیر.',
     rules: [
