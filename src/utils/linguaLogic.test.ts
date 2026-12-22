@@ -2108,7 +2108,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
       `Story ${story.id} must not contain exact repeated paragraphs`,
     );
   }
-  assert.equal(allGrammar.length, 76);
+  assert.equal(allGrammar.length, 81);
 
   const grammarIds = new Set(allGrammar.map((g) => g.id));
   for (const key of Object.keys(GRAMMAR_IRREGULAR_VERBS)) {
@@ -2119,7 +2119,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
 
 test('complete grammar curriculum covers A1 through B2 with bilingual lessons and valid answer keys', () => {
   const allLessons = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS, ...FOUNDATION_GRAMMAR_LESSONS];
-  assert.equal(allLessons.length, 76);
+  assert.equal(allLessons.length, 81);
   assert.equal(new Set(allLessons.map((lesson) => lesson.id)).size, allLessons.length);
   assert.deepEqual(
     [...new Set(allLessons.map((lesson) => lesson.level))].sort(),
@@ -2169,7 +2169,7 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
     level,
     allLessons.filter((lesson) => lesson.level === level).length,
   ]));
-  assert.deepEqual(cefrLessonTally, { A1: 14, A2: 16, B1: 20, B2: 26 });
+  assert.deepEqual(cefrLessonTally, { A1: 17, A2: 18, B1: 20, B2: 26 });
 });
 
 
