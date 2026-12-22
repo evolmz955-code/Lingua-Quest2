@@ -520,7 +520,95 @@ const TOPICS: FoundationTopic[] = [
       { question: 'بگو: «موزه‌ای که درباره‌اش حرف زدیم بسته است».', answer: 'El museo del que hablamos está cerrado.', translation: 'موزه‌ای که درباره‌اش حرف زدیم بسته است.', explanation: 'حرف اضافهٔ de با el que ترکیب می‌شود: del que.' },
       { question: 'بگو: «این همان چیزی است که می‌خواستم توضیح بدهم».', answer: 'Esto es lo que quería explicar.', translation: 'این همان چیزی است که می‌خواستم توضیح بدهم.', explanation: 'lo que به محتوای کامل بند وابسته اشاره دارد.' },
     ],
+  },,
+  {
+    id: 'gr-b2-verbos-de-cambio',
+    level: 'B2',
+    titleFa: 'فعل‌های تغییر حالت و هویت',
+    titleEs: 'Verbos de cambio',
+    summaryFa: 'تفاوت ponerse، quedarse، hacerse، volverse، convertirse en و llegar a ser برای بیان دگرگونی.',
+    explanationFa: 'در اسپانیایی چند فعل برای «شدن» وجود دارد و نمی‌توان همه را با یک معادل فارسی جایگزین کرد. انتخاب فعل به نوع تغییر، سرعت آن، نتیجه، ارادی یا تدریجی بودن و نوع مکمل بستگی دارد. این تفاوت‌ها را با عبارت کامل و مثال یاد بگیر، نه با یک قانون سادهٔ دائمی/موقتی.',
+    rules: [
+      { label: 'تغییر حالت یا احساس', formulaEs: 'ponerse + adjetivo', meaningFa: 'اغلب تغییر نسبتاً سریع در حالت جسمی یا احساسی: ponerse nervioso, rojo, enfermo.' },
+      { label: 'رسیدن به یک وضعیت/نتیجه', formulaEs: 'quedarse + adjetivo / sin + sustantivo', meaningFa: 'وضعیت حاصل‌شده پس از یک تغییر: quedarse dormido, quedarse sin trabajo.' },
+      { label: 'تغییر تدریجی، نقش یا جایگاه', formulaEs: 'hacerse + profesión / ideología / adjetivo', meaningFa: 'تغییر تدریجی یا انتخاب‌شده: hacerse médica, hacerse vegetariano, hacerse famoso.' },
+      { label: 'تغییر ویژگی یا شخصیت', formulaEs: 'volverse + adjetivo', meaningFa: 'تغییر محسوس در ویژگی یا شخصیت، اغلب ناخواسته یا پایدارتر: volverse desconfiado.' },
+      { label: 'تبدیل به چیز دیگر', formulaEs: 'convertirse en + sustantivo', meaningFa: 'تبدیل‌شدن به موجودیت یا چیز دیگر؛ en پیش از اسم می‌آید.' },
+      { label: 'رسیدن به جایگاه پس از فرایند', formulaEs: 'llegar a ser + sustantivo / adjetivo', meaningFa: 'رسیدن به یک جایگاه یا نتیجه پس از تلاش/فرایند.' },
+    ],
+    examples: [
+      { es: 'Antes de hablar en público, siempre me pongo nerviosa.', fa: 'قبل از صحبت در جمع، همیشه عصبی می‌شوم.', noteFa: 'ponerse nervioso تغییر حالت احساسی را نشان می‌دهد.' },
+      { es: 'Después del viaje se quedó dormido en el sofá.', fa: 'بعد از سفر روی مبل خوابش برد و همان‌طور ماند.', noteFa: 'quedarse dormido وضعیت حاصل‌شده را برجسته می‌کند.' },
+      { es: 'Con los años, mi tía se hizo una artista muy conocida.', fa: 'با گذشت سال‌ها، خاله‌ام به هنرمندی بسیار شناخته‌شده تبدیل شد.', noteFa: 'hacerse بر تغییر تدریجی جایگاه/شهرت تأکید دارد.' },
+      { es: 'Tras varias decepciones, se volvió muy desconfiado.', fa: 'پس از چندین ناامیدی، بسیار بی‌اعتماد شد.', noteFa: 'volverse برای تغییر محسوس در ویژگی شخصیتی.' },
+      { es: 'La pequeña empresa se convirtió en una marca internacional.', fa: 'شرکت کوچک به برندی بین‌المللی تبدیل شد.', noteFa: 'convertirse en با اسمِ نتیجه می‌آید.' },
+      { es: 'Con mucho esfuerzo, llegó a ser directora del museo.', fa: 'با تلاش زیاد، مدیر موزه شد.', noteFa: 'llegar a ser رسیدن به جایگاه پس از یک مسیر را نشان می‌دهد.' },
+    ],
+    quiz: [
+      { questionFa: 'برای تغییر سریع حالت عصبی کدام فعل طبیعی است؟', promptEs: 'Al oír la noticia, Marta se ___ muy nerviosa.', options: ['puso', 'hizo', 'convirtió', 'llegó'], correctIndex: 0, explanationFa: 'ponerse + صفت برای تغییر حالت احساسی مناسب است: se puso nerviosa.' },
+      { questionFa: 'کدام ساختار به معنی «تبدیل‌شدن به یک شرکت بزرگ» است؟', promptEs: 'La tienda se convirtió ___ una empresa grande.', options: ['de', 'a', 'en', 'por'], correctIndex: 2, explanationFa: 'ساختار ثابت convertirse en + اسم است.' },
+      { questionFa: 'برای رسیدن به جایگاه شغلی پس از سال‌ها تلاش کدام مناسب‌تر است؟', promptEs: 'Después de muchos años, llegó a ___ directora.', options: ['estar', 'ser', 'ponerse', 'quedarse'], correctIndex: 1, explanationFa: 'llegar a ser برای رسیدن به جایگاه یا نتیجه پس از فرایند به کار می‌رود.' },
+    ],
+    sections: [
+      { title: '۱) یک ترجمهٔ فارسی، چند ساختار اسپانیایی', body: 'همهٔ این فعل‌ها ممکن است در فارسی «شدن» ترجمه شوند، اما تصویر معنایی آن‌ها متفاوت است. برای انتخاب درست، از خودت بپرس: تغییر ناگهانیِ احساس است؟ نتیجهٔ باقی‌مانده است؟ تغییر هویت یا شغل است؟ یا تبدیل‌شدن به چیز دیگری؟' },
+      { title: '۲) ponerse در برابر quedarse', body: 'ponerse معمولاً آغاز یک حالت را برجسته می‌کند: Se puso triste؛ Se puso rojo. quedarse بیشتر نتیجه یا وضعیتی را نشان می‌دهد که پس از رویداد باقی مانده: Se quedó tranquilo؛ Se quedó sin dinero؛ Se quedó dormida. بعضی ترکیب‌ها باید به‌صورت عبارت ثابت یاد گرفته شوند.' },
+      { title: '۳) hacerse در برابر volverse', body: 'hacerse اغلب با نقش، عقیده، جایگاه یا تغییری تدریجی می‌آید: Se hizo médica؛ Se hizo vegetariano؛ Se hizo famoso. volverse بیشتر تغییر ویژگی یا شخصیت را می‌رساند: Se volvió egoísta؛ Se volvió muy reservado. این تفاوت گرایش معنایی است، نه یک قانون بدون استثنا.' },
+      { title: '۴) convertirse en و llegar a ser', body: 'convertirse en روی تبدیل از یک ماهیت/وضعیت به چیز دیگر تمرکز دارد: El agua se convirtió en hielo. llegar a ser رسیدن به یک جایگاه یا نتیجه را برجسته می‌کند: Llegó a ser una gran pintora. بعد از convertirse معمولاً en + اسم و بعد از llegar a مصدر ser می‌آید.' },
+      { title: '۵) فعل را همراه مکملش حفظ کن', body: 'به‌جای حفظ «ponerse = شدن»، ترکیب کامل یاد بگیر: ponerse nervioso، quedarse dormido، hacerse médico، volverse desconfiado، convertirse en una artista، llegar a ser directora. جنس و شمار صفت/اسم با مرجع خود هماهنگ می‌شود.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Se convirtió una artista famosa.', correct: 'Se convirtió en una artista famosa.', why: 'convertirse برای معرفی نتیجهٔ اسمی به حرف اضافهٔ en نیاز دارد.' },
+      { wrong: 'Se puso médico después de estudiar.', correct: 'Se hizo médico después de estudiar.', why: 'برای شغل یا جایگاه حرفه‌ای، hacerse médico طبیعی است؛ ponerse médico معمولاً این معنا را نمی‌دهد.' },
+      { wrong: 'Se quedó nervioso al escuchar la noticia. (وقتی منظور تغییر ناگهانی احساس است)', correct: 'Se puso nervioso al escuchar la noticia.', why: 'برای شروع یک حالت احساسی معمولاً ponerse به کار می‌رود؛ quedarse بیشتر روی وضعیتِ باقی‌مانده یا نتیجه تأکید می‌کند.' },
+    ],
+    practice: [
+      { question: 'بگو: «بعد از شنیدن خبر، خیلی خوشحال شد».', answer: 'Después de oír la noticia, se puso muy contenta.', translation: 'بعد از شنیدن خبر، خیلی خوشحال شد.', explanation: 'ponerse + صفت برای تغییر حالت احساسی؛ contenta با فاعل مؤنث هماهنگ است.' },
+      { question: 'بگو: «او پس از سال‌ها تلاش به یک نویسندهٔ مشهور تبدیل شد».', answer: 'Después de años de esfuerzo, llegó a ser una escritora famosa.', translation: 'او پس از سال‌ها تلاش به یک نویسندهٔ مشهور تبدیل شد.', explanation: 'llegar a ser برای نتیجه یا جایگاه به‌دست‌آمده پس از فرایند.' },
+    ],
   },
+  {
+    id: 'gr-b2-se-accidental',
+    level: 'B2',
+    titleFa: 'ساختارهای رخداد ناخواسته با se me / se te',
+    titleEs: 'Se accidental y dativo de persona afectada',
+    summaryFa: 'بیان اتفاقی که ناخواسته رخ داده و شخصی را تحت‌تأثیر قرار داده است؛ همراه با تطابق فعل با چیزِ اتفاق‌دیده.',
+    explanationFa: 'در ساختارهایی مثل Se me rompió el vaso، گوینده لزوماً خودش را عامل عمدی معرفی نمی‌کند؛ ضمیر me شخصِ درگیر یا متأثر را نشان می‌دهد و اسمِ چیزِ اتفاق‌دیده فاعل دستوری است. به همین دلیل فعل با آن اسم مفرد یا جمع هماهنگ می‌شود.',
+    rules: [
+      { label: 'ساختار پایه', formulaEs: 'se + pronombre de objeto indirecto + verbo + sujeto', meaningFa: 'se + me/te/le/nos/os/les + فعل؛ فاعل دستوری معمولاً پس از فعل می‌آید.' },
+      { label: 'فاعل مفرد', formulaEs: 'Se me rompió el vaso.', meaningFa: 'vaso مفرد است؛ فعل سوم‌شخص مفرد می‌آید.' },
+      { label: 'فاعل جمع', formulaEs: 'Se me rompieron los vasos.', meaningFa: 'vasos جمع است؛ فعل سوم‌شخص جمع می‌آید.' },
+      { label: 'تفاوت با انجام عمدی', formulaEs: 'Rompí el vaso. / Se me rompió el vaso.', meaningFa: 'اولی فاعل را عامل مستقیم معرفی می‌کند؛ دومی رخداد ناخواسته را برجسته می‌کند.' },
+      { label: 'تفاوت با se مجهول', formulaEs: 'Se venden pisos. / Se me perdió el móvil.', meaningFa: 'در اولی se مجهول و فعل با pisos هماهنگ است؛ در دومی ضمیر me شخص متأثر را نشان می‌دهد.' },
+    ],
+    examples: [
+      { es: 'Se me rompió el vaso al lavar los platos.', fa: 'وقتی ظرف‌ها را می‌شستم، لیوان از دستم شکست.', noteFa: 'el vaso فاعل دستوری مفرد است؛ me شخص متأثر را نشان می‌دهد.' },
+      { es: 'Se nos olvidaron las llaves en casa.', fa: 'کلیدها را در خانه جا گذاشتیم/یادمان رفت.', noteFa: 'las llaves جمع است؛ به همین دلیل فعل olvidaron جمع آمده است.' },
+      { es: 'A Laura se le cayó el móvil en el metro.', fa: 'موبایل لورا در مترو از دستش افتاد.', noteFa: 'le به شخص متأثر اشاره می‌کند؛ el móvil فاعل دستوری مفرد است.' },
+      { es: 'Se me ha perdido la cartera; no sé dónde está.', fa: 'کیف پولم گم شده؛ نمی‌دانم کجاست.', noteFa: 'ساختار برای بیان رخداد ناخواسته، نه عمل عمدیِ گم‌کردن.' },
+      { es: 'Se te mancharon los pantalones con pintura.', fa: 'شلوارت با رنگ لک شد.', noteFa: 'los pantalones جمع است؛ فعل mancharon نیز جمع آمده است.' },
+    ],
+    quiz: [
+      { questionFa: 'فاعل دستوری جمع است؛ فعل را درست انتخاب کن.', promptEs: 'Se me ___ las gafas.', options: ['rompió', 'rompieron', 'rompo', 'rompía'], correctIndex: 1, explanationFa: 'las gafas فاعل دستوری جمع است؛ بنابراین rompieron می‌آید.' },
+      { questionFa: 'ضمیر متأثرِ «به او» را انتخاب کن.', promptEs: 'A Pablo se ___ perdió el pasaporte.', options: ['me', 'te', 'le', 'nos'], correctIndex: 2, explanationFa: 'برای شخص سوم‌شخص مفرد از le استفاده می‌کنیم: A Pablo se le perdió...' },
+      { questionFa: 'ساختار رخداد ناخواسته را انتخاب کن.', promptEs: '___ cayó el café encima.', options: ['Me se', 'Se me', 'Yo se', 'Se yo'], correctIndex: 1, explanationFa: 'ترتیب درست se + ضمیر مفعول غیرمستقیم است: Se me cayó...' },
+    ],
+    sections: [
+      { title: '۱) چرا se me می‌گوییم؟', body: 'این ساختار معمولاً رخداد را از زاویهٔ شخصی روایت می‌کند که از اتفاق متأثر شده است. در Se me rompió el vaso، me به معنی «برای من/به من» است؛ اما فاعل دستوری جمله vaso است. بنابراین جمله الزاماً نمی‌گوید شخص عمداً لیوان را شکسته است.' },
+      { title: '۲) فعل با چیزِ اتفاق‌دیده هماهنگ می‌شود', body: 'مفرد: Se me cayó el móvil؛ جمع: Se me cayeron las llaves. اگر اسم پس از فعل جمع باشد، فعل هم جمع می‌شود. ضمیر me/te/le/nos/os/les با شخص متأثر هماهنگ است، نه با تعداد اشیا.' },
+      { title: '۳) ترتیب ضمیرها', body: 'se پیش از ضمیر مفعول غیرمستقیم می‌آید: Se me perdió؛ Se te olvidó؛ Se le rompieron. شکل‌هایی مثل «Me se cayó» در زبان معیار درست نیستند.' },
+      { title: '۴) تفاوت با مجهول se', body: 'Se venden entradas یعنی بلیت‌ها فروخته می‌شوند؛ se اینجا ساختار مجهول می‌سازد. Se me olvidaron las entradas رخداد ناخواسته را بیان می‌کند و me شخص متأثر را نشان می‌دهد. وجود ضمیر me/te/le و نقش معنایی آن را بررسی کن.' },
+      { title: '۵) تفاوت با جملهٔ عمدی', body: 'Rompí el vaso می‌گوید «من لیوان را شکستم» و فاعل مستقیم عمل را برجسته می‌کند. Se me rompió el vaso بیشتر روی اتفاقی که برای گوینده پیش آمد تمرکز می‌کند. انتخاب ساختار به زاویهٔ دید و میزان برجسته‌کردن عامل بستگی دارد.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Me se cayó el móvil.', correct: 'Se me cayó el móvil.', why: 'ترتیب معیار se + ضمیر غیرمستقیم است.' },
+      { wrong: 'Se me rompieron el vaso.', correct: 'Se me rompió el vaso.', why: 'vaso مفرد است؛ فعل باید سوم‌شخص مفرد باشد.' },
+      { wrong: 'Se nos olvidó las llaves.', correct: 'Se nos olvidaron las llaves.', why: 'las llaves فاعل دستوری جمع است؛ فعل نیز جمع می‌شود.' },
+    ],
+    practice: [
+      { question: 'بگو: «کلیدهایمان در خانه جا ماندند/یادمان رفت».', answer: 'Se nos olvidaron las llaves en casa.', translation: 'کلیدهایمان در خانه جا ماندند/یادمان رفت.', explanation: 'las llaves جمع است؛ ضمیر nos شخص متأثر را مشخص می‌کند و فعل با کلیدها جمع می‌شود.' },
+      { question: 'بگو: «گوشی‌ام از دستم افتاد».', answer: 'Se me cayó el móvil.', translation: 'گوشی‌ام از دستم افتاد.', explanation: 'el móvil فاعل دستوری مفرد؛ me شخص متأثر؛ se ساختار رخداد ناخواسته.' },
+    ],
+  }
 ];
 
 export const FOUNDATION_GRAMMAR_LESSONS: GrammarLesson[] = TOPICS.map((topic) => ({
