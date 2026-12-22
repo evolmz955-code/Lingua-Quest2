@@ -157,24 +157,28 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
   },
   'gr-a2-perfecto-indefinido': {
     sections: [
-      { title: '۱) ساخت Pretérito Perfecto', body: 'ساخت: haber در زمان حال + participio. صرف haber: he، has، ha، hemos، habéis، han. برای فعل باقاعده، -ar به -ado و -er/-ir به -ido تبدیل می‌شود: hablar → hablado، comer → comido، vivir → vivido.' },
-      { title: '۲) تجربه تا زمان حال', body: 'برای پرسیدن یا گفتن تجربه‌ای که در بازهٔ زندگی تا اکنون رخ داده، از perfecto استفاده کن: ¿Has estado alguna vez en Sevilla?؛ Nunca he probado ese plato.' },
-      { title: '۳) بازهٔ زمانیِ هنوز باز یا مرتبط با اکنون', body: 'در بسیاری از بافت‌های اسپانیای اسپانیا، برای بازه‌هایی مانند hoy، esta semana و este año از perfecto استفاده می‌شود: Hoy he hablado con Ana؛ Esta semana hemos trabajado. انتخاب زمان فقط به قید وابسته نیست؛ نگاه گوینده و تفاوت‌های منطقه‌ای نیز مهم‌اند.' },
-      { title: '۴) Participio بی‌قاعده و ثابت', body: 'شکل‌های پرتکرار: hacer → hecho، ver → visto، escribir → escrito، decir → dicho، poner → puesto، volver → vuelto، abrir → abierto، romper → roto، morir → muerto. بعد از haber، participio با جنس و شمار هماهنگ نمی‌شود: Ella ha escrito.' }
+      { title: '۱) ساخت Pretérito Perfecto', body: 'این زمان از haber در حال ساده و participio ساخته می‌شود: he، has، ha، hemos، habéis، han + participio. برای فعل‌های باقاعده: hablar → hablado، comer → comido، vivir → vivido. فعل haber صرف می‌شود، اما participio در تمام اشخاص ثابت می‌ماند.' },
+      { title: '۲) کاربرد برای تجربه تا اکنون', body: 'برای پرسیدن یا گفتن تجربه‌ای تا زمان حال: ¿Has estado alguna vez en Granada?؛ Nunca he probado ese plato. معمولاً زمان دقیق و بسته‌ای مانند ayer ذکر نمی‌شود، مگر اینکه ساختار جمله معنای دیگری داشته باشد.' },
+      { title: '۳) بازهٔ زمانی هنوز باز یا مرتبط با اکنون', body: 'در بسیاری از موقعیت‌های اسپانیای اسپانیا، برای hoy، esta semana، este mes و بازه‌های هنوز ادامه‌دار از perfecto استفاده می‌شود: Hoy he hablado con Ana؛ Esta semana hemos trabajado mucho. اما فقط به قید زمان تکیه نکن؛ ارتباط معنایی گوینده با اکنون هم مهم است و کاربرد منطقه‌ای تفاوت دارد.' },
+      { title: '۴) قیدهای رایج', body: 'ya، todavía no، alguna vez، nunca، recientemente و últimamente زیاد با perfecto دیده می‌شوند: ¿Ya has comido?؛ Todavía no he recibido el correo. جای قیدها به ساخت جمله بستگی دارد.' },
+      { title: '۵) Participios بی‌قاعده و هماهنگی', body: 'شکل‌های پرتکرار: hacer → hecho، ver → visto، escribir → escrito، decir → dicho، poner → puesto، volver → vuelto، abrir → abierto، romper → roto، morir → muerto. بعد از haber، participio تغییر جنس و شمار نمی‌کند: Ella ha escrito dos cartas؛ Las hemos visto.' },
+      { title: '۶) تفاوت منطقه‌ای', body: 'در اسپانیای اسپانیا، perfecto در بسیاری از جمله‌های مربوط به امروز یا بازهٔ جاری رایج است؛ در بخش‌هایی از آمریکای لاتین، indefinido در همین موقعیت‌ها گسترده‌تر به کار می‌رود. این تفاوت را باید به‌عنوان تنوع منطقه‌ای شناخت، نه اینکه یک منطقه را نادرست بدانیم.' },
     ],
     examples: [
-      { es: 'Hoy he terminado dos ejercicios.', fa: 'امروز دو تمرین را تمام کرده‌ام.', noteFa: 'امروز هنوز بازهٔ جاری است؛ کاربرد رایج perfecto در اسپانیا.' },
+      { es: 'Hoy he terminado dos ejercicios.', fa: 'امروز دو تمرین را تمام کرده‌ام.', noteFa: 'بازهٔ امروز هنوز ادامه دارد؛ کاربرد رایج perfecto در اسپانیا.' },
       { es: '¿Has estado alguna vez en Sevilla?', fa: 'تا به حال در سویا بوده‌ای؟', noteFa: 'پرسش دربارهٔ تجربه تا این لحظه.' },
-      { es: 'Todavía no hemos recibido la respuesta.', fa: 'هنوز پاسخ را دریافت نکرده‌ایم.', noteFa: 'نتیجه تا زمان حال هنوز رخ نداده است.' }
+      { es: 'Todavía no hemos recibido la respuesta.', fa: 'هنوز پاسخ را دریافت نکرده‌ایم.', noteFa: 'نتیجه تا اکنون رخ نداده است.' },
+      { es: 'He escrito tres correos esta mañana.', fa: 'امروز صبح سه ایمیل نوشته‌ام.', noteFa: 'برای بازه‌ای که از دید گوینده هنوز به زمان حال پیوند دارد.' },
     ],
     commonMistakes: [
       { wrong: 'Ella ha escribida una carta.', correct: 'Ella ha escrito una carta.', why: 'بعد از haber، participio تغییر جنس و شمار نمی‌کند.' },
-      { wrong: 'He rompido el vaso.', correct: 'He roto el vaso.', why: 'participio فعل romper بی‌قاعده است: roto.' }
+      { wrong: 'Nunca he veído esa película.', correct: 'Nunca he visto esa película.', why: 'participio بی‌قاعدهٔ ver برابر visto است.' },
+      { wrong: 'He visitado Sevilla ayer. (در الگوی رایج اسپانیای اسپانیا)', correct: 'Visité Sevilla ayer.', why: 'وقتی ayer یک زمان مشخص و بسته را تعیین می‌کند، در اسپانیای اسپانیا معمولاً indefinido مناسب‌تر است؛ کاربرد منطقه‌ای را نیز بشناس.' },
     ],
     practice: [
-      { question: 'بگو «این هفته سه کتاب خوانده‌ام».', prompt: 'Esta semana ___ tres libros.', answer: 'Esta semana he leído tres libros.', translation: 'این هفته سه کتاب خوانده‌ام.', explanation: 'esta semana اگر هنوز ادامه دارد، در اسپانیای اسپانیا معمولاً perfecto می‌گیرد.' },
-      { question: 'بگو «تا به حال به سویا سفر کرده‌ای؟»', answer: '¿Has viajado alguna vez a Sevilla?', translation: 'تا به حال به سویا سفر کرده‌ای؟', explanation: 'برای پرسیدن تجربهٔ زندگی تا اکنون از perfecto استفاده می‌شود.' }
-    ]
+      { question: 'بگو: «این هفته سه کتاب خوانده‌ام».', prompt: 'Esta semana ___ tres libros.', answer: 'Esta semana he leído tres libros.', translation: 'این هفته سه کتاب خوانده‌ام.', explanation: 'esta semana اگر هنوز ادامه دارد، در اسپانیای اسپانیا معمولاً perfecto می‌گیرد.' },
+      { question: 'با nunca یک تجربهٔ منفی بساز: «هرگز غذای ژاپنی نچشیده‌ام».', answer: 'Nunca he probado comida japonesa.', translation: 'هرگز غذای ژاپنی نچشیده‌ام.', explanation: 'تجربهٔ زندگی تا اکنون با nunca + Pretérito Perfecto بیان می‌شود.' },
+    ],
   },
   'gr-b1-preterito-imperfecto': {
     sections: [
