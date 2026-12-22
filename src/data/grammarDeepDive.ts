@@ -29,7 +29,7 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
   },
   'gr-a1-articulos': {
     sections: [
-      { title: '۱) جنسیت اسم را همراه خود اسم یاد بگیر', body: 'هر اسم در اسپانیایی جنس دستوری دارد. بسیاری از اسم‌های ختم‌شده به -o مذکر و بسیاری از اسم‌های ختم‌شده به -a مؤنث‌اند، اما این فقط یک الگوست. پایان‌های -ción، -sión، -dad و -tad اغلب مؤنث‌اند: la información، la televisión، la ciudad، la libertad.\nاستثناهای پرتکرار: el día، el mapa، el problema، el sistema، el tema. واژه را همراه حرف تعریف حفظ کن: el problema، نه فقط problema.' },
+      { title: '۱) جنسیت اسم را همراه خود اسم یاد بگیر', body: 'هر اسم در اسپانیایی جنس دستوری دارد. بسیاری از اسم‌های ختم‌شده به -o مذکر و بسیاری از اسم‌های ختم‌شده به -a مؤنث‌اند، اما این فقط یک الگوست. پایان‌های -ción، -sión، -dad و -tad اغلب مؤنث‌اند: la información، la televisión، la ciudad، la libertad.\nاستثناهای پرتکرارِ مذکر: el día، el mapa، el problema، el sistema، el tema. همچنین اسم‌های مؤنثی که با آوای /a/ تکیه‌دار آغاز می‌شوند در مفرد el می‌گیرند: el agua، el águila؛ اما جنس آن‌ها مؤنث می‌ماند: el agua fría، las aguas frías. واژه را همراه حرف تعریف و صفت حفظ کن.' },
       { title: '۲) معین و نامعین را از هم جدا کن', body: 'حروف معین el، la، los، las به چیزی مشخص یا شناخته‌شده اشاره می‌کنند. حروف نامعین un، una، unos، unas برای معرفی یا اشاره غیرمشخص‌اند. در جمع، unos/unas می‌توانند معنی «چند تا» بدهند. معمولاً پیش از اسم مفرد قابل‌شمارش در جمله به حرف تعریف یا تعیین‌کننده نیاز داریم.' },
       { title: '۳) صفت با اسم هماهنگ می‌شود', body: 'حرف تعریف و صفت باید با جنس و شمار اسم هماهنگ باشند: el libro rojo، la casa roja، los libros rojos، las casas rojas. بیشتر صفت‌های ختم‌شده به -o شکل مؤنث -a می‌گیرند؛ صفت‌های ختم‌شده به -e معمولاً برای مذکر و مؤنث یکسان‌اند: el coche grande، la casa grande.' },
       { title: '۴) دو ترکیب مهم', body: 'a + el = al و de + el = del: Voy al museo؛ Vengo del trabajo. این ادغام با la/los/las انجام نمی‌شود.' }
@@ -37,15 +37,18 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
     examples: [
       { es: 'La información es importante.', fa: 'اطلاعات مهم است.', noteFa: 'کلمه‌های ختم‌شده به -ción معمولاً مؤنث‌اند.' },
       { es: 'Tengo unos libros y una revista.', fa: 'چند کتاب و یک مجله دارم.', noteFa: 'unos جمع مذکر و una مفرد مؤنث است.' },
+      { es: 'El águila blanca vuela sobre el río.', fa: 'عقاب سفید بر فراز رودخانه پرواز می‌کند.', noteFa: 'águila مؤنث است؛ در مفرد el می‌گیرد، اما blanca با جنس مؤنث هماهنگ می‌شود.' },
       { es: 'Vamos al cine después del trabajo.', fa: 'بعد از کار به سینما می‌رویم.', noteFa: 'al و del از ادغام حرف اضافه با el ساخته شده‌اند.' }
     ],
     commonMistakes: [
       { wrong: 'La problema es difícil.', correct: 'El problema es difícil.', why: 'problema با وجود پایان -a مذکر است.' },
-      { wrong: 'La casas blancas.', correct: 'Las casas blancas.', why: 'حرف تعریف و صفت باید با اسم مؤنث جمع هماهنگ شوند.' }
+      { wrong: 'La casas blancas.', correct: 'Las casas blancas.', why: 'حرف تعریف و صفت باید با اسم مؤنث جمع هماهنگ شوند.' },
+      { wrong: 'El agua frío.', correct: 'El agua fría.', why: 'agua مؤنث است؛ el فقط شکل ویژهٔ حرف تعریف مفرد پیش از آوای a تکیه‌دار است و جنس صفت را عوض نمی‌کند.' }
     ],
     practice: [
       { question: 'حرف تعریف و صفت را درست کن: «خانه‌های سفید».', prompt: '___ casas ___', answer: 'Las casas blancas.', translation: 'خانه‌های سفید.', explanation: 'casa مؤنث است؛ در جمع، las و blancas می‌آیند.' },
-      { question: 'دو جمله را با al و del کامل کن.', prompt: 'Voy ___ museo. Vengo ___ supermercado.', answer: 'Voy al museo. Vengo del supermercado.', translation: 'به موزه می‌روم. از سوپرمارکت می‌آیم.', explanation: 'a + el برابر al و de + el برابر del است.' }
+      { question: 'دو جمله را با al و del کامل کن.', prompt: 'Voy ___ museo. Vengo ___ supermercado.', answer: 'Voy al museo. Vengo del supermercado.', translation: 'به موزه می‌روم. از سوپرمارکت می‌آیم.', explanation: 'a + el برابر al و de + el برابر del است.' },
+      { question: 'عبارت «آب سرد» را درست بنویس.', answer: 'el agua fría', translation: 'آب سرد', explanation: 'agua اسم مؤنث است؛ برای اسم مفردِ آغازشده با آوای a تکیه‌دار از el استفاده می‌شود، اما صفت همچنان مؤنث است.' }
     ]
   },
   'gr-a1-hay-estar': {
