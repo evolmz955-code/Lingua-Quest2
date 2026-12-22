@@ -991,64 +991,26 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
   {
     id: 'gr-a2-pronombres-objeto',
     level: 'A2',
-    titleFa: 'ضمیرهای مفعولی مستقیم و غیرمستقیم',
-    titleEs: 'Pronombres de Objeto Directo e Indirecto',
-    summaryFa: 'ضمیرهای مستقیم و غیرمستقیم، lo خنثی و ضمیرهای تأکیدی پس از حرف اضافه مانند para mí و conmigo.',
-    explanationFa: 'ضمیر مفعولی مستقیم جای اسم یا شخصی را می‌گیرد که عمل مستقیماً روی آن انجام می‌شود. ضمیر مفعولی غیرمستقیم دریافت‌کننده یا شخصی را نشان می‌دهد که چیزی به او داده یا گفته می‌شود. lo می‌تواند به یک ایده یا موقعیت نیز اشاره کند. ضمیرهای تأکیدی پس از حرف اضافه شکل‌هایی مانند mí، ti، conmigo و contigo دارند. در این درس شکل‌های پایه را یاد می‌گیریم؛ ترکیب دو ضمیر در درس B1 آموزش داده می‌شود.',
+    titleFa: 'ضمیرهای مفعولی مستقیم (OD)',
+    titleEs: 'Pronombres de Objeto Directo',
+    summaryFa: 'جایگزینی مفعول مستقیم با lo، la، los و las و جایگاه ضمیر در جمله.',
+    explanationFa: 'ضمیر مفعولی مستقیم جای شخص یا چیزی را می‌گیرد که عمل مستقیماً روی آن انجام می‌شود. ضمیر معمولاً پیش از فعل صرف‌شده قرار می‌گیرد؛ اما به مصدر، gerundio یا امر مثبت می‌چسبد. lo همچنین می‌تواند به یک واقعیت یا کل موقعیت اشاره کند.',
     rules: [
-      { label: 'مفعول مستقیم مذکر / مؤنث مفرد', formulaEs: 'lo / la', meaningFa: 'el libro → lo؛ la película → la' },
-      { label: 'مفعول مستقیم جمع', formulaEs: 'los / las', meaningFa: 'los libros → los؛ las llaves → las' },
-      { label: 'lo خنثی', formulaEs: 'No lo sé. · No lo entiendo.', meaningFa: 'برای اشاره به یک واقعیت، گفته یا موقعیت؛ نه لزوماً اسم مذکر.' },
-      { label: 'مفعول غیرمستقیم', formulaEs: 'me · te · le · nos · os · les', meaningFa: 'شخص دریافت‌کننده یا مخاطب عمل را نشان می‌دهد.' },
-      { label: 'ضمیر پس از حرف اضافه', formulaEs: 'para mí · de ti · con él · conmigo · contigo', meaningFa: 'mí با تکیهٔ نوشتاری؛ ti بدون تکیه. con + mí/ti به conmigo/contigo تبدیل می‌شود.' },
-      { label: 'تأکید همراه با ضمیر', formulaEs: 'A mí me gusta. · A ti te interesa.', meaningFa: 'در ساختارهایی مثل gustar، گروه تأکیدی با ضمیر مفعولی متناظر همراه می‌شود.' },
-      { label: 'جایگاه پایه', formulaEs: 'Lo veo. / Le escribo.', meaningFa: 'ضمیر معمولاً پیش از فعل صرف‌شده قرار می‌گیرد.' },
+      { label: 'مفرد', formulaEs: 'lo · la', meaningFa: 'lo برای مذکر و la برای مؤنث.' },
+      { label: 'جمع', formulaEs: 'los · las', meaningFa: 'با جنس و شمار مفعول هماهنگ می‌شود.' },
+      { label: 'جایگاه پیش از فعل', formulaEs: 'Lo veo. · La conozco.', meaningFa: 'ضمیر پیش از فعل صرف‌شده می‌آید.' },
+      { label: 'مصدر و امر مثبت', formulaEs: 'Quiero verlo. · Cómpralo.', meaningFa: 'ضمیر به مصدر یا امر مثبت می‌چسبد.' },
+      { label: 'lo خنثی', formulaEs: 'No lo sé. · No lo entiendo.', meaningFa: 'برای اشاره به یک گفته، واقعیت یا موقعیت.' }
     ],
     examples: [
       { es: '¿Dónde está el libro? Lo tengo aquí.', fa: 'کتاب کجاست؟ آن را اینجا دارم.', noteFa: 'el libro مذکر مفرد است؛ پس lo می‌آید.' },
       { es: '¿Conoces a Marta? Sí, la conozco.', fa: 'مارتا را می‌شناسی؟ بله، او را می‌شناسم.', noteFa: 'Marta مفعول مستقیم مؤنث مفرد است؛ پس la می‌آید.' },
-      { es: 'Escribo a mis padres. Les escribo cada domingo.', fa: 'به والدینم نامه می‌نویسم. هر یکشنبه به آن‌ها می‌نویسم.', noteFa: 'a mis padres دریافت‌کننده‌اند؛ پس ضمیر غیرمستقیم les می‌آید.' },
-      { es: '¿Me llamas esta tarde? Sí, te llamo después de clase.', fa: 'امروز بعدازظهر به من زنگ می‌زنی؟ بله، بعد از کلاس به تو زنگ می‌زنم.', noteFa: 'ضمیرهای me و te برای اول و دوم شخص استفاده می‌شوند.' },
-      { es: 'Este regalo es para mí, no para ti. ¿Quieres venir conmigo?', fa: 'این هدیه برای من است، نه برای تو. می‌خواهی با من بیایی؟', noteFa: 'mí پس از حرف اضافه با تکیه نوشته می‌شود؛ ti تکیه ندارد؛ con + mí به conmigo تبدیل می‌شود.' },
-      { es: 'No sé lo que ocurrió y no lo entiendo.', fa: 'نمی‌دانم چه اتفاقی افتاد و آن را درک نمی‌کنم.', noteFa: 'lo دوم به کل موقعیت یا اتفاق اشاره می‌کند، نه به یک اسم مذکر مشخص.' },
+      { es: 'Quiero comprar las entradas. → Quiero comprarlas.', fa: 'می‌خواهم بلیت‌ها را بخرم.', noteFa: 'ضمیر مؤنث جمع به مصدر می‌چسبد.' }
     ],
     quiz: [
-      {
-        questionFa: 'برای جایگزین کردن «la película» کدام ضمیر درست است؟',
-        promptEs: '¿Has visto la película? Sí, ___ he visto.',
-        options: ['lo', 'la', 'le', 'los'],
-        correctIndex: 1,
-        explanationFa: 'la película مؤنث مفرد است و به‌عنوان مفعول مستقیم با la جایگزین می‌شود.',
-      },
-      {
-        questionFa: 'برای جایگزین کردن «a mis amigos» در نقش دریافت‌کننده کدام ضمیر درست است؟',
-        promptEs: 'Escribo a mis amigos. ___ escribo cada semana.',
-        options: ['Los', 'Las', 'Les', 'Lo'],
-        correctIndex: 2,
-        explanationFa: 'a mis amigos دریافت‌کنندهٔ عمل است؛ ضمیر مفعولی غیرمستقیم جمع سوم‌شخص les می‌شود.',
-      },
-      {
-        questionFa: 'برای گفتن «این هدیه برای من است» کدام شکل درست است؟',
-        promptEs: 'Este regalo es para ___.',
-        options: ['mi', 'mí', 'conmigo', 'ti'],
-        correctIndex: 1,
-        explanationFa: 'پس از حرف اضافه، ضمیر اول‌شخص مفرد به شکل tónico «mí» با تکیه می‌آید؛ mi بدون تکیه صفت ملکی است.',
-      },
-      {
-        questionFa: 'شکل درست «با من» را انتخاب کن.',
-        promptEs: '¿Quieres venir ___ al museo?',
-        options: ['con mí', 'conmigo', 'contigo', 'con ti'],
-        correctIndex: 1,
-        explanationFa: 'con + mí به شکل یک‌کلمه‌ای conmigo تبدیل می‌شود.',
-      },
-      {
-        questionFa: 'lo خنثی را برای اشاره به یک موقعیت کامل کن.',
-        promptEs: 'No sé qué pasó y no ___ entiendo.',
-        options: ['la', 'le', 'lo', 'los'],
-        correctIndex: 2,
-        explanationFa: 'lo به کل اتفاق یا موقعیت اشاره می‌کند، نه به اسم مذکر مفرد.',
-      },
-    ],
+      { questionFa: 'برای جایگزین کردن la película کدام ضمیر درست است؟', promptEs: '¿Has visto la película? Sí, ___ he visto.', options: ['lo', 'la', 'le', 'los'], correctIndex: 1, explanationFa: 'la película مؤنث مفرد است و با la جایگزین می‌شود.' },
+      { questionFa: 'جایگاه درست ضمیر را انتخاب کن.', promptEs: 'Quiero comprar el libro. → Quiero ___.', options: ['lo comprar', 'comprarlo', 'comprar lo', 'lo comprando'], correctIndex: 1, explanationFa: 'ضمیر مستقیم به مصدر می‌چسبد: comprarlo.' }
+    ]
   },
   {
     id: 'gr-a2-preposiciones-tiempo',
@@ -1333,6 +1295,29 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     rules: [{"label":"فعل‌های -ar","formulaEs":"hablé · hablaste · habló · hablamos · hablasteis · hablaron","meaningFa":"پسوندهای گذشتهٔ ساده برای فعل‌های -ar."},{"label":"فعل‌های -er/-ir","formulaEs":"comí · comiste · comió · comimos · comisteis · comieron","meaningFa":"الگوی مشترک فعل‌های -er و -ir."},{"label":"قیدهای زمان تمام‌شده","formulaEs":"ayer · anoche · el lunes pasado · en 2024","meaningFa":"قیدهایی که رویداد را در زمان گذشتهٔ مشخص قرار می‌دهند."},{"label":"ریشه‌های بی‌قاعده","formulaEs":"tener → tuve · estar → estuve · hacer → hice · ir/ser → fui","meaningFa":"ریشه یا صرف ویژه؛ گروه‌های اصلی را جداگانه تمرین کن."}],
     examples: [{"es":"Ayer compré un cuaderno nuevo.","fa":"دیروز دفتر تازه‌ای خریدم.","noteFa":"رویداد کامل‌شده در زمان مشخص گذشته."},{"es":"El verano pasado viajamos por Galicia.","fa":"تابستان گذشته در گالیسیا سفر کردیم.","noteFa":"بازهٔ زمانی پایان یافته است."},{"es":"Primero llegué a casa, preparé la cena y llamé a mi hermana.","fa":"اول به خانه رسیدم، شام آماده کردم و به خواهرم زنگ زدم.","noteFa":"برای زنجیرهٔ رویدادهای روایت از indefinido استفاده می‌شود."}],
     quiz: [{"questionFa":"با ayer زمان درست را انتخاب کن.","promptEs":"Ayer ___ una película.","options":["he visto","vi","veía","veo"],"correctIndex":1,"explanationFa":"رویداد مشخص و تمام‌شده با ayer معمولاً indefinido می‌گیرد."},{"questionFa":"صرف بی‌قاعدهٔ tener را انتخاب کن.","promptEs":"Ayer ___ mucho trabajo.","options":["tení","tuve","tenía","tendré"],"correctIndex":1,"explanationFa":"گذشتهٔ سادهٔ اول‌شخص مفرد tener برابر tuve است."}],
+  },
+  {
+    id: 'gr-a2-pronombres-indirectos',
+    level: 'A2',
+    titleFa: 'ضمیرهای مفعولی غیرمستقیم (OI)',
+    titleEs: 'Pronombres de Objeto Indirecto',
+    summaryFa: 'کاربرد me، te، le، nos، os و les برای نشان‌دادن دریافت‌کننده یا شخص متأثر از عمل.',
+    explanationFa: 'ضمیر مفعولی غیرمستقیم معمولاً دریافت‌کننده، مخاطب یا شخص متأثر از عمل را نشان می‌دهد. این ضمیر با جنس اسم تغییر نمی‌کند. در ساختارهایی مانند gustar، شخصِ تجربه‌کننده با ضمیر غیرمستقیم نشان داده می‌شود و اسم یا مصدرِ مورد علاقه فاعل دستوری است.',
+    rules: [
+      { label: 'صورت‌ها', formulaEs: 'me · te · le · nos · os · les', meaningFa: 'برای هر شخص و شمار، ضمیر غیرمستقیم مخصوص به کار می‌رود.' },
+      { label: 'جایگاه', formulaEs: 'Te escribo. · Les mando un mensaje.', meaningFa: 'ضمیر پیش از فعل صرف‌شده می‌آید.' },
+      { label: 'تأکید یا رفع ابهام', formulaEs: 'A Marta le escribo. · A mí me gusta.', meaningFa: 'گروه a + شخص می‌تواند ضمیر را روشن یا برجسته کند.' },
+      { label: 'مصدر و امر مثبت', formulaEs: 'Voy a escribirte. · Dile la verdad.', meaningFa: 'ضمیر می‌تواند به مصدر یا امر مثبت بچسبد.' }
+    ],
+    examples: [
+      { es: 'Escribo a mis padres. Les escribo cada domingo.', fa: 'به والدینم نامه می‌نویسم. هر یکشنبه به آن‌ها می‌نویسم.', noteFa: 'a mis padres دریافت‌کننده‌اند؛ پس les می‌آید.' },
+      { es: '¿Me llamas esta tarde? Sí, te llamo después de clase.', fa: 'امروز بعدازظهر به من زنگ می‌زنی؟ بله، بعد از کلاس به تو زنگ می‌زنم.', noteFa: 'me و te برای اول و دوم شخص هستند.' },
+      { es: 'A mi hermana le gusta el arte.', fa: 'خواهرم هنر را دوست دارد.', noteFa: 'شخص تجربه‌کننده با le نشان داده می‌شود؛ el arte فاعل دستوری است.' }
+    ],
+    quiz: [
+      { questionFa: 'برای جایگزین کردن a mis amigos در نقش دریافت‌کننده کدام ضمیر درست است؟', promptEs: 'Escribo a mis amigos. ___ escribo cada semana.', options: ['Los', 'Las', 'Les', 'Lo'], correctIndex: 2, explanationFa: 'a mis amigos دریافت‌کنندهٔ عمل است؛ ضمیر غیرمستقیم جمع سوم‌شخص les می‌شود.' },
+      { questionFa: 'کدام جمله با gustar درست است؟', promptEs: 'A Marta ___ gustan los museos.', options: ['la', 'le', 'les', 'lo'], correctIndex: 1, explanationFa: 'برای Marta از ضمیر غیرمستقیم le استفاده می‌کنیم؛ los museos فاعل جمع است، پس gustan.' }
+    ]
   },
 ];
 
