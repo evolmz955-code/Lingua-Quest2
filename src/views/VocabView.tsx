@@ -74,25 +74,27 @@ type VerbTenseGroup = {
   items: VerbTenseOption[];
 };
 
-// These are 16 selectable verb forms, not 16 tenses: 9 indicative/conditional
-// forms, 4 subjunctive tenses, 2 imperative forms, and 1 verbal periphrasis.
+// These are 16 selectable verb forms, not 16 tenses: 7 indicative tenses,
+// 2 conditional forms, 4 subjunctive tenses, 2 imperative forms and 1 periphrasis.
 const TENSE_GROUPS: VerbTenseGroup[] = [
   {
-    id: 'indicativo-condicional',
-    label: {
-      fa: 'وجه اخباری و شرطی',
-      en: 'Indicative and conditional',
-      es: 'Indicativo y condicional',
-    },
+    id: 'indicativo',
+    label: { fa: 'وجه اخباری (Indicativo)', en: 'Indicative', es: 'Indicativo' },
     items: [
       { key: 'Presente', label: { fa: 'حال ساده (Presente)', en: 'Present (Presente)', es: 'Presente' } },
       { key: 'Pretérito Indefinido', label: { fa: 'گذشته ساده (Indefinido)', en: 'Preterite (Indefinido)', es: 'Pretérito Indefinido' } },
       { key: 'Pretérito Imperfecto', label: { fa: 'گذشته توصیفی/عادتی (Imperfecto)', en: 'Imperfect (Imperfecto)', es: 'Pretérito Imperfecto' } },
       { key: 'Futuro Simple', label: { fa: 'آینده ساده (Futuro)', en: 'Future (Futuro)', es: 'Futuro Simple' } },
-      { key: 'Condicional Simple', label: { fa: 'شرطی ساده (Condicional)', en: 'Conditional (Condicional)', es: 'Condicional Simple' } },
       { key: 'Pretérito Perfecto', label: { fa: 'گذشته نقلی (Perfecto)', en: 'Present perfect (Perfecto)', es: 'Pretérito Perfecto' } },
       { key: 'Pretérito Pluscuamperfecto', label: { fa: 'گذشته بعید (Pluscuamperfecto)', en: 'Past perfect (Pluscuamperfecto)', es: 'Pretérito Pluscuamperfecto' } },
       { key: 'Futuro Perfecto', label: { fa: 'آینده کامل (Futuro Perfecto)', en: 'Future perfect', es: 'Futuro Perfecto' } },
+    ],
+  },
+  {
+    id: 'condicional',
+    label: { fa: 'وجه شرطی (Condicional)', en: 'Conditional', es: 'Condicional' },
+    items: [
+      { key: 'Condicional Simple', label: { fa: 'شرطی ساده (Condicional)', en: 'Conditional (Condicional)', es: 'Condicional Simple' } },
       { key: 'Condicional Perfecto', label: { fa: 'شرطی کامل (Condicional Perfecto)', en: 'Conditional perfect', es: 'Condicional Perfecto' } },
     ],
   },
@@ -1368,10 +1370,10 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 </select>
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-500 dark:text-purple-300/75">
                   {uiLang === 'fa'
-                    ? 'این فهرست ۱۶ صورت را در چهار گروه جدا می‌کند: ۹ صورت اخباری/شرطی، ۴ زمان التزامی، ۲ صورت امری و یک ساخت آیندهٔ نزدیک.'
+                    ? 'این فهرست ۱۶ صورت را در پنج گروه جدا می‌کند: ۷ زمان اخباری، ۲ صورت شرطی، ۴ زمان التزامی، ۲ صورت امری و یک ساخت آیندهٔ نزدیک.'
                     : uiLang === 'es'
-                      ? 'Son 16 formas agrupadas: 9 indicativas/condicionales, 4 subjuntivas, 2 imperativas y una perífrasis de futuro.'
-                      : 'These are 16 forms in four groups: 9 indicative/conditional, 4 subjunctive, 2 imperative and one near-future periphrasis.'}
+                      ? 'Son 16 formas en cinco grupos: 7 indicativas, 2 condicionales, 4 subjuntivas, 2 imperativas y una perífrasis de futuro.'
+                      : 'These are 16 forms in five groups: 7 indicative, 2 conditional, 4 subjunctive, 2 imperative and one near-future periphrasis.'}
                 </p>
               </div>
 
