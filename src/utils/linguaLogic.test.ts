@@ -2108,7 +2108,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
       `Story ${story.id} must not contain exact repeated paragraphs`,
     );
   }
-  assert.equal(allGrammar.length, 81);
+  assert.equal(allGrammar.length, 84);
 
   const grammarIds = new Set(allGrammar.map((g) => g.id));
   for (const key of Object.keys(GRAMMAR_IRREGULAR_VERBS)) {
@@ -2119,7 +2119,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
 
 test('complete grammar curriculum covers A1 through B2 with bilingual lessons and valid answer keys', () => {
   const allLessons = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS, ...FOUNDATION_GRAMMAR_LESSONS];
-  assert.equal(allLessons.length, 81);
+  assert.equal(allLessons.length, 84);
   assert.equal(new Set(allLessons.map((lesson) => lesson.id)).size, allLessons.length);
   assert.deepEqual(
     [...new Set(allLessons.map((lesson) => lesson.level))].sort(),
@@ -2146,6 +2146,14 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
     assert.ok(deepDive.commonMistakes.length >= 1);
     assert.ok(deepDive.practice.length >= 2);
   }
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-noun-gender'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-adjective-position'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-demonstratives'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-negation'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-personal-a'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-indefinido'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-pronombres-indirectos'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-subordinadas-lugar-modo'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-present-indicativo'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-imperfecto'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b1-temporal-subjunctive'));
@@ -2169,7 +2177,7 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
     level,
     allLessons.filter((lesson) => lesson.level === level).length,
   ]));
-  assert.deepEqual(cefrLessonTally, { A1: 17, A2: 18, B1: 20, B2: 26 });
+  assert.deepEqual(cefrLessonTally, { A1: 19, A2: 18, B1: 20, B2: 27 });
 });
 
 
