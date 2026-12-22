@@ -18,6 +18,7 @@ import { DEFAULT_VOCAB_CATEGORIES, INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INI
 import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from '../data/expandedVocabulary';
 import { inferVocabularyCategory } from './vocabCategorizer';
 import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/grammarExtended';
+import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 import { FOUNDATION_GRAMMAR_DEEP_DIVE, FOUNDATION_GRAMMAR_LESSONS } from '../data/grammarFoundations';
 import { EXTENDED_STORIES } from '../data/extendedStories';
 import { MORE_STORIES } from '../data/moreStories';
@@ -934,6 +935,11 @@ test('all initial A1/A2 grammar lessons have complete bilingual teaching data an
       assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length, `Invalid answer key in ${lesson.id}`);
       assert.ok(question.explanationFa.trim(), `Missing answer explanation in ${lesson.id}`);
     }
+    const deepDive = GRAMMAR_DEEP_DIVE[lesson.id];
+    assert.ok(deepDive, `Initial grammar lesson ${lesson.id} needs deep-dive content`);
+    assert.ok(deepDive.sections.length >= 2, `Initial grammar lesson ${lesson.id} needs explanatory sections`);
+    assert.ok(deepDive.commonMistakes.length >= 1, `Initial grammar lesson ${lesson.id} needs common-mistake guidance`);
+    assert.ok(deepDive.practice.length >= 2, `Initial grammar lesson ${lesson.id} needs written practice`);
   }
 });
 
