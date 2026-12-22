@@ -2197,7 +2197,8 @@ test('B2 unknown-place clause quiz uses non-interrogative donde with subjunctive
   assert.ok(lesson, 'B2 place and manner lesson must exist');
   const question = lesson.quiz.find((item) => item.promptEs.includes('Buscaré un lugar'));
   assert.ok(question, 'The unknown-place question must exist');
-  assert.match(question.promptEs, /donde podamos hablar/);
+  assert.match(question.promptEs, /lugar ___ podamos hablar/);
   assert.equal(question.options[question.correctIndex], 'donde');
+  assert.ok(question.explanationFa.includes('podamos'));
   assert.ok(question.explanationFa.includes('مکان هنوز مشخص نیست'));
 });
