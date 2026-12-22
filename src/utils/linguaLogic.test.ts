@@ -2069,7 +2069,39 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
   assert.equal(new Set(allSlangs.map((s) => s.id)).size, allSlangs.length);
   assert.equal(new Set(allVerbs.map((v) => v.infinitive)).size, allVerbs.length);
   assert.equal(new Set(allGrammar.map((g) => g.id)).size, allGrammar.length);
-  assert.equal(allGrammar.length, 52);
+  const normalizeHeadword = (value: string) =>
+    value.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/^(el|la|los|las|un|una)\\s+/, '').trim();
+  assert.equal(
+    new Set(allVocab.map((item) => normalizeHeadword(item.es))).size,
+    allVocab.length,
+    'built-in vocabulary must not repeat the same Spanish headword',
+  );
+  assert.equal(
+    new Set(allSlangs.map((item) => normalizeHeadword(item.es))).size,
+    allSlangs.length,
+    'built-in slang phrases must be unique',
+  );
+
+  const allReaders = [
+    ...INITIAL_STORIES,
+    ...MORE_STORIES,
+    ...EXTENDED_STORIES,
+  ];
+  for (const story of allReaders) {
+    const normalizedParagraphs = story.paragraphs.map((paragraph) =>
+      paragraph.es.toLowerCase().normalize('NFD')
+        .replace(/[\\u0300-\\u036f]/g, '')
+        .replace(/[¿?¡!.,;:—"'“”]/g, '')
+        .replace(/\\s+/g, ' ')
+        .trim(),
+    );
+    assert.equal(
+      new Set(normalizedParagraphs).size,
+      normalizedParagraphs.length,
+      `Story ${story.id} must not contain exact repeated paragraphs`,
+    );
+  }
+  assert.equal(allGrammar.length, 53);
 
   const grammarIds = new Set(allGrammar.map((g) => g.id));
   for (const key of Object.keys(GRAMMAR_IRREGULAR_VERBS)) {
