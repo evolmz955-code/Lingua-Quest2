@@ -1406,6 +1406,45 @@ const TOPICS: Topic[] = [
       { question: 'با احتمال دربارهٔ این جمله حدس بزن: او پیام را ندید.', answer: 'No vio el mensaje; habría estado ocupado.', translation: 'پیام را ندید؛ احتمالاً مشغول بوده است.', explanation: 'Condicional compuesto می‌تواند توضیحی غیرقطعی دربارهٔ گذشته ارائه کند.' },
     ],
   },
+  {
+    id: 'gr-b2-subordinadas-lugar-modo',
+    level: 'B2',
+    titleFa: 'جمله‌واره‌های قیدی مکان و شیوه',
+    titleEs: 'Oraciones subordinadas de lugar y modo',
+    summaryFa: 'بیان مکان و چگونگی انجام عمل با donde، adonde، como، según و ساختارهای هم‌معنا.',
+    explanationFa: 'جمله‌واره‌های قیدی مکان پاسخ «کجا؟» و جمله‌واره‌های شیوه پاسخ «چطور؟» را می‌دهند. انتخاب indicativo یا subjuntivo به واقعی یا نامشخص بودن مکان و معنای جمله بستگی دارد؛ در بندهای شیوه نیز باید تفاوت گزارش واقعیت با دستور، الگو یا شیوهٔ موردنظر را تشخیص بدهی.',
+    rules: [
+      { label: 'مکان واقعی و مشخص', formulaEs: 'Voy donde me dijiste.', meaningFa: 'مکانی مشخص یا شناخته‌شده؛ معمولاً indicativo.' },
+      { label: 'مکان نامشخص یا مورد جست‌وجو', formulaEs: 'Iré donde me recomiendes.', meaningFa: 'مکان هنوز مشخص نیست؛ subjuntivo می‌تواند مناسب باشد.' },
+      { label: 'شیوه و روش', formulaEs: 'Hazlo como te he explicado.', meaningFa: 'روش انجام کار با como و indicativo بیان می‌شود.' },
+      { label: 'روش موردنظر یا الگوی فرضی', formulaEs: 'Hazlo como quieras.', meaningFa: 'وقتی شیوه آزاد، نامشخص یا انتخابی است، subjuntivo می‌آید.' },
+      { label: 'رابط‌های رسمی‌تر', formulaEs: 'según · tal y como · de la manera en que', meaningFa: 'برای توضیح روش، معیار یا الگوی انجام کار.' }
+    ],
+    examples: [
+      { es: 'Dejé las llaves donde siempre las guardo.', fa: 'کلیدها را جایی گذاشتم که همیشه آنجا نگه می‌دارم.', noteFa: 'مکان مشخص و واقعی است؛ indicativo.' },
+      { es: 'Puedes sentarte donde quieras.', fa: 'می‌توانی هرجا که می‌خواهی بنشینی.', noteFa: 'مکان انتخابی و نامشخص است؛ subjuntivo.' },
+      { es: 'Prepara el documento tal y como aparece en las instrucciones.', fa: 'سند را دقیقاً همان‌طور که در دستورالعمل آمده آماده کن.', noteFa: 'روش مشخص و واقعی با indicativo.' },
+      { es: 'Organiza la presentación como te parezca mejor.', fa: 'ارائه را هر طور که به نظرت بهتر است سازمان بده.', noteFa: 'روش انتخابی و ارزیابی‌محور با subjuntivo.' }
+    ],
+    quiz: [
+      { questionFa: 'مکان نامشخص و انتخابی است؛ شکل درست را انتخاب کن.', promptEs: 'Puedes ir ___ quieras.', options: ['donde', 'dónde', 'adonde', 'que'], correctIndex: 0, explanationFa: 'donde در اینجا رابط جملهٔ قیدی است و علامت تکیه نمی‌گیرد؛ quieras در subjuntivo است.' },
+      { questionFa: 'روش موردنظر و نامشخص است؛ فعل را کامل کن.', promptEs: 'Hazlo como te ___.', options: ['explico', 'explique', 'expliqué', 'explicaba'], correctIndex: 1, explanationFa: 'وقتی شیوه انتخابی یا نامشخص است، como + subjuntivo طبیعی است.' }
+    ],
+    sections: [
+      { title: '۱) جمله‌وارهٔ مکان', body: 'donde مکان را معرفی می‌کند و adonde معمولاً جهت یا مقصد را برجسته می‌کند. اگر مکان مشخص و واقعی باشد، indicativo رایج است: Vivo donde nací. اگر مکان هنوز انتخاب نشده یا مورد جست‌وجو باشد، subjuntivo می‌آید: Buscaré un sitio donde podamos hablar.' },
+      { title: '۲) جمله‌وارهٔ شیوه', body: 'como، según، tal y como و de la manera en que روش یا معیار انجام عمل را بیان می‌کنند. برای واقعیت یا روش مشخص: Hazlo como te expliqué. برای شیوهٔ موردنظر یا آزاد: Hazlo como quieras.' },
+      { title: '۳) تکیهٔ پرسشی را با رابط اشتباه نگیر', body: 'در سؤال مستقیم یا غیرمستقیم، dónde و cómo تکیه دارند: No sé dónde vive. اما وقتی رابط جملهٔ قیدی‌اند، بدون تکیه نوشته می‌شوند: Voy donde vive.' },
+      { title: '۴) انتخاب وجه را از معنا بگیر', body: 'وجود donde یا como به‌تنهایی subjuntivo را تحمیل نمی‌کند. واقعی‌بودن مرجع، میزان مشخص‌بودن مکان و قصد گوینده تعیین‌کننده است.' }
+    ],
+    commonMistakes: [
+      { wrong: 'No sé donde vive.', correct: 'No sé dónde vive.', why: 'در سؤال غیرمستقیم، dónde پرسشی و دارای تکیه است.' },
+      { wrong: 'Buscaré un sitio donde podemos hablar. (وقتی مکان هنوز نامشخص است)', correct: 'Buscaré un sitio donde podamos hablar.', why: 'مکان هنوز پیدا نشده و مرجع مورد جست‌وجو است؛ subjuntivo مناسب است.' }
+    ],
+    practice: [
+      { question: 'بگو «هرجا که بخواهی می‌توانیم بنشینیم».', answer: 'Podemos sentarnos donde quieras.', translation: 'هرجا که بخواهی می‌توانیم بنشینیم.', explanation: 'مکان انتخابی است و subjuntivo به کار می‌رود.' },
+      { question: 'بگو «این کار را همان‌طور که به تو نشان دادم انجام بده».', answer: 'Hazlo tal y como te enseñé.', translation: 'این کار را همان‌طور که به تو نشان دادم انجام بده.', explanation: 'روش مشخص و واقعی با indicativo.' }
+    ]
+  },
 ];
 
 export const EXTENDED_GRAMMAR_LESSONS: GrammarLesson[] = TOPICS.map((topic) => ({
