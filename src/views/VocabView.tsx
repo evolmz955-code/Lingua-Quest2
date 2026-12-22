@@ -1370,10 +1370,10 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 </select>
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-500 dark:text-purple-300/75">
                   {uiLang === 'fa'
-                    ? 'این فهرست ۱۶ صورت را در پنج گروه جدا می‌کند: ۷ زمان اخباری، ۲ صورت شرطی، ۴ زمان التزامی، ۲ صورت امری و یک ساخت آیندهٔ نزدیک.'
+                    ? 'این فهرست ۱۶ صورت را در پنج گروه جدا می‌کند: ۷ زمان اخباری، ۲ صورت شرطی، ۴ زمان التزامی، ۲ صورت امری و یک ساخت آیندهٔ نزدیک. زمان‌های تاریخی یا بسیار نادر مثل Futuro de Subjuntivo، Futuro Perfecto de Subjuntivo و Pretérito Anterior در فهرست نیستند.'
                     : uiLang === 'es'
-                      ? 'Son 16 formas en cinco grupos: 7 indicativas, 2 condicionales, 4 subjuntivas, 2 imperativas y una perífrasis de futuro.'
-                      : 'These are 16 forms in five groups: 7 indicative, 2 conditional, 4 subjunctive, 2 imperative and one near-future periphrasis.'}
+                      ? 'Son 16 formas en cinco grupos: 7 indicativas, 2 condicionales, 4 subjuntivas, 2 imperativas y una perífrasis de futuro. No se incluyen formas históricas o muy poco frecuentes como el futuro de subjuntivo, el futuro perfecto de subjuntivo y el pretérito anterior.'
+                      : 'These are 16 forms in five groups: 7 indicative, 2 conditional, 4 subjunctive, 2 imperative and one near-future periphrasis. Historical or very rare forms such as the future subjunctive, future perfect subjunctive and preterite anterior are excluded.'}
                 </p>
               </div>
 
