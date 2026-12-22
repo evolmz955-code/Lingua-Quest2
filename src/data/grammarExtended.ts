@@ -1427,7 +1427,7 @@ const TOPICS: Topic[] = [
       { es: 'Organiza la presentación como te parezca mejor.', fa: 'ارائه را هر طور که به نظرت بهتر است سازمان بده.', noteFa: 'روش انتخابی و ارزیابی‌محور با subjuntivo.' }
     ],
     quiz: [
-      { questionFa: 'مکان نامشخص و انتخابی است؛ شکل درست را انتخاب کن.', promptEs: 'Vivo ___ nací.', options: ['donde', 'dónde', 'adonde', 'que'], correctIndex: 0, explanationFa: 'donde در اینجا رابط جملهٔ قیدی است و علامت تکیه نمی‌گیرد؛ quieras در subjuntivo است.' },
+      { questionFa: 'مکان نامشخص و انتخابی است؛ شکل درست را انتخاب کن.', promptEs: 'Buscaré un lugar ___ podamos hablar tranquilamente.', options: ['donde', 'dónde', 'adonde', 'que'], correctIndex: 0, explanationFa: 'مکان هنوز مشخص نیست و مورد جست‌وجو است؛ پس از رابط مکانی بدون تکیه donde، فعل subjuntivo (podamos) می‌آید.' },
       { questionFa: 'روش موردنظر و نامشخص است؛ فعل را کامل کن.', promptEs: 'No importa cómo lo ___.', options: ['haces', 'hagas', 'hiciste', 'harás'], correctIndex: 1, explanationFa: 'در ساختار no importa cómo، وجه التزامی برای بیان روشِ نامشخص یا آزاد به کار می‌رود.' }
     ],
     sections: [
