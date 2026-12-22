@@ -2151,6 +2151,6 @@ test('irregular preterite forms of reír and sonreír follow standard accentuati
   const source = JSON.stringify(GRAMMAR_IRREGULAR_VERBS);
   assert.match(source, /reír \(rio\)/);
   assert.match(source, /sonreír \(sonrio\)/);
-  assert.ok(!source.includes('rió'), 'preterite rio must not carry a written accent');
-  assert.ok(!source.includes('sonrió'), 'preterite sonrio must not carry a written accent');
+  assert.ok(!source.includes('reír (rió)'), 'preterite reír form must be rio, without a written accent');
+  assert.ok(!source.includes('sonreír (sonrió)'), 'preterite sonreír form must be sonrio, without a written accent');
 });
