@@ -384,6 +384,7 @@ const TOPICS: FoundationTopic[] = [
     rules: [
       { label: 'کمیت‌نما با اسم', formulaEs: 'muchos libros · mucha agua · pocas horas', meaningFa: 'mucho، poco، bastante و demasiado در نقش تعیین‌کننده با اسم هماهنگ می‌شوند.' },
       { label: 'کمیت‌نمای کلی', formulaEs: 'todo el día · todas las semanas · todos mis amigos', meaningFa: 'todo/a/os/as با اسم و تعیین‌کنندهٔ آن هماهنگ می‌شود.' },
+      { label: 'نامعین مثبت', formulaEs: 'alguien · algo · algo de agua', meaningFa: 'alguien برای شخص و algo برای چیز یا مقدار نامشخص.' },
       { label: 'کمیت‌نمای منفی', formulaEs: 'No conozco a nadie. · No tengo nada.', meaningFa: 'nadie برای اشخاص و nada برای اشیا/مقدار؛ در جایگاه پس از فعل، no نیز می‌آید.' },
       { label: 'قید شدت', formulaEs: 'muy interesante · bastante lejos · demasiado rápido', meaningFa: 'muy و قیدهای شدت شکل جنس و شمار نمی‌گیرند.' },
       { label: 'قیدهای بسامد', formulaEs: 'siempre · normalmente · a menudo · a veces · casi nunca · nunca', meaningFa: 'برای بیان اینکه کاری هر چند وقت انجام می‌شود.' },
@@ -394,12 +395,14 @@ const TOPICS: FoundationTopic[] = [
       { es: 'Normalmente trabajo por la mañana y descanso por la tarde.', fa: 'معمولاً صبح کار می‌کنم و بعدازظهر استراحت می‌کنم.', noteFa: 'normalmente قید بسامد است.' },
       { es: 'La profesora explica claramente y habla muy despacio.', fa: 'معلم واضح توضیح می‌دهد و خیلی آهسته صحبت می‌کند.', noteFa: 'claramente قید شیوه و muy قید شدت برای despacio است.' },
       { es: 'Trabajo todo el día, pero no conozco a nadie en la oficina.', fa: 'تمام روز کار می‌کنم، اما در اداره کسی را نمی‌شناسم.', noteFa: 'todo با el día هماهنگ است؛ nadie بعد از فعل با no می‌آید.' },
+      { es: '¿Quieres algo de agua o prefieres un café?', fa: 'کمی آب می‌خواهی یا قهوه ترجیح می‌دهی؟', noteFa: 'algo de پیش از اسم غیرقابل‌شمارش برای بیان مقدار نامشخص می‌آید.' },
     ],
     quiz: [
       { questionFa: 'کمیت‌نمای درست را انتخاب کن.', promptEs: 'Tengo ___ amigas en Valencia.', options: ['mucho', 'muchas', 'muy', 'mucha'], correctIndex: 1, explanationFa: 'amigas مؤنث جمع است؛ muchas می‌آید.' },
       { questionFa: 'قید شدت درست کدام است؟', promptEs: 'La película es ___ interesante.', options: ['mucha', 'muy', 'muchas', 'mucho'], correctIndex: 1, explanationFa: 'muy پیش از صفت می‌آید و تغییر جنس و شمار ندارد.' },
       { questionFa: 'قید درست از fácil کدام است؟', promptEs: 'Lo explicó ___.', options: ['fácil', 'facilidad', 'fácilmente', 'fáciles'], correctIndex: 2, explanationFa: 'برای ساخت قید شیوه از شکل مؤنث صفت + mente استفاده می‌شود: fácil → fácilmente (با حفظ تکیهٔ نوشتاری).' },
       { questionFa: 'جمله را با کمیت‌نمای کلی کامل کن.', promptEs: 'Estudio español ___ los días.', options: ['todo', 'toda', 'todos', 'todas'], correctIndex: 2, explanationFa: 'días مذکر جمع است؛ ساختار درست todos los días است.' },
+      { questionFa: 'برای پرسیدن دربارهٔ مقدار نامشخص آب کدام درست است؟', promptEs: '¿Quieres ___ de agua?', options: ['algo', 'alguien', 'ninguno', 'nunca'], correctIndex: 0, explanationFa: 'algo de + اسم برای مقدار نامشخص به کار می‌رود.' },
       { questionFa: 'برای «کسی را نمی‌شناسم» کدام درست است؟', promptEs: 'No conozco a ___.', options: ['nada', 'nadie', 'ningún', 'nunca'], correctIndex: 1, explanationFa: 'برای اشخاص از nadie و برای اشیا از nada استفاده می‌شود.' },
     ],
     sections: [
