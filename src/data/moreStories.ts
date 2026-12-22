@@ -186,7 +186,7 @@ export const MORE_STORIES: StoryItem[] = [
     ],
     readingQuestions: [
       { id: 'story-b1-estacion-pequena-q1', questionFa: 'قطار به کدام شهر می‌رود؟', questionEs: '¿Adónde va el tren?', options: ['A León.', 'A Zaragoza.', 'A Salamanca.'], correctIndex: 0, explanationFa: 'در جملهٔ نخست مقصد قطار لئون ذکر شده است.' },
-      { id: 'story-b1-estacion-pequena-q2', questionFa: 'مرد چرا به لئون سفر می‌کند؟', questionEs: '¿Por qué viaja el hombre a León?', options: ['Para empezar un trabajo nuevo.', 'Para visitar un museo.', 'Para visitar a su hermana.'], correctIndex: 2, explanationFa: 'او می‌خواهد خواهرش را ببیند و با او بدون عجله صحبت کند.' },
+      { id: 'story-b1-estacion-pequena-q2', questionFa: 'ایزابل چرا به لئون سفر می‌کند؟', questionEs: '¿Por qué viaja Isabel a León?', options: ['Para presentar un proyecto educativo.', 'Para visitar un museo.', 'Para asistir a un concierto.'], correctIndex: 0, explanationFa: 'ایزابل برای ارائهٔ یک طرح آموزشی به لئون می‌رود.' },
       { id: 'story-b1-estacion-pequena-q3', questionFa: 'تأخیر قطار چه نتیجهٔ غیرمنتظره‌ای دارد؟', questionEs: '¿Qué consecuencia inesperada tiene el retraso?', options: ['La estación cierra durante la noche.', 'Los viajeros mantienen una conversación agradable.', 'Los viajeros pierden todo su equipaje.'], correctIndex: 1, explanationFa: 'دو مسافر در زمان انتظار گفت‌وگویی پیدا می‌کنند و متوجه وجه اشتراکشان می‌شوند.' },
     ],
     glossary: [
