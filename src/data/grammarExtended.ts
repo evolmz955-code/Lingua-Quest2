@@ -481,7 +481,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'gr-b2-subjuntivo-indicativo',
-    level: 'B2',
+    level: 'B1',
     titleFa: 'انتخاب Indicativo یا Subjuntivo بر اساس معنا',
     titleEs: 'Indicativo vs. Subjuntivo',
     summaryFa: 'تفاوت واقعیت، قطعیت، ارزیابی، احساس، تردید و اطلاعات نامشخص.',
@@ -554,7 +554,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'gr-b2-subordinadas-sustantivas',
-    level: 'B2',
+    level: 'B1',
     titleFa: 'جمله‌واره‌های اسمی: que، مصدر و فاعل‌های متفاوت',
     titleEs: 'Subordinadas Sustantivas',
     summaryFa: 'بیان نظر، احساس، درخواست، ضرورت و شک در جمله‌های چندبخشی.',
@@ -590,7 +590,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'gr-b2-relativas-subjuntivo',
-    level: 'B2',
+    level: 'B1',
     titleFa: 'جمله‌های موصولی با Subjuntivo',
     titleEs: 'Relativas con Indicativo y Subjuntivo',
     summaryFa: 'تفاوت توصیف یک مرجع شناخته‌شده با جست‌وجوی مرجعی نامشخص یا غیرواقعی.',
@@ -772,7 +772,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'gr-b2-se-impersonal',
-    level: 'B2',
+    level: 'B1',
     titleFa: 'Se مجهول و Se غیرشخصی',
     titleEs: 'Pasiva Refleja e Impersonal con Se',
     summaryFa: 'تشخیص اینکه se جای فاعل نامعلوم را می‌گیرد یا جمله را بدون فاعل مشخص می‌سازد.',
