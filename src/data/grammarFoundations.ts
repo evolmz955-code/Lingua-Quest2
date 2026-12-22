@@ -724,6 +724,119 @@ const TOPICS: FoundationTopic[] = [
       { question: 'بگو: «چه‌قدر خوب آواز می‌خواند!»', answer: '¡Cómo canta!', translation: 'چه‌قدر خوب آواز می‌خواند!', explanation: 'cómo + فعل برای برجسته‌کردن شدت یا شیوه.' },
     ],
   },
+
+  {
+    id: 'gr-a1-impersonal-hacer',
+    level: 'A1',
+    titleFa: 'ساختارهای غیرشخصی با Hacer',
+    titleEs: 'Construcciones impersonales con hacer',
+    summaryFa: 'بیان آب‌وهوا، دما و گذشت زمان با ساختارهای ثابت hacer.',
+    explanationFa: 'در بعضی عبارت‌های پرکاربرد، hacer بدون فاعل شخصی می‌آید و در سوم‌شخص مفرد صرف می‌شود. در توصیف هوا معمولاً زمان حال، و برای مدت سپری‌شده بسته به معنی از hace + مدت استفاده می‌کنیم.',
+    rules: [
+      { label: 'آب‌وهوا و دما', formulaEs: 'Hace frío · Hace calor · Hace viento', meaningFa: 'هوا سرد است، گرم است یا باد می‌آید.' },
+      { label: 'آفتاب و باران', formulaEs: 'Hace sol · Hace buen tiempo', meaningFa: 'برای توصیف وضع هوا.' },
+      { label: 'مدت سپری‌شده', formulaEs: 'Hace dos años que vivo aquí.', meaningFa: 'دو سال است که اینجا زندگی می‌کنم؛ فعل حال، استمرار تا اکنون را می‌رساند.' },
+      { label: 'اتفاق در گذشته', formulaEs: 'Llegué hace dos días.', meaningFa: 'دو روز پیش رسیدم؛ hace پیش از مدت، فاصله تا اکنون را می‌دهد.' },
+    ],
+    examples: [
+      { es: 'En invierno hace mucho frío en esta ciudad.', fa: 'در زمستان در این شهر خیلی سرد است.', noteFa: 'hacer در توصیف آب‌وهوا به شکل ثابت سوم‌شخص مفرد می‌آید.' },
+      { es: 'Hace tres meses que estudio español.', fa: 'سه ماه است که اسپانیایی می‌خوانم.', noteFa: 'ساختار hace + مدت + que با فعل حال برای کاری است که هنوز ادامه دارد.' },
+      { es: 'Empecé el curso hace una semana.', fa: 'یک هفته پیش دوره را شروع کردم.', noteFa: 'در اینجا hace فاصلهٔ زمانی تا اکنون را نشان می‌دهد.' },
+    ],
+    quiz: [
+      { questionFa: 'برای توصیف هوای گرم کدام جمله درست است؟', promptEs: 'Hoy ___ mucho calor.', options: ['hacen', 'hace', 'está', 'hay'], correctIndex: 1, explanationFa: 'در عبارت غیرشخصی آب‌وهوا، hacer در سوم‌شخص مفرد می‌آید: hace calor.' },
+      { questionFa: 'برای «دو سال پیش» کدام عبارت درست است؟', promptEs: 'Llegué a España ___ dos años.', options: ['hace', 'desde', 'durante', 'hasta'], correctIndex: 0, explanationFa: 'hace + مدت به معنی «... پیش» است.' },
+    ],
+    sections: [
+      { title: '۱) عبارت‌های هواشناسی', body: 'عبارت‌های ثابت و رایج: hace frío، hace calor، hace viento، hace sol، hace buen/mal tiempo. در این عبارت‌ها فاعل شخصی نداریم و فعل همیشه به شکل hace می‌آید؛ نه hacen.' },
+      { title: '۲) دو معنی متفاوت hace + مدت', body: 'Hace dos días llegué یعنی دو روز پیش رسیدم. Hace dos días que estoy aquí یعنی دو روز است اینجا هستم. جای que و زمان فعل، معنی را تغییر می‌دهد.' },
+      { title: '۳) استمرار تا اکنون', body: 'برای کاری که در گذشته شروع شده و هنوز ادامه دارد: Hace tres años que vivo aquí یا Vivo aquí desde hace tres años. فعل معمولاً حال ساده است.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Hacen frío.', correct: 'Hace frío.', why: 'عبارت آب‌وهوا غیرشخصی است و فعل در سوم‌شخص مفرد می‌ماند.' },
+      { wrong: 'Vivo aquí desde hace dos años atrás.', correct: 'Vivo aquí desde hace dos años.', why: 'desde hace خودش مدت را تا اکنون می‌رساند؛ atrás را اضافه نکن.' },
+    ],
+    practice: [
+      { question: 'بگو: «امروز هوا آفتابی است».', answer: 'Hoy hace sol.', translation: 'امروز هوا آفتابی است.', explanation: 'برای توصیف آفتابی‌بودن هوا از hace sol استفاده می‌شود.' },
+      { question: 'بگو: «یک ماه پیش به مادرید رسیدم».', answer: 'Llegué a Madrid hace un mes.', translation: 'یک ماه پیش به مادرید رسیدم.', explanation: 'زمان گذشته + hace + مدت.' },
+    ],
+  },
+  {
+    id: 'gr-a2-real-conditionals',
+    level: 'A2',
+    titleFa: 'شرط واقعی ساده با SI',
+    titleEs: 'Condicionales reales con si',
+    summaryFa: 'ساخت شرط‌های واقعی و محتمل با si + presente و نتیجه در حال، آینده یا امر.',
+    explanationFa: 'برای شرطی که واقعی یا محتمل است، در بند شرط از presente de indicativo استفاده می‌کنیم. نتیجه می‌تواند در حال، آینده یا امر باشد. در این نوع شرط، پس از si از futuro یا condicional استفاده نمی‌کنیم.',
+    rules: [
+      { label: 'شرط و نتیجه در حال', formulaEs: 'Si + presente, presente', meaningFa: 'برای واقعیت‌ها و عادت‌ها.' },
+      { label: 'شرط و نتیجه در آینده', formulaEs: 'Si + presente, futuro', meaningFa: 'اگر شرط رخ دهد، نتیجه در آینده اتفاق می‌افتد.' },
+      { label: 'شرط و دستور', formulaEs: 'Si + presente, imperativo', meaningFa: 'اگر شرط برقرار بود، دستور یا پیشنهاد بده.' },
+      { label: 'نکتهٔ مهم', formulaEs: 'Si tienes tiempo, vendrás. / Si puedes, llámame.', meaningFa: 'بعد از si در شرط واقعی، فعل بند شرط در presente می‌آید.' },
+    ],
+    examples: [
+      { es: 'Si tengo tiempo, estudio un poco cada noche.', fa: 'اگر وقت داشته باشم، هر شب کمی درس می‌خوانم.', noteFa: 'شرط و نتیجه هر دو در حال ساده‌اند؛ عادت یا واقعیت.' },
+      { es: 'Si mañana hace buen tiempo, iremos a la playa.', fa: 'اگر فردا هوا خوب باشد، به ساحل می‌رویم.', noteFa: 'در بند si، aunque el tiempo sea futuro، presente de indicativo می‌آید.' },
+      { es: 'Si necesitas ayuda, llámame.', fa: 'اگر به کمک نیاز داشتی، به من زنگ بزن.', noteFa: 'نتیجهٔ شرط به شکل امر مثبت آمده است.' },
+    ],
+    quiz: [
+      { questionFa: 'برای شرط محتمل در آینده، شکل درست فعل را انتخاب کن.', promptEs: 'Si mañana ___, iremos al parque.', options: ['llueve', 'lloverá', 'lloviera', 'llueva'], correctIndex: 0, explanationFa: 'بعد از si در شرط واقعی، presente de indicativo می‌آید: si llueve.' },
+      { questionFa: 'جمله را با نتیجهٔ امری کامل کن.', promptEs: 'Si estás cansada, ___.', options: ['descansa', 'descansarás', 'descanses', 'descansabas'], correctIndex: 0, explanationFa: 'نتیجهٔ شرط واقعی می‌تواند امر باشد: Si estás cansada, descansa.' },
+    ],
+    sections: [
+      { title: '۱) ساخت اصلی', body: 'Si + presente de indicativo، سپس نتیجه. نتیجه می‌تواند presente باشد: Si llueve, me quedo en casa؛ یا futuro: Si llueve, me quedaré en casa.' },
+      { title: '۲) با امر', body: 'برای درخواست یا توصیه می‌توانی از امر در جملهٔ نتیجه استفاده کنی: Si tienes hambre, come algo؛ Si ves a Ana, salúdala.' },
+      { title: '۳) پس از si چه نیاوریم؟', body: 'برای شرط واقعی آینده نمی‌گوییم Si mañana lloverá. شکل درست Si mañana llueve است. همچنین subjuntivo در شرط واقعی ساده جای presente de indicativo را نمی‌گیرد.' },
+      { title: '۴) si و sí', body: 'si بدون آکسان حرف ربط شرطی است؛ sí با آکسان به معنی «بله» یا ضمیر بازتابی در بعضی ساختارهاست. ¿Vienes? Sí. / Si vienes, avísame.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Si tendré tiempo, te llamaré.', correct: 'Si tengo tiempo, te llamaré.', why: 'بعد از si برای شرط واقعی، presente de indicativo می‌آید، نه futuro.' },
+      { wrong: 'Si llueva, no saldré.', correct: 'Si llueve, no saldré.', why: 'در شرط واقعی ساده، presente de indicativo استفاده می‌شود.' },
+    ],
+    practice: [
+      { question: 'بگو: «اگر فردا وقت داشته باشم، به تو زنگ می‌زنم».', answer: 'Si mañana tengo tiempo, te llamaré.', translation: 'اگر فردا وقت داشته باشم، به تو زنگ می‌زنم.', explanation: 'بند si در حال ساده و نتیجه در آینده آمده است.' },
+      { question: 'بگو: «اگر خسته‌ای، کمی استراحت کن».', answer: 'Si estás cansada, descansa un poco.', translation: 'اگر خسته‌ای، کمی استراحت کن.', explanation: 'در نتیجهٔ شرط از امر مثبت descansa استفاده می‌کنیم.' },
+    ],
+  },
+  {
+    id: 'gr-a2-infinitive-clauses',
+    level: 'A2',
+    titleFa: 'مصدر در جمله‌های وابسته و ساختارهای پایه',
+    titleEs: 'El infinitivo en subordinadas básicas',
+    summaryFa: 'مصدر به‌عنوان فاعل یا مفعول، پس از querer و gustar، و در ساختارهای hay que و para.',
+    explanationFa: 'وقتی فاعل دو عمل یکسان است، در اسپانیایی اغلب از مصدر استفاده می‌کنیم: Quiero estudiar، Me gusta leer، Antes de salir. مصدر همچنین می‌تواند نقش فاعل جمله را داشته باشد. با hay que + مصدر ضرورت عمومی را بیان می‌کنیم.',
+    rules: [
+      { label: 'مصدر به‌عنوان فاعل', formulaEs: 'Estudiar español es útil.', meaningFa: 'اسپانیایی‌خواندن مفید است.' },
+      { label: 'پس از خواستن یا دوست‌داشتن', formulaEs: 'Quiero viajar. · Me gusta dibujar.', meaningFa: 'وقتی گوینده هر دو عمل را انجام می‌دهد، مصدر می‌آید.' },
+      { label: 'ضرورت عمومی', formulaEs: 'Hay que practicar cada día.', meaningFa: 'برای بیان ضرورت بدون فاعل مشخص.' },
+      { label: 'هدف و توالی زمانی', formulaEs: 'Estudio para aprender. · Antes de salir...', meaningFa: 'para + مصدر برای هدف و antes de + مصدر برای عمل پیشین با فاعل یکسان.' },
+    ],
+    examples: [
+      { es: 'Aprender español requiere paciencia.', fa: 'یادگرفتن اسپانیایی به صبر نیاز دارد.', noteFa: 'مصدر aprender در جایگاه فاعل آمده است.' },
+      { es: 'Quiero visitar el Museo del Prado este verano.', fa: 'می‌خواهم تابستان امسال از موزهٔ پرادو دیدن کنم.', noteFa: 'فاعل querer و visitar یکی است؛ پس مصدر می‌آید.' },
+      { es: 'Hay que escuchar y repetir las frases.', fa: 'باید جمله‌ها را گوش کرد و تکرار کرد.', noteFa: 'hay que + مصدر ضرورت عمومی را نشان می‌دهد.' },
+      { es: 'Antes de acostarme, leo durante diez minutos.', fa: 'قبل از خوابیدن، ده دقیقه مطالعه می‌کنم.', noteFa: 'فاعل هر دو عمل یکسان است؛ قبل از مصدر از antes de استفاده می‌شود.' },
+    ],
+    quiz: [
+      { questionFa: 'وقتی فاعل دو عمل یکی است، شکل درست را انتخاب کن.', promptEs: 'Me gusta ___ por la mañana.', options: ['caminar', 'camino', 'camine', 'caminaré'], correctIndex: 0, explanationFa: 'پس از me gusta، وقتی خود گوینده همان عمل را انجام می‌دهد، مصدر می‌آید.' },
+      { questionFa: 'ساختار ضرورت عمومی را کامل کن.', promptEs: '___ que estudiar todos los días.', options: ['Hay', 'Tiene', 'Es', 'Está'], correctIndex: 0, explanationFa: 'الگوی غیرشخصی ضرورت: hay que + مصدر.' },
+    ],
+    sections: [
+      { title: '۱) مصدر می‌تواند فاعل باشد', body: 'برای حرف‌زدن دربارهٔ خودِ یک فعالیت، مصدر در جایگاه فاعل می‌آید: Leer es importante؛ Viajar cuesta dinero. فعل اصلی معمولاً سوم‌شخص مفرد است.' },
+      { title: '۲) پس از querer، preferir و gustar', body: 'اگر فاعل دو عمل یکی باشد، فعل دوم به مصدر می‌آید: Quiero aprender؛ Prefiero quedarme en casa؛ Me gusta pintar. برای بیان خواسته دربارهٔ شخص دیگر، از que + فعل صرف‌شده استفاده می‌کنیم: Quiero que vengas.' },
+      { title: '۳) Hay que + مصدر', body: 'Hay que + مصدر ضرورت کلی و بدون فاعل مشخص را بیان می‌کند: Hay que estudiar. با tener que + مصدر تفاوت دارد: Tengo que estudiar یعنی من باید درس بخوانم.' },
+      { title: '۴) para و antes de + مصدر', body: 'برای هدف با فاعل یکسان از para + مصدر استفاده کن: Estudio para aprobar. برای عمل پیشین نیز antes de + مصدر: Me lavo los dientes antes de acostarme. اگر فاعل‌ها متفاوت باشند، ساختار صرف‌شدهٔ que لازم می‌شود: Antes de que llegues, prepararé la cena.' },
+    ],
+    commonMistakes: [
+      { wrong: 'Me gusta estudio español.', correct: 'Me gusta estudiar español.', why: 'پس از me gusta برای معرفی یک فعالیت، مصدر می‌آید.' },
+      { wrong: 'Hay que estudias.', correct: 'Hay que estudiar.', why: 'پس از hay que مصدر لازم است.' },
+    ],
+    practice: [
+      { question: 'بگو: «دوست دارم نقاشی بکشم».', answer: 'Me gusta pintar.', translation: 'دوست دارم نقاشی بکشم.', explanation: 'برای فعالیتی که فاعل آن همان شخص است، مصدر می‌آید.' },
+      { question: 'بگو: «برای امتحان‌دادن درس می‌خوانم».', answer: 'Estudio para hacer el examen.', translation: 'برای امتحان‌دادن درس می‌خوانم.', explanation: 'هدف با para + مصدر بیان می‌شود.' },
+    ],
+  },
+
 ];
 
 export const FOUNDATION_GRAMMAR_LESSONS: GrammarLesson[] = TOPICS.map((topic) => ({
