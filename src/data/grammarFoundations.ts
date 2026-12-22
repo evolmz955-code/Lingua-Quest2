@@ -616,8 +616,7 @@ const TOPICS: FoundationTopic[] = [
       { question: 'بگو: «کلیدهایمان در خانه جا ماندند/یادمان رفت».', answer: 'Se nos olvidaron las llaves en casa.', translation: 'کلیدهایمان در خانه جا ماندند/یادمان رفت.', explanation: 'las llaves جمع است؛ ضمیر nos شخص متأثر را مشخص می‌کند و فعل با کلیدها جمع می‌شود.' },
       { question: 'بگو: «گوشی‌ام از دستم افتاد».', answer: 'Se me cayó el móvil.', translation: 'گوشی‌ام از دستم افتاد.', explanation: 'el móvil فاعل دستوری مفرد؛ me شخص متأثر؛ se ساختار رخداد ناخواسته.' },
     ],
-  }
-
+  },
   {
     id: 'gr-a1-numerals',
     level: 'A1',
