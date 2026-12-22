@@ -349,7 +349,7 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
     practice: [
       { question: 'ضمیر مستقیم را جایگزین کن: «Compro las entradas».', answer: 'Las compro.', translation: 'بلیت‌ها را می‌خرم.', explanation: 'las entradas مؤنث جمع و مفعول مستقیم است؛ las پیش از فعل صرف‌شده می‌آید.' },
       { question: 'ضمیر غیرمستقیم را جایگزین کن: «Doy las llaves a mi hermana».', answer: 'Le doy las llaves.', translation: 'کلیدها را به خواهرم می‌دهم.', explanation: 'a mi hermana دریافت‌کننده است؛ ضمیر غیرمستقیم سوم‌شخص مفرد le می‌آید.' },
-      { question: 'بگو: «به دوستانم زنگ می‌زنم».', answer: 'Los llamo. / Les llamo.', translation: 'به دوستانم زنگ می‌زنم.', explanation: 'در این مثال llamo a mis amigos مفعول مستقیمِ اشخاص است و los الگوی پایه است؛ در اسپانیای اسپانیا leísmo مذکر جمع در این کاربرد معیار عمومی نیست و برای پرهیز از ابهام los را بیاموز.' },
+      { question: 'بگو: «به دوستانم زنگ می‌زنم».', answer: 'Los llamo.', translation: 'به دوستانم زنگ می‌زنم.', explanation: 'a mis amigos با فعل llamar مفعول مستقیم است؛ چون اسم مذکر جمع است، ضمیر پایه los می‌آید. a شخصی به‌تنهایی نشانهٔ مفعول غیرمستقیم نیست.' },
     ],
   },
 
