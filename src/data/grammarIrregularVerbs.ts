@@ -35,8 +35,8 @@ const IRREGULAR_PARTICIPLES_ENTRIES: IrregularVerbEntry[] = [
 
 const DOUBLE_PARTICIPLES_ENTRIES: IrregularVerbEntry[] = [
   { infinitive: 'freír', meaningFa: 'سرخ کردن', formsEs: 'freído / frito', noteFa: 'در اسپانیای محاوره «frito» بسیار رایج‌تر است (patatas fritas).' },
-  { infinitive: 'imprimir', meaningFa: 'چاپ کردن', formsEs: 'imprimido / impreso', noteFa: 'هر دو در زمان مرکب درست هستند؛ به‌عنوان صفت همیشه «impreso».' },
-  { infinitive: 'proveer', meaningFa: 'تأمین کردن', formsEs: 'proveído / provisto', noteFa: 'در زمان مرکب هر دو مجاز است؛ به‌عنوان صفت «provisto».' },
+  { infinitive: 'imprimir', meaningFa: 'چاپ کردن', formsEs: 'imprimido / impreso', noteFa: 'در زمان‌های مرکب هر دو صورت درست‌اند؛ در نقش صفت، impreso در اسپانیا رایج‌تر است، اما imprimido نیز صورت معتبر participio است.' },
+  { infinitive: 'proveer', meaningFa: 'تأمین کردن', formsEs: 'proveído / provisto', noteFa: 'در زمان‌های مرکب هر دو صورت مجازند؛ در کاربرد وصفی، provisto رایج‌تر است.' },
 ];
 
 const FUTURO_CONDICIONAL_STEMS = (endingNoteFa: string): IrregularVerbEntry[] => [
@@ -50,7 +50,7 @@ const FUTURO_CONDICIONAL_STEMS = (endingNoteFa: string): IrregularVerbEntry[] =>
   { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tendr-', noteFa: 'جایگزینی e با d · مشتقات: mantener, obtener, contener, detener, retener, sostener, entretener' },
   { infinitive: 'valer', meaningFa: 'ارزش داشتن', formsEs: 'valdr-', noteFa: 'جایگزینی e با d · مشتق: equivaler → equivaldr-' },
   { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'vendr-', noteFa: 'جایگزینی i با d · مشتقات: prevenir, convenir, intervenir, provenir, devenir' },
-  { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'dir-', noteFa: 'ریشه کوتاه‌شده · مشتقات: predecir → predir-/predecir-, contradecir → contradir-/contradecir-' },
+  { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'dir-', noteFa: 'ریشه کوتاه‌شده · مشتقات: predecir → predir-, contradecir → contradir-' },
   { infinitive: 'hacer', meaningFa: 'انجام دادن / ساختن', formsEs: 'har-', noteFa: 'ریشه کوتاه‌شده · مشتقات: deshacer → deshar-, rehacer → rehar-, satisfacer → satisfar-' },
 ];
 
@@ -570,7 +570,7 @@ export const GRAMMAR_IRREGULAR_VERBS: Record<string, IrregularVerbGuide> = {
         entries: [
           { infinitive: 'ser', meaningFa: 'بودن', formsEs: 'es → era · fue → había sido · será → sería · sé → fuera' },
           { infinitive: 'ir', meaningFa: 'رفتن', formsEs: 'voy → iba · fui → había ido · iré → iría · ve → fuera' },
-          { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'veo → veía · vi → había visto · veré → vería · ve / mira → viera' },
+          { infinitive: 'ver', meaningFa: 'دیدن', formsEs: 'veo → veía · vi → había visto · veré → vería · ve (امر ver) → viera' },
           { infinitive: 'tener', meaningFa: 'داشتن', formsEs: 'tengo → tenía · tuve → había tenido · tendré → tendría · ten → tuviera' },
           { infinitive: 'venir', meaningFa: 'آمدن', formsEs: 'vengo → venía · vine → había venido · vendré → vendría · ven → viniera' },
           { infinitive: 'decir', meaningFa: 'گفتن', formsEs: 'digo → decía · dije → había dicho · diré → diría · di → dijera' },
