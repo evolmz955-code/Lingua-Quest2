@@ -856,11 +856,13 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
       { label: 'مفرد مؤنث', formulaEs: 'la casa / una ciudad', meaningFa: 'خانه (معین) / یک شهر (نامعین)' },
       { label: 'جمع مذکر و مؤنث', formulaEs: 'los libros / las revistas', meaningFa: 'کتاب‌ها / مجله‌ها' },
       { label: 'مؤنث با آغاز آوای a تکیه‌دار', formulaEs: 'el agua fría · las aguas frías', meaningFa: 'در مفرد el می‌آید، اما اسم و صفت همچنان مؤنث‌اند؛ در جمع las به کار می‌رود.' },
+      { label: 'حرف تعریف حذف‌شده', formulaEs: 'Soy profesora. · Hay agua. · Hay árboles.', meaningFa: 'در بیان شغل پس از ser و در معرفی کلی اسم‌های غیرقابل‌شمارش یا جمع با haber، معمولاً حرف تعریف نمی‌آید.' },
     ],
     examples: [
       { es: 'La artista vive en una ciudad pequeña.', fa: 'آن هنرمند در شهری کوچک زندگی می‌کند.', noteFa: 'حرف تعریف با جنس و شمار اسم هماهنگ می‌شود.' },
       { es: 'El problema es complicado pero tiene solución.', fa: 'مسئله پیچیده است اما راه‌حل دارد.', noteFa: 'کلمه problema با اینکه به -a ختم می‌شود، مذکر است: el problema.' },
       { es: 'El agua fría está en la nevera.', fa: 'آب سرد در یخچال است.', noteFa: 'agua مؤنث است؛ el فقط برای جلوگیری از برخورد دو آوای a در مفرد آمده و صفت fría مؤنث می‌ماند.' },
+      { es: 'Mi hermana es profesora y en su clase hay agua para todos.', fa: 'خواهرم معلم است و در کلاسش برای همه آب وجود دارد.', noteFa: 'نام شغل پس از ser معمولاً بدون حرف تعریف می‌آید؛ agua به شکل کلی پس از hay بدون حرف تعریف آمده است.' },
     ],
     quiz: [
       {
@@ -869,6 +871,13 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
         options: ['La', 'El', 'Una', 'Las'],
         correctIndex: 1,
         explanationFa: 'Problema با اینکه به a ختم می‌شود، مذکر است: el problema. دقت کن که el agua مؤنث است و صفت آن fría می‌آید، نه frío.',
+      },
+      {
+        questionFa: 'حرف تعریف و صفت درست را برای اسم مؤنث با آغاز آوای a تکیه‌دار انتخاب کن.',
+        promptEs: '___ agua está ___.',
+        options: ['La / frío', 'El / fría', 'El / frío', 'La / fría'],
+        correctIndex: 1,
+        explanationFa: 'در مفرد el قبل از agua می‌آید، اما اسم مؤنث است و صفت باید مؤنث باشد: el agua fría.',
       },
     ],
   },
