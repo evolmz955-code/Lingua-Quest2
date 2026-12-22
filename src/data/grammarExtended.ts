@@ -749,7 +749,6 @@ const TOPICS: Topic[] = [
     ],
   },
   {
-      {
     id: 'gr-b2-pronombres-combinados',
     level: 'B2',
     titleFa: 'تکرار ضمیر مفعولی، ضمیرهای تأکیدی و جابه‌جایی',
@@ -770,7 +769,7 @@ const TOPICS: Topic[] = [
     ],
     quiz: [
       { questionFa: 'ضمیر مناسب مفعول غیرمستقیم را انتخاب کن.', promptEs: 'A Marta ___ entregaron el diploma.', options: ['la', 'le', 'lo', 'se'], correctIndex: 1, explanationFa: 'برای مفعول غیرمستقیم سوم‌شخص مفرد از le استفاده می‌کنیم.' },
-      { questionFa: 'جمله را با ضمیر بازتابیِ مفعول مستقیم کامل کن.', promptEs: 'El informe, ya ___ he enviado.', options: ['le', 'lo', 'la', 'se'], correctIndex: 1, explanationFa: 'El informe مذکر مفرد است؛ وقتی به ابتدای جمله منتقل شده، با lo بازتاب داده می‌شود.' },
+      { questionFa: 'جمله را با ضمیر مفعولی مستقیم کامل کن.', promptEs: 'El informe, ya ___ he enviado.', options: ['le', 'lo', 'la', 'se'], correctIndex: 1, explanationFa: 'El informe مذکر مفرد است؛ چون به ابتدای جمله منتقل شده، ضمیر مفعولی مستقیم lo آن را در جمله بازتاب می‌دهد.' },
       { questionFa: 'ضمیر تأکیدی درست را انتخاب کن.', promptEs: 'A mí ___ parece una buena idea.', options: ['me', 'te', 'le', 'nos'], correctIndex: 0, explanationFa: 'A mí با me هماهنگ است.' },
     ],
     sections: [
@@ -781,7 +780,7 @@ const TOPICS: Topic[] = [
     ],
     commonMistakes: [
       { wrong: 'A Marta la entregaron el diploma.', correct: 'A Marta le entregaron el diploma.', why: 'Marta دریافت‌کننده است؛ بنابراین مفعول غیرمستقیم با le بیان می‌شود، نه la.' },
-      { wrong: 'El informe, ya le he enviado.', correct: 'El informe, ya lo he enviado.', why: 'El informe مفعول مستقیم مذکر مفرد است؛ ضمیر بازتابی آن lo است.' },
+      { wrong: 'El informe, ya le he enviado.', correct: 'El informe, ya lo he enviado.', why: 'El informe مفعول مستقیم مذکر مفرد است؛ ضمیر مفعولی مستقیم آن lo است.' },
       { wrong: 'A mí parece bien.', correct: 'A mí me parece bien.', why: 'گروه تأکیدی a mí با ضمیر مفعولی me همراه می‌شود.' },
     ],
     practice: [
