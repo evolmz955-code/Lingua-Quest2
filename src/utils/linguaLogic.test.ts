@@ -18,6 +18,7 @@ import { DEFAULT_VOCAB_CATEGORIES, INITIAL_GRAMMAR_LESSONS, INITIAL_STORIES, INI
 import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from '../data/expandedVocabulary';
 import { inferVocabularyCategory } from './vocabCategorizer';
 import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/grammarExtended';
+import { FOUNDATION_GRAMMAR_DEEP_DIVE, FOUNDATION_GRAMMAR_LESSONS } from '../data/grammarFoundations';
 import { EXTENDED_STORIES } from '../data/extendedStories';
 import { MORE_STORIES } from '../data/moreStories';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
@@ -2063,7 +2064,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
   const allVocab = [...INITIAL_VOCAB, ...EXPANDED_VOCAB];
   const allSlangs = [...(await import('../data/curriculum')).INITIAL_SLANGS, ...EXPANDED_SLANGS];
   const allVerbs = [...INITIAL_VERBS, ...EXPANDED_VERBS];
-  const allGrammar = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS];
+  const allGrammar = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS, ...FOUNDATION_GRAMMAR_LESSONS];
 
   assert.equal(new Set(allVocab.map((v) => v.id)).size, allVocab.length);
   assert.equal(new Set(allSlangs.map((s) => s.id)).size, allSlangs.length);
@@ -2101,7 +2102,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
       `Story ${story.id} must not contain exact repeated paragraphs`,
     );
   }
-  assert.equal(allGrammar.length, 53);
+  assert.equal(allGrammar.length, 67);
 
   const grammarIds = new Set(allGrammar.map((g) => g.id));
   for (const key of Object.keys(GRAMMAR_IRREGULAR_VERBS)) {
@@ -2109,3 +2110,37 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
   }
 });
 
+
+test('complete grammar curriculum covers A1 through B2 with bilingual lessons and valid answer keys', () => {
+  const allLessons = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS, ...FOUNDATION_GRAMMAR_LESSONS];
+  assert.equal(new Set(allLessons.map((lesson) => lesson.id)).size, allLessons.length);
+  assert.deepEqual(
+    [...new Set(allLessons.map((lesson) => lesson.level))].sort(),
+    ['A1', 'A2', 'B1', 'B2'],
+  );
+  for (const lesson of FOUNDATION_GRAMMAR_LESSONS) {
+    assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim(), `Foundation lesson ${lesson.id} needs bilingual titles`);
+    assert.ok(lesson.summaryFa.trim() && lesson.explanationFa.trim(), `Foundation lesson ${lesson.id} needs a complete explanation`);
+    assert.ok(lesson.rules.length >= 2, `Foundation lesson ${lesson.id} needs at least two grammar rules`);
+    assert.ok(lesson.examples.length >= 2, `Foundation lesson ${lesson.id} needs bilingual examples`);
+    assert.ok(lesson.quiz.length >= 2, `Foundation lesson ${lesson.id} needs at least two quiz questions`);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim() && example.noteFa.trim(), `Foundation example in ${lesson.id} is incomplete`);
+    }
+    for (const question of lesson.quiz) {
+      assert.ok(question.options.length >= 3);
+      assert.ok(new Set(question.options).size === question.options.length);
+      assert.ok(Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex < question.options.length);
+      assert.ok(question.explanationFa.trim());
+    }
+    assert.ok(FOUNDATION_GRAMMAR_DEEP_DIVE[lesson.id], `Foundation lesson ${lesson.id} needs a deep-dive explanation`);
+    const deepDive = FOUNDATION_GRAMMAR_DEEP_DIVE[lesson.id];
+    assert.ok(deepDive.sections.length >= 2);
+    assert.ok(deepDive.commonMistakes.length >= 1);
+    assert.ok(deepDive.practice.length >= 2);
+  }
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-present-indicativo'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-imperfecto'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b1-temporal-subjunctive'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-relative-pronouns'));
+});
