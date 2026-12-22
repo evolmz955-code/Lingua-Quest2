@@ -814,12 +814,14 @@ const TOPICS: Topic[] = [
       { label: 'مفعول مستقیمِ جابه‌جا‌شده', formulaEs: 'El informe, ya lo he enviado.', meaningFa: 'وقتی مفعول مستقیم برای تأکید یا موضوع جمله به ابتدا می‌آید، ضمیر مناسب آن را در جمله بازمی‌تاباند.' },
       { label: 'ضمیر تأکیدی', formulaEs: 'A mí me parece bien / A ellos les interesa.', meaningFa: 'ضمیرهای تأکیدی مثل a mí و a ellos همراه با ضمیر مفعولی می‌آیند.' },
       { label: 'بدون جابه‌جایی', formulaEs: 'He enviado el informe.', meaningFa: 'در جملهٔ معمول با مفعول مستقیم پس از فعل، معمولاً ضمیر اضافی لازم نیست.' },
+      { label: 'Leísmo پذیرفته‌شده در اسپانیا', formulaEs: 'A Juan lo vi. / A Juan le vi.', meaningFa: 'برای مفعول مستقیمِ شخص مذکر مفرد، هر دو صورت lo و le در کاربرد پذیرفته‌شدهٔ اسپانیا دیده می‌شوند؛ lo الگوی عمومی‌تر است.' },
     ],
     examples: [
       { es: 'A Marta le entregaron el diploma ayer.', fa: 'دیروز مدرک را به مارتا تحویل دادند.', noteFa: 'گروه اسمیِ مفعول غیرمستقیم با le همراه شده است.' },
       { es: 'El informe, ya lo he enviado al equipo.', fa: 'گزارش را قبلاً برای تیم فرستاده‌ام.', noteFa: 'مفعول مستقیم در آغاز جمله آمده و با lo بازتاب داده شده است.' },
       { es: 'A mí me parece una buena solución.', fa: 'به نظر من راه‌حل خوبی است.', noteFa: 'a mí برای تأکید با me همراه شده است.' },
       { es: 'A mis padres les encanta viajar en tren.', fa: 'والدینم عاشق سفر با قطار هستند.', noteFa: 'گروه اسمیِ مفعول غیرمستقیم با les همراه است.' },
+      { es: 'A Juan lo vi ayer. / A Juan le vi ayer.', fa: 'دیروز خوان را دیدم.', noteFa: 'leísmo برای مفعول مستقیمِ شخص مذکر مفرد در اسپانیا پذیرفته است؛ lo شکل عمومی‌تر است.' },
     ],
     quiz: [
       { questionFa: 'ضمیر مناسب مفعول غیرمستقیم را انتخاب کن.', promptEs: 'A Marta ___ entregaron el diploma.', options: ['la', 'le', 'lo', 'se'], correctIndex: 1, explanationFa: 'برای مفعول غیرمستقیم سوم‌شخص مفرد از le استفاده می‌کنیم.' },
@@ -830,10 +832,12 @@ const TOPICS: Topic[] = [
       { title: '۱) تکرار ضمیر با مفعول غیرمستقیم', body: 'در اسپانیایی معیار، آوردن گروه اسمیِ مفعول غیرمستقیم همراه با ضمیر متناظر بسیار رایج است و در بسیاری از جمله‌ها الگوی طبیعی و مورد انتظار محسوب می‌شود: A Laura le dieron una beca. ضمیر le به دریافت‌کننده اشاره دارد.' },
       { title: '۲) جابه‌جایی مفعول مستقیم', body: 'وقتی مفعول مستقیم برای موضوع‌سازی یا تأکید در ابتدای جمله قرار می‌گیرد، ضمیر مفعولی آن را در جمله بازتاب می‌دهد: El contrato, lo revisaremos mañana. این با جملهٔ خنثی Lo revisaremos mañana یا Revisaremos el contrato فرق دارد.' },
       { title: '۳) ضمیرهای تأکیدی با حرف اضافه', body: 'برای برجسته‌کردن شخص از a mí, a ti, a él/ella, a nosotros/as, a vosotros/as و a ellos/as استفاده می‌شود و این گروه‌ها با ضمیر مفعولی هم‌خوان می‌آیند: A nosotros nos interesa el arte.' },
-      { title: '۴) از تعمیم بیش از حد پرهیز کن', body: 'هر گروه اسمیِ مفعول مستقیم الزاماً با ضمیر تکرار نمی‌شود. در جملهٔ He comprado el libro، مفعول مستقیم پس از فعل آمده و نیازی به lo نیست. جابه‌جایی و ساختار جمله تعیین‌کننده‌اند.' },
+      { title: '۴) leísmo مجاز را بشناس', body: 'در اسپانیا و برخی گونه‌های معیار، le می‌تواند به‌جای lo برای مفعول مستقیمِ شخص مذکر مفرد بیاید: A Juan lo vi / A Juan le vi. برای مفعول مستقیم مؤنث، la را به کار ببر: A Marta la vi. leísmo برای چیزها در معیار پذیرفته نیست؛ همچنین laísmo و loísmo را در نوشتار معیار به کار نبر.' },
+      { title: '۵) از تعمیم بیش از حد پرهیز کن', body: 'هر گروه اسمیِ مفعول مستقیم الزاماً با ضمیر تکرار نمی‌شود. در جملهٔ He comprado el libro، مفعول مستقیم پس از فعل آمده و نیازی به lo نیست. جابه‌جایی و ساختار جمله تعیین‌کننده‌اند.' },
     ],
     commonMistakes: [
       { wrong: 'A Marta la entregaron el diploma.', correct: 'A Marta le entregaron el diploma.', why: 'Marta دریافت‌کننده است؛ بنابراین مفعول غیرمستقیم با le بیان می‌شود، نه la.' },
+      { wrong: 'A Marta le vi ayer.', correct: 'A Marta la vi ayer.', why: 'برای مفعول مستقیمِ شخص مؤنث، la به کار می‌رود؛ leísmo پذیرفته‌شده فقط برای مرجع شخص مذکر مفرد است.' },
       { wrong: 'El informe, ya le he enviado.', correct: 'El informe, ya lo he enviado.', why: 'El informe مفعول مستقیم مذکر مفرد است؛ ضمیر مفعولی مستقیم آن lo است.' },
       { wrong: 'A mí parece bien.', correct: 'A mí me parece bien.', why: 'گروه تأکیدی a mí با ضمیر مفعولی me همراه می‌شود.' },
     ],
