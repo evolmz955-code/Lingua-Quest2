@@ -521,7 +521,6 @@ export default function App() {
       ...customGrammar,
       ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
       ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
-    ...FOUNDATION_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
       ...FOUNDATION_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
     ];
     void syncFlashcardWidgetCards({
@@ -627,6 +626,7 @@ export default function App() {
     ...customGrammar,
     ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
     ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
+    ...FOUNDATION_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
   ];
   // Merge default readers with saved overrides by id. Updating a built-in story
   // (for example, replacing its cover) must replace that reader, not duplicate it.
