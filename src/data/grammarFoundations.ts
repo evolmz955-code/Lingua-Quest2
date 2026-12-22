@@ -901,7 +901,7 @@ const TOPICS: FoundationTopic[] = [
     ],
     examples: [
       { es: 'Vivo en una ciudad pequeña.', fa: 'در شهری کوچک زندگی می‌کنم.', noteFa: 'صفت توصیفی پس از اسم آمده است.' },
-      { es: 'Hoy hace un buen día.', fa: 'امروز روز خوبی است.', noteFa: 'bueno پیش از اسم مذکر مفرد به buen تبدیل شده است.' },
+      { es: 'Hoy es un buen día.', fa: 'امروز روز خوبی است.', noteFa: 'bueno پیش از اسم مذکر مفرد به buen تبدیل شده است.' },
       { es: 'Es una gran oportunidad.', fa: 'این فرصت بزرگی است.', noteFa: 'grande پیش از اسم مفرد معمولاً به gran کوتاه می‌شود.' }
     ],
     quiz: [
