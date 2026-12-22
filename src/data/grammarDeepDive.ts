@@ -325,4 +325,32 @@ export const GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDive> = {
       { question: 'با فاعل یکسان بگو: «می‌خواهم اسپانیایی یاد بگیرم».', answer: 'Quiero aprender español.', translation: 'می‌خواهم اسپانیایی یاد بگیرم.', explanation: 'وقتی فاعل querer و aprender یکی است، از مصدر استفاده می‌کنیم.' }
     ]
   }
+
+  'gr-a2-pronombres-objeto': {
+    sections: [
+      { title: '۱) اول نقش اسم را تشخیص بده', body: 'مفعول مستقیم همان شخص یا چیزی است که عمل مستقیماً روی آن انجام می‌شود: Compro el libro؛ ¿Qué compro? el libro. مفعول غیرمستقیم دریافت‌کننده یا شخصی است که چیزی برای او/به او انجام می‌شود: Escribo a Ana؛ ¿A quién escribo? a Ana. ترجمهٔ فارسی همیشه کافی نیست؛ نقش دستوری را از ساختار فعل و جمله تشخیص بده.' },
+      { title: '۲) ضمیر مفعول مستقیم', body: 'lo برای مذکر مفرد، la برای مؤنث مفرد، los برای مذکر جمع و las برای مؤنث جمع است. ضمیر جای اسم را می‌گیرد و جنس و شمار آن را حفظ می‌کند: el libro → lo؛ la carta → la؛ los zapatos → los؛ las llaves → las. اگر شخص مشخص مفعول مستقیم باشد، معمولاً a شخصی می‌آید: Veo a Marta → La veo.' },
+      { title: '۳) ضمیر مفعول غیرمستقیم', body: 'me، te، le، nos، os، les دریافت‌کننده یا مخاطب عمل را نشان می‌دهند: Doy el libro a Ana → Le doy el libro؛ Escribo a mis padres → Les escribo. در اسپانیا، vosotros/os در خطاب غیررسمی جمع رایج است. برای رفع ابهام می‌توان گروه تأکیدی را اضافه کرد: A Ana le escribo؛ A mis padres les llamo.' },
+      { title: '۴) جایگاه ضمیر در جمله', body: 'در جملهٔ معمول با فعل صرف‌شده، ضمیر پیش از فعل می‌آید: Lo conozco؛ Le escribo؛ Nos ven. با مصدر دو جایگاه ممکن است: Lo quiero comprar / Quiero comprarlo. با gerundio نیز می‌توان گفت Estoy leyéndolo / Lo estoy leyendo. در امر مثبت ضمیر به فعل می‌چسبد و در امر منفی پیش از فعل می‌آید؛ این دو جایگاه را در درس امر جداگانه تمرین می‌کنی.' },
+      { title: '۵) leísmo در اسپانیای اسپانیا', body: 'الگوی پایه برای مفعول مستقیم مذکر مفرد lo است: Conozco a Javier → Lo conozco. در بخش‌هایی از اسپانیا، استفاده از le برای شخص مذکر مفرد به‌عنوان مفعول مستقیمِ شخص، leísmo de persona پذیرفته و رایج است: Le conozco. برای یادگیری و آزمون، ابتدا تمایز نقش دستوری و الگوی پایهٔ lo/la/los/las را مسلط شو؛ le را به‌عنوان مفعول مستقیم برای اشیاء یا برای همهٔ جمع‌ها تعمیم نده.' },
+    ],
+    examples: [
+      { es: '¿Tienes el informe? Sí, lo tengo en el ordenador.', fa: 'گزارش را داری؟ بله، آن را در رایانه دارم.', noteFa: 'el informe مذکر مفرد و مفعول مستقیم است؛ lo جای آن آمده است.' },
+      { es: '¿Has visto a Lucía? Sí, la vi ayer.', fa: 'لوسیا را دیده‌ای؟ بله، دیروز او را دیدم.', noteFa: 'Lucía شخص مؤنث و مفعول مستقیم است؛ a شخصی می‌آید و ضمیر la است.' },
+      { es: 'Escribo a mis padres todos los domingos. Les escribo por correo.', fa: 'هر یکشنبه به والدینم نامه می‌نویسم. از طریق ایمیل برایشان می‌نویسم.', noteFa: 'a mis padres دریافت‌کننده‌اند؛ ضمیر غیرمستقیم les می‌آید.' },
+      { es: '¿Me puedes llamar luego? Sí, te llamo después de clase.', fa: 'می‌توانی بعداً به من زنگ بزنی؟ بله، بعد از کلاس به تو زنگ می‌زنم.', noteFa: 'me و te ضمیرهای مفعولی اول و دوم شخص‌اند؛ جایگاه آن‌ها پیش از فعل صرف‌شده است.' },
+    ],
+    commonMistakes: [
+      { wrong: '¿Tienes la llave? Sí, le tengo.', correct: '¿Tienes la llave? Sí, la tengo.', why: 'la llave مؤنث مفرد و مفعول مستقیم است؛ ضمیر مناسب la است.' },
+      { wrong: 'Escribo mis padres cada semana.', correct: 'Les escribo a mis padres cada semana. / Escribo a mis padres cada semana.', why: 'در این معنا، والدین دریافت‌کنندهٔ عمل‌اند؛ a شخصی و ضمیر غیرمستقیم les به کار می‌رود. تکرار گروه اسمی برای تأکید/روشن‌سازی ممکن است.' },
+      { wrong: 'A Marta lo veo.', correct: 'A Marta la veo.', why: 'Marta مؤنث مفرد است؛ مفعول مستقیم با la جایگزین می‌شود.' },
+      { wrong: 'La escribo una carta. (با معنی «به او نامه می‌نویسم»)', correct: 'Le escribo una carta.', why: 'در ساختن نامه برای Marta، شخص دریافت‌کننده مفعول غیرمستقیم است: le.' },
+    ],
+    practice: [
+      { question: 'ضمیر مستقیم را جایگزین کن: «Compro las entradas».', answer: 'Las compro.', translation: 'بلیت‌ها را می‌خرم.', explanation: 'las entradas مؤنث جمع و مفعول مستقیم است؛ las پیش از فعل صرف‌شده می‌آید.' },
+      { question: 'ضمیر غیرمستقیم را جایگزین کن: «Doy las llaves a mi hermana».', answer: 'Le doy las llaves.', translation: 'کلیدها را به خواهرم می‌دهم.', explanation: 'a mi hermana دریافت‌کننده است؛ ضمیر غیرمستقیم سوم‌شخص مفرد le می‌آید.' },
+      { question: 'بگو: «به دوستانم زنگ می‌زنم».', answer: 'Los llamo. / Les llamo.', translation: 'به دوستانم زنگ می‌زنم.', explanation: 'در این مثال llamo a mis amigos مفعول مستقیمِ اشخاص است و los الگوی پایه است؛ در اسپانیای اسپانیا leísmo مذکر جمع در این کاربرد معیار عمومی نیست و برای پرهیز از ابهام los را بیاموز.' },
+    ],
+  },
+
 };
