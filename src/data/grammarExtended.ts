@@ -242,10 +242,10 @@ const TOPICS: Topic[] = [
       { wrong: 'Teneré más tiempo.', correct: 'Tendré más tiempo.', why: 'tener در آینده ریشهٔ بی‌قاعدهٔ tendr- می‌گیرد.' },
     ],
     practice: [
-      { question: 'با futuro perfecto بگو تا پایان سال سطح B2 را تمام کرده‌ای.', answer: 'Para finales de año habré terminado el nivel B2.', translation: 'تا پایان سال سطح B2 را تمام کرده خواهم بود.', explanation: 'یک کار کامل‌شده تا مهلت مشخص آینده.' },
-      { question: 'با futuro perfecto حدس بزن که احتمالاً او کلیدها را جا گذاشته است.', answer: 'Habrá dejado las llaves en casa.', translation: 'احتمالاً کلیدها را در خانه جا گذاشته است.', explanation: 'habrá dejado حدس دربارهٔ یک اتفاق کامل‌شده در گذشته را بیان می‌کند.' },
       { question: 'بگو سال آینده در اسپانیا زندگی خواهی کرد.', answer: 'El año que viene viviré en España.', translation: 'سال آینده در اسپانیا زندگی خواهم کرد.', explanation: 'مصدر vivir با پسوند اول‌شخص مفرد -é صرف می‌شود.' },
-      { question: 'با آیندهٔ ساده حدس بزن که احتمالاً دوستت در خانه است.', answer: 'Tu amigo estará en casa.', translation: 'دوستت احتمالاً خانه است.', explanation: 'Estará در این جمله حدس دربارهٔ اکنون را بیان می‌کند.' },
+      { question: 'با futuro simple پیش‌بینی کن فردا هوا سرد خواهد بود.', answer: 'Mañana hará frío.', translation: 'فردا هوا سرد خواهد بود.', explanation: 'فعل hacer در آینده ریشهٔ بی‌قاعدهٔ har- می‌گیرد.' },
+      { question: 'با آیندهٔ ساده حدس بزن دوستت احتمالاً خانه است.', answer: 'Tu amigo estará en casa.', translation: 'دوستت احتمالاً خانه است.', explanation: 'Estará در این جمله حدس دربارهٔ اکنون را بیان می‌کند.' },
+      { question: 'بگو تا پایان هفته نتایج را اعلام خواهند کرد.', answer: 'Anunciarán los resultados antes del fin de semana.', translation: 'تا پایان هفته نتایج را اعلام خواهند کرد.', explanation: 'anunciarán آیندهٔ سادهٔ سوم‌شخص جمع است.' },
     ],
   },
   {
