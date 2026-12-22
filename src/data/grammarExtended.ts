@@ -62,10 +62,11 @@ const TOPICS: Topic[] = [
     titleFa: 'امر منفی (Imperativo Negativo)',
     titleEs: 'Imperativo Negativo',
     summaryFa: 'ساخت دستورهای منفی با Presente de Subjuntivo و جایگاه ضمیرها.',
-    explanationFa: 'برای منع یا درخواست منفی، از no به‌علاوهٔ Presente de Subjuntivo استفاده می‌کنیم. این قاعده برای tú، vosotros، usted و ustedes کاربرد دارد. برخلاف امر مثبت، ضمیرها در امر منفی پیش از فعل قرار می‌گیرند.',
+    explanationFa: 'برای منع یا درخواست منفی، از no به‌علاوهٔ Presente de Subjuntivo استفاده می‌کنیم. این الگو برای tú، vosotros، nosotros، usted و ustedes کاربرد دارد: no hables، no habléis، no hablemos، no hable، no hablen. برخلاف امر مثبت، ضمیرها در امر منفی پیش از فعل قرار می‌گیرند.',
     rules: [
       { label: 'امر منفی tú', formulaEs: 'no + presente de subjuntivo: no hables · no comas · no vivas', meaningFa: 'صحبت نکن · غذا نخور · زندگی نکن (به‌عنوان دستور منفی).' },
-      { label: 'امر منفی vosotros', formulaEs: 'no habléis · no comáis · no viváis', meaningFa: 'برای خطاب منفی به چند دوست در اسپانیا.' },
+      { label: 'امر منفی vosotros', formulaEs: 'no habléis · no comáis · no viváis', meaningFa: 'برای خطاب جمع غیررسمی در اسپانیا.' },
+      { label: 'امر منفی nosotros', formulaEs: 'no hablemos · no comamos · no vivamos', meaningFa: 'برای درخواست یا پیشنهاد منفی به گروهی که گوینده هم در آن است.' },
       { label: 'امر منفی رسمی', formulaEs: 'no hable (usted) · no hablen (ustedes)', meaningFa: 'برای خطاب رسمی مفرد و جمع.' },
       { label: 'جای ضمیر', formulaEs: 'No me lo digas.', meaningFa: 'ضمیرها قبل از فعل می‌آیند؛ به فعل نمی‌چسبند.' },
     ],
@@ -74,6 +75,7 @@ const TOPICS: Topic[] = [
       { es: 'No habléis todos a la vez, por favor.', fa: 'لطفاً همه با هم صحبت نکنید.', noteFa: 'امر منفی vosotros در اسپانیا: no habléis.' },
       { es: 'No me lo digas ahora; explícamelo mañana.', fa: 'الان آن را به من نگو؛ فردا برایم توضیح بده.', noteFa: 'در امر منفی، ضمیرها قبل از فعل می‌آیند؛ در امر مثبت به انتهای فعل می‌چسبند.' },
       { es: 'No entre todavía, señora; espere un momento.', fa: 'خانم، هنوز وارد نشوید؛ یک لحظه صبر کنید.', noteFa: 'امر منفی رسمی usted: no entre.' },
+      { es: 'No hablemos de trabajo durante la cena.', fa: 'بیایید هنگام شام دربارهٔ کار صحبت نکنیم.', noteFa: 'امر منفی nosotros با no + presente de subjuntivo: no hablemos.' },
     ],
     quiz: [
       { questionFa: 'امر منفی tú فعل hablar را کامل کن.', promptEs: 'No ___ tan rápido.', options: ['habla', 'hables', 'hablas', 'habló'], correctIndex: 1, explanationFa: 'امر منفی tú از presente de subjuntivo می‌آید: no hables.' },
@@ -478,7 +480,8 @@ const TOPICS: Topic[] = [
     examples: [
       { es: 'Está claro que necesitamos más tiempo.', fa: 'روشن است که به زمان بیشتری نیاز داریم.', noteFa: 'ارزیابیِ قطعیت به شکل واقعیت بیان شده است.' },
       { es: 'No está claro que necesitemos más tiempo.', fa: 'روشن نیست که به زمان بیشتری نیاز داشته باشیم.', noteFa: 'عدم قطعیت و subjuntivo.' },
-      { es: 'Aunque tiene experiencia, pide ayuda.', fa: 'با اینکه تجربه دارد، کمک می‌خواهد.', noteFa: 'اطلاعات قطعی با indicativo.' },
+      { es: 'Aunque tiene experiencia, pide ayuda.', fa: 'با اینکه تجربه دارد، کمک می‌خواهد.', noteFa: 'گوینده تجربه را واقعیت می‌داند؛ indicativo.' },
+      { es: 'Aunque tenga experiencia, puede cometer errores.', fa: 'حتی اگر تجربه داشته باشد، ممکن است اشتباه کند.', noteFa: 'تجربه در اینجا فرضی/نامهم برای نتیجه است؛ subjuntivo.' },
     ],
     quiz: [
       { questionFa: 'گوینده مطمئن نیست؛ وجه درست را انتخاب کن.', promptEs: 'No es seguro que Marta ___ mañana.', options: ['viene', 'venga', 'vendrá', 'vino'], correctIndex: 1, explanationFa: 'no es seguro que عدم قطعیت را می‌رساند و subjuntivo می‌خواهد.' },
@@ -613,7 +616,7 @@ const TOPICS: Topic[] = [
     titleFa: 'همهٔ شرطی‌ها: واقعی، فرضی، غیرواقعی و مختلط',
     titleEs: 'Oraciones Condicionales',
     summaryFa: 'ساختن شرط‌ها با si، به‌ویژه تفاوت نوع دوم و سوم و شرطی مختلط.',
-    explanationFa: 'جملهٔ شرطی فقط یک الگو ندارد. زمان و وجه در بند si به واقعی یا فرضی بودن شرط و زمان نتیجه بستگی دارد.',
+    explanationFa: 'جملهٔ شرطی فقط یک الگو ندارد. زمان و وجه در بند si به واقعی یا فرضی بودن شرط و زمان نتیجه بستگی دارد. علاوه بر سه الگوی اصلی، در شرطی مختلط ممکن است شرط به گذشته و نتیجه به حال یا آینده مربوط باشد.',
     rules: [
       { label: 'شرط واقعی یا محتمل', formulaEs: 'Si + presente, presente / futuro / imperativo', meaningFa: 'اگر وقت داشته باشم، می‌آیم.' },
       { label: 'فرض دربارهٔ حال', formulaEs: 'Si + imperfecto de subjuntivo, condicional', meaningFa: 'اگر وقت داشتم، می‌آمدم.' },
@@ -623,6 +626,7 @@ const TOPICS: Topic[] = [
       { es: 'Si estudias con regularidad, mejorarás mucho.', fa: 'اگر منظم درس بخوانی، خیلی پیشرفت خواهی کرد.', noteFa: 'شرط محتمل؛ presente + futuro.' },
       { es: 'Si tuviera más tiempo, leería todos los días.', fa: 'اگر وقت بیشتری داشتم، هر روز مطالعه می‌کردم.', noteFa: 'فرض غیرواقعی اکنون.' },
       { es: 'Si me hubieras avisado, habría reservado una mesa.', fa: 'اگر خبرم کرده بودی، میز رزرو کرده بودم.', noteFa: 'خلاف واقع در گذشته.' },
+      { es: 'Si hubiera aceptado el trabajo, ahora viviría en Madrid.', fa: 'اگر آن کار را قبول کرده بودم، حالا در مادرید زندگی می‌کردم.', noteFa: 'شرط گذشته است، اما نتیجه به وضعیت فرضی اکنون مربوط می‌شود؛ شرطی مختلط.' },
     ],
     quiz: [
       { questionFa: 'برای شرط محتمل در آینده، کدام درست است؟', promptEs: 'Si mañana ___, iremos a la playa.', options: ['hace sol', 'hiciera sol', 'haría sol', 'haya hecho sol'], correctIndex: 0, explanationFa: 'پس از si در شرط محتمل از presente de indicativo استفاده می‌کنیم.' },
@@ -718,10 +722,10 @@ const TOPICS: Topic[] = [
   {
     id: 'gr-b2-pasiva',
     level: 'B2',
-    titleFa: 'مجهول با Ser و Estar',
-    titleEs: 'Voz Pasiva con Ser y Estar',
+    titleFa: 'مجهول با Ser و حالت نتیجه‌ای با Estar',
+    titleEs: 'Voz Pasiva con Ser y construcciones resultativas con Estar',
     summaryFa: 'تمرکز روی نتیجهٔ عمل یا خودِ عمل، عامل انجام‌دهنده و participio.',
-    explanationFa: 'مجهول با ser + participio معمولاً خودِ رویداد را برجسته می‌کند؛ estar + participio بیشتر وضعیت یا نتیجهٔ حاصل‌شده را توصیف می‌کند.',
+    explanationFa: 'مجهول رویدادی با ser + participio ساخته می‌شود و خودِ عمل را برجسته می‌کند. estar + participio در بسیاری از مثال‌های این درس مجهول رویدادی نیست؛ حالت یا نتیجهٔ حاصل‌شده را توصیف می‌کند و participio مانند صفت با فاعل هماهنگ می‌شود.',
     rules: [
       { label: 'رویداد مجهول', formulaEs: 'ser + participio (+ por + agente)', meaningFa: 'عملی که روی فاعل انجام شده است.' },
       { label: 'وضعیت حاصل', formulaEs: 'estar + participio', meaningFa: 'نتیجه یا حالت فعلی پس از انجام عمل.' },
@@ -793,7 +797,7 @@ const TOPICS: Topic[] = [
     titleFa: 'تکرار ضمیر مفعولی، ضمیرهای تأکیدی و جابه‌جایی',
     titleEs: 'Duplicación de clíticos y dislocación',
     summaryFa: 'کاربرد ضمیر همراه با گروه اسمیِ مفعول، آوردن مفعول در ابتدای جمله و ضمیرهای تأکیدی؛ فراتر از ترتیب پایهٔ دو ضمیر.',
-    explanationFa: 'در سطح پیشرفته باید تفاوت ترتیب سادهٔ دو ضمیر را با ساختارهایی که در آن‌ها گروه اسمیِ مفعول همراه با ضمیر بازگشتی می‌آید بشناسی. مفعول غیرمستقیم اغلب با ضمیر هم‌زمان می‌آید؛ مفعول مستقیمِ جابه‌جا‌شده نیز با ضمیر مناسب در جمله دوباره ارجاع داده می‌شود. در جملهٔ عادی با مفعول مستقیمِ پس از فعل، این تکرار همیشه لازم نیست.',
+    explanationFa: 'در سطح پیشرفته باید تفاوت ترتیب سادهٔ دو ضمیر را با «تکرار ضمیر پی‌بستی (clítico)» و جابه‌جایی مفعول تشخیص بدهی. مفعول غیرمستقیم اغلب با ضمیر متناظر همراه می‌شود؛ مفعول مستقیم نیز وقتی برای موضوع‌سازی به ابتدای جمله منتقل می‌شود، معمولاً با ضمیر مناسب در جایگاه خود بازتاب می‌یابد. در جملهٔ عادی با مفعول مستقیمِ پس از فعل، این تکرار معمولاً لازم نیست.',
     rules: [
       { label: 'مفعول غیرمستقیم همراه با ضمیر', formulaEs: 'A Marta le entregaron el diploma.', meaningFa: 'گروه اسمی «A Marta» با ضمیر غیرمستقیم le همراه می‌شود.' },
       { label: 'مفعول مستقیمِ جابه‌جا‌شده', formulaEs: 'El informe, ya lo he enviado.', meaningFa: 'وقتی مفعول مستقیم برای تأکید یا موضوع جمله به ابتدا می‌آید، ضمیر مناسب آن را در جمله بازمی‌تاباند.' },
@@ -996,7 +1000,7 @@ const TOPICS: Topic[] = [
     ],
     quiz: [
       { questionFa: 'قبل از صفت برای برابری کدام درست است؟', promptEs: 'La segunda parte es ___ difícil como la primera.', options: ['tanto', 'tan', 'más', 'tanta'], correctIndex: 1, explanationFa: 'tan + صفت + como.' },
-      { questionFa: 'ساختار «هرچه بیشتر تمرین کنی...» را کامل کن.', promptEs: 'Cuanto más ___, mejor hablarás.', options: ['practicas', 'practiques', 'practicabas', 'practicar'], correctIndex: 1, explanationFa: 'در ساختار تناسبی، subjuntivo می‌تواند برای رابطهٔ باز و غیرمشخص بیاید؛ این مثال با آیندهٔ نتیجه، practica نیز در برخی بافت‌ها دیده می‌شود؛ aquí «cuanto más practiques» طبیعی‌تر و معیار است.' },
+      { questionFa: 'ساختار «هرچه بیشتر تمرین کنی...» را کامل کن.', promptEs: 'Cada día, cuanto más ___, más aprendes.', options: ['practicas', 'practiques', 'practicabas', 'practicar'], correctIndex: 0, explanationFa: 'برای بیان یک رابطهٔ عادتی و کلی از indicativo استفاده می‌کنیم: cuanto más practicas, más aprendes. در رابطه‌های باز یا با نتیجهٔ آینده، subjuntivo نیز ممکن است.' },
     ],
     sections: [
       { title: '۱) قبل از como، نوع کلمه را ببین', body: 'برای صفت و قید: tan alto como، tan rápido como. برای اسم: tanto dinero como، tantas horas como. برای فعل: trabaja tanto como tú.' },
