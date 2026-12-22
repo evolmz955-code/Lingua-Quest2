@@ -2143,6 +2143,9 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-imperfecto'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b1-temporal-subjunctive'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-relative-pronouns'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-numerals'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-tambien-tampoco'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-exclamatives'));
   assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-imperfecto-subjuntivo')?.level, 'B1');
   assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-estilo-indirecto')?.level, 'B1');
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-verbos-de-cambio'));
