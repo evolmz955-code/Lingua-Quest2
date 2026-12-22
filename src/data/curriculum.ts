@@ -1080,28 +1080,13 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
   {
     id: 'gr-a2-perfecto-indefinido',
     level: 'A2',
-    titleFa: 'گذشته نقلی یا گذشته ساده',
-    titleEs: 'Pretérito Perfecto vs. Indefinido',
-    summaryFa: 'انتخاب درست زمان گذشته در اسپانیای امروز بر اساس ارتباط بازه زمانی با اکنون.',
-    explanationFa:
-      'اگر بازه زمانی هنوز ادامه دارد (hoy, esta semana) یا نتیجه به اکنون متصل است، از Pretérito Perfecto استفاده می‌کنیم. برای زمان تمام‌شده مثل ayer یا el año pasado از Indefinido استفاده می‌کنیم.',
-    rules: [
-      { label: 'بازه باز (Perfecto)', formulaEs: 'Hoy he estudiado español', meaningFa: 'امروز اسپانیایی خوانده‌ام' },
-      { label: 'بازه بسته (Indefinido)', formulaEs: 'Ayer estudié español', meaningFa: 'دیروز اسپانیایی خواندم' },
-    ],
-    examples: [
-      { es: 'Esta mañana he tomado dos cafés.', fa: 'امروز صبح دو قهوه خورده‌ام.', noteFa: 'امروز هنوز تمام نشده است.' },
-      { es: 'Ayer vi una película española muy buena.', fa: 'دیروز یک فیلم اسپانیایی خیلی خوب دیدم.', noteFa: 'ayer کاملاً به گذشته تمام‌شده مربوط است.' },
-    ],
-    quiz: [
-      {
-        questionFa: 'با قید زمان «Ayer» کدام زمان درست است؟',
-        promptEs: 'Ayer yo ___ una película española.',
-        options: ['he visto', 'vi', 'veo', 'veía'],
-        correctIndex: 1,
-        explanationFa: 'Ayer یک زمان مشخص و تمام‌شده است؛ پس pretérito indefinido می‌آید: vi.',
-      },
-    ],
+    titleFa: "گذشتهٔ نقلی (Pretérito Perfecto)",
+    titleEs: "Pretérito Perfecto",
+    summaryFa: "ساخت haber + participio و بیان تجربه یا رویداد گذشته با پیوند زمانی یا معنایی به اکنون.",
+    explanationFa: "Pretérito perfecto از haber در زمان حال و participio ساخته می‌شود. در اسپانیای اسپانیا اغلب برای بازه‌های زمانیِ هنوز باز مانند hoy و esta semana و نیز تجربهٔ زندگی تا اکنون به کار می‌رود. انتخاب آن فقط به باز یا بسته‌بودن زمان وابسته نیست؛ ارتباط گوینده با اکنون و تفاوت‌های منطقه‌ای نیز مهم‌اند.",
+    rules: [{"label":"ساخت","formulaEs":"he/has/ha/hemos/habéis/han + participio","meaningFa":"haber صرف می‌شود؛ participio با جنس و شمار تغییر نمی‌کند."},{"label":"تجربه تا اکنون","formulaEs":"He visitado Sevilla dos veces.","meaningFa":"تجربه‌ای در بازهٔ زندگی تا زمان حال."},{"label":"بازهٔ زمانی باز","formulaEs":"Hoy he hablado con Ana.","meaningFa":"در بسیاری از بافت‌های اسپانیا رایج است."},{"label":"قیدهای رایج","formulaEs":"ya · todavía no · alguna vez · nunca","meaningFa":"قیدهای پرکاربرد با تجربه یا نتیجهٔ مرتبط با اکنون."}],
+    examples: [{"es":"Esta semana he estudiado mucho.","fa":"این هفته خیلی درس خوانده‌ام.","noteFa":"esta semana بازه‌ای است که هنوز ادامه دارد."},{"es":"¿Has estado alguna vez en Granada?","fa":"تا به حال به گرانادا رفته‌ای؟","noteFa":"پرسش دربارهٔ تجربه تا زمان حال."},{"es":"Todavía no hemos recibido la respuesta.","fa":"هنوز پاسخ را دریافت نکرده‌ایم.","noteFa":"هنوز نتیجه تا اکنون رخ نداده است."}],
+    quiz: [{"questionFa":"haber را درست صرف کن.","promptEs":"Esta mañana ___ visto a Laura.","options":["he","ha","han","hube"],"correctIndex":0,"explanationFa":"فاعل ضمنی اول‌شخص مفرد است؛ he visto."},{"questionFa":"اسم مفعول درست را انتخاب کن.","promptEs":"Nunca he ___ esa película.","options":["veído","visto","vio","ver"],"correctIndex":1,"explanationFa":"participio فعل ver بی‌قاعده و visto است."}],
   },
   {
     id: 'gr-b1-preterito-imperfecto',
@@ -1336,6 +1321,17 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
         explanationFa: 'پس از «Quiero que» با تغییر فاعل، فعل decir به صورت digas در Subjuntivo صرف می‌شود.',
       },
     ],
+  },
+  {
+    id: 'gr-a2-indefinido',
+    level: 'A2',
+    titleFa: "گذشتهٔ ساده (Pretérito Indefinido)",
+    titleEs: "Pretérito Indefinido",
+    summaryFa: "صرف و کاربرد گذشتهٔ کامل‌شده برای رویدادهای مشخص و روایت اتفاق‌ها.",
+    explanationFa: "Pretérito indefinido رویدادی را به‌صورت کامل و محدود در گذشته معرفی می‌کند. با قیدهایی مانند ayer، anoche، el año pasado و در روایت زنجیره‌ای رویدادها رایج است. باید صرف باقاعده و ریشه‌های بی‌قاعدهٔ پرکاربرد را یاد بگیری.",
+    rules: [{"label":"فعل‌های -ar","formulaEs":"hablé · hablaste · habló · hablamos · hablasteis · hablaron","meaningFa":"پسوندهای گذشتهٔ ساده برای فعل‌های -ar."},{"label":"فعل‌های -er/-ir","formulaEs":"comí · comiste · comió · comimos · comisteis · comieron","meaningFa":"الگوی مشترک فعل‌های -er و -ir."},{"label":"قیدهای زمان تمام‌شده","formulaEs":"ayer · anoche · el lunes pasado · en 2024","meaningFa":"قیدهایی که رویداد را در زمان گذشتهٔ مشخص قرار می‌دهند."},{"label":"ریشه‌های بی‌قاعده","formulaEs":"tener → tuve · estar → estuve · hacer → hice · ir/ser → fui","meaningFa":"ریشه یا صرف ویژه؛ گروه‌های اصلی را جداگانه تمرین کن."}],
+    examples: [{"es":"Ayer compré un cuaderno nuevo.","fa":"دیروز دفتر تازه‌ای خریدم.","noteFa":"رویداد کامل‌شده در زمان مشخص گذشته."},{"es":"El verano pasado viajamos por Galicia.","fa":"تابستان گذشته در گالیسیا سفر کردیم.","noteFa":"بازهٔ زمانی پایان یافته است."},{"es":"Primero llegué a casa, preparé la cena y llamé a mi hermana.","fa":"اول به خانه رسیدم، شام آماده کردم و به خواهرم زنگ زدم.","noteFa":"برای زنجیرهٔ رویدادهای روایت از indefinido استفاده می‌شود."}],
+    quiz: [{"questionFa":"با ayer زمان درست را انتخاب کن.","promptEs":"Ayer ___ una película.","options":["he visto","vi","veía","veo"],"correctIndex":1,"explanationFa":"رویداد مشخص و تمام‌شده با ayer معمولاً indefinido می‌گیرد."},{"questionFa":"صرف بی‌قاعدهٔ tener را انتخاب کن.","promptEs":"Ayer ___ mucho trabajo.","options":["tení","tuve","tenía","tendré"],"correctIndex":1,"explanationFa":"گذشتهٔ سادهٔ اول‌شخص مفرد tener برابر tuve است."}],
   },
 ];
 
