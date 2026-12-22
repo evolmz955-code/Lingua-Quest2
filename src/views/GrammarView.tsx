@@ -211,8 +211,11 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
   const [deepError, setDeepError] = useState<string | null>(null);
 
   const filteredLessons = useMemo(() => {
-    if (levelFilter === 'ALL') return lessons;
-    return lessons.filter((l) => l.level === levelFilter);
+    const selected = levelFilter === 'ALL'
+      ? lessons
+      : lessons.filter((lesson) => lesson.level === levelFilter);
+    const levelOrder: Record<CefrLevel, number> = { A1: 0, A2: 1, B1: 2, B2: 3 };
+    return [...selected].sort((a, b) => levelOrder[a.level] - levelOrder[b.level]);
   }, [lessons, levelFilter]);
 
   const activeLesson =
