@@ -380,9 +380,11 @@ const TOPICS: FoundationTopic[] = [
     titleFa: 'کمیت‌نماها و قیدهای بسامد و شیوه',
     titleEs: 'Cuantificadores y adverbios',
     summaryFa: 'کاربرد mucho، poco، bastante، demasiado، algo، nada و قیدهای بسامد و ساخت -mente.',
-    explanationFa: 'کمیت‌نماها مقدار اسم یا شدت فعل و صفت را مشخص می‌کنند. بعضی با اسم هماهنگ می‌شوند؛ قیدهایی مانند muy و bastante پیش از صفت یا قید می‌آیند و قیدهای بسامد معمولاً جایگاهی نسبتاً آزاد دارند.',
+    explanationFa: 'کمیت‌نماها مقدار اسم یا شدت فعل و صفت را مشخص می‌کنند. بعضی با اسم هماهنگ می‌شوند؛ todo نیز با اسم هماهنگ است. nada و nadie در جمله‌های منفی به کار می‌روند و با no می‌توانند ساختار منفی دوگانه بسازند. قیدهایی مانند muy و bastante پیش از صفت یا قید می‌آیند.',
     rules: [
       { label: 'کمیت‌نما با اسم', formulaEs: 'muchos libros · mucha agua · pocas horas', meaningFa: 'mucho، poco، bastante و demasiado در نقش تعیین‌کننده با اسم هماهنگ می‌شوند.' },
+      { label: 'کمیت‌نمای کلی', formulaEs: 'todo el día · todas las semanas · todos mis amigos', meaningFa: 'todo/a/os/as با اسم و تعیین‌کنندهٔ آن هماهنگ می‌شود.' },
+      { label: 'کمیت‌نمای منفی', formulaEs: 'No conozco a nadie. · No tengo nada.', meaningFa: 'nadie برای اشخاص و nada برای اشیا/مقدار؛ در جایگاه پس از فعل، no نیز می‌آید.' },
       { label: 'قید شدت', formulaEs: 'muy interesante · bastante lejos · demasiado rápido', meaningFa: 'muy و قیدهای شدت شکل جنس و شمار نمی‌گیرند.' },
       { label: 'قیدهای بسامد', formulaEs: 'siempre · normalmente · a menudo · a veces · casi nunca · nunca', meaningFa: 'برای بیان اینکه کاری هر چند وقت انجام می‌شود.' },
       { label: 'قیدهای -mente', formulaEs: 'rápido → rápidamente · fácil → fácilmente', meaningFa: 'بسیاری از صفت‌ها با -mente به قید شیوه تبدیل می‌شوند.' },
@@ -391,11 +393,14 @@ const TOPICS: FoundationTopic[] = [
       { es: 'Bebo mucha agua, pero tomo poco café.', fa: 'آب زیادی می‌نوشم، اما قهوهٔ کمی می‌خورم.', noteFa: 'mucho با agua مؤنث و poco با café مذکر هماهنگ شده است.' },
       { es: 'Normalmente trabajo por la mañana y descanso por la tarde.', fa: 'معمولاً صبح کار می‌کنم و بعدازظهر استراحت می‌کنم.', noteFa: 'normalmente قید بسامد است.' },
       { es: 'La profesora explica claramente y habla muy despacio.', fa: 'معلم واضح توضیح می‌دهد و خیلی آهسته صحبت می‌کند.', noteFa: 'claramente قید شیوه و muy قید شدت برای despacio است.' },
+      { es: 'Trabajo todo el día, pero no conozco a nadie en la oficina.', fa: 'تمام روز کار می‌کنم، اما در اداره کسی را نمی‌شناسم.', noteFa: 'todo با el día هماهنگ است؛ nadie بعد از فعل با no می‌آید.' },
     ],
     quiz: [
       { questionFa: 'کمیت‌نمای درست را انتخاب کن.', promptEs: 'Tengo ___ amigas en Valencia.', options: ['mucho', 'muchas', 'muy', 'mucha'], correctIndex: 1, explanationFa: 'amigas مؤنث جمع است؛ muchas می‌آید.' },
       { questionFa: 'قید شدت درست کدام است؟', promptEs: 'La película es ___ interesante.', options: ['mucha', 'muy', 'muchas', 'mucho'], correctIndex: 1, explanationFa: 'muy پیش از صفت می‌آید و تغییر جنس و شمار ندارد.' },
       { questionFa: 'قید درست از fácil کدام است؟', promptEs: 'Lo explicó ___.', options: ['fácil', 'facilidad', 'fácilmente', 'fáciles'], correctIndex: 2, explanationFa: 'برای ساخت قید شیوه از شکل مؤنث صفت + mente استفاده می‌شود: fácil → fácilmente (با حفظ تکیهٔ نوشتاری).' },
+      { questionFa: 'جمله را با کمیت‌نمای کلی کامل کن.', promptEs: 'Estudio español ___ los días.', options: ['todo', 'toda', 'todos', 'todas'], correctIndex: 2, explanationFa: 'días مذکر جمع است؛ ساختار درست todos los días است.' },
+      { questionFa: 'برای «کسی را نمی‌شناسم» کدام درست است؟', promptEs: 'No conozco a ___.', options: ['nada', 'nadie', 'ningún', 'nunca'], correctIndex: 1, explanationFa: 'برای اشخاص از nadie و برای اشیا از nada استفاده می‌شود.' },
     ],
     sections: [
       { title: '۱) مقدار اسم', body: 'mucho/a/os/as، poco/a/os/as، bastante(s)، demasiado/a/os/as و algún/alguna/algunos/algunas پیش از اسم می‌آیند و با آن هماهنگ می‌شوند: muchos amigos، poca leche، bastantes libros، demasiadas preguntas.' },
@@ -834,6 +839,42 @@ const TOPICS: FoundationTopic[] = [
     practice: [
       { question: 'بگو: «دوست دارم نقاشی بکشم».', answer: 'Me gusta pintar.', translation: 'دوست دارم نقاشی بکشم.', explanation: 'برای فعالیتی که فاعل آن همان شخص است، مصدر می‌آید.' },
       { question: 'بگو: «برای امتحان‌دادن درس می‌خوانم».', answer: 'Estudio para hacer el examen.', translation: 'برای امتحان‌دادن درس می‌خوانم.', explanation: 'هدف با para + مصدر بیان می‌شود.' },
+    ],
+  },
+
+  {
+    id: 'gr-a2-relativas-basicas',
+    level: 'A2',
+    titleFa: 'جمله‌های موصولی پایه با Que و Donde',
+    titleEs: 'Oraciones de relativo básicas',
+    summaryFa: 'وصل‌کردن جمله به اسم با que و معرفی مکان با donde در جمله‌های ساده.',
+    explanationFa: 'جملهٔ موصولی اطلاعاتی دربارهٔ اسم پیش از خود می‌دهد. در سطح پایه، que برای اشخاص و چیزها و donde برای مکان پرکاربرد است. فعل جملهٔ موصولی با زمان و معنای موردنظر صرف می‌شود.',
+    rules: [
+      { label: 'Que برای شخص', formulaEs: 'La chica que vive aquí...', meaningFa: 'دختری که اینجا زندگی می‌کند.' },
+      { label: 'Que برای چیز', formulaEs: 'El libro que compré...', meaningFa: 'کتابی که خریدم.' },
+      { label: 'Donde برای مکان', formulaEs: 'La ciudad donde nací...', meaningFa: 'شهری که در آن متولد شدم.' },
+      { label: 'زمان فعل', formulaEs: 'El libro que leo / que leí', meaningFa: 'زمان فعل در بند موصولی با زمان موردنظر هماهنگ می‌شود.' },
+    ],
+    examples: [
+      { es: 'Tengo una amiga que habla japonés.', fa: 'دوستی دارم که ژاپنی صحبت می‌کند.', noteFa: 'que به اسم amiga اشاره می‌کند و اطلاعاتی دربارهٔ او می‌دهد.' },
+      { es: 'Este es el libro que compré ayer.', fa: 'این همان کتابی است که دیروز خریدم.', noteFa: 'que به اسم libro اشاره می‌کند؛ فعل وابسته در گذشته آمده است.' },
+      { es: 'Vivo en el barrio donde está el museo.', fa: 'در محله‌ای زندگی می‌کنم که موزه در آن قرار دارد.', noteFa: 'برای اشاره به مکان از donde استفاده می‌کنیم.' },
+    ],
+    quiz: [
+      { questionFa: 'برای توصیف کتابی که خوانده‌ای کدام گزینه درست است؟', promptEs: 'El libro ___ leí es muy interesante.', options: ['que', 'quien', 'donde', 'cuyo'], correctIndex: 0, explanationFa: 'que برای وصل‌کردن اسم کتاب به جملهٔ توضیحی به کار می‌رود.' },
+      { questionFa: 'برای اشاره به مکان کدام گزینه مناسب است؟', promptEs: 'La ciudad ___ vivo es tranquila.', options: ['que', 'quien', 'donde', 'cuyo'], correctIndex: 2, explanationFa: 'برای معرفی مکان از donde استفاده می‌کنیم.' },
+    ],
+    sections: [
+      { title: '۱) مرجع اسم', body: 'اسم پیش از جملهٔ موصولی مرجع نام دارد. جملهٔ موصولی بدون تکرار اسم، دربارهٔ همان مرجع اطلاعات می‌دهد: Tengo un perro que duerme mucho.' },
+      { title: '۲) que برای اشخاص و چیزها', body: 'que می‌تواند نقش فاعل یا مفعول را در جملهٔ وابسته داشته باشد: La mujer que trabaja aquí؛ La película que vimos. در سطح پایه، این دو کاربرد را با مثال‌های کوتاه تمرین کن.' },
+      { title: '۳) donde برای مکان', body: 'برای توصیف مکانی که اتفاق در آن رخ می‌دهد: el parque donde juego، la casa donde vivía. در سطح بالاتر شکل‌هایی مانند en el que و en la que و ضمیرهای پس از حرف اضافه را می‌آموزی.' },
+    ],
+    commonMistakes: [
+      { wrong: 'El libro quien compré.', correct: 'El libro que compré.', why: 'برای اشیا از que استفاده می‌شود؛ quien برای اشخاص است و معمولاً پس از حرف اضافه می‌آید.' },
+    ],
+    practice: [
+      { question: 'بگو: «زنی که اینجا کار می‌کند، پزشک است».', answer: 'La mujer que trabaja aquí es médica.', translation: 'زنی که اینجا کار می‌کند، پزشک است.', explanation: 'que جملهٔ موصولی را به اسم la mujer وصل می‌کند.' },
+      { question: 'بگو: «این رستورانی است که در آن غذا می‌خوریم».', answer: 'Este es el restaurante donde comemos.', translation: 'این رستورانی است که در آن غذا می‌خوریم.', explanation: 'donde برای معرفی مکانِ انجام عمل است.' },
     ],
   },
 
