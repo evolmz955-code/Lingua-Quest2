@@ -113,6 +113,17 @@ test('curriculum, new readers and all conjugation tables have complete learning 
     'Imperativo negativo',
   ] as const;
 
+  const supportedKeys = Object.keys(buildOfflineVerbEntry('hablar', 'صحبت کردن').tenses);
+  assert.equal(supportedKeys.length, 16, 'the conjugator should expose sixteen current forms');
+  assert.deepEqual(new Set(supportedKeys), new Set(tenseKeys));
+  for (const obsolete of [
+    'Futuro de Subjuntivo',
+    'Futuro Perfecto de Subjuntivo',
+    'Pretérito Anterior',
+  ]) {
+    assert.equal(Object.prototype.hasOwnProperty.call(buildOfflineVerbEntry('hablar', 'صحبت کردن').tenses, obsolete), false);
+  }
+
   for (const verb of INITIAL_VERBS) {
     for (const tense of tenseKeys) {
       const forms = verb.tenses[tense];
