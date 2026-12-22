@@ -2144,3 +2144,12 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b1-temporal-subjunctive'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-relative-pronouns'));
 });
+
+
+test('irregular preterite forms of reír and sonreír follow standard accentuation', async () => {
+  const { GRAMMAR_IRREGULAR_VERBS } = await import('../data/grammarIrregularVerbs');
+  const source = JSON.stringify(GRAMMAR_IRREGULAR_VERBS);
+  assert.match(source, /reír \(rio\)/);
+  assert.match(source, /sonreír \(sonrio\)/);
+  assert.doesNotMatch(source, /\brió\b|\bsonrió\b/);
+});
