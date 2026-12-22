@@ -1296,30 +1296,31 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
   },
 
   {
+      {
     id: 'gr-b2-subjuntivo',
     level: 'B1',
-    titleFa: 'وجه‌التزامی (Subjuntivo) در بیان آرزو و تردید',
-    titleEs: 'Presente de Subjuntivo',
-    summaryFa: 'تسلط بر جملات مرکب با عباراتی مثل Espero que، Quiero que و No creo que.',
-    explanationFa:
-      'وقتی در بخش اول جمله آرزو، شک، توصیه یا احساس بیان شود و فاعل بخش دوم متفاوت باشد، فعل بعد از que در حالت Subjuntivo صرف می‌شود. نکته کلیدی: افعال -ar پسوندهای -e می‌گیرند و افعال -er/-ir پسوندهای -a.',
+    titleFa: 'وجه التزامی حال: صرف و کاربردهای اصلی',
+    titleEs: 'Presente de Subjuntivo: forma y usos principales',
+    summaryFa: 'صرف کامل presente de subjuntivo و کاربرد آن برای آرزو، خواسته، احساس، ارزیابی، تردید و بندهای وابسته.',
+    explanationFa: 'Presente de subjuntivo برای بیان خواسته، احساس، ارزیابی، تردید و رویدادهای آینده در برخی بندهای وابسته به کار می‌رود. معمولاً وقتی فاعل بند اصلی و وابسته متفاوت است، que + subjuntivo می‌آید؛ اما این تنها کاربرد آن نیست. صرف را از شکل اول‌شخص مفرد حال اخباری بساز: پایان -o را بردار و پایان‌های مخالف اضافه کن؛ سپس بی‌قاعدگی‌ها و تغییرات املایی را بیاموز.',
     rules: [
-      { label: 'امید و آرزو', formulaEs: 'Espero que tengas un buen viaje', meaningFa: 'امیدوارم سفر خوبی داشته باشی' },
-      { label: 'توصیه و درخواست', formulaEs: 'Te recomiendo que leas más', meaningFa: 'توصیه می‌کنم بیشتر بخوانی' },
-      { label: 'انکار و تردید', formulaEs: 'No creo que llueva mañana', meaningFa: 'فکر نمی‌کنم فردا باران ببارد' },
+      { label: 'پایان‌های فعل -ar', formulaEs: 'hable · hables · hable · hablemos · habléis · hablen', meaningFa: 'پایان‌های -e برای فعل‌های گروه -ar.' },
+      { label: 'پایان‌های فعل -er/-ir', formulaEs: 'coma/viva · comas/vivas · coma/viva · comamos/vivamos · comáis/viváis · coman/vivan', meaningFa: 'پایان‌های -a برای فعل‌های گروه -er و -ir.' },
+      { label: 'ساخت از yo', formulaEs: 'tengo → tenga · conozco → conozca · hago → haga', meaningFa: 'از ریشهٔ اول‌شخص مفرد حال اخباری استفاده کن و پایان‌های subjuntivo را اضافه کن.' },
+      { label: 'بی‌قاعده‌های اصلی', formulaEs: 'ser → sea · ir → vaya · estar → esté · saber → sepa · dar → dé · haber → haya', meaningFa: 'این فعل‌ها شکل‌های ویژه دارند و باید حفظ شوند.' },
+      { label: 'آرزو و خواسته', formulaEs: 'Espero que tengas suerte. · Quiero que vengas.', meaningFa: 'امید، خواسته یا درخواست دربارهٔ عمل شخص دیگر.' },
+      { label: 'تردید و ارزیابی', formulaEs: 'No creo que llueva. · Es importante que practiques.', meaningFa: 'تردید یا قضاوت گوینده دربارهٔ بند وابسته.' }
     ],
     examples: [
-      { es: 'Es importante que practiquemos la pronunciación.', fa: 'مهم است که تلفظ را تمرین کنیم.', noteFa: 'ساختار Es importante que نیازمند Subjuntivo است.' },
-      { es: 'Ojalá podamos visitar Madrid pronto.', fa: 'ای کاش بتوانیم به‌زودی مادرید را ببینیم.', noteFa: 'بعد از Ojalá همیشه Subjuntivo می‌آید.' },
+      { es: 'Es importante que practiquemos la pronunciación.', fa: 'مهم است که تلفظ را تمرین کنیم.', noteFa: 'ارزیابی غیرشخصی + que + subjuntivo.' },
+      { es: 'Ojalá podamos visitar Madrid pronto.', fa: 'کاش بتوانیم به‌زودی مادرید را ببینیم.', noteFa: 'ojalá معمولاً با subjuntivo می‌آید؛ زمان و وجه دقیق به معنای آرزو بستگی دارد.' },
+      { es: 'No creo que Marta sepa la respuesta.', fa: 'فکر نمی‌کنم مارتا جواب را بداند.', noteFa: 'انکار باور با no creo que معمولاً subjuntivo می‌گیرد.' },
+      { es: 'Cuando llegues, llámame.', fa: 'وقتی رسیدی، به من زنگ بزن.', noteFa: 'رویداد آینده در بند زمانی با subjuntivo می‌آید.' }
     ],
     quiz: [
-      {
-        questionFa: 'کدام جمله ساختار صحیح Subjuntivo دارد؟',
-        promptEs: 'Quiero que tú ___ la verdad.',
-        options: ['dices', 'digas', 'dijiste', 'dirás'],
-        correctIndex: 1,
-        explanationFa: 'پس از «Quiero que» با تغییر فاعل، فعل decir به صورت digas در Subjuntivo صرف می‌شود.',
-      },
+      { questionFa: 'فعل decir را در presente de subjuntivo صرف کن.', promptEs: 'Quiero que tú ___ la verdad.', options: ['dices', 'digas', 'dijiste', 'dirás'], correctIndex: 1, explanationFa: 'decir در yo حال می‌شود digo؛ ریشه dig- و پایان -as: digas.' },
+      { questionFa: 'شکل subjuntivo فعل ir برای nosotros کدام است؟', promptEs: 'Espero que nosotros ___ juntos.', options: ['vamos', 'vayamos', 'iremos', 'fuimos'], correctIndex: 1, explanationFa: 'فعل ir بی‌قاعده است: vaya, vayas, vaya, vayamos, vayáis, vayan.' },
+      { questionFa: 'در بند زمانی با رویداد آینده، کدام درست است؟', promptEs: 'Cuando ___, empezaremos.', options: ['llegas', 'llegues', 'llegarás', 'llegaste'], correctIndex: 1, explanationFa: 'وقتی رویداد هنوز در آینده رخ نداده است، پس از cuando از presente de subjuntivo استفاده می‌شود.' }
     ],
   },
   {
