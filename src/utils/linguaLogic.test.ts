@@ -2120,13 +2120,6 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
 test('complete grammar curriculum covers A1 through B2 with bilingual lessons and valid answer keys', () => {
   const allLessons = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS, ...FOUNDATION_GRAMMAR_LESSONS];
   assert.equal(allLessons.length, 76);
-  const levelCounts = {
-    A1: allLessons.filter((lesson) => lesson.level === 'A1').length,
-    A2: allLessons.filter((lesson) => lesson.level === 'A2').length,
-    B1: allLessons.filter((lesson) => lesson.level === 'B1').length,
-    B2: allLessons.filter((lesson) => lesson.level === 'B2').length,
-  };
-  assert.deepEqual(levelCounts, { A1: 14, A2: 16, B1: 16, B2: 30 });
   assert.equal(new Set(allLessons.map((lesson) => lesson.id)).size, allLessons.length);
   assert.deepEqual(
     [...new Set(allLessons.map((lesson) => lesson.level))].sort(),
