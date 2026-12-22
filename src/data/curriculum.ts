@@ -850,15 +850,17 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
     titleEs: 'Artículos y Género',
     summaryFa: 'شناخت اسم‌های مذکر و مؤنث و کاربرد el, la, los, las و شکل‌های نامعین.',
     explanationFa:
-      'در اسپانیایی اسم‌ها یا مذکر هستند (معمولاً به -o ختم می‌شوند و با el / un می‌آیند) یا مؤنث (معمولاً به -a، -ción یا -dad ختم می‌شوند و با la / una می‌آیند). استثناهایی مثل el problema و el día را هم باید همراه اسم یاد گرفت.',
+      'در اسپانیایی اسم‌ها جنس دستوری دارند: بسیاری از اسم‌های ختم‌شده به -o مذکر و بسیاری از اسم‌های ختم‌شده به -a مؤنث‌اند، اما استثنا وجود دارد؛ مثل el problema و el día. اسم‌های مؤنثی که با آوای /a/ تکیه‌دار آغاز می‌شوند در مفرد معمولاً el می‌گیرند: el agua fría؛ با این حال صفت همچنان مؤنث می‌ماند. اسم را همراه حرف تعریف یاد بگیر.',
     rules: [
       { label: 'مفرد مذکر', formulaEs: 'el libro / un amigo', meaningFa: 'کتاب (معین) / یک دوست (نامعین)' },
       { label: 'مفرد مؤنث', formulaEs: 'la casa / una ciudad', meaningFa: 'خانه (معین) / یک شهر (نامعین)' },
       { label: 'جمع مذکر و مؤنث', formulaEs: 'los libros / las revistas', meaningFa: 'کتاب‌ها / مجله‌ها' },
+      { label: 'مؤنث با آغاز آوای a تکیه‌دار', formulaEs: 'el agua fría · las aguas frías', meaningFa: 'در مفرد el می‌آید، اما اسم و صفت همچنان مؤنث‌اند؛ در جمع las به کار می‌رود.' },
     ],
     examples: [
       { es: 'La artista vive en una ciudad pequeña.', fa: 'آن هنرمند در شهری کوچک زندگی می‌کند.', noteFa: 'حرف تعریف با جنس و شمار اسم هماهنگ می‌شود.' },
       { es: 'El problema es complicado pero tiene solución.', fa: 'مسئله پیچیده است اما راه‌حل دارد.', noteFa: 'کلمه problema با اینکه به -a ختم می‌شود، مذکر است: el problema.' },
+      { es: 'El agua fría está en la nevera.', fa: 'آب سرد در یخچال است.', noteFa: 'agua مؤنث است؛ el فقط برای جلوگیری از برخورد دو آوای a در مفرد آمده و صفت fría مؤنث می‌ماند.' },
     ],
     quiz: [
       {
@@ -866,7 +868,7 @@ export const INITIAL_GRAMMAR_LESSONS: GrammarLesson[] = [
         promptEs: '___ problema es complicado.',
         options: ['La', 'El', 'Una', 'Las'],
         correctIndex: 1,
-        explanationFa: 'Problema با اینکه به a ختم می‌شود، مذکر است: el problema.',
+        explanationFa: 'Problema با اینکه به a ختم می‌شود، مذکر است: el problema. دقت کن که el agua مؤنث است و صفت آن fría می‌آید، نه frío.',
       },
     ],
   },
