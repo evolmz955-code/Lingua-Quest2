@@ -134,7 +134,7 @@ export function normalizeCommonsImages(pages: Record<string, CommonsPage> | unde
     const full = info?.url;
     const licenseName = stripHtml(meta.LicenseShortName?.value || meta.License?.value || '');
     const normalizedLicense = licenseName.toLowerCase().replace(/\s+/g, '');
-    const isAllowed = /^(cc0|publicdomain|pd|ccby([1-4](\.0)?)?|ccby-sa([1-4](\.0)?)?)$/.test(normalizedLicense);
+    const isAllowed = /^(cc0(1\\.0)?|publicdomain|pd|ccby([1-4](\.0)?)?|ccby-sa([1-4](\.0)?)?)$/.test(normalizedLicense);
     const id = String(page.pageid || page.title || '');
     if (!id || seen.has(id) || !isAllowed || !isHttpsUrl(thumb) || !isHttpsUrl(full)
       || (info?.width || 0) < 360 || (info?.height || 0) < 260
