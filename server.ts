@@ -410,6 +410,58 @@ async function startServer() {
     }
   });
 
+  // Serve licensed vocabulary images through the app server. This avoids browser/WebView
+  // hotlink and cross-origin failures while restricting requests to known public image CDNs.
+  app.get('/api/image-proxy', async (req, res) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+    let target: URL;
+    try {
+      target = new URL(rawUrl);
+    } catch {
+      res.status(400).end();
+      return;
+    }
+    const host = target.hostname.toLowerCase();
+    const allowedHost = host === 'upload.wikimedia.org' || host === 'images.unsplash.com' ||
+      host === 'images.pexels.com' || host === 'cdn.pixabay.com' ||
+      host === 'live.staticflickr.com' || /^farm[0-9]+[.]staticflickr[.]com$/.test(host);
+    if (target.protocol !== 'https:' || !allowedHost || target.username || target.password ||
+        (target.port && target.port !== '443')) {
+      res.status(403).end();
+      return;
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 9000);
+    try {
+      const upstream = await fetch(target.toString(), {
+        method: 'GET',
+        redirect: 'error',
+        signal: controller.signal,
+        headers: { Accept: 'image/avif,image/webp,image/*,*/*;q=0.8', 'User-Agent': 'LinguaQuest/1.0' },
+      });
+      const contentType = (upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const length = Number(upstream.headers.get('content-length') || 0);
+      if (!upstream.ok || !contentType.startsWith('image/') || (length && length > 8 * 1024 * 1024)) {
+        res.status(502).end();
+        return;
+      }
+      const bytes = Buffer.from(await upstream.arrayBuffer());
+      if (!bytes.length || bytes.length > 8 * 1024 * 1024) {
+        res.status(502).end();
+        return;
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Length', String(bytes.length));
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(200).send(bytes);
+    } catch {
+      res.status(502).end();
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+
   app.post('/api/tts', async (req, res) => {
     try {
       const { text, voiceName, style, preferStudio } = req.body ?? {};

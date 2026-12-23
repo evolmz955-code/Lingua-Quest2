@@ -653,7 +653,9 @@ export async function generateSingleVoiceTts(params: {
     extraTone || 'warm, friendly, smiling native Spanish woman speaker'
   }`;
   const trimmedText = params.text.trim();
-  const cacheKey = `es-ES-v3::${voiceName}::${extraTone}::${trimmedText}`;
+  // Keep neural studio audio separate from quota-free legacy MP3 audio. Older cache keys
+  // were shared, so an exam could accidentally replay a previously cached robotic voice.
+  const cacheKey = `es-ES-v4::${params.preferStudio ? 'studio' : 'standard'}::${voiceName}::${extraTone}::${trimmedText}`;
 
   const cached = getCachedTts(cacheKey);
   if (cached) return cached;
