@@ -34,7 +34,7 @@ import {
   CROSSWORD_COL_OPTIONS,
 } from './wordPuzzleLogic';
 import { buildDynamicDetectivePool } from '../components/CreativeGamesPanel';
-import { buildOpenverseSearchUrl, chooseUnseenOpenverseImage, normalizeOpenverseImages } from './openverseImages';
+import { buildCommonsSearchUrl, buildOpenverseSearchUrl, chooseUnseenOpenverseImage, normalizeCommonsImages, normalizeOpenverseImages } from './openverseImages';
 
 
 test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
@@ -2352,4 +2352,41 @@ test('Openverse image rotation chooses an image that has not been shown yet', ()
     },
   ]);
   assert.equal(chooseUnseenOpenverseImage(images, ['seen'])?.id, 'fresh');
+});
+
+
+test('Wikimedia Commons search uses anonymous CORS and image thumbnails', () => {
+  const url = new URL(buildCommonsSearchUrl('red apple fruit'));
+  assert.equal(url.origin, 'https://commons.wikimedia.org');
+  assert.equal(url.searchParams.get('origin'), '*');
+  assert.equal(url.searchParams.get('gsrnamespace'), '6');
+  assert.equal(url.searchParams.get('gsrlimit'), '50');
+  assert.equal(url.searchParams.get('iiurlwidth'), '1000');
+  assert.equal(url.searchParams.get('gsrsearch'), 'filetype:bitmap red apple fruit');
+});
+
+test('Wikimedia Commons image normalization accepts only openly reusable licences and HTTPS images', () => {
+  const base = {
+    title: 'File:Red apple.jpg',
+    imageinfo: [{
+      thumburl: 'https://upload.wikimedia.org/thumb/apple.jpg',
+      url: 'https://upload.wikimedia.org/apple.jpg',
+      descriptionurl: 'https://commons.wikimedia.org/wiki/File:Red_apple.jpg',
+      width: 1200, height: 900,
+      extmetadata: {
+        LicenseShortName: { value: 'CC BY-SA 4.0' },
+        Artist: { value: 'Example Photographer' },
+        LicenseUrl: { value: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+      },
+    }],
+  };
+  const images = normalizeCommonsImages({
+    '1': { ...base, pageid: 1 },
+    '2': { ...base, pageid: 2, imageinfo: [{ ...base.imageinfo[0], extmetadata: { LicenseShortName: { value: 'CC BY-NC 4.0' } } }] },
+    '3': { ...base, pageid: 3, imageinfo: [{ ...base.imageinfo[0], thumburl: 'http://insecure.test/a.jpg' }] },
+  });
+  assert.equal(images.length, 1);
+  assert.equal(images[0].source, 'Wikimedia Commons');
+  assert.equal(images[0].license, 'CC BY-SA 4.0');
+  assert.equal(images[0].creator, 'Example Photographer');
 });
