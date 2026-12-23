@@ -94,7 +94,7 @@ const CONCEPT_EXCLUSIONS: Record<string, string[]> = {
   car: ['carpet', 'cartoon'],
 };
 function matchesConcept(title: string, query: string): boolean {
-  const normalized = title.toLowerCase().replace(/[_-]+/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();
+  const normalized = title.toLowerCase().replace(/[_-]+/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   const words = new Set(normalized.split(' '));
   const terms = getRequiredConceptTerms(query);
   const key = Object.keys(CONCEPT_TERMS).find((candidate) => query.toLowerCase().includes(candidate));
