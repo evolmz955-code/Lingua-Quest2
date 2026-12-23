@@ -316,7 +316,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
           <div className="absolute bottom-4 right-4">
             <span className="rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-extrabold text-slate-800 shadow">{current?.category}</span>
           </div>
-          <div className="absolute bottom-4 left-4 text-white/80 text-[10px] font-bold tracking-wide">OPENVERSE</div>
+          <div className="absolute bottom-4 left-4 text-white/80 text-[10px] font-bold tracking-wide">{onlineImage?.source?.toUpperCase() || 'IMAGE'}</div>
         </div>
         <div className="flex items-center justify-between gap-2 min-h-[28px]">
           <p className="min-w-0 text-[10px] leading-relaxed text-slate-500 dark:text-purple-300">
