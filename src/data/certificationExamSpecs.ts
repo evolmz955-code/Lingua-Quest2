@@ -1,5 +1,5 @@
 export type CertificationFamily = 'DELE' | 'SIELE';
-export type CertificationLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'ALL';
+export type CertificationLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'ALL';
 export type CertificationSection = 'reading' | 'listening' | 'writing' | 'speaking';
 
 export interface CertificationSectionSpec {
@@ -71,7 +71,7 @@ const SIELE: Omit<CertificationExamSpec, 'family' | 'level'> = {
 };
 
 export function getCertificationExamSpec(family: CertificationFamily, level: CertificationLevel = 'A2'): CertificationExamSpec {
-  if (family === 'SIELE') return { family, level: 'ALL', ...SIELE };
+  if (family === 'SIELE') return { family, level: level === 'ALL' ? 'B1' : level, ...SIELE };
   const safeLevel = level === 'ALL' ? 'A2' : level;
   return { family, level: safeLevel, ...DELE[safeLevel] };
 }
