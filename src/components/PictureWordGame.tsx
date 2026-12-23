@@ -120,7 +120,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
     const next = createRound([...seen, ...round.map((item) => item.id)]);
     const ids = next.map((item) => item.id);
     try {
-      window.localStorage.setItem('lq_picture_word_seen_v1', JSON.stringify([...seen, ...ids].slice(-30)));
+      window.localStorage.setItem('lq_picture_word_seen_v1', JSON.stringify([...seen, ...round.map((item) => item.id), ...ids].slice(-30)));
     } catch { /* ignore storage quota errors */ }
     setRound(next);
     setIndex(0);

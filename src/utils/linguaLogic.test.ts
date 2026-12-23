@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { getCertificationExamSpec, getCertificationTaskTotal } from './certificationExamSpecs';
+import { getCertificationExamSpec, getCertificationTaskTotal } from '../data/certificationExamSpecs';
 import assert from 'node:assert/strict';
 import {
   buildExamDeck,

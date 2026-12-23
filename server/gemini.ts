@@ -2865,6 +2865,8 @@ export interface CertificationExamTaskPayload {
   titleEs: string;
   instructionsFa: string;
   stimulusEs: string;
+  taskFormat: 'multiple-choice' | 'matching' | 'gap-fill';
+  optionBankEs: string[];
   items: Array<{
     promptFa: string;
     promptEs: string;
@@ -2907,15 +2909,34 @@ export async function generateCertificationExamSection(params: {
     ? distribution.length
     : familySpecs[params.section] as number;
   const itemCount = distribution.reduce((sum, count) => sum + count, 0);
+  const taskFormatFor = (index: number): 'multiple-choice' | 'matching' | 'gap-fill' => {
+    if (params.family !== 'SIELE') return 'multiple-choice';
+    if (params.section === 'reading' && (index === 2 || index === 3)) return 'matching';
+    if (params.section === 'reading' && index === 4) return 'gap-fill';
+    if (params.section === 'listening' && (index === 0 || index === 2)) return 'matching';
+    return 'multiple-choice';
+  };
+  const sharedBankSizes: Record<string, number> = {
+    'reading-3': 5,
+    'reading-4': 10,
+    'listening-1': 15,
+    'listening-3': 11,
+  };
   const taskPlan = distribution.length
-    ? distribution.map((count, index) => 'Task ' + (index + 1) + ': exactly ' + count + ' items').join('\n')
-    : Array.from({ length: taskCount }, (_, index) => 'Task ' + (index + 1) + ': one open-response task, no multiple-choice items').join('\n');
+    ? distribution.map((count, index) => {
+        const format = taskFormatFor(index);
+        const bankSize = sharedBankSizes[params.section + '-' + (index + 1)];
+        return 'Task ' + (index + 1) + ': exactly ' + count + ' items; format=' + format +
+          (bankSize ? '; one shared optionBankEs with exactly ' + bankSize + ' options, each item correctIndex points into that shared bank; item.options must be empty' :
+            format === 'gap-fill' ? '; each item has exactly 3 local options' : '; each item has exactly 3 local options');
+      }).join('\n')
+    : Array.from({ length: taskCount }, (_, index) => 'Task ' + (index + 1) + ': one open-response task, format=multiple-choice, empty items and empty optionBankEs').join('\n');
 
   const formatGuide = params.family === 'SIELE'
     ? params.section === 'reading'
-      ? 'SIELE Global reading has five progressive tasks: (1) A1: five independent everyday mini-texts, one item per text; (2) A2: one personal or practical text; (3) B1: three short texts and matching statements; (4) B2: two incomplete texts requiring paragraph-fragment cohesion; (5) C1: a long specialist text with twelve contextual gap items. Task item counts are 5, 5, 8, 8, 12.'
+      ? 'SIELE Global reading has five progressive tasks. Task 1: five independent everyday mini-texts with one question per text (3-option MCQ). Task 2: one practical/personal text with five questions (3-option MCQ). Task 3: eight statements matched to five short text extracts using a shared option bank of exactly five labels. Task 4: eight paragraph gaps across two texts matched to one shared bank of exactly ten sentence fragments; distractors are allowed. Task 5: twelve contextual gaps in a long specialist text, each with three local options. Item counts: 5, 5, 8, 8, 12.'
       : params.section === 'listening'
-        ? 'SIELE Global listening has six progressive tasks: (1) A1 conversation with five information-completion items; (2) A2 five short radio/news extracts; (3) B1 eight short monologues to match; (4) B2 a detailed interview; (5) B2-C1 an extended discussion; (6) C1 a complex extended recording. Counts are 5, 5, 8, 8, 6, 6. The official format uses two listens per recording.'
+        ? 'SIELE Global listening has six progressive tasks. Task 1: five short dialogues/information situations matched to a shared bank of exactly 15 options. Task 2: five short radio/news extracts with three-option questions. Task 3: eight short monologues matched to a shared bank of exactly 11 descriptions. Tasks 4-6: detailed interview, discussion and complex extended recording with three-option questions. Counts: 5, 5, 8, 8, 6, 6. The candidate hears each recording twice.'
         : params.section === 'writing'
           ? 'SIELE Global written expression has two tasks, each based on a written stimulus and answered with an original written response. The whole section lasts 50 minutes and is assessed by expert raters.'
           : 'SIELE Global oral expression has five progressive A1-C1 speaking tasks. The candidate responds orally to prompts or recordings through a recording system. The section lasts about 15 minutes and is assessed by expert raters.'
@@ -2959,7 +2980,7 @@ Requirements:
 - Never copy or lightly paraphrase official exam model questions. Compose new, plausible content that tests the same communicative abilities.
 - Every reading stimulus must be coherent, informative and level-appropriate. Do not put the answer in the question wording.
 - Listening stimuli must be complete scripts written to sound natural when read aloud by Spain Spanish TTS. Use speaker labels (HOMBRE/MUJER) where useful. Do not include stage directions in the spoken text.
-- Each multiple-choice item must have exactly three distinct options, exactly one unambiguously correct answer, and a correctIndex from 0 to 2. Distractors should be plausible, not silly.
+- For taskFormat=multiple-choice or gap-fill, each item must have exactly three distinct local options, one unambiguously correct answer, and correctIndex 0..2. For taskFormat=matching, provide one shared optionBankEs of the precise size required in the task plan, set each item's options to [], and set correctIndex to the correct option's index in the shared bank. Matching options may be reused only when the official task allows it; otherwise each option should be used at most once. Distractors should be plausible, not silly.
 - Use Spanish for stimulusEs, promptEs, titleEs and followUpsEs. Use clear fluent Persian only for titleFa, instructionsFa, promptFa and explanationFa.
 - Provide detailed but concise explanations in Persian that justify each correct answer.
 - For open tasks, give concrete context, audience, communicative purpose and content points. Speaking prompts must include follow-up questions where appropriate.
@@ -2984,6 +3005,8 @@ Requirements:
                     titleEs: { type: Type.STRING },
                     instructionsFa: { type: Type.STRING },
                     stimulusEs: { type: Type.STRING },
+                    taskFormat: { type: Type.STRING },
+                    optionBankEs: { type: Type.ARRAY, items: { type: Type.STRING } },
                     items: {
                       type: Type.ARRAY,
                       items: {
@@ -3003,7 +3026,7 @@ Requirements:
                     followUpsEs: { type: Type.ARRAY, items: { type: Type.STRING } },
                     preparationSeconds: { type: Type.INTEGER },
                   },
-                  required: ['taskNumber', 'titleFa', 'titleEs', 'instructionsFa', 'stimulusEs', 'items', 'minWords', 'maxWords', 'followUpsEs', 'preparationSeconds'],
+                  required: ['taskNumber', 'titleFa', 'titleEs', 'instructionsFa', 'stimulusEs', 'taskFormat', 'optionBankEs', 'items', 'minWords', 'maxWords', 'followUpsEs', 'preparationSeconds'],
                 },
               },
             },
@@ -3025,6 +3048,8 @@ Requirements:
     titleEs: String(task.titleEs || 'Tarea ' + (index + 1)).trim(),
     instructionsFa: String(task.instructionsFa || '').trim(),
     stimulusEs: String(task.stimulusEs || '').trim(),
+    taskFormat: task.taskFormat === 'matching' || task.taskFormat === 'gap-fill' ? task.taskFormat : 'multiple-choice',
+    optionBankEs: Array.isArray(task.optionBankEs) ? task.optionBankEs.map((value) => String(value).trim()).filter(Boolean) : [],
     items: Array.isArray(task.items) ? task.items : [],
     minWords: Math.max(0, Math.min(1000, Number(task.minWords) || 0)),
     maxWords: Math.max(0, Math.min(1200, Number(task.maxWords) || 0)),
@@ -3033,11 +3058,26 @@ Requirements:
   }));
   if (params.section === 'reading' || params.section === 'listening') {
     const actualItems = normalized.reduce((sum, task) => sum + task.items.length, 0);
-    if (actualItems !== itemCount || normalized.some((task) => task.items.some((item) =>
-      !item.promptFa?.trim() || !item.promptEs?.trim() || !Array.isArray(item.options) ||
-      item.options.length !== 3 || new Set(item.options.map((option) => String(option).trim())).size !== 3 ||
-      !Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > 2
-    ))) {
+    if (actualItems !== itemCount || normalized.some((task, index) => {
+      const expectedBankSize = params.family === 'SIELE'
+        ? sharedBankSizes[params.section + '-' + (index + 1)] || 0
+        : 0;
+      if (task.taskFormat === 'matching') {
+        if (!expectedBankSize || task.optionBankEs.length !== expectedBankSize) return true;
+      } else if (task.optionBankEs.length > 0) {
+        return true;
+      }
+      return task.items.some((item) => {
+        const options = task.taskFormat === 'matching' ? task.optionBankEs : item.options;
+        const maxIndex = task.taskFormat === 'matching' ? task.optionBankEs.length - 1 : 2;
+        return !item.promptFa?.trim() || !item.promptEs?.trim() || !Array.isArray(item.options) ||
+          (task.taskFormat === 'matching'
+            ? item.options.length !== 0
+            : item.options.length !== 3 || new Set(item.options.map((option) => String(option).trim())).size !== 3) ||
+          !Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > maxIndex ||
+          options.length < 1;
+      });
+    })) {
       throw new Error('سؤالات تولیدشده از نظر تعداد یا ساختار پاسخ معتبر نیستند؛ دوباره تلاش کنید.');
     }
   } else if (normalized.some((task) => task.items.length > 0 || !task.instructionsFa || (!task.stimulusEs && !task.followUpsEs.length))) {

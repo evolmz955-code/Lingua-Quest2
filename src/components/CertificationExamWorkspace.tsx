@@ -19,6 +19,8 @@ type ExamTask = {
   instructionsFa: string;
   stimulusEs: string;
   items: ExamItem[];
+  taskFormat: 'multiple-choice' | 'matching' | 'gap-fill';
+  optionBankEs: string[];
   minWords: number;
   maxWords: number;
   followUpsEs: string[];
@@ -323,6 +325,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
 
   const answerItem = (task: ExamTask, item: ExamItem, itemIndex: number) => {
     const key = task.taskNumber + '-' + itemIndex;
+    const options = task.taskFormat === 'matching' && task.optionBankEs?.length ? task.optionBankEs : item.options;
     const selected = answers[key];
     return (
       <div key={key} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#18122E] p-3.5 space-y-3">
@@ -332,7 +335,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         </p>
         {item.promptEs && <p dir="ltr" className="font-es text-sm text-purple-900 dark:text-purple-100">{item.promptEs}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" dir="ltr">
-          {item.options.map((option, optionIndex) => (
+          {options.map((option, optionIndex) => (
             <button
               key={optionIndex}
               type="button"
@@ -358,6 +361,14 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         <span className="text-[10px] font-semibold text-slate-500 dark:text-purple-300" dir="ltr">{task.titleEs}</span>
       </div>
       <p className="text-xs leading-relaxed text-slate-600 dark:text-purple-200">{task.instructionsFa}</p>
+      {task.taskFormat === 'matching' && task.optionBankEs?.length > 0 && (
+        <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/25 p-3 space-y-2">
+          <p className="text-[11px] font-bold text-indigo-900 dark:text-indigo-100">{isPersian ? 'بانک گزینه‌ها؛ ممکن است بعضی گزینه‌ها استفاده نشوند.' : 'Option bank; some options may remain unused.'}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5" dir="ltr">
+            {task.optionBankEs.map((option, index) => <div key={index} className="rounded-lg bg-white/80 dark:bg-[#21183A] px-2.5 py-2 text-xs font-medium text-indigo-950 dark:text-indigo-100"><span className="font-bold me-1">{String.fromCharCode(65 + index)}.</span>{option}</div>)}
+          </div>
+        </div>
+      )}
       {task.stimulusEs && currentSection !== 'listening' && (
         <div dir="ltr" className="rounded-xl bg-purple-50 dark:bg-[#21183A] border border-purple-100 dark:border-purple-900/60 p-3 font-es text-sm leading-7 text-purple-950 dark:text-purple-50 whitespace-pre-wrap">
           {task.stimulusEs}
