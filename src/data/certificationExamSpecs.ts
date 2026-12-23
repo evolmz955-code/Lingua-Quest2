@@ -71,7 +71,7 @@ const SIELE: Omit<CertificationExamSpec, 'family' | 'level'> = {
 };
 
 export function getCertificationExamSpec(family: CertificationFamily, level: CertificationLevel = 'A2'): CertificationExamSpec {
-  if (family === 'SIELE') return { family, level: level === 'ALL' ? 'B1' : level, ...SIELE };
+  if (family === 'SIELE') return { family, level: 'ALL', ...SIELE };
   const safeLevel = level === 'ALL' || level === 'C1' ? 'A2' : level;
   return { family, level: safeLevel, ...DELE[safeLevel] };
 }
