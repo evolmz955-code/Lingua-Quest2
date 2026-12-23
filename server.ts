@@ -616,7 +616,7 @@ async function startServer() {
       const safeFamily = family === 'SIELE' ? 'SIELE' : family === 'DELE' ? 'DELE' : null;
       const safeSection = ['reading', 'listening', 'writing', 'speaking'].includes(section) ? section : null;
       const safeLevel = ['A1', 'A2', 'B1', 'B2', 'C1', 'ALL'].includes(level) ? level : 'A2';
-      if (!safeFamily || !safeSection || (safeFamily === 'DELE' && safeLevel === 'ALL')) {
+      if (!safeFamily || !safeSection || (safeFamily === 'DELE' && (safeLevel === 'ALL' || safeLevel === 'C1'))) {
         res.status(400).json({ error: 'نوع آزمون، سطح یا مهارت معتبر نیست.' });
         return;
       }
