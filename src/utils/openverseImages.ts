@@ -82,10 +82,24 @@ function getRequiredConceptTerms(query: string): string[] {
   const entry = Object.entries(CONCEPT_TERMS).find(([key]) => clean.includes(key));
   return entry?.[1] || clean.split(/[^a-z]+/).filter((word) => word.length > 3).slice(-2);
 }
+const CONCEPT_EXCLUSIONS: Record<string, string[]> = {
+  house: ['door', 'doorway', 'window', 'room', 'interior', 'furniture'],
+  chair: ['wheelchair', 'chairlift'],
+  car: ['carpet', 'cartoon', 'racecar toy'],
+  book: ['bookcase', 'bookshelf'],
+};
 function matchesConcept(title: string, query: string): boolean {
+  const normalized = title.toLowerCase().replace(/[_-]+/g, ' ').replace(/[^a-z0-9 ]/g, ' ');
+  const terms = getRequiredConceptTerms(query);
+  const key = Object.keys(CONCEPT_TERMS).find((candidate) => query.toLowerCase().includes(candidate));
+  const excluded = key ? CONCEPT_EXCLUSIONS[key] || [] : [];
+  const hasSubject = terms.some((term) => new RegExp('(^|\\\\s)' + term.replace(/[.*+?^{}()|[\\\\]\\\\]/g, '\\\\function matchesConcept(title: string, query: string): boolean {
   const normalized = title.toLowerCase().replace(/[_-]+/g, ' ');
   const terms = getRequiredConceptTerms(query);
   return terms.length > 0 && terms.some((term) => normalized.includes(term));
+}') + '($|\\\\s)').test(normalized));
+  const hasConflictingSubject = excluded.some((term) => new RegExp('(^|\\\\s)' + term + '($|\\\\s)').test(normalized));
+  return hasSubject && !hasConflictingSubject;
 }
 export function normalizeOpenverseImages(items: OpenverseApiImage[] | undefined, query = ''): OpenverseImage[] {
   if (!Array.isArray(items)) return [];
@@ -96,7 +110,9 @@ export function normalizeOpenverseImages(items: OpenverseApiImage[] | undefined,
     const thumbnail = isHttpsUrl(item.thumbnail) ? item.thumbnail : isHttpsUrl(item.url) ? item.url : '';
     const imageUrl = isHttpsUrl(item.url) ? item.url : thumbnail;
     const license = typeof item.license === 'string' ? item.license.toLowerCase() : '';
-    if (!id || seen.has(id) || !thumbnail || !imageUrl || !allowedLicenses.has(license)\n      || (Number(item.width) || 0) < 360 || (Number(item.height) || 0) < 260\n      || (query && !matchesConcept(String(item.title || ''), query))) continue;
+    if (!id || seen.has(id) || !thumbnail || !imageUrl || !allowedLicenses.has(license)
+      || (Number(item.width) || 0) < 360 || (Number(item.height) || 0) < 260
+      || (query && !matchesConcept(String(item.title || ''), query))) continue;
     seen.add(id);
     normalized.push({
       id, title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : 'Untitled image',
