@@ -10,6 +10,7 @@ type ExamItem = {
   options: string[];
   correctIndex: number;
   explanationFa: string;
+  optionGroup?: number;
 };
 
 type ExamTask = {
@@ -325,7 +326,10 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
 
   const answerItem = (task: ExamTask, item: ExamItem, itemIndex: number) => {
     const key = task.taskNumber + '-' + itemIndex;
-    const options = task.taskFormat === 'matching' && task.optionBankEs?.length ? task.optionBankEs : item.options;
+    const useGroupedBank = task.taskFormat === 'matching' && task.optionBankEs?.length === 10 && (item.optionGroup === 1 || item.optionGroup === 2);
+  const options = useGroupedBank
+    ? task.optionBankEs.slice((Number(item.optionGroup) - 1) * 5, Number(item.optionGroup) * 5)
+    : task.taskFormat === 'matching' && task.optionBankEs?.length ? task.optionBankEs : item.options;
     const selected = answers[key];
     return (
       <div key={key} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#18122E] p-3.5 space-y-3">
@@ -364,9 +368,22 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
       {task.taskFormat === 'matching' && task.optionBankEs?.length > 0 && (
         <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/25 p-3 space-y-2">
           <p className="text-[11px] font-bold text-indigo-900 dark:text-indigo-100">{isPersian ? 'بانک گزینه‌ها؛ ممکن است بعضی گزینه‌ها استفاده نشوند.' : 'Option bank; some options may remain unused.'}</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5" dir="ltr">
-            {task.optionBankEs.map((option, index) => <div key={index} className="rounded-lg bg-white/80 dark:bg-[#21183A] px-2.5 py-2 text-xs font-medium text-indigo-950 dark:text-indigo-100"><span className="font-bold me-1">{String.fromCharCode(65 + index)}.</span>{option}</div>)}
-          </div>
+          {task.optionBankEs.length === 10 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" dir="ltr">
+              {[0, 1].map((group) => (
+                <div key={group} className="space-y-1.5">
+                  <p className="text-[10px] font-bold text-indigo-800 dark:text-indigo-200">{isPersian ? 'متن ' + (group + 1) : 'Text ' + (group + 1)}</p>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {task.optionBankEs.slice(group * 5, group * 5 + 5).map((option, index) => <div key={index} className="rounded-lg bg-white/80 dark:bg-[#21183A] px-2.5 py-2 text-xs font-medium text-indigo-950 dark:text-indigo-100"><span className="font-bold me-1">{String.fromCharCode(65 + index)}.</span>{option}</div>)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5" dir="ltr">
+              {task.optionBankEs.map((option, index) => <div key={index} className="rounded-lg bg-white/80 dark:bg-[#21183A] px-2.5 py-2 text-xs font-medium text-indigo-950 dark:text-indigo-100"><span className="font-bold me-1">{String.fromCharCode(65 + index)}.</span>{option}</div>)}
+            </div>
+          )}
         </div>
       )}
       {task.stimulusEs && currentSection !== 'listening' && (
