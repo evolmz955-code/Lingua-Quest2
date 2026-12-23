@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { getCertificationExamSpec, getCertificationTaskTotal } from './certificationExamSpecs';
 import assert from 'node:assert/strict';
 import {
   buildExamDeck,
@@ -2245,3 +2246,36 @@ test('verb conjugation dropdown excludes Futuro Próximo while Android widget in
   assert.ok(fs.existsSync(path.resolve('android-native/WidgetSpeakService.java')));
 });
 
+
+
+test('DELE mock exam specifications follow the four official level-based structures', () => {
+  const expected = {
+    A1: { reading: [45, 4, 25], listening: [25, 4, 25], writing: [25, 2, 2], speaking: [10, 3, 3] },
+    A2: { reading: [60, 4, 25], listening: [40, 4, 25], writing: [45, 2, 2], speaking: [12, 3, 3] },
+    B1: { reading: [70, 5, 30], listening: [40, 5, 30], writing: [60, 2, 2], speaking: [15, 4, 4] },
+    B2: { reading: [70, 4, 36], listening: [40, 5, 30], writing: [80, 2, 2], speaking: [20, 3, 3] },
+  } as const;
+  for (const [level, sections] of Object.entries(expected)) {
+    const spec = getCertificationExamSpec('DELE', level as 'A1' | 'A2' | 'B1' | 'B2');
+    for (const [key, values] of Object.entries(sections)) {
+      const section = spec.sections.find((item) => item.key === key)!;
+      assert.deepEqual([section.durationMinutes, section.taskCount, section.itemCount], values);
+      assert.equal(section.itemDistribution.reduce((sum, count) => sum + count, 0), section.itemCount);
+      assert.equal(section.scoreMax, 25);
+    }
+  }
+});
+
+test('SIELE Global uses its multilevel 5/6 receptive tasks and four 250-point skills', () => {
+  const spec = getCertificationExamSpec('SIELE', 'ALL');
+  assert.equal(spec.level, 'ALL');
+  assert.equal(spec.totalMinutes, 180);
+  assert.deepEqual(spec.sections.map((section) => [section.key, section.durationMinutes, section.taskCount, section.itemCount, section.scoreMax]), [
+    ['reading', 60, 5, 38, 250],
+    ['listening', 55, 6, 38, 250],
+    ['writing', 50, 2, 2, 250],
+    ['speaking', 15, 5, 5, 250],
+  ]);
+  assert.equal(getCertificationTaskTotal('SIELE', 'ALL', 'reading'), 38);
+  assert.equal(getCertificationTaskTotal('SIELE', 'ALL', 'listening'), 38);
+});

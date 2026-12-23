@@ -20,6 +20,8 @@ import {
   generateDialogueTts,
   generateDynamicDetectiveCases,
   generateDynamicExamQuestions,
+  generateCertificationExamSection,
+  evaluateCertificationExamSection,
   generateDynamicQuestStory,
   generatePersianTts,
   generateSingleVoiceTts,
@@ -603,6 +605,60 @@ async function startServer() {
       res.json(result);
     } catch (err) {
       const info = formatServerError(err, 'خطا در تولید خودکار معنی و مثال');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+
+  app.post('/api/certification-exam/generate', async (req, res) => {
+    try {
+      const { family, level, section, attemptIndex } = req.body ?? {};
+      const safeFamily = family === 'SIELE' ? 'SIELE' : family === 'DELE' ? 'DELE' : null;
+      const safeSection = ['reading', 'listening', 'writing', 'speaking'].includes(section) ? section : null;
+      const safeLevel = ['A1', 'A2', 'B1', 'B2', 'ALL'].includes(level) ? level : 'A2';
+      if (!safeFamily || !safeSection || (safeFamily === 'DELE' && safeLevel === 'ALL')) {
+        res.status(400).json({ error: 'نوع آزمون، سطح یا مهارت معتبر نیست.' });
+        return;
+      }
+      const tasks = await generateCertificationExamSection({
+        family: safeFamily,
+        level: safeFamily === 'SIELE' ? 'ALL' : safeLevel,
+        section: safeSection,
+        attemptIndex: typeof attemptIndex === 'number' ? attemptIndex : 0,
+      });
+      res.json({ tasks });
+    } catch (err) {
+      const info = formatServerError(err, 'ساخت تکلیف‌های آزمون DELE/SIELE ناموفق بود.');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/certification-exam/evaluate', async (req, res) => {
+    try {
+      const { family, level, section, tasks } = req.body ?? {};
+      const safeFamily = family === 'SIELE' ? 'SIELE' : family === 'DELE' ? 'DELE' : null;
+      const safeSection = section === 'writing' || section === 'speaking' ? section : null;
+      const safeLevel = ['A1', 'A2', 'B1', 'B2', 'ALL'].includes(level) ? level : 'A2';
+      if (!safeFamily || !safeSection || !Array.isArray(tasks) || tasks.length < 1 || tasks.length > 6) {
+        res.status(400).json({ error: 'اطلاعات پاسخ‌های آزمون معتبر نیست.' });
+        return;
+      }
+      const result = await evaluateCertificationExamSection({
+        family: safeFamily,
+        level: safeFamily === 'SIELE' ? 'ALL' : safeLevel,
+        section: safeSection,
+        tasks: tasks.map((task: any) => ({
+          titleFa: typeof task?.titleFa === 'string' ? task.titleFa.slice(0, 300) : '',
+          instructionsFa: typeof task?.instructionsFa === 'string' ? task.instructionsFa.slice(0, 1200) : '',
+          stimulusEs: typeof task?.stimulusEs === 'string' ? task.stimulusEs.slice(0, 1600) : '',
+          response: typeof task?.response === 'string' ? task.response.slice(0, 5000) : '',
+          minWords: Number.isFinite(task?.minWords) ? Number(task.minWords) : 0,
+          maxWords: Number.isFinite(task?.maxWords) ? Number(task.maxWords) : 0,
+        })),
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'ارزیابی نوشتار یا گفتار آزمون ناموفق بود.');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });

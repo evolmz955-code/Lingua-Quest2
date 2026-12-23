@@ -2858,6 +2858,255 @@ Return clean JSON with:
   }
 }
 
+
+export interface CertificationExamTaskPayload {
+  taskNumber: number;
+  titleFa: string;
+  titleEs: string;
+  instructionsFa: string;
+  stimulusEs: string;
+  items: Array<{
+    promptFa: string;
+    promptEs: string;
+    options: string[];
+    correctIndex: number;
+    explanationFa: string;
+  }>;
+  minWords: number;
+  maxWords: number;
+  followUpsEs: string[];
+  preparationSeconds: number;
+}
+
+const DELE_CERTIFICATION_SPECS: Record<string, { reading: number[]; listening: number[]; writing: number; speaking: number }> = {
+  A1: { reading: [5, 6, 6, 8], listening: [5, 5, 8, 7], writing: 2, speaking: 3 },
+  A2: { reading: [5, 8, 6, 6], listening: [6, 6, 6, 7], writing: 2, speaking: 3 },
+  B1: { reading: [6, 6, 6, 6, 6], listening: [6, 6, 6, 6, 6], writing: 2, speaking: 4 },
+  B2: { reading: [6, 10, 6, 14], listening: [6, 6, 6, 6, 6], writing: 2, speaking: 3 },
+};
+
+const SIELE_CERTIFICATION_SPECS = {
+  reading: [5, 5, 8, 8, 12],
+  listening: [5, 5, 8, 8, 6, 6],
+  writing: 2,
+  speaking: 5,
+};
+
+export async function generateCertificationExamSection(params: {
+  family: 'DELE' | 'SIELE';
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'ALL';
+  section: 'reading' | 'listening' | 'writing' | 'speaking';
+  attemptIndex?: number;
+}): Promise<CertificationExamTaskPayload[]> {
+  const level = params.family === 'SIELE' ? 'ALL' : (params.level === 'ALL' ? 'A2' : params.level);
+  const familySpecs = params.family === 'SIELE' ? SIELE_CERTIFICATION_SPECS : DELE_CERTIFICATION_SPECS[level];
+  const distribution = params.section === 'reading' || params.section === 'listening'
+    ? familySpecs[params.section] as number[]
+    : [];
+  const taskCount = params.section === 'reading' || params.section === 'listening'
+    ? distribution.length
+    : familySpecs[params.section] as number;
+  const itemCount = distribution.reduce((sum, count) => sum + count, 0);
+  const taskPlan = distribution.length
+    ? distribution.map((count, index) => 'Task ' + (index + 1) + ': exactly ' + count + ' items').join('\n')
+    : Array.from({ length: taskCount }, (_, index) => 'Task ' + (index + 1) + ': one open-response task, no multiple-choice items').join('\n');
+
+  const formatGuide = params.family === 'SIELE'
+    ? params.section === 'reading'
+      ? 'SIELE Global reading has five progressive tasks: (1) A1: five independent everyday mini-texts, one item per text; (2) A2: one personal or practical text; (3) B1: three short texts and matching statements; (4) B2: two incomplete texts requiring paragraph-fragment cohesion; (5) C1: a long specialist text with twelve contextual gap items. Task item counts are 5, 5, 8, 8, 12.'
+      : params.section === 'listening'
+        ? 'SIELE Global listening has six progressive tasks: (1) A1 conversation with five information-completion items; (2) A2 five short radio/news extracts; (3) B1 eight short monologues to match; (4) B2 a detailed interview; (5) B2-C1 an extended discussion; (6) C1 a complex extended recording. Counts are 5, 5, 8, 8, 6, 6. The official format uses two listens per recording.'
+        : params.section === 'writing'
+          ? 'SIELE Global written expression has two tasks, each based on a written stimulus and answered with an original written response. The whole section lasts 50 minutes and is assessed by expert raters.'
+          : 'SIELE Global oral expression has five progressive A1-C1 speaking tasks. The candidate responds orally to prompts or recordings through a recording system. The section lasts about 15 minutes and is assessed by expert raters.'
+    : params.section === 'reading'
+      ? 'Create original DELE ' + level + ' reading tasks that match the official level and genres. Use everyday notices, short messages and matching at A1-A2; practical and narrative texts at B1; and complex argumentative, journalistic and opinion texts at B2. Keep the four/five-task structure and the exact item distribution.'
+      : params.section === 'listening'
+        ? 'Create original DELE ' + level + ' listening tasks in the official level progression: short everyday dialogues and announcements at A1-A2; longer conversations, interviews, news and practical situations at B1; and detailed interviews, discussions and radio material at B2. Include complete natural spoken scripts.'
+        : params.section === 'writing'
+          ? 'Create the two original DELE ' + level + ' written-expression tasks. Include a realistic stimulus or communicative situation, a clear purpose, recipient/audience, required content points and an appropriate length for this CEFR level. One task should test interaction and the other expression/opinion or description as appropriate.'
+          : 'Create the official number of original DELE ' + level + ' oral-expression tasks. Follow the real level progression and interaction formats: A1 personal presentation, prepared topic and interviewer conversation; A2 topic presentation, photo description and role-play; B1 presentation, conversation, photo description and simulated dialogue; B2 proposal discussion, imagined photo-based situation and survey/data opinion task.';
+
+  const wordLengthGuide = params.family === 'DELE'
+    ? 'Choose level-appropriate response lengths: A1 short guided messages (about 25-35 words per task); A2 short practical texts (about 60-80 words); B1 connected texts (about 100-150 words); B2 developed and well-structured texts (about 150-180 words).'
+    : 'Choose two different SIELE written tasks, including one interactional and one productive text, with clear real-world communicative purposes. Set realistic word ranges for each task and state them in minWords/maxWords.';
+
+  const diversityGuide = params.family === 'SIELE'
+    ? 'Use standard Spanish across at least three major varieties in the source materials: Peninsular Spanish, Mexican Spanish and Rioplatense/Argentinian Spanish. Keep language natural, non-localized where appropriate, and identify the variety subtly through vocabulary/speaker cues. All instructions and feedback fields must be in Persian.'
+    : 'Use standard, natural Spanish. Prefer Spain Spanish where regional forms matter, but do not use obscure local slang. All instructions and feedback fields must be in Persian.';
+
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(
+    TEXT_MODEL_FALLBACKS,
+    (model) =>
+      ai.models.generateContent({
+        model,
+        contents: `Create a fresh, original, high-quality ${params.family} ${level} Spanish certification mock-exam section for a Persian-speaking candidate.
+
+Section: ${params.section}
+Attempt variation token: ${params.attemptIndex ?? Date.now()}-${Date.now()}
+Official format guidance:
+${formatGuide}
+
+Required task plan (do not change counts):
+${taskPlan}
+
+Requirements:
+- Return JSON { "tasks": [...] } with exactly ${taskCount} tasks.
+- For reading/listening: every task must have exactly the requested number of items; total exactly ${itemCount}.
+- For writing/speaking: every task must have an empty "items" array and a meaningful open-response prompt. Writing must specify minWords/maxWords.
+- Never repeat the same text, scenario, names, locations or question stems within this attempt. Make each new attempt clearly different.
+- Never copy or lightly paraphrase official exam model questions. Compose new, plausible content that tests the same communicative abilities.
+- Every reading stimulus must be coherent, informative and level-appropriate. Do not put the answer in the question wording.
+- Listening stimuli must be complete scripts written to sound natural when read aloud by Spain Spanish TTS. Use speaker labels (HOMBRE/MUJER) where useful. Do not include stage directions in the spoken text.
+- Each multiple-choice item must have exactly three distinct options, exactly one unambiguously correct answer, and a correctIndex from 0 to 2. Distractors should be plausible, not silly.
+- Use Spanish for stimulusEs, promptEs, titleEs and followUpsEs. Use clear fluent Persian only for titleFa, instructionsFa, promptFa and explanationFa.
+- Provide detailed but concise explanations in Persian that justify each correct answer.
+- For open tasks, give concrete context, audience, communicative purpose and content points. Speaking prompts must include follow-up questions where appropriate.
+- ${wordLengthGuide}
+- ${diversityGuide}
+- For SIELE listening, specify that each script should be listened to twice; include an appropriate variety of voices and speaking speeds for the task level.
+- Set preparationSeconds to an appropriate short planning time for speaking tasks, and 0 for other sections.
+- Return only the JSON object. No markdown.`,
+        config: {
+          thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              tasks: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    taskNumber: { type: Type.INTEGER },
+                    titleFa: { type: Type.STRING },
+                    titleEs: { type: Type.STRING },
+                    instructionsFa: { type: Type.STRING },
+                    stimulusEs: { type: Type.STRING },
+                    items: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          promptFa: { type: Type.STRING },
+                          promptEs: { type: Type.STRING },
+                          options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                          correctIndex: { type: Type.INTEGER },
+                          explanationFa: { type: Type.STRING },
+                        },
+                        required: ['promptFa', 'promptEs', 'options', 'correctIndex', 'explanationFa'],
+                      },
+                    },
+                    minWords: { type: Type.INTEGER },
+                    maxWords: { type: Type.INTEGER },
+                    followUpsEs: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    preparationSeconds: { type: Type.INTEGER },
+                  },
+                  required: ['taskNumber', 'titleFa', 'titleEs', 'instructionsFa', 'stimulusEs', 'items', 'minWords', 'maxWords', 'followUpsEs', 'preparationSeconds'],
+                },
+              },
+            },
+            required: ['tasks'],
+          },
+        },
+      }),
+    [429, 503, 404, 400]
+  );
+
+  const parsed = parseModelJson<{ tasks?: CertificationExamTaskPayload[] }>(response.text, 'ساخت آزمون شبیه‌سازی‌شده ناموفق بود.');
+  const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
+  if (rawTasks.length !== taskCount) {
+    throw new Error('مدل تعداد تکلیف‌های موردنیاز را تولید نکرد؛ دوباره تلاش کنید.');
+  }
+  const normalized = rawTasks.map((task, index) => ({
+    taskNumber: index + 1,
+    titleFa: String(task.titleFa || 'تکلیف ' + (index + 1)).trim(),
+    titleEs: String(task.titleEs || 'Tarea ' + (index + 1)).trim(),
+    instructionsFa: String(task.instructionsFa || '').trim(),
+    stimulusEs: String(task.stimulusEs || '').trim(),
+    items: Array.isArray(task.items) ? task.items : [],
+    minWords: Math.max(0, Math.min(1000, Number(task.minWords) || 0)),
+    maxWords: Math.max(0, Math.min(1200, Number(task.maxWords) || 0)),
+    followUpsEs: Array.isArray(task.followUpsEs) ? task.followUpsEs.filter((value) => typeof value === 'string').slice(0, 8) : [],
+    preparationSeconds: Math.max(0, Math.min(900, Number(task.preparationSeconds) || 0)),
+  }));
+  if (params.section === 'reading' || params.section === 'listening') {
+    const actualItems = normalized.reduce((sum, task) => sum + task.items.length, 0);
+    if (actualItems !== itemCount || normalized.some((task) => task.items.some((item) =>
+      !item.promptFa?.trim() || !item.promptEs?.trim() || !Array.isArray(item.options) ||
+      item.options.length !== 3 || new Set(item.options.map((option) => String(option).trim())).size !== 3 ||
+      !Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > 2
+    ))) {
+      throw new Error('سؤالات تولیدشده از نظر تعداد یا ساختار پاسخ معتبر نیستند؛ دوباره تلاش کنید.');
+    }
+  } else if (normalized.some((task) => task.items.length > 0 || !task.instructionsFa || (!task.stimulusEs && !task.followUpsEs.length))) {
+    throw new Error('تکلیف تشریحی تولیدشده کامل نیست؛ دوباره تلاش کنید.');
+  }
+  return normalized;
+}
+
+export async function evaluateCertificationExamSection(params: {
+  family: 'DELE' | 'SIELE';
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'ALL';
+  section: 'writing' | 'speaking';
+  tasks: Array<{
+    titleFa?: string;
+    instructionsFa?: string;
+    stimulusEs?: string;
+    response: string;
+    minWords?: number;
+    maxWords?: number;
+  }>;
+}): Promise<{ score: number; feedbackFa: string; taskFeedback: string[] }> {
+  const submissions = params.tasks.map((task, index) => ({
+    task: index + 1,
+    instruction: (task.instructionsFa || '').slice(0, 900),
+    stimulus: (task.stimulusEs || '').slice(0, 900),
+    answer: (task.response || '').slice(0, 5000),
+    suggestedWordRange: [task.minWords || 0, task.maxWords || 0],
+  }));
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(REVIEW_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `Evaluate this ${params.family} ${params.level} Spanish mock-exam ${params.section} response for a Persian-speaking candidate. This is a practice estimate, not an official score.
+
+Tasks and candidate responses:
+${JSON.stringify(submissions, null, 2)}
+
+Scoring:
+- Give one overall score from 0 to 100.
+- Evaluate task fulfilment, relevance, clarity, coherence/cohesion, vocabulary range and grammatical control at the stated CEFR level.
+- For writing, also assess register, spelling, punctuation and whether all requested content points are covered.
+- For speaking, assess the linguistic content of the supplied transcript only. You CANNOT hear or judge pronunciation, intonation, accent, fluency timing or audio quality; say so in the Persian feedback.
+- Blank or irrelevant answers must receive a very low score.
+- Do not award points merely for length; evaluate quality and completion.
+- Write the full feedback in Persian, with actionable priorities and at least one concrete correction when possible.
+Return JSON with score (0-100), feedbackFa and taskFeedback (one Persian item per submitted task).`,
+      config: {
+        thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score: { type: Type.INTEGER },
+            feedbackFa: { type: Type.STRING },
+            taskFeedback: { type: Type.ARRAY, items: { type: Type.STRING } },
+          },
+          required: ['score', 'feedbackFa', 'taskFeedback'],
+        },
+      },
+    })
+  );
+  const parsed = parseModelJson<{ score?: number; feedbackFa?: string; taskFeedback?: string[] }>(response.text, 'ارزیابی پاسخ‌های آزمون ناموفق بود.');
+  return {
+    score: Math.max(0, Math.min(100, Number(parsed.score) || 0)),
+    feedbackFa: (parsed.feedbackFa || 'ارزیابی انجام شد؛ برای مرور دقیق‌تر خطاهای هر پاسخ را بررسی کنید.').trim(),
+    taskFeedback: Array.isArray(parsed.taskFeedback) ? parsed.taskFeedback.map((value) => String(value).trim()).slice(0, params.tasks.length) : [],
+  };
+}
+
 export async function generateDynamicExamQuestions(params: {
   scopeType: 'level' | 'grammar';
   level?: string;
