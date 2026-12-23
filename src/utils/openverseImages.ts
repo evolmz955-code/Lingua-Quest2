@@ -94,9 +94,12 @@ function matchesConcept(title: string, query: string): boolean {
   const terms = getRequiredConceptTerms(query);
   const key = Object.keys(CONCEPT_TERMS).find((candidate) => query.toLowerCase().includes(candidate));
   const excluded = key ? CONCEPT_EXCLUSIONS[key] || [] : [];
-  const hasSubject = terms.some((term) => term.includes(' ') ? normalized.includes(term) : words.has(term));
   const hasConflictingSubject = excluded.some((term) => term.includes(' ') ? normalized.includes(term) : words.has(term));
-  return hasSubject && !hasConflictingSubject;
+  // Search engines already rank by the requested concept. Requiring an exact
+  // English token in the file title rejects valid photos whose titles are IDs,
+  // scientific names, or non-English captions. Keep strong negative filters
+  // (e.g. house must not resolve to a door) without discarding all useful hits.
+  return !hasConflictingSubject;
 }
 export function normalizeOpenverseImages(items: OpenverseApiImage[] | undefined, query = ''): OpenverseImage[] {
   if (!Array.isArray(items)) return [];
@@ -163,7 +166,7 @@ export function chooseUnseenOpenverseImage(images: OpenverseImage[], seenIds: st
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
-function cacheKey(wordId: string): string { return 'lq_openverse_images_v4_' + wordId; }
+function cacheKey(wordId: string): string { return 'lq_openverse_images_v5_' + wordId; }
 function readCache(wordId: string): CachedImageResults | null {
   try {
     const raw = window.localStorage.getItem(cacheKey(wordId));
