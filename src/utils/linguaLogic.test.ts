@@ -34,6 +34,7 @@ import {
   CROSSWORD_COL_OPTIONS,
 } from './wordPuzzleLogic';
 import { buildDynamicDetectivePool } from '../components/CreativeGamesPanel';
+import { buildOpenverseSearchUrl, chooseUnseenOpenverseImage, normalizeOpenverseImages } from './openverseImages';
 
 
 test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
@@ -2294,4 +2295,61 @@ test('DELE qualification requires at least 30 points in both official groups', (
     { key: 'listening', points: 25 },
     { key: 'speaking', points: 25 },
   ]).passed, false);
+});
+
+
+test('Openverse image search uses anonymous requests and commercially usable open licences only', () => {
+  const url = new URL(buildOpenverseSearchUrl('red apple fruit', 2));
+  assert.equal(url.origin, 'https://api.openverse.org');
+  assert.equal(url.pathname, '/v1/images/');
+  assert.equal(url.searchParams.get('q'), 'red apple fruit');
+  assert.equal(url.searchParams.get('license_type'), 'commercial');
+  assert.equal(url.searchParams.get('license'), 'cc0,pdm,by,by-sa');
+  assert.equal(url.searchParams.get('page'), '2');
+  assert.equal(url.searchParams.get('mature'), 'false');
+});
+
+test('Openverse image normalization rejects unsupported licences, insecure URLs and tiny thumbnails', () => {
+  const base = {
+    title: 'Red apple',
+    thumbnail: 'https://images.example.test/apple-thumb.jpg',
+    url: 'https://images.example.test/apple.jpg',
+    creator: 'Photographer',
+    creator_url: 'https://example.test/creator',
+    source: 'Example',
+    foreign_landing_url: 'https://example.test/photo',
+    license: 'by',
+    license_version: '4.0',
+    license_url: 'https://creativecommons.org/licenses/by/4.0/',
+    width: 1200,
+    height: 900,
+  };
+  const images = normalizeOpenverseImages([
+    { ...base, id: 'good' },
+    { ...base, id: 'nc', license: 'by-nc' },
+    { ...base, id: 'tiny', width: 200, height: 150 },
+    { ...base, id: 'insecure', thumbnail: 'http://images.example.test/bad.jpg', url: 'http://images.example.test/full.jpg' },
+    { ...base, id: 'duplicate' },
+    { ...base, id: 'duplicate' },
+  ]);
+  assert.equal(images.length, 2);
+  assert.deepEqual(images.map((image) => image.id), ['good', 'duplicate']);
+});
+
+test('Openverse image rotation chooses an image that has not been shown yet', () => {
+  const images = normalizeOpenverseImages([
+    {
+      id: 'seen', title: 'Apple', thumbnail: 'https://example.test/seen.jpg', url: 'https://example.test/seen-full.jpg',
+      creator: 'A', creator_url: 'https://example.test/a', source: 'Source', foreign_landing_url: 'https://example.test/seen',
+      license: 'cc0', license_version: '', license_url: 'https://creativecommons.org/publicdomain/zero/1.0/',
+      width: 900, height: 700,
+    },
+    {
+      id: 'fresh', title: 'Apple 2', thumbnail: 'https://example.test/fresh.jpg', url: 'https://example.test/fresh-full.jpg',
+      creator: 'B', creator_url: 'https://example.test/b', source: 'Source', foreign_landing_url: 'https://example.test/fresh',
+      license: 'by', license_version: '4.0', license_url: 'https://creativecommons.org/licenses/by/4.0/',
+      width: 900, height: 700,
+    },
+  ]);
+  assert.equal(chooseUnseenOpenverseImage(images, ['seen'])?.id, 'fresh');
 });

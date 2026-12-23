@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Apple, Armchair, Backpack, Banana, Bike, Bird, BookOpen, BusFront, Camera,
   CarFront, Cat, Cherry, CloudRain, Coffee, Dog, Flower2, Footprints, Guitar,
@@ -8,6 +8,7 @@ import {
   Trophy, Sparkles, RotateCcw, ArrowRight, CheckCircle2, XCircle,
 } from 'lucide-react';
 import type { CefrLevel, NewMistakeInput, UiLanguage } from '../types';
+import { getFreshOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
 
 type PictureWord = {
   id: string;
@@ -66,6 +67,51 @@ const WORDS: PictureWord[] = [
   { id: 'pw-medico', es: 'el estetoscopio', fa: 'گوشی پزشکی', level: 'B1', icon: Stethoscope, category: 'سلامت', palette: 5 },
 ];
 
+const IMAGE_SEARCH_TERMS: Record<string, string> = {
+  'pw-manzana': 'red apple fruit',
+  'pw-platano': 'banana fruit',
+  'pw-cereza': 'cherries fruit',
+  'pw-pescado': 'whole fish',
+  'pw-cafe': 'cup of coffee',
+  'pw-comida': 'healthy prepared meal',
+  'pw-casa': 'Mediterranean house exterior',
+  'pw-puerta': 'wooden front door',
+  'pw-silla': 'armchair furniture',
+  'pw-lampara': 'desk lamp',
+  'pw-libro': 'closed hardcover book',
+  'pw-lapiz': 'yellow pencil',
+  'pw-perro': 'pet dog portrait',
+  'pw-gato': 'domestic cat portrait',
+  'pw-pajaro': 'small songbird',
+  'pw-flor': 'single flower',
+  'pw-sol': 'sun in blue sky',
+  'pw-luna': 'moon in night sky',
+  'pw-arbol': 'green tree',
+  'pw-montana': 'mountain landscape',
+  'pw-playa': 'sandy beach sea',
+  'pw-lluvia': 'rain falling on street',
+  'pw-nieve': 'snowfall winter landscape',
+  'pw-viento': 'wind blowing trees',
+  'pw-coche': 'modern passenger car',
+  'pw-bici': 'bicycle side view',
+  'pw-tren': 'passenger train',
+  'pw-avion': 'airplane in sky',
+  'pw-autobus': 'city bus',
+  'pw-paraguas': 'open umbrella',
+  'pw-camisa': 'button up shirt',
+  'pw-zapatos': 'pair of shoes',
+  'pw-mochila': 'backpack',
+  'pw-reloj': 'wristwatch',
+  'pw-telefono': 'smartphone mobile phone',
+  'pw-camara': 'digital camera',
+  'pw-llave': 'metal house key',
+  'pw-maletin': 'handbag',
+  'pw-guitarra': 'acoustic guitar',
+  'pw-paleta': 'artist paint palette',
+  'pw-pastillas': 'medicine pills tablets',
+  'pw-medico': 'medical stethoscope',
+};
+
 const PALETTES = [
   { bg: 'from-[#FDE7D5] via-[#F9D8C6] to-[#EACAF0]', glow: 'bg-[#F4A261]/30', ink: 'text-[#57365E]', chip: 'bg-[#FFF6EF]/90' },
   { bg: 'from-[#D9ECFF] via-[#D7E6FA] to-[#E6D8FF]', glow: 'bg-[#7C9DDB]/30', ink: 'text-[#334B7A]', chip: 'bg-[#F4F8FF]/90' },
@@ -111,6 +157,31 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
   const current = round[index];
   const palette = useMemo(() => PALETTES[current?.palette ?? 0], [current?.palette]);
   const PictureIcon = current?.icon;
+  const [onlineImage, setOnlineImage] = useState<OpenverseImage | null>(null);
+  const [imageLoading, setImageLoading] = useState(false);
+  const [imageRetry, setImageRetry] = useState(0);
+  const imageSearchTerm = current ? IMAGE_SEARCH_TERMS[current.id] || current.es : '';
+
+  useEffect(() => {
+    let active = true;
+    setOnlineImage(null);
+    if (!current || !imageSearchTerm) {
+      setImageLoading(false);
+      return;
+    }
+    setImageLoading(true);
+    void getFreshOpenverseImage(current.id, imageSearchTerm)
+      .then((image) => {
+        if (active) setOnlineImage(image);
+      })
+      .finally(() => {
+        if (active) setImageLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [current?.id, imageSearchTerm, imageRetry]);
+
 
   const startNewRound = () => {
     let seen: string[] = [];
@@ -212,16 +283,62 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
         <div className="h-full rounded-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-amber-400 transition-all" style={{ width: (((index + 1) / round.length) * 100) + '%' }} />
       </div>
 
-      <div className={'relative overflow-hidden rounded-[26px] border border-white/70 dark:border-white/10 bg-gradient-to-br ' + palette.bg + ' min-h-[245px] sm:min-h-[290px] flex items-center justify-center'}>
-        <div className={'absolute -top-14 -right-10 h-48 w-48 rounded-full blur-3xl ' + palette.glow} />
-        <div className="absolute -bottom-16 -left-8 h-44 w-44 rounded-full bg-white/40 blur-3xl" />
-        <div className="absolute top-5 left-6 text-white/80"><Sparkles className="h-7 w-7" /></div>
-        <div className="absolute bottom-7 right-8 text-white/80"><Sparkles className="h-5 w-5" /></div>
-        <div className="relative flex flex-col items-center gap-4 px-5 py-7">
-          <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-[34px] bg-white/65 shadow-[0_20px_55px_-25px_rgba(54,34,86,0.42)] ring-1 ring-white/80 flex items-center justify-center">
-            {PictureIcon && <PictureIcon className={'h-[78px] w-[78px] sm:h-[96px] sm:w-[96px] ' + palette.ink} strokeWidth={1.35} />}
+      <div className="space-y-2">
+        <div className={'relative overflow-hidden rounded-[26px] border border-white/70 dark:border-white/10 bg-gradient-to-br ' + palette.bg + ' min-h-[245px] sm:min-h-[290px] flex items-center justify-center shadow-[0_18px_50px_-28px_rgba(38,25,67,0.45)]'}>
+          {onlineImage ? (
+            <img
+              src={onlineImage.thumbnail}
+              alt={current?.es || 'Spanish vocabulary image'}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={() => setOnlineImage(null)}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : (
+            <div className="relative flex flex-col items-center gap-3 px-5 py-7">
+              <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-[34px] bg-white/65 shadow-[0_20px_55px_-25px_rgba(54,34,86,0.42)] ring-1 ring-white/80 flex items-center justify-center">
+                {PictureIcon && <PictureIcon className={'h-[78px] w-[78px] sm:h-[96px] sm:w-[96px] ' + palette.ink} strokeWidth={1.35} />}
+              </div>
+              {imageLoading ? (
+                <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-bold text-purple-800 animate-pulse">
+                  {uiLang === 'fa' ? 'در حال پیدا کردن تصویر تازه…' : uiLang === 'es' ? 'Buscando otra imagen…' : 'Finding a fresh image…'}
+                </span>
+              ) : (
+                <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-bold text-slate-600">
+                  {uiLang === 'fa' ? 'تصویر جایگزین' : uiLang === 'es' ? 'Imagen alternativa' : 'Fallback illustration'}
+                </span>
+              )}
+            </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/5 to-slate-950/10 pointer-events-none" />
+          <div className="absolute top-4 left-5 text-white/90 drop-shadow"><Sparkles className="h-6 w-6" /></div>
+          <div className="absolute bottom-4 right-4">
+            <span className="rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-extrabold text-slate-800 shadow">{current?.category}</span>
           </div>
-          <span className={'rounded-full px-3 py-1 text-[11px] font-bold text-slate-700 shadow-sm ' + palette.chip}>{current?.category}</span>
+          <div className="absolute bottom-4 left-4 text-white/80 text-[10px] font-bold tracking-wide">OPENVERSE</div>
+        </div>
+        <div className="flex items-center justify-between gap-2 min-h-[28px]">
+          <p className="min-w-0 text-[10px] leading-relaxed text-slate-500 dark:text-purple-300">
+            {onlineImage ? (
+              <>
+                {onlineImage.creator ? (uiLang === 'fa' ? 'تصویر از ' : 'Photo by ') : ''}
+                {onlineImage.creator && onlineImage.creatorUrl ? (
+                  <a href={onlineImage.creatorUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{onlineImage.creator}</a>
+                ) : onlineImage.creator}
+                {onlineImage.creator ? ' · ' : ''}
+                <a href={onlineImage.landingUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{onlineImage.source}</a>
+                {' · '}
+                {onlineImage.licenseUrl ? (
+                  <a href={onlineImage.licenseUrl} target="_blank" rel="noopener noreferrer" className="uppercase underline underline-offset-2">{onlineImage.license}{onlineImage.licenseVersion ? ' ' + onlineImage.licenseVersion : ''}</a>
+                ) : <span className="uppercase">{onlineImage.license}</span>}
+              </>
+            ) : (
+              uiLang === 'fa' ? 'تصاویر آنلاین از منابع دارای مجوز آزاد دریافت می‌شوند.' : 'Online images are sourced from openly licensed media.'
+            )}
+          </p>
+          <button type="button" onClick={() => setImageRetry((value) => value + 1)} disabled={imageLoading} className="shrink-0 rounded-lg border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#21183A] px-2.5 py-1.5 text-[10px] font-bold text-purple-800 dark:text-purple-200 disabled:opacity-40">
+            {uiLang === 'fa' ? 'عکس دیگر' : uiLang === 'es' ? 'Otra foto' : 'Another photo'}
+          </button>
         </div>
       </div>
 
