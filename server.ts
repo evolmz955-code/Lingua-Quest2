@@ -424,7 +424,7 @@ async function startServer() {
     const host = target.hostname.toLowerCase();
     const allowedHost = host === 'upload.wikimedia.org' || host === 'images.unsplash.com' ||
       host === 'images.pexels.com' || host === 'cdn.pixabay.com' ||
-      host === 'live.staticflickr.com' || /^farm\\d+\\.staticflickr\\.com$/.test(host);
+      host === 'live.staticflickr.com' || /^farm[0-9]+[.]staticflickr[.]com$/.test(host);
     if (target.protocol !== 'https:' || !allowedHost || target.username || target.password ||
         (target.port && target.port !== '443')) {
       res.status(403).end();
