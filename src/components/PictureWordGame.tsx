@@ -200,6 +200,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
     setCorrect(0);
     setMistakes(0);
     setFinished(false);
+    setImageRetry((value) => value + 1);
   };
 
   const answer = (choice: string) => {
