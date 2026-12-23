@@ -663,7 +663,9 @@ export async function generateSingleVoiceTts(params: {
   const isShortPhrase = !params.preferStudio && !extraTone && trimmedText.length <= 85;
   const inCooldown = Date.now() < geminiTtsCooldownUntil;
 
-  if (isShortPhrase || inCooldown) {
+  // Exam listening audio must never silently downgrade to the robotic browser-like
+  // fallback. If studio TTS is requested, attempt Gemini even during a cooldown.
+  if (!params.preferStudio && (isShortPhrase || inCooldown)) {
     const mp3 = await synthesizeFreeSpainMp3(trimmedText);
     setCachedTts(cacheKey, mp3);
     return mp3;
@@ -722,7 +724,11 @@ export async function generateSingleVoiceTts(params: {
     }
   }
 
-  // Unlimited free Peninsular Castilian Spanish (es-ES) fallback — never robotic, never runs out
+  if (params.preferStudio) {
+    throw new Error('صدای طبیعی هوش مصنوعی فعلاً در دسترس نیست یا سهمیهٔ آن تکمیل شده است. کمی بعد دوباره تلاش کن؛ صدای رباتیک جایگزین نمی‌شود.');
+  }
+
+  // Free Peninsular Castilian Spanish fallback for ordinary short TTS requests.
   const mp3 = await synthesizeFreeSpainMp3(trimmedText);
   setCachedTts(cacheKey, mp3);
   return mp3;

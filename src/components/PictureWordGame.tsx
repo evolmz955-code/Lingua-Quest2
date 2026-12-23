@@ -308,7 +308,14 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
               loading="eager"
               decoding="async"
               referrerPolicy="no-referrer"
-              onError={() => setOnlineImage(null)}
+              onError={(event) => {
+                const fallbackUrl = onlineImage.imageUrl;
+                if (fallbackUrl && event.currentTarget.src !== fallbackUrl) {
+                  event.currentTarget.src = fallbackUrl;
+                } else {
+                  setOnlineImage(null);
+                }
+              }}
               className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (
