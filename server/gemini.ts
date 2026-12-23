@@ -2858,6 +2858,316 @@ Return clean JSON with:
   }
 }
 
+
+export interface CertificationExamTaskPayload {
+  taskNumber: number;
+  titleFa: string;
+  titleEs: string;
+  instructionsFa: string;
+  stimulusEs: string;
+  taskFormat: 'multiple-choice' | 'matching' | 'gap-fill';
+  optionBankEs: string[];
+  items: Array<{
+    promptFa: string;
+    promptEs: string;
+    options: string[];
+    correctIndex: number;
+    explanationFa: string;
+    optionGroup?: number;
+  }>;
+  minWords: number;
+  maxWords: number;
+  followUpsEs: string[];
+  preparationSeconds: number;
+}
+
+const DELE_CERTIFICATION_SPECS: Record<string, { reading: number[]; listening: number[]; writing: number; speaking: number }> = {
+  A1: { reading: [5, 6, 6, 8], listening: [5, 5, 8, 7], writing: 2, speaking: 3 },
+  A2: { reading: [5, 8, 6, 6], listening: [6, 6, 6, 7], writing: 2, speaking: 3 },
+  B1: { reading: [6, 6, 6, 6, 6], listening: [6, 6, 6, 6, 6], writing: 2, speaking: 4 },
+  B2: { reading: [6, 10, 6, 14], listening: [6, 6, 6, 6, 6], writing: 2, speaking: 3 },
+};
+
+const SIELE_CERTIFICATION_SPECS = {
+  reading: [5, 5, 8, 8, 12],
+  listening: [5, 5, 8, 8, 6, 6],
+  writing: 2,
+  speaking: 5,
+};
+
+export async function generateCertificationExamSection(params: {
+  family: 'DELE' | 'SIELE';
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'ALL';
+  section: 'reading' | 'listening' | 'writing' | 'speaking';
+  attemptIndex?: number;
+}): Promise<CertificationExamTaskPayload[]> {
+  const level = params.family === 'SIELE' ? 'ALL' : (params.level === 'ALL' ? 'A2' : params.level);
+  const familySpecs = params.family === 'SIELE' ? SIELE_CERTIFICATION_SPECS : DELE_CERTIFICATION_SPECS[level];
+  const distribution = params.section === 'reading' || params.section === 'listening'
+    ? familySpecs[params.section] as number[]
+    : [];
+  const taskCount = params.section === 'reading' || params.section === 'listening'
+    ? distribution.length
+    : familySpecs[params.section] as number;
+  const itemCount = distribution.reduce((sum, count) => sum + count, 0);
+  const taskFormatFor = (index: number): 'multiple-choice' | 'matching' | 'gap-fill' => {
+    if (params.family !== 'SIELE') return 'multiple-choice';
+    if (params.section === 'reading' && (index === 2 || index === 3)) return 'matching';
+    if (params.section === 'reading' && index === 4) return 'gap-fill';
+    if (params.section === 'listening' && (index === 0 || index === 2)) return 'matching';
+    return 'multiple-choice';
+  };
+  const sharedBankSizes: Record<string, number> = {
+    'reading-3': 3,
+    'reading-4': 10,
+    'listening-1': 15,
+    'listening-3': 11,
+  };
+  const taskPlan = distribution.length
+    ? distribution.map((count, index) => {
+        const format = taskFormatFor(index);
+        const bankSize = sharedBankSizes[params.section + '-' + (index + 1)];
+        const bankDetail = params.section === 'reading' && index === 3
+          ? '; optionBankEs has two ordered groups of five fragments (first text=A-E, second text=F-J); each item must set optionGroup=1 or 2 and correctIndex=0..4 within that group; four fragments are used and one is a distractor for each text; item.options must be empty'
+          : params.section === 'listening' && index === 0
+            ? '; one two-speaker conversation of about 150-170 words, five short gap statements, choose five correct options from the shared 15-option bank; item.options must be empty'
+            : params.section === 'listening' && index === 2
+              ? '; eight short informal monologues on a common theme matched to 11 descriptions; exactly three bank options are not used; item.options must be empty'
+              : '; each item correctIndex points into the full shared bank; item.options must be empty';
+        return 'Task ' + (index + 1) + ': exactly ' + count + ' items; format=' + format +
+          (bankSize ? '; one shared optionBankEs with exactly ' + bankSize + ' options' + bankDetail :
+            format === 'gap-fill' ? '; each item has exactly 3 local options' : '; each item has exactly 3 local options');
+      }).join('\n')
+    : Array.from({ length: taskCount }, (_, index) => 'Task ' + (index + 1) + ': one open-response task, format=multiple-choice, empty items and empty optionBankEs').join('\n');
+
+  const formatGuide = params.family === 'SIELE'
+    ? params.section === 'reading'
+      ? 'SIELE Global reading has five progressive tasks. Task 1: five independent everyday mini-texts with one question per text (3-option MCQ). Task 2: one practical/personal text with five questions (3-option MCQ). Task 3: read three short texts and match eight statements to the correct one of exactly three text labels in a shared option bank. Task 4: read two incomplete texts, each with four gaps; each text has its own five sentence-fragment choices (ten fragments total in optionBankEs, first five for text 1 and next five for text 2), with one distractor per text. Task 5: twelve contextual gaps in a long specialist text, each with three local options. Item counts: 5, 5, 8, 8, 12.'
+      : params.section === 'listening'
+        ? 'SIELE Global listening has six progressive tasks. Task 1: one 150-170-word conversation between two speakers about a familiar everyday topic; candidates hear it twice and complete five short statements by selecting five of fifteen shared options (ten distractors). Task 2: five short radio/news monologues, each with a three-option question. Task 3: eight short informal monologues on one common theme; match each person to one of eleven descriptions, with three unused distractors. Tasks 4-6: a detailed interview, an extended discussion and a complex recording, each with three-option questions. Counts: 5, 5, 8, 8, 6, 6.'
+        : params.section === 'writing'
+          ? 'SIELE Global written expression has two tasks, each based on a written stimulus and answered with an original written response. The whole section lasts 50 minutes and is assessed by expert raters.'
+          : 'SIELE Global oral expression has five progressive A1-C1 speaking tasks. The candidate responds orally to prompts or recordings through a recording system. The section lasts about 15 minutes and is assessed by expert raters.'
+    : params.section === 'reading'
+      ? 'Create original DELE ' + level + ' reading tasks that match the official level and genres. Use everyday notices, short messages and matching at A1-A2; practical and narrative texts at B1; and complex argumentative, journalistic and opinion texts at B2. Keep the four/five-task structure and the exact item distribution.'
+      : params.section === 'listening'
+        ? 'Create original DELE ' + level + ' listening tasks in the official level progression: short everyday dialogues and announcements at A1-A2; longer conversations, interviews, news and practical situations at B1; and detailed interviews, discussions and radio material at B2. Include complete natural spoken scripts.'
+        : params.section === 'writing'
+          ? 'Create the two original DELE ' + level + ' written-expression tasks. Include a realistic stimulus or communicative situation, a clear purpose, recipient/audience, required content points and an appropriate length for this CEFR level. One task should test interaction and the other expression/opinion or description as appropriate.'
+          : 'Create the official number of original DELE ' + level + ' oral-expression tasks. Follow the real level progression and interaction formats: A1 personal presentation, prepared topic and interviewer conversation; A2 topic presentation, photo description and role-play; B1 presentation, conversation, photo description and simulated dialogue; B2 proposal discussion, imagined photo-based situation and survey/data opinion task.';
+
+  const wordLengthGuide = params.family === 'DELE'
+    ? 'Choose level-appropriate response lengths: A1 short guided messages (about 25-35 words per task); A2 short practical texts (about 60-80 words); B1 connected texts (about 100-150 words); B2 developed and well-structured texts (about 150-180 words).'
+    : 'Choose two different SIELE written tasks, including one interactional and one productive text, with clear real-world communicative purposes. Set realistic word ranges for each task and state them in minWords/maxWords.';
+
+  const diversityGuide = params.family === 'SIELE'
+    ? 'Use standard Spanish across at least three major varieties in the source materials: Peninsular Spanish, Mexican Spanish and Rioplatense/Argentinian Spanish. Keep language natural, non-localized where appropriate, and identify the variety subtly through vocabulary/speaker cues. All instructions and feedback fields must be in Persian.'
+    : 'Use standard, natural Spanish. Prefer Spain Spanish where regional forms matter, but do not use obscure local slang. All instructions and feedback fields must be in Persian.';
+
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(
+    TEXT_MODEL_FALLBACKS,
+    (model) =>
+      ai.models.generateContent({
+        model,
+        contents: `Create a fresh, original, high-quality ${params.family} ${level} Spanish certification mock-exam section for a Persian-speaking candidate.
+
+Section: ${params.section}
+Attempt variation token: ${params.attemptIndex ?? Date.now()}-${Date.now()}
+Official format guidance:
+${formatGuide}
+
+Required task plan (do not change counts):
+${taskPlan}
+
+Requirements:
+- Return JSON { "tasks": [...] } with exactly ${taskCount} tasks.
+- For reading/listening: every task must have exactly the requested number of items; total exactly ${itemCount}.
+- For writing/speaking: every task must have an empty "items" array and a meaningful open-response prompt. Writing must specify minWords/maxWords.
+- Never repeat the same text, scenario, names, locations or question stems within this attempt. Make each new attempt clearly different.
+- Never copy or lightly paraphrase official exam model questions. Compose new, plausible content that tests the same communicative abilities.
+- Every reading stimulus must be coherent, informative and level-appropriate. Do not put the answer in the question wording.
+- Listening stimuli must be complete scripts written to sound natural when read aloud by Spain Spanish TTS. Use speaker labels (HOMBRE/MUJER) where useful. Do not include stage directions in the spoken text.
+- For taskFormat=multiple-choice or gap-fill, each item must have exactly three distinct local options, one unambiguously correct answer, and correctIndex 0..2. For taskFormat=matching, provide one shared optionBankEs of the precise size required in the task plan, set each item's options to [], and set correctIndex to the correct option's index in the shared bank. For SIELE Reading Task 4, set optionGroup=1 for gaps in the first text and 2 for gaps in the second text; correctIndex is 0..4 within that text's own five-fragment set. For all other matching tasks, omit optionGroup and point correctIndex to the full shared bank. Matching options may be reused only when the official task allows it; otherwise each option should be used at most once. Distractors should be plausible, not silly.
+- Use Spanish for stimulusEs, promptEs, titleEs and followUpsEs. Use clear fluent Persian only for titleFa, instructionsFa, promptFa and explanationFa.
+- Provide detailed but concise explanations in Persian that justify each correct answer.
+- For open tasks, give concrete context, audience, communicative purpose and content points. Speaking prompts must include follow-up questions where appropriate.
+- ${wordLengthGuide}
+- ${diversityGuide}
+- For SIELE listening, specify that each script should be listened to twice; include an appropriate variety of voices and speaking speeds for the task level.
+- Set preparationSeconds to an appropriate short planning time for speaking tasks, and 0 for other sections.
+- Return only the JSON object. No markdown.`,
+        config: {
+          thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              tasks: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    taskNumber: { type: Type.INTEGER },
+                    titleFa: { type: Type.STRING },
+                    titleEs: { type: Type.STRING },
+                    instructionsFa: { type: Type.STRING },
+                    stimulusEs: { type: Type.STRING },
+                    taskFormat: { type: Type.STRING },
+                    optionBankEs: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    items: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          promptFa: { type: Type.STRING },
+                          promptEs: { type: Type.STRING },
+                          options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                          correctIndex: { type: Type.INTEGER },
+                          optionGroup: { type: Type.INTEGER },
+                          explanationFa: { type: Type.STRING },
+                        },
+                        required: ['promptFa', 'promptEs', 'options', 'correctIndex', 'explanationFa'],
+                      },
+                    },
+                    minWords: { type: Type.INTEGER },
+                    maxWords: { type: Type.INTEGER },
+                    followUpsEs: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    preparationSeconds: { type: Type.INTEGER },
+                  },
+                  required: ['taskNumber', 'titleFa', 'titleEs', 'instructionsFa', 'stimulusEs', 'taskFormat', 'optionBankEs', 'items', 'minWords', 'maxWords', 'followUpsEs', 'preparationSeconds'],
+                },
+              },
+            },
+            required: ['tasks'],
+          },
+        },
+      }),
+    [429, 503, 404, 400]
+  );
+
+  const parsed = parseModelJson<{ tasks?: CertificationExamTaskPayload[] }>(response.text, 'ساخت آزمون شبیه‌سازی‌شده ناموفق بود.');
+  const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
+  if (rawTasks.length !== taskCount) {
+    throw new Error('مدل تعداد تکلیف‌های موردنیاز را تولید نکرد؛ دوباره تلاش کنید.');
+  }
+  const normalized = rawTasks.map((task, index) => ({
+    taskNumber: index + 1,
+    titleFa: String(task.titleFa || 'تکلیف ' + (index + 1)).trim(),
+    titleEs: String(task.titleEs || 'Tarea ' + (index + 1)).trim(),
+    instructionsFa: String(task.instructionsFa || '').trim(),
+    stimulusEs: String(task.stimulusEs || '').trim(),
+    taskFormat: (task.taskFormat === 'matching' || task.taskFormat === 'gap-fill' ? task.taskFormat : 'multiple-choice') as CertificationExamTaskPayload['taskFormat'],
+    optionBankEs: Array.isArray(task.optionBankEs) ? task.optionBankEs.map((value) => String(value).trim()).filter(Boolean) : [],
+    items: Array.isArray(task.items) ? task.items : [],
+    minWords: Math.max(0, Math.min(1000, Number(task.minWords) || 0)),
+    maxWords: Math.max(0, Math.min(1200, Number(task.maxWords) || 0)),
+    followUpsEs: Array.isArray(task.followUpsEs) ? task.followUpsEs.filter((value) => typeof value === 'string').slice(0, 8) : [],
+    preparationSeconds: Math.max(0, Math.min(900, Number(task.preparationSeconds) || 0)),
+  }));
+  if (params.section === 'reading' || params.section === 'listening') {
+    const actualItems = normalized.reduce((sum, task) => sum + task.items.length, 0);
+    if (actualItems !== itemCount || normalized.some((task, index) => {
+      const expectedBankSize = params.family === 'SIELE'
+        ? sharedBankSizes[params.section + '-' + (index + 1)] || 0
+        : 0;
+      if (task.taskFormat === 'matching') {
+        if (!expectedBankSize || task.optionBankEs.length !== expectedBankSize) return true;
+      } else if (task.optionBankEs.length > 0) {
+        return true;
+      }
+      if (task.items.length !== distribution[index] || task.taskFormat !== taskFormatFor(index)) return true;
+      if (params.family === 'SIELE' && params.section === 'reading' && index === 3) {
+        const firstGroup = task.items.filter((item) => item.optionGroup === 1);
+        const secondGroup = task.items.filter((item) => item.optionGroup === 2);
+        if (firstGroup.length !== 4 || secondGroup.length !== 4 ||
+            new Set(firstGroup.map((item) => item.correctIndex)).size !== 4 ||
+            new Set(secondGroup.map((item) => item.correctIndex)).size !== 4) return true;
+      }
+      if (params.family === 'SIELE' && params.section === 'listening' && (index === 0 || index === 2) &&
+          new Set(task.items.map((item) => item.correctIndex)).size !== task.items.length) return true;
+      return task.items.some((item) => {
+        const options = task.taskFormat === 'matching' ? task.optionBankEs : item.options;
+        const isGroupedReadingMatch = params.family === 'SIELE' && params.section === 'reading' && index === 3;
+        const maxIndex = task.taskFormat === 'matching' ? (isGroupedReadingMatch ? 4 : task.optionBankEs.length - 1) : 2;
+        const validGroup = !isGroupedReadingMatch || item.optionGroup === 1 || item.optionGroup === 2;
+        return !item.promptFa?.trim() || !item.promptEs?.trim() || !Array.isArray(item.options) ||
+          (task.taskFormat === 'matching'
+            ? item.options.length !== 0
+            : item.options.length !== 3 || new Set(item.options.map((option) => String(option).trim())).size !== 3) ||
+          !Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > maxIndex ||
+          !validGroup || options.length < 1;
+      });
+    })) {
+      throw new Error('سؤالات تولیدشده از نظر تعداد یا ساختار پاسخ معتبر نیستند؛ دوباره تلاش کنید.');
+    }
+  } else if (normalized.some((task) => task.items.length > 0 || task.optionBankEs.length > 0 || task.taskFormat !== 'multiple-choice' || !task.instructionsFa || (!task.stimulusEs && !task.followUpsEs.length))) {
+    throw new Error('تکلیف تشریحی تولیدشده کامل نیست؛ دوباره تلاش کنید.');
+  }
+  return normalized;
+}
+
+export async function evaluateCertificationExamSection(params: {
+  family: 'DELE' | 'SIELE';
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'ALL';
+  section: 'writing' | 'speaking';
+  tasks: Array<{
+    titleFa?: string;
+    instructionsFa?: string;
+    stimulusEs?: string;
+    response: string;
+    minWords?: number;
+    maxWords?: number;
+  }>;
+}): Promise<{ score: number; feedbackFa: string; taskFeedback: string[] }> {
+  const submissions = params.tasks.map((task, index) => ({
+    task: index + 1,
+    instruction: (task.instructionsFa || '').slice(0, 900),
+    stimulus: (task.stimulusEs || '').slice(0, 900),
+    answer: (task.response || '').slice(0, 5000),
+    suggestedWordRange: [task.minWords || 0, task.maxWords || 0],
+  }));
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(REVIEW_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `Evaluate this ${params.family} ${params.level} Spanish mock-exam ${params.section} response for a Persian-speaking candidate. This is a practice estimate, not an official score.
+
+Tasks and candidate responses:
+${JSON.stringify(submissions, null, 2)}
+
+Scoring:
+- Give one overall score from 0 to 100.
+- Evaluate task fulfilment, relevance, clarity, coherence/cohesion, vocabulary range and grammatical control at the stated CEFR level.
+- For writing, also assess register, spelling, punctuation and whether all requested content points are covered.
+- For speaking, assess the linguistic content of the supplied transcript only. You CANNOT hear or judge pronunciation, intonation, accent, fluency timing or audio quality; say so in the Persian feedback.
+- Blank or irrelevant answers must receive a very low score.
+- Do not award points merely for length; evaluate quality and completion.
+- Write the full feedback in Persian, with actionable priorities and at least one concrete correction when possible.
+Return JSON with score (0-100), feedbackFa and taskFeedback (one Persian item per submitted task).`,
+      config: {
+        thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score: { type: Type.INTEGER },
+            feedbackFa: { type: Type.STRING },
+            taskFeedback: { type: Type.ARRAY, items: { type: Type.STRING } },
+          },
+          required: ['score', 'feedbackFa', 'taskFeedback'],
+        },
+      },
+    })
+  );
+  const parsed = parseModelJson<{ score?: number; feedbackFa?: string; taskFeedback?: string[] }>(response.text, 'ارزیابی پاسخ‌های آزمون ناموفق بود.');
+  return {
+    score: Math.max(0, Math.min(100, Number(parsed.score) || 0)),
+    feedbackFa: (parsed.feedbackFa || 'ارزیابی انجام شد؛ برای مرور دقیق‌تر خطاهای هر پاسخ را بررسی کنید.').trim(),
+    taskFeedback: Array.isArray(parsed.taskFeedback) ? parsed.taskFeedback.map((value) => String(value).trim()).slice(0, params.tasks.length) : [],
+  };
+}
+
 export async function generateDynamicExamQuestions(params: {
   scopeType: 'level' | 'grammar';
   level?: string;

@@ -16,6 +16,10 @@ import {
   Keyboard,
   Layers,
   Lightbulb,
+  Image as ImageIcon,
+  Apple,
+  House,
+  Dog,
   Loader2,
   PenLine,
   Puzzle,
@@ -69,6 +73,8 @@ import {
 import { GamesWritingWorkspace } from '../components/GamesWritingWorkspace';
 import { CreativeGamesPanel } from '../components/CreativeGamesPanel';
 import { SpeakButton } from '../components/SpeakButton';
+import { PictureWordGame } from '../components/PictureWordGame';
+import { CertificationExamWorkspace } from '../components/CertificationExamWorkspace';
 import foxMascotImg from '../assets/images/character_explorer_fox_1797662853502.jpg';
 
 const ALL_GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDivePoolEntry> = {
@@ -110,7 +116,9 @@ type GameMode =
   | 'detective'
   | 'blitz'
   | 'quest'
-  | 'exam';
+  | 'exam'
+  | 'picture'
+  | 'certification';
 
 const ACCENT_CHARS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
 
@@ -487,6 +495,8 @@ export const GamesView: React.FC<GamesViewProps> = ({
     mode === 'typing' ||
     mode === 'scramble' ||
     mode === 'exam' ||
+    mode === 'picture' ||
+    mode === 'certification' ||
     mode === 'sudoku' ||
     mode === 'crossword' ||
     mode === 'writing' ||
@@ -736,6 +746,8 @@ export const GamesView: React.FC<GamesViewProps> = ({
           blitz: 'دوئل ۶۰ ثانیه‌ای',
           quest: 'ماجراجویی داستانی',
           exam: 'بخش امتحان',
+          picture: 'حدس کلمه از تصویر',
+          certification: 'آزمون DELE / SIELE',
         };
         onLogMistake({
           wrongText: currentQ.options[optIdx] || '',
@@ -1368,6 +1380,22 @@ const handleCrosswordCheck = () => {
       accentBg: 'bg-amber-100/80 dark:bg-amber-900/40',
     },
     {
+      id: 'picture',
+      title: uiLang === 'fa' ? 'حدس کلمه از تصویر' : uiLang === 'es' ? 'Adivina por la imagen' : 'Picture Word Guess',
+      subtitle: uiLang === 'fa' ? 'تصویرسازی‌های برداریِ داخلی و واژه‌های تازه در هر دور؛ کاملاً آفلاین و بدون کلید API.' : 'Fresh illustrated word rounds, stored in the app and fully offline. No image API key.',
+      meta: uiLang === 'fa' ? 'تصویرسازی آفلاین' : 'Offline illustrations',
+      icon: <ImageIcon className="h-5 w-5 text-fuchsia-700 dark:text-amber-300" />,
+      accentBg: 'bg-fuchsia-100/85 dark:bg-fuchsia-950/60',
+    },
+    {
+      id: 'certification',
+      title: uiLang === 'fa' ? 'آزمون DELE / SIELE' : 'DELE / SIELE Mock Exam',
+      subtitle: uiLang === 'fa' ? 'شبیه‌سازی چهار مهارت با تعداد تکلیف، سؤال و زمان‌بندی مطابق ساختار آزمون‌ها.' : 'Four-skill mock exams following official task counts, timing and formats.',
+      meta: uiLang === 'fa' ? 'A1–B2 · SIELE چندسطحی' : 'DELE A1–B2 · SIELE Global',
+      icon: <ClipboardCheck className="h-5 w-5 text-amber-700 dark:text-amber-300" />,
+      accentBg: 'bg-amber-100/90 dark:bg-amber-950/60',
+    },
+    {
       id: 'exam',
       title: t.tabs.games.exam,
       subtitle:
@@ -1492,6 +1520,18 @@ const handleCrosswordCheck = () => {
         <div className="flex items-center justify-between text-[10px] font-bold text-white/90"><span>✦ MI HISTORIA</span><span> A2 · B1</span></div>
         <div className="h-1.5 rounded-full bg-white/20 overflow-hidden"><div className="h-full w-3/4 rounded-full bg-amber-300" /></div>
         <div className="space-y-1.5 opacity-90"><div className="h-1.5 rounded bg-white/75 w-full" /><div className="h-1.5 rounded bg-white/65 w-5/6" /><div className="h-1.5 rounded bg-white/55 w-2/3" /></div>
+      </div>
+    );
+    if (id === 'picture') return (
+      <div className="flex items-center gap-2" dir="ltr">
+        {[Apple, House, Dog].map((Icon, index) => <span key={index} className="h-11 w-11 rounded-2xl bg-white/90 text-purple-800 flex items-center justify-center shadow-sm"><Icon className="h-6 w-6" /></span>)}
+      </div>
+    );
+    if (id === 'certification') return (
+      <div className="flex items-center gap-2">
+        <div className="rounded-xl bg-white/90 text-purple-900 px-3 py-2 text-xs font-black">DELE</div>
+        <div className="rounded-xl bg-white/20 text-white px-3 py-2 text-xs font-black border border-white/40">SIELE</div>
+        <div className="text-[10px] font-bold text-amber-100">4 SKILLS</div>
       </div>
     );
     if (id === 'exam') return (
@@ -1735,7 +1775,20 @@ const handleCrosswordCheck = () => {
             )}
 
             {/* CREATIVE GAMES: DETECTIVE / BLITZ / QUEST */}
-            {mode === 'detective' || mode === 'blitz' || mode === 'quest' ? (
+            {mode === 'picture' ? (
+              <PictureWordGame
+                key={'picture-' + roundSeed}
+                uiLang={uiLang}
+                onEarnXp={onEarnXp}
+                onLogMistake={onLogMistake}
+              />
+            ) : mode === 'certification' ? (
+              <CertificationExamWorkspace
+                key={'certification-' + roundSeed}
+                uiLang={uiLang}
+                onEarnXp={onEarnXp}
+              />
+            ) : mode === 'detective' || mode === 'blitz' || mode === 'quest' ? (
               <CreativeGamesPanel
                 key={`${mode}-${roundSeed}`}
                 mode={mode}
