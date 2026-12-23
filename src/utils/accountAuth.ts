@@ -1,12 +1,29 @@
 import { Capacitor } from '@capacitor/core';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+  type User as FirebaseUser,
+} from 'firebase/auth';
 import type { UiLanguage } from '../types';
 import type { UserAccountSnapshot } from './accountSync';
 import { apiFetch, getApiBaseUrl } from './apiBase';
+import {
+  clearFirebaseSessionCache,
+  fetchFirebaseAccountData,
+  getFirebaseAuth,
+  getGoogleAuthProvider,
+  isFirebaseConfigured,
+  saveFirebaseAccountData,
+} from './firebaseClient';
+
+export type AccountProviderKind = 'firebase' | 'server';
 
 export interface AccountUserSummary {
   uid: string;
   email: string | null;
   displayName: string | null;
+  provider?: AccountProviderKind;
 }
 
 class ClientAccountError extends Error {
@@ -20,19 +37,41 @@ class ClientAccountError extends Error {
 
 // Keep any Bearer fallback token strictly in JS memory (never in localStorage/sessionStorage).
 let memoryBearerToken: string | null = null;
+let activeFirebaseUser: FirebaseUser | null = null;
+let activeServerUser: AccountUserSummary | null = null;
 const authListeners = new Set<(user: AccountUserSummary | null) => void>();
 
-function emitAuthState(user: AccountUserSummary | null): void {
+function toFirebaseSummary(fbUser: FirebaseUser): AccountUserSummary {
+  return {
+    uid: fbUser.uid,
+    email: fbUser.email ?? null,
+    displayName: fbUser.displayName ?? null,
+    provider: 'firebase',
+  };
+}
+
+function getEffectiveAccountUser(): AccountUserSummary | null {
+  if (activeFirebaseUser) return toFirebaseSummary(activeFirebaseUser);
+  if (activeServerUser) return activeServerUser;
+  return null;
+}
+
+function emitEffectiveAuthState(): void {
+  const effective = getEffectiveAccountUser();
   authListeners.forEach((listener) => {
     try {
-      listener(user);
+      listener(effective);
     } catch {
       // ignore listener errors
     }
   });
 }
 
-export function isAccountAuthConfigured(): boolean {
+export function isFirebaseCloudAvailable(): boolean {
+  return typeof window !== 'undefined' && isFirebaseConfigured();
+}
+
+export function isServerAuthAvailable(): boolean {
   if (typeof window === 'undefined') return true;
   if (Capacitor.isNativePlatform() && !getApiBaseUrl()) {
     return false;
@@ -40,8 +79,12 @@ export function isAccountAuthConfigured(): boolean {
   return true;
 }
 
+export function isAccountAuthConfigured(): boolean {
+  return isFirebaseCloudAvailable() || isServerAuthAvailable();
+}
+
 async function authFetchJson<T>(path: string, init?: RequestInit): Promise<T> {
-  if (!isAccountAuthConfigured()) {
+  if (!isServerAuthAvailable()) {
     throw new ClientAccountError(
       'auth/server-unconfigured',
       'ابتدا آدرس سرور را در بخش تنظیمات ذخیره کن.'
@@ -85,18 +128,28 @@ async function authFetchJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function refreshAccountSession(): Promise<AccountUserSummary | null> {
-  if (!isAccountAuthConfigured()) {
+  if (isFirebaseCloudAvailable()) {
+    const fbAuth = getFirebaseAuth();
+    if (fbAuth.currentUser) {
+      activeFirebaseUser = fbAuth.currentUser;
+      emitEffectiveAuthState();
+      return toFirebaseSummary(fbAuth.currentUser);
+    }
+  }
+  if (!isServerAuthAvailable()) {
     memoryBearerToken = null;
-    emitAuthState(null);
+    activeServerUser = null;
+    emitEffectiveAuthState();
     return null;
   }
   const data = await authFetchJson<{ user: AccountUserSummary | null }>('/api/auth/me', {
     method: 'GET',
   });
-  const user = data.user ?? null;
+  const user = data.user ? { ...data.user, provider: 'server' as const } : null;
+  activeServerUser = user;
   if (!user) memoryBearerToken = null;
-  emitAuthState(user);
-  return user;
+  emitEffectiveAuthState();
+  return getEffectiveAccountUser();
 }
 
 export function observeAccountAuth(
@@ -104,10 +157,63 @@ export function observeAccountAuth(
   onError?: (error: Error) => void
 ): () => void {
   authListeners.add(onChange);
-  void refreshAccountSession().catch((err) => {
-    onChange(null);
-    onError?.(err instanceof Error ? err : new Error(String(err)));
-  });
+
+  let firebaseReady = !isFirebaseCloudAvailable();
+  let serverReady = !isServerAuthAvailable();
+  const maybeEmit = () => {
+    if (firebaseReady && serverReady) {
+      onChange(getEffectiveAccountUser());
+    }
+  };
+
+  let unsubFirebase: (() => void) | null = null;
+  if (isFirebaseCloudAvailable()) {
+    try {
+      const fbAuth = getFirebaseAuth();
+      unsubFirebase = onAuthStateChanged(
+        fbAuth,
+        (fbUser) => {
+          activeFirebaseUser = fbUser;
+          firebaseReady = true;
+          if (fbUser) {
+            emitEffectiveAuthState();
+          } else {
+            maybeEmit();
+          }
+        },
+        (error) => {
+          firebaseReady = true;
+          maybeEmit();
+          onError?.(error instanceof Error ? error : new Error(String(error)));
+        }
+      );
+    } catch (error) {
+      firebaseReady = true;
+      onError?.(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
+
+  if (isServerAuthAvailable()) {
+    void authFetchJson<{ user: AccountUserSummary | null }>('/api/auth/me', {
+      method: 'GET',
+    })
+      .then((data) => {
+        activeServerUser = data.user ? { ...data.user, provider: 'server' as const } : null;
+        if (!activeServerUser) memoryBearerToken = null;
+        serverReady = true;
+        maybeEmit();
+      })
+      .catch((err) => {
+        activeServerUser = null;
+        serverReady = true;
+        maybeEmit();
+        if (!activeFirebaseUser) {
+          onError?.(err instanceof Error ? err : new Error(String(err)));
+        }
+      });
+  } else {
+    maybeEmit();
+  }
 
   const onBaseChanged = () => {
     void refreshAccountSession().catch(() => undefined);
@@ -118,10 +224,26 @@ export function observeAccountAuth(
 
   return () => {
     authListeners.delete(onChange);
+    unsubFirebase?.();
     if (typeof window !== 'undefined') {
       window.removeEventListener('lq-api-base-changed', onBaseChanged);
     }
   };
+}
+
+export async function signInWithGoogleAccount(): Promise<AccountUserSummary> {
+  if (!isFirebaseCloudAvailable()) {
+    throw new ClientAccountError(
+      'auth/cloud-unavailable',
+      'ورود ابری گوگل هنوز روی این نسخه فعال نشده است.'
+    );
+  }
+  const fbAuth = getFirebaseAuth();
+  const provider = getGoogleAuthProvider();
+  const credential = await signInWithPopup(fbAuth, provider);
+  activeFirebaseUser = credential.user;
+  emitEffectiveAuthState();
+  return toFirebaseSummary(credential.user);
 }
 
 export async function createAccount(
@@ -141,8 +263,9 @@ export async function createAccount(
     }
   );
   memoryBearerToken = data.token || null;
-  emitAuthState(data.user);
-  return data.user;
+  activeServerUser = { ...data.user, provider: 'server' };
+  emitEffectiveAuthState();
+  return activeServerUser;
 }
 
 export async function signInToAccount(
@@ -160,8 +283,9 @@ export async function signInToAccount(
     }
   );
   memoryBearerToken = data.token || null;
-  emitAuthState(data.user);
-  return data.user;
+  activeServerUser = { ...data.user, provider: 'server' };
+  emitEffectiveAuthState();
+  return activeServerUser;
 }
 
 export async function updateAccountDisplayName(
@@ -171,8 +295,9 @@ export async function updateAccountDisplayName(
     method: 'POST',
     body: JSON.stringify({ displayName: displayName.trim() }),
   });
-  emitAuthState(data.user);
-  return data.user;
+  activeServerUser = { ...data.user, provider: 'server' };
+  emitEffectiveAuthState();
+  return activeServerUser;
 }
 
 export async function changeAccountPassword(
@@ -187,12 +312,17 @@ export async function changeAccountPassword(
     }
   );
   memoryBearerToken = data.token || null;
-  emitAuthState(data.user);
-  return data.user;
+  activeServerUser = { ...data.user, provider: 'server' };
+  emitEffectiveAuthState();
+  return activeServerUser;
 }
 
 export async function fetchAccountAppData(): Promise<UserAccountSnapshot | null> {
-  if (!isAccountAuthConfigured()) return null;
+  const fbUser = activeFirebaseUser ?? (isFirebaseCloudAvailable() ? getFirebaseAuth().currentUser : null);
+  if (fbUser) {
+    return fetchFirebaseAccountData(fbUser);
+  }
+  if (!isServerAuthAvailable()) return null;
   const res = await authFetchJson<{ data: UserAccountSnapshot | null }>('/api/account/data', {
     method: 'GET',
   });
@@ -202,6 +332,10 @@ export async function fetchAccountAppData(): Promise<UserAccountSnapshot | null>
 export async function saveAccountAppData(
   snapshot: UserAccountSnapshot
 ): Promise<{ ok: boolean; updatedAt: string }> {
+  const fbUser = activeFirebaseUser ?? (isFirebaseCloudAvailable() ? getFirebaseAuth().currentUser : null);
+  if (fbUser) {
+    return saveFirebaseAccountData(fbUser, snapshot);
+  }
   return authFetchJson<{ ok: boolean; updatedAt: string }>('/api/account/data', {
     method: 'PUT',
     body: JSON.stringify({ data: snapshot }),
@@ -210,12 +344,23 @@ export async function saveAccountAppData(
 
 export async function signOutAccount(): Promise<void> {
   try {
-    if (isAccountAuthConfigured()) {
-      await authFetchJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+    if (isFirebaseCloudAvailable()) {
+      const fbAuth = getFirebaseAuth();
+      if (fbAuth.currentUser) {
+        await firebaseSignOut(fbAuth);
+      }
+      clearFirebaseSessionCache();
+      activeFirebaseUser = null;
+    }
+    if (isServerAuthAvailable() && activeServerUser) {
+      await authFetchJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }).catch(
+        () => undefined
+      );
     }
   } finally {
     memoryBearerToken = null;
-    emitAuthState(null);
+    activeServerUser = null;
+    emitEffectiveAuthState();
   }
 }
 
@@ -235,6 +380,12 @@ export function accountErrorMessage(error: unknown, lang: UiLanguage): string {
     'auth/network-request-failed': 'اتصال اینترنت برقرار نیست یا سرور پاسخ نمی‌دهد.',
     'auth/server-unconfigured': 'ابتدا آدرس سرور را در تنظیمات (آیکون چرخ‌دنده) وارد و ذخیره کن.',
     'auth/unauthorized': 'نشست شما منقضی شده است؛ دوباره وارد حساب شو.',
+    'auth/popup-blocked': 'مرورگر پنجره ورود گوگل را مسدود کرده است؛ اجازه باز شدن پاپ‌آپ را بده و دوباره تلاش کن.',
+    'auth/popup-closed-by-user': 'پنجره ورود گوگل بسته شد.',
+    'auth/cancelled-popup-request': 'درخواست ورود قبلی لغو شد؛ دوباره امتحان کن.',
+    'auth/unauthorized-domain': 'این دامنه هنوز در فهرست دامنه‌های مجاز Firebase ثبت نشده است.',
+    'auth/operation-not-allowed': 'این روش ورود در تنظیمات Firebase فعال نیست.',
+    unavailable: 'در حال حاضر دسترسی به سرویس ابری ممکن نیست؛ لطفاً اتصال اینترنت یا VPN را بررسی کن.',
   };
   const en: Record<string, string> = {
     'auth/email-already-in-use': 'This email is already registered. Sign in instead.',
@@ -247,6 +398,12 @@ export function accountErrorMessage(error: unknown, lang: UiLanguage): string {
     'auth/network-request-failed': 'Network connection failed. Check your internet connection.',
     'auth/server-unconfigured': 'Set your server URL in Settings first to sign in on mobile.',
     'auth/unauthorized': 'Your session has expired. Please sign in again.',
+    'auth/popup-blocked': 'Pop-up was blocked by the browser. Allow pop-ups and try again.',
+    'auth/popup-closed-by-user': 'Google sign-in window was closed.',
+    'auth/cancelled-popup-request': 'Previous sign-in request was cancelled. Try again.',
+    'auth/unauthorized-domain': 'This domain is not authorized for Firebase sign-in yet.',
+    'auth/operation-not-allowed': 'This sign-in method is not enabled in Firebase.',
+    unavailable: 'Cloud sync service is currently unreachable. Check your connection and try again.',
   };
   const es: Record<string, string> = {
     'auth/email-already-in-use': 'Este correo ya está registrado. Inicia sesión.',
@@ -259,6 +416,12 @@ export function accountErrorMessage(error: unknown, lang: UiLanguage): string {
     'auth/network-request-failed': 'No se pudo conectar. Comprueba tu conexión.',
     'auth/server-unconfigured': 'Configura la URL del servidor en Ajustes para iniciar sesión.',
     'auth/unauthorized': 'Tu sesión expiró. Vuelve a iniciar sesión.',
+    'auth/popup-blocked': 'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo de nuevo.',
+    'auth/popup-closed-by-user': 'Se cerró la ventana de inicio de sesión de Google.',
+    'auth/cancelled-popup-request': 'Se canceló la solicitud anterior. Inténtalo de nuevo.',
+    'auth/unauthorized-domain': 'Este dominio aún no está autorizado en Firebase.',
+    'auth/operation-not-allowed': 'Este método de acceso no está habilitado en Firebase.',
+    unavailable: 'No se pudo conectar con la nube ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
   };
   const maps = lang === 'fa' ? fa : lang === 'es' ? es : en;
   if (maps[code]) return maps[code];

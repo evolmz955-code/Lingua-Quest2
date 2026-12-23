@@ -1,8 +1,31 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { spawn } from 'child_process';
+import { GoogleGenAI, Modality, ThinkingLevel, Type } from '@google/genai';
 import { isLikelyNonPersianExplanation } from '../src/utils/liveTranscriptLogic.ts';
+import { classifyVocabularyEntry } from '../src/utils/vocabCategorizer.ts';
+import {
+  CORE_FEMALE_VOICES,
+  CORE_MALE_VOICES,
+  FEMALE_VOICES,
+  MALE_VOICES,
+  VOICE_PERSONA_DIRECTIONS,
+  buildSpeakerAnnouncementEs,
+  minExpectedPcmBytesForText,
+  parseExamListeningScript,
+  parseRetryAfterMs,
+  selectExamTtsModels,
+  spanishNumberWord,
+  splitTextIntoSpeakableChunks,
+  type ExamTtsModelId,
+  type ExamVoiceName,
+} from '../src/utils/examAudioLogic.ts';
+import {
+  SIELE_SHARED_BANK_SIZES,
+  expectedTaskFormatForCertification,
+  normalizeAndValidateCertificationTasks,
+} from '../src/utils/certificationExamValidation.ts';
 
 function requireApiKey(): string {
   const key = process.env.GEMINI_API_KEY?.trim();
@@ -68,7 +91,31 @@ interface CachedAudioEntry {
 const serverTtsCache = new Map<string, CachedAudioEntry>();
 const MAX_TTS_CACHE = 200;
 const TTS_CACHE_DIR = path.resolve(process.cwd(), '.tts-cache');
+const ttsModelCooldownUntil = new Map<string, number>();
 let geminiTtsCooldownUntil = 0;
+
+function markTtsModelCooldown(model: string, status: number, message: string): void {
+  if (status === 429) {
+    const ms = parseRetryAfterMs(message, 15 * 60 * 1000);
+    ttsModelCooldownUntil.set(model, Date.now() + ms);
+  } else if (status === 503) {
+    ttsModelCooldownUntil.set(model, Date.now() + 90 * 1000);
+  } else if (status === 404) {
+    ttsModelCooldownUntil.set(model, Date.now() + 30 * 60 * 1000);
+  }
+}
+
+function getAllStudioTtsCoolingDown(): boolean {
+  const all: ExamTtsModelId[] = [
+    'gemini-3.1-flash-tts-preview',
+    'gemini-2.5-flash-preview-tts',
+    'gemini-3.8-flash-lite-tts',
+    'gemini-3.8-flash-tts',
+    'gemini-2.5-pro-preview-tts',
+  ];
+  const now = Date.now();
+  return all.every((m) => (ttsModelCooldownUntil.get(m) ?? 0) > now);
+}
 
 function getCacheHash(key: string): string {
   return crypto.createHash('sha256').update(key).digest('hex');
@@ -401,6 +448,13 @@ const REVIEW_MODEL_FALLBACKS = [
   'gemini-3.5-flash-lite',
   'gemini-4-hydrogen',
 ] as const;
+// Timed exam Writing/Speaking grading must never stall behind slow/hanging models.
+const EXAM_EVAL_MODEL_FALLBACKS = [
+  'gemini-3.5-flash-lite',
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+] as const;
 const STT_MODEL_FALLBACKS = [
   'gemini-3.5-transcribe',
   'gemini-3.5-flash-lite',
@@ -638,35 +692,802 @@ function parseModelJson<T>(rawText: string | undefined, fallbackMsg: string): T 
   }
 }
 
+function extractInteractionAudioBase64(interaction: {
+  output_audio?: { data?: string; mime_type?: string } | null;
+  steps?: Array<{ type?: string; content?: Array<{ type?: string; data?: string; mime_type?: string }> }>;
+}): { audioBase64: string; mimeType: 'audio/wav' | 'audio/mpeg' } | null {
+  const direct = interaction?.output_audio?.data;
+  if (direct) {
+    const mime = (interaction.output_audio?.mime_type || '').toLowerCase();
+    return {
+      audioBase64: direct,
+      mimeType: mime.includes('mpeg') || mime.includes('mp3') ? 'audio/mpeg' : 'audio/wav',
+    };
+  }
+  const steps = Array.isArray(interaction?.steps) ? interaction.steps : [];
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const content = Array.isArray(steps[i]?.content) ? steps[i].content! : [];
+    for (let j = content.length - 1; j >= 0; j--) {
+      const part = content[j];
+      if (part?.type === 'audio' && part?.data) {
+        const mime = (part.mime_type || '').toLowerCase();
+        return {
+          audioBase64: part.data,
+          mimeType: mime.includes('mpeg') || mime.includes('mp3') ? 'audio/mpeg' : 'audio/wav',
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function makeTtsHttpError(status: number, message: string): Error & { status: number } {
+  const err = new Error(message) as Error & { status: number };
+  err.status = status;
+  return err;
+}
+
+function buildAccentInstruction(languageTag: string): string {
+  if (languageTag === 'es-MX') {
+    return 'authentic neutral Mexican Spanish (es-MX, natural Mexico City accent)';
+  }
+  if (languageTag === 'es-AR') {
+    return 'authentic Rioplatense Spanish (es-AR, natural Argentina accent)';
+  }
+  return 'authentic Peninsular Castilian Spanish from Madrid, Spain (es-ES, clear distinción for z and ce/ci)';
+}
+
+function normalizeInlineAudioEntry(inline: { data?: string; mimeType?: string }): CachedAudioEntry | null {
+  if (!inline?.data) return null;
+  const mime = (inline.mimeType || '').toLowerCase();
+  if (mime.includes('mpeg') || mime.includes('mp3')) {
+    return { audioBase64: inline.data, mimeType: 'audio/mpeg' };
+  }
+  if (mime.includes('wav')) {
+    return { audioBase64: inline.data, mimeType: 'audio/wav' };
+  }
+  const rateMatch = mime.match(/rate=(\d+)/);
+  const rate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
+  return {
+    audioBase64: wrapPcm16ToWavBase64(inline.data, rate),
+    mimeType: 'audio/wav',
+  };
+}
+
+/**
+ * Direct REST call to v1beta generateContent TTS models (gemini-3.1-flash-tts-preview,
+ * gemini-2.5-flash-preview-tts, gemini-2.5-pro-preview-tts).
+ * Avoids @google/genai's silent 32-second internal retry loop on HTTP 429!
+ */
+async function callGeminiGenerateContentTts(params: {
+  model: ExamTtsModelId;
+  prompt: string;
+  voice?: ExamVoiceName;
+  speakers?: Array<{ speaker: string; voice: ExamVoiceName }>;
+  timeoutMs?: number;
+}): Promise<CachedAudioEntry> {
+  const apiKey = requireApiKey();
+  const speechConfig =
+    params.speakers && params.speakers.length >= 2
+      ? {
+          multiSpeakerVoiceConfig: {
+            speakerVoiceConfigs: params.speakers.map((s) => ({
+              speaker: s.speaker,
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: s.voice } },
+            })),
+          },
+        }
+      : {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: params.voice || 'Kore' },
+          },
+        };
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${params.model}:generateContent?key=${encodeURIComponent(
+      apiKey
+    )}`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'aistudio-build',
+      },
+      signal: AbortSignal.timeout(params.timeoutMs ?? 18000),
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: params.prompt }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig,
+        },
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    markTtsModelCooldown(params.model, res.status, errText);
+    throw makeTtsHttpError(res.status, errText.slice(0, 400) || `TTS HTTP ${res.status}`);
+  }
+
+  const json = (await res.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> };
+    }>;
+  };
+  const inline = json?.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data)?.inlineData;
+  const entry = inline ? normalizeInlineAudioEntry(inline) : null;
+  if (!entry) {
+    throw makeTtsHttpError(502, `No audio data returned by ${params.model}`);
+  }
+  return entry;
+}
+
+/**
+ * Direct REST call to v1beta interactions TTS models (gemini-3.8-flash-lite-tts, gemini-3.8-flash-tts).
+ * Avoids @google/genai's silent 32-second internal retry loop on HTTP 429!
+ */
+async function callGeminiInteractionsTts(params: {
+  model: 'gemini-3.8-flash-lite-tts' | 'gemini-3.8-flash-tts';
+  turns: Array<{ speakerKey?: string; text: string; style: string }>;
+  voice?: ExamVoiceName;
+  speakers?: Array<{ speaker: string; voice: ExamVoiceName }>;
+  language?: string;
+  timeoutMs?: number;
+}): Promise<CachedAudioEntry> {
+  const apiKey = requireApiKey();
+  const isMulti = Boolean(params.speakers && params.speakers.length >= 2);
+  const body = {
+    model: params.model,
+    input: params.turns.map((t) => ({
+      type: 'text',
+      text: isMulti && t.speakerKey ? `${t.speakerKey}: ${t.text}` : t.text,
+      annotations: [
+        isMulti && t.speakerKey
+          ? { type: 'speech_metadata', speaker: t.speakerKey, style: t.style }
+          : { type: 'speech_metadata', style: t.style },
+      ],
+    })),
+    response_format: { type: 'audio' },
+    generation_config: {
+      speech_config: isMulti
+        ? { speakers: params.speakers }
+        : [{ language: params.language || 'es-ES', voice: params.voice || 'Aoede' }],
+    },
+    store: false,
+  };
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/interactions?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'aistudio-build',
+      },
+      signal: AbortSignal.timeout(params.timeoutMs ?? 15000),
+      body: JSON.stringify(body),
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    markTtsModelCooldown(params.model, res.status, errText);
+    throw makeTtsHttpError(res.status, errText.slice(0, 400) || `Interactions TTS HTTP ${res.status}`);
+  }
+
+  const json = (await res.json()) as any;
+  const extracted = extractInteractionAudioBase64(json);
+  if (!extracted?.audioBase64) {
+    throw makeTtsHttpError(502, `No audio data returned by ${params.model}`);
+  }
+  return extracted;
+}
+
+const MAX_LIVE_VOICE_CONCURRENCY = 4;
+let activeLiveVoiceCount = 0;
+const liveVoiceWaitQueue: Array<() => void> = [];
+
+async function withLiveVoiceSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (activeLiveVoiceCount >= MAX_LIVE_VOICE_CONCURRENCY) {
+    await new Promise<void>((resolve) => liveVoiceWaitQueue.push(resolve));
+  }
+  activeLiveVoiceCount += 1;
+  try {
+    return await fn();
+  } finally {
+    activeLiveVoiceCount = Math.max(0, activeLiveVoiceCount - 1);
+    const next = liveVoiceWaitQueue.shift();
+    if (next) next();
+  }
+}
+
+async function decodeAudioBufferToPcm24k(audioBuf: Buffer, inputFormat: 'mp3' | 'wav' = 'mp3'): Promise<Buffer> {
+  return await new Promise<Buffer>((resolve, reject) => {
+    const proc = spawn('ffmpeg', [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      inputFormat,
+      '-i',
+      'pipe:0',
+      '-f',
+      's16le',
+      '-ac',
+      '1',
+      '-ar',
+      '24000',
+      'pipe:1',
+    ]);
+    const chunks: Buffer[] = [];
+    let errText = '';
+    const timer = setTimeout(() => {
+      try { proc.kill('SIGKILL'); } catch { /* ignore */ }
+      reject(new Error('ffmpeg decode timeout'));
+    }, 8000);
+    proc.stdout.on('data', (d: Buffer) => chunks.push(d));
+    proc.stderr.on('data', (d: Buffer) => { errText += d.toString(); });
+    proc.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    proc.on('close', (code) => {
+      clearTimeout(timer);
+      const pcm = Buffer.concat(chunks);
+      if (code === 0 && pcm.length > 0) resolve(pcm);
+      else reject(new Error(errText || `ffmpeg exited ${code}`));
+    });
+    proc.stdin.end(audioBuf);
+  });
+}
+
+async function synthesizeOneChunkViaFreshLiveSession(params: {
+  speakerKey: string;
+  voice: ExamVoiceName;
+  languageTag: string;
+  isAnnouncer?: boolean;
+  chunkText: string;
+  promptOverride?: string;
+}): Promise<Buffer> {
+  const liveAi = getLiveAiClient();
+  const accent = buildAccentInstruction(params.languageTag);
+  const persona = params.isAnnouncer
+    ? 'Crisp, neutral, authoritative official Spanish exam narrator voice. Short, clear, brisk announcement.'
+    : VOICE_PERSONA_DIRECTIONS[params.voice] || 'Clear native Spanish speaker.';
+
+  const systemText = params.isAnnouncer
+    ? `Eres una locutora española de exámenes oficiales. Aceto: ${accent}. ` +
+      `Lee en voz alta ÚNICAMENTE la palabra numérica exacta que está después de "Número:" (por ejemplo: uno, dos, tres). ` +
+      `No agregues "hablante", saludos ni palabras extra. Habla siempre en voz alta.`
+    : `You are a professional voice-over actor recording a Spanish listening exam. ` +
+      `Accent: ${accent}. Vocal character: ${persona} ` +
+      `Read aloud the EXACT Spanish text from the user message verbatim from first word to last word. ` +
+      `Do NOT stop early, do NOT skip words, NEVER summarize, NEVER answer questions, and NEVER add extra words.`;
+
+  const userText = params.promptOverride ?? params.chunkText;
+  const minBytes = minExpectedPcmBytesForText(params.chunkText);
+  const chunkTimeoutMs = params.isAnnouncer
+    ? 12000
+    : Math.max(18000, Math.min(45000, 10000 + params.chunkText.length * 145));
+
+  return await withLiveVoiceSlot(async () => {
+    let session: Awaited<ReturnType<typeof liveAi.live.connect>> | null = null;
+    const activeChunks: Buffer[] = [];
+    let sawTurnComplete = false;
+    let sawGenComplete = false;
+    let closedUnexpectedly = false;
+    let closeReason = '';
+    let genCompleteDrainTimer: ReturnType<typeof setTimeout> | null = null;
+    let resolveTurn: (() => void) | null = null;
+
+    const clearDrain = () => {
+      if (genCompleteDrainTimer) {
+        clearTimeout(genCompleteDrainTimer);
+        genCompleteDrainTimer = null;
+      }
+    };
+
+    const finishTurn = () => {
+      clearDrain();
+      const done = resolveTurn;
+      resolveTurn = null;
+      if (done) done();
+    };
+
+    try {
+      session = await liveAi.live.connect({
+        model: 'gemini-2.5-flash-native-audio-latest',
+        config: {
+          responseModalities: [Modality.AUDIO],
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: params.voice } },
+          },
+          systemInstruction: {
+            parts: [{ text: systemText }],
+          },
+        },
+        callbacks: {
+          onmessage: (msg: any) => {
+            const parts = msg?.serverContent?.modelTurn?.parts || [];
+            for (const p of parts) {
+              if (p?.inlineData?.data) {
+                activeChunks.push(Buffer.from(p.inlineData.data, 'base64'));
+              }
+            }
+            if (msg?.serverContent?.turnComplete) {
+              sawTurnComplete = true;
+              finishTurn();
+            } else if (msg?.serverContent?.generationComplete) {
+              sawGenComplete = true;
+              if (!genCompleteDrainTimer) {
+                genCompleteDrainTimer = setTimeout(() => {
+                  sawTurnComplete = true;
+                  finishTurn();
+                }, 2500);
+              }
+            }
+          },
+          onerror: (err: any) => {
+            closedUnexpectedly = true;
+            closeReason = String(err?.message || err || 'Live audio error');
+            finishTurn();
+          },
+          onclose: (ev: any) => {
+            if (!sawTurnComplete) {
+              closedUnexpectedly = true;
+              closeReason = String(ev?.reason || ev?.code || 'closed');
+            }
+            finishTurn();
+          },
+        },
+      });
+
+      const donePromise = new Promise<void>((resolve) => {
+        resolveTurn = resolve;
+      });
+      session.sendClientContent({
+        turns: [{ role: 'user', parts: [{ text: userText }] }],
+        turnComplete: true,
+      });
+
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let timedOut = false;
+      await Promise.race([
+        donePromise,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(() => {
+            timedOut = true;
+            resolve();
+          }, chunkTimeoutMs);
+        }),
+      ]);
+      if (timer) clearTimeout(timer);
+      clearDrain();
+      resolveTurn = null;
+
+      const pcm = Buffer.concat(activeChunks);
+      if (closedUnexpectedly && !sawTurnComplete) {
+        throw new Error(`Live session closed early for ${params.speakerKey} (${params.voice}): ${closeReason}`);
+      }
+      if (timedOut && !sawTurnComplete && !sawGenComplete) {
+        throw new Error(`Timed out generating chunk for ${params.speakerKey} (${params.voice}) after ${pcm.length} bytes`);
+      }
+      if (pcm.length < minBytes) {
+        throw new Error(
+          `Incomplete Live audio for ${params.speakerKey} (${params.voice}): got ${pcm.length} bytes (< min ${minBytes}) for "${params.chunkText.slice(0, 48)}"`
+        );
+      }
+      return pcm;
+    } finally {
+      clearDrain();
+      if (session) {
+        try { session.close(); } catch { /* ignore */ }
+        session = null;
+      }
+    }
+  });
+}
+
+async function synthesizeTurnsViaLiveVoice(params: {
+  speakerKey: string;
+  voice: ExamVoiceName;
+  fallbackVoice?: ExamVoiceName;
+  gender?: 'male' | 'female';
+  languageTag: string;
+  isAnnouncer?: boolean;
+  turns: Array<{ index: number; text: string }>;
+}): Promise<Array<{ index: number; pcm: Buffer }>> {
+  const results: Array<{ index: number; pcm: Buffer }> = [];
+  const sentenceGap = Buffer.alloc(Math.floor(24000 * 2 * 0.16));
+
+  const synthesizeChunkReliable = async (
+    text: string,
+    activeVoice: ExamVoiceName,
+    depth = 0
+  ): Promise<{ pcm: Buffer; usedVoice: ExamVoiceName }> => {
+    let voiceToUse = activeVoice;
+    let lastErr: unknown = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const promptOverride = params.isAnnouncer
+          ? `Número: ${text.replace(/\.$/, '')}.`
+          : undefined;
+        const pcm = await synthesizeOneChunkViaFreshLiveSession({
+          speakerKey: params.speakerKey,
+          voice: voiceToUse,
+          languageTag: params.languageTag,
+          isAnnouncer: params.isAnnouncer,
+          chunkText: text,
+          promptOverride,
+        });
+        return { pcm, usedVoice: voiceToUse };
+      } catch (err) {
+        lastErr = err;
+        const msg = String(err instanceof Error ? err.message : err || '');
+        const isUnsupportedVoice = /invalid|voice|1007|not found|unsupported/i.test(msg);
+        if (isUnsupportedVoice) {
+          const coreFallback: ExamVoiceName =
+            params.fallbackVoice && params.fallbackVoice !== voiceToUse
+              ? params.fallbackVoice
+              : params.gender === 'male'
+                ? CORE_MALE_VOICES[0]
+                : CORE_FEMALE_VOICES[0];
+          if (coreFallback !== voiceToUse) {
+            console.warn(`Voice ${voiceToUse} rejected by Live API, switching to ${coreFallback}`);
+            voiceToUse = coreFallback;
+            continue;
+          }
+        }
+        // On non-announcer long chunks that cut short, bisect once into smaller ~130-char sub-chunks
+        if (!params.isAnnouncer && attempt === 2 && depth === 0 && text.length > 140) {
+          const smaller = splitTextIntoSpeakableChunks(text, 130);
+          if (smaller.length >= 2) {
+            const subBufs: Buffer[] = [];
+            for (let si = 0; si < smaller.length; si++) {
+              const subRes = await synthesizeChunkReliable(smaller[si], voiceToUse, depth + 1);
+              voiceToUse = subRes.usedVoice;
+              subBufs.push(subRes.pcm);
+              if (si + 1 < smaller.length) subBufs.push(sentenceGap);
+            }
+            return { pcm: Buffer.concat(subBufs), usedVoice: voiceToUse };
+          }
+        }
+        if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, 450 * attempt));
+        }
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error(`Chunk synthesis failed for ${params.speakerKey}`);
+  };
+
+  // Run chunks across all turns of this speaker in clean parallel batches via fresh Live sessions
+  // (avoiding session-state saturation while keeping execution fast!)
+  const chunkJobs: Array<{ turnIdxPos: number; chunkIdx: number; text: string }> = [];
+  params.turns.forEach((turn, turnIdxPos) => {
+    const speakableChunks = params.isAnnouncer
+      ? [turn.text]
+      : splitTextIntoSpeakableChunks(turn.text, 220);
+    speakableChunks.forEach((chunkText, chunkIdx) => {
+      chunkJobs.push({ turnIdxPos, chunkIdx, text: chunkText });
+    });
+  });
+
+  const jobPcms = new Array<Buffer>(chunkJobs.length);
+  let activeVoice = params.voice;
+  for (let i = 0; i < chunkJobs.length; i += 3) {
+    const slice = chunkJobs.slice(i, i + 3);
+    const outSlice = await Promise.all(
+      slice.map(async (job, offset) => {
+        const res = await synthesizeChunkReliable(job.text, activeVoice);
+        activeVoice = res.usedVoice;
+        return { jobIdx: i + offset, pcm: res.pcm };
+      })
+    );
+    for (const item of outSlice) {
+      jobPcms[item.jobIdx] = item.pcm;
+    }
+  }
+
+  for (let tPos = 0; tPos < params.turns.length; tPos++) {
+    const turn = params.turns[tPos];
+    const partsForTurn = chunkJobs
+      .map((j, jIdx) => ({ j, pcm: jobPcms[jIdx] }))
+      .filter((entry) => entry.j.turnIdxPos === tPos)
+      .sort((a, b) => a.j.chunkIdx - b.j.chunkIdx)
+      .map((entry) => entry.pcm);
+
+    const turnBufs: Buffer[] = [];
+    for (let pi = 0; pi < partsForTurn.length; pi++) {
+      if (partsForTurn[pi] && partsForTurn[pi].length > 0) {
+        turnBufs.push(partsForTurn[pi]);
+        if (pi + 1 < partsForTurn.length) turnBufs.push(sentenceGap);
+      }
+    }
+    const pcm = Buffer.concat(turnBufs);
+    if (pcm.length === 0) {
+      throw new Error(`No PCM synthesized for turn ${turn.index} (${params.speakerKey})`);
+    }
+    results.push({ index: turn.index, pcm });
+  }
+
+  return results;
+}
+
+const announcerPcmCache = new Map<string, Buffer>();
+
+/**
+ * Generates and permanently caches short crisp Spanish cardinal numbers ONLY
+ * ("Uno.", "Dos.", "Tres.", ...) starting strictly from Speaker 1, with per-number retry
+ * and ffmpeg es-ES MP3 fallback so Speaker 1 or any number is NEVER skipped.
+ */
+async function getAnnouncerNumberClips(
+  numbers: number[],
+  languageTag: string
+): Promise<Map<number, Buffer>> {
+  const uniqueNums = [...new Set(numbers.filter((n) => Number.isFinite(n) && n >= 1))].sort((a, b) => a - b);
+  const clipMap = new Map<number, Buffer>();
+  const missing: number[] = [];
+
+  for (const n of uniqueNums) {
+    const key = `es-num-v2::${languageTag}::${n}`;
+    const mem = announcerPcmCache.get(key);
+    if (mem && mem.length >= 8000) {
+      clipMap.set(n, mem);
+      continue;
+    }
+    const disk = getCachedTts(key);
+    if (disk?.audioBase64) {
+      const buf = Buffer.from(disk.audioBase64, 'base64');
+      if (buf.length >= 8000) {
+        announcerPcmCache.set(key, buf);
+        clipMap.set(n, buf);
+        continue;
+      }
+    }
+    missing.push(n);
+  }
+
+  if (missing.length === 0) return clipMap;
+
+  // Synthesize each missing number cleanly (each number has retries + deterministic es-ES MP3 fallback)
+  await Promise.all(
+    missing.map(async (n) => {
+      const key = `es-num-v2::${languageTag}::${n}`;
+      const numWord = spanishNumberWord(n);
+      let pcm: Buffer | null = null;
+      try {
+        const synthesized = await synthesizeTurnsViaLiveVoice({
+          speakerKey: `Announcer_${n}`,
+          voice: 'Kore',
+          fallbackVoice: 'Aoede',
+          gender: 'female',
+          languageTag,
+          isAnnouncer: true,
+          turns: [{ index: n, text: buildSpeakerAnnouncementEs(n) }],
+        });
+        if (synthesized[0]?.pcm && synthesized[0].pcm.length >= 8000) {
+          pcm = synthesized[0].pcm;
+        }
+      } catch (liveErr) {
+        console.warn(`Live announcer number ${n} failed, falling back to es-ES audio:`, liveErr instanceof Error ? liveErr.message : liveErr);
+      }
+
+      if (!pcm) {
+        try {
+          const mp3 = await synthesizeFreeSpainMp3(`${numWord}.`);
+          const decoded = await decodeAudioBufferToPcm24k(Buffer.from(mp3.audioBase64, 'base64'), 'mp3');
+          if (decoded.length >= 4000) {
+            pcm = decoded;
+          }
+        } catch (fbErr) {
+          console.warn(`Fallback announcer number ${n} failed:`, fbErr instanceof Error ? fbErr.message : fbErr);
+        }
+      }
+
+      if (pcm && pcm.length > 0) {
+        announcerPcmCache.set(key, pcm);
+        setCachedTts(key, { audioBase64: pcm.toString('base64'), mimeType: 'audio/wav' });
+        clipMap.set(n, pcm);
+      }
+    })
+  );
+
+  return clipMap;
+}
+
+/**
+ * Generates genuinely natural, distinct multi-voice Spanish audio via
+ * gemini-2.5-flash-native-audio-latest Live API (dedicated fresh session per chunk
+ * so long SIELE/DELE monologues and dialogues are NEVER truncated or reordered).
+ * Optionally prepends cached pure Spanish number announcements ("Uno.", "Dos.", ...)
+ * starting from Speaker 1 for 3+ speaker sets.
+ */
+async function synthesizeExamAudioViaLiveFallback(params: {
+  turns: Array<{
+    speaker: 'male' | 'female';
+    speakerKey: string;
+    speakerLabel: string;
+    speakerNumber?: number;
+    voice: ExamVoiceName;
+    text: string;
+  }>;
+  languageTag: string;
+  announceNumbers?: boolean;
+}): Promise<CachedAudioEntry> {
+  const bySpeaker = new Map<
+    string,
+    {
+      speakerKey: string;
+      gender: 'male' | 'female';
+      voice: ExamVoiceName;
+      turns: Array<{ index: number; text: string }>;
+    }
+  >();
+
+  params.turns.forEach((turn, index) => {
+    const existing = bySpeaker.get(turn.speakerKey);
+    if (existing) {
+      existing.turns.push({ index, text: turn.text });
+    } else {
+      bySpeaker.set(turn.speakerKey, {
+        speakerKey: turn.speakerKey,
+        gender: turn.speaker,
+        voice: turn.voice,
+        turns: [{ index, text: turn.text }],
+      });
+    }
+  });
+
+  const groups = Array.from(bySpeaker.values());
+  const allParts: Array<{ index: number; pcm: Buffer }> = [];
+
+  const numberedTurns = params.turns
+    .map((t) => t.speakerNumber)
+    .filter((n): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 1);
+
+  const announcerPromise =
+    params.announceNumbers && numberedTurns.length > 0
+      ? getAnnouncerNumberClips(numberedTurns, params.languageTag)
+      : Promise.resolve(new Map<number, Buffer>());
+
+  const runSpeakerGroup = async (g: (typeof groups)[number], groupIdx: number) => {
+    const corePool = g.gender === 'male' ? CORE_MALE_VOICES : CORE_FEMALE_VOICES;
+    const fallbackVoice = corePool[groupIdx % corePool.length];
+    return await synthesizeTurnsViaLiveVoice({
+      speakerKey: g.speakerKey,
+      voice: g.voice,
+      fallbackVoice,
+      gender: g.gender,
+      languageTag: params.languageTag,
+      turns: g.turns,
+    });
+  };
+
+  // Since chunks inside each speaker share the global concurrency semaphore (max 4 live sockets),
+  // we can run all speaker groups cleanly via Promise.all!
+  const groupResults = await Promise.all(groups.map((g, idx) => runSpeakerGroup(g, idx)));
+  for (const parts of groupResults) {
+    allParts.push(...parts);
+  }
+
+  const announcerClips = await announcerPromise;
+
+  if (allParts.length !== params.turns.length) {
+    throw makeTtsHttpError(503, 'تولید بخش‌هایی از فایل صوتی کامل نشد؛ لطفاً دوباره تلاش کن.');
+  }
+
+  allParts.sort((a, b) => a.index - b.index);
+  // 24kHz * 2 bytes/sample: crisp separation for multi-speaker exams
+  const introGap = Buffer.alloc(Math.floor(24000 * 2 * 0.28));
+  const turnGap = Buffer.alloc(Math.floor(24000 * 2 * (params.announceNumbers ? 0.62 : 0.38)));
+  const stitched: Buffer[] = [];
+  const announcedNumbers = new Set<number>();
+  allParts.forEach((part, idx) => {
+    if (params.announceNumbers) {
+      const turnMeta = params.turns[part.index];
+      const spNum = turnMeta?.speakerNumber;
+      if (typeof spNum === 'number' && !announcedNumbers.has(spNum)) {
+        announcedNumbers.add(spNum);
+        const introPcm = announcerClips.get(spNum);
+        if (introPcm && introPcm.length > 0) {
+          stitched.push(introPcm);
+          stitched.push(introGap);
+        }
+      }
+    }
+    stitched.push(part.pcm);
+    if (idx + 1 < allParts.length) {
+      stitched.push(turnGap);
+    }
+  });
+
+  const fullPcm = Buffer.concat(stitched);
+  return {
+    audioBase64: wrapPcm16ToWavBase64(fullPcm.toString('base64'), 24000),
+    mimeType: 'audio/wav',
+  };
+}
+
+async function synthesizeStudioSingleTurn(params: {
+  text: string;
+  voice: ExamVoiceName;
+  style: string;
+  language?: string;
+}): Promise<CachedAudioEntry> {
+  const languageTag = params.language || 'es-ES';
+  const candidates = selectExamTtsModels('single', ttsModelCooldownUntil);
+
+  let lastErr: unknown = null;
+  for (const model of candidates) {
+    try {
+      if (model === 'gemini-3.8-flash-lite-tts' || model === 'gemini-3.8-flash-tts') {
+        return await callGeminiInteractionsTts({
+          model,
+          turns: [{ text: params.text, style: params.style }],
+          voice: params.voice,
+          language: languageTag,
+          timeoutMs: 14000,
+        });
+      }
+      const prompt = `Generate audio ONLY. Do not output text. Read aloud the following Spanish transcript naturally in ${buildAccentInstruction(
+        languageTag
+      )}. ${params.style}\n\nTranscript:\n${params.text}`;
+      return await callGeminiGenerateContentTts({
+        model,
+        prompt,
+        voice: params.voice,
+        timeoutMs: 16000,
+      });
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  // Seamless natural-voice fallback via Gemini Live Native Audio when 10/day TTS quota is exhausted
+  try {
+    return await synthesizeExamAudioViaLiveFallback({
+      turns: [
+        {
+          speaker: 'female',
+          speakerKey: 'Speaker_1',
+          speakerLabel: 'Locutora',
+          voice: params.voice,
+          text: params.text,
+        },
+      ],
+      languageTag,
+    });
+  } catch (liveErr) {
+    lastErr = liveErr;
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('فایل صوتی از مدل دریافت نشد.');
+}
+
 export async function generateSingleVoiceTts(params: {
   text: string;
   voiceName?: string;
   style?: string;
   preferStudio?: boolean;
 }): Promise<CachedAudioEntry> {
-  const allowedVoices = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr', 'Aoede', 'Leda'];
-  const voiceName = allowedVoices.includes(params.voiceName || '')
-    ? params.voiceName!
+  const allowedVoices: ExamVoiceName[] = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr', 'Aoede', 'Leda'];
+  const voiceName: ExamVoiceName = allowedVoices.includes(params.voiceName as ExamVoiceName)
+    ? (params.voiceName as ExamVoiceName)
     : 'Aoede';
   const extraTone = params.style?.trim() || '';
   const style = `${SPAIN_CASTILIAN_VOICE_RULE} Delivery: ${
     extraTone || 'warm, friendly, smiling native Spanish woman speaker'
   }`;
   const trimmedText = params.text.trim();
-  // Keep neural studio audio separate from quota-free legacy MP3 audio. Older cache keys
-  // were shared, so an exam could accidentally replay a previously cached robotic voice.
-  const cacheKey = `es-ES-v4::${params.preferStudio ? 'studio' : 'standard'}::${voiceName}::${extraTone}::${trimmedText}`;
+  const cacheKey = `es-ES-v5::${params.preferStudio ? 'studio' : 'standard'}::${voiceName}::${extraTone}::${trimmedText}`;
 
   const cached = getCachedTts(cacheKey);
   if (cached) return cached;
 
-  // Save Gemini daily TTS quota for longer multi-sentence studio/story playback:
-  // short everyday taps & words use unlimited free Castilian es-ES neural MP3 directly (and any cooldown falls back seamlessly too).
   const isShortPhrase = !params.preferStudio && !extraTone && trimmedText.length <= 85;
   const inCooldown = Date.now() < geminiTtsCooldownUntil;
 
-  // Exam listening audio must never silently downgrade to the robotic browser-like
-  // fallback. If studio TTS is requested, attempt Gemini even during a cooldown.
   if (!params.preferStudio && (isShortPhrase || inCooldown)) {
     const mp3 = await synthesizeFreeSpainMp3(trimmedText);
     setCachedTts(cacheKey, mp3);
@@ -674,55 +1495,21 @@ export async function generateSingleVoiceTts(params: {
   }
 
   try {
-    const ttsAi = getTtsAiClient();
-    const callModel = async (model: string) =>
-      ttsAi.models.generateContent({
-        model,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: trimmedText,
-                speechMetadata: {
-                  style,
-                },
-              },
-            ],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName },
-            },
-          },
-        },
-      });
-
-    let response;
-    try {
-      response = await withRetry(() => callModel('gemini-3.8-flash-lite-tts'), 1);
-    } catch (err) {
-      const status = getErrorStatus(err);
-      if (status === 429 || status === 503) {
-        response = await callModel('gemini-3.8-flash-tts');
-      } else {
-        throw err;
-      }
-    }
-
-    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-    if (base64Audio) {
-      const wavEntry: CachedAudioEntry = { audioBase64: base64Audio, mimeType: 'audio/wav' };
-      setCachedTts(cacheKey, wavEntry);
-      return wavEntry;
-    }
+    const wavEntry = await synthesizeStudioSingleTurn({
+      text: trimmedText,
+      voice: voiceName,
+      style,
+      language: 'es-ES',
+    });
+    setCachedTts(cacheKey, wavEntry);
+    return wavEntry;
   } catch (err) {
     const status = getErrorStatus(err);
     if (status === 429 || status === 503) {
       geminiTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
+    }
+    if (params.preferStudio) {
+      console.warn('Studio single TTS unavailable:', status);
     }
   }
 
@@ -730,95 +1517,379 @@ export async function generateSingleVoiceTts(params: {
     throw new Error('صدای طبیعی هوش مصنوعی فعلاً در دسترس نیست یا سهمیهٔ آن تکمیل شده است. کمی بعد دوباره تلاش کن؛ صدای رباتیک جایگزین نمی‌شود.');
   }
 
-  // Free Peninsular Castilian Spanish fallback for ordinary short TTS requests.
   const mp3 = await synthesizeFreeSpainMp3(trimmedText);
   setCachedTts(cacheKey, mp3);
   return mp3;
 }
 
-export async function generateDialogueTts(params: {
-  lines: Array<{ speaker: 'male' | 'female'; text: string }>;
-  maleVoice?: string;
-  femaleVoice?: string;
+const inFlightExamAudio = new Map<string, Promise<any>>();
+
+async function synthesizeMultiSpeakerWithModels(params: {
+  turns: Array<{
+    speaker: 'male' | 'female';
+    speakerKey: string;
+    speakerLabel: string;
+    speakerNumber?: number;
+    voice: ExamVoiceName;
+    text: string;
+    style: string;
+  }>;
+  uniqueSpeakers: Array<{ speaker: string; voice: ExamVoiceName }>;
+  mode: 'single' | 'dialogue' | 'multi_monologue';
+  languageTag: string;
 }): Promise<{
   audioBase64?: string;
   mimeType?: 'audio/wav' | 'audio/mpeg';
+  mode: 'single' | 'dialogue' | 'multi_monologue';
+  speakerCount: number;
   segments?: Array<{
     speaker: 'male' | 'female';
+    speakerLabel?: string;
+    voice?: string;
     audioBase64: string;
     mimeType: 'audio/wav' | 'audio/mpeg';
   }>;
 }> {
-  const cleanLines = params.lines.filter((l) => l.text.trim().length > 0);
+  // For 3+ distinct speakers (DELE/SIELE Task 3 multi-monologue), single-call multiSpeakerVoiceConfig
+  // silently merges voices down to 2 voices on Gemini TTS models. Use dedicated per-speaker Live
+  // Native Audio sessions (parallel batches of 3) with cached Spanish number intros so every speaker
+  // is unmistakably distinct and numbered!
+  if (params.mode === 'multi_monologue' && params.uniqueSpeakers.length >= 3) {
+    const liveWav = await synthesizeExamAudioViaLiveFallback({
+      turns: params.turns,
+      languageTag: params.languageTag,
+      announceNumbers: true,
+    });
+    return {
+      ...liveWav,
+      mode: 'multi_monologue',
+      speakerCount: params.uniqueSpeakers.length,
+    };
+  }
+
+  const candidates = selectExamTtsModels(params.mode, ttsModelCooldownUntil);
+
+  const accent = buildAccentInstruction(params.languageTag);
+  const buildTranscriptPrompt = (turns: typeof params.turns) =>
+    `Generate audio ONLY. Read aloud this Spanish ${
+      params.mode === 'dialogue' ? 'conversation' : 'set of short monologues'
+    } naturally using ${accent} and the assigned distinct voices. Do NOT read speaker labels aloud; speak only the words after each colon with a natural short pause between turns.\n\n` +
+    turns.map((t) => `${t.speakerKey}: ${t.text}`).join('\n');
+
+  let lastErr: unknown = null;
+  for (const model of candidates) {
+    try {
+      // Single-call native multi-speaker synthesis on 3.1 / 2.5 TTS models (supports 2–8 speakers!)
+      if (model === 'gemini-3.1-flash-tts-preview' || model === 'gemini-2.5-flash-preview-tts' || model === 'gemini-2.5-pro-preview-tts') {
+        try {
+          const wav = await callGeminiGenerateContentTts({
+            model,
+            prompt: buildTranscriptPrompt(params.turns),
+            speakers: params.uniqueSpeakers,
+            timeoutMs: params.turns.length >= 6 ? 24000 : 18000,
+          });
+          return {
+            ...wav,
+            mode: params.mode,
+            speakerCount: params.uniqueSpeakers.length,
+          };
+        } catch (err) {
+          const status = getErrorStatus(err);
+          // If a model rejects >2 speakers with HTTP 400, synthesize pairs of 2 speakers cleanly
+          if (status === 400 && params.uniqueSpeakers.length > 2) {
+            const pairSegments: Array<{
+              speaker: 'male' | 'female';
+              speakerLabel?: string;
+              voice?: string;
+              audioBase64: string;
+              mimeType: 'audio/wav' | 'audio/mpeg';
+            }> = [];
+            for (let i = 0; i < params.turns.length; i += 2) {
+              const pairTurns = params.turns.slice(i, i + 2);
+              if (pairTurns.length === 1) {
+                const one = pairTurns[0];
+                const wav = await callGeminiGenerateContentTts({
+                  model,
+                  prompt: `Generate audio ONLY. Read aloud in ${accent}. ${one.style}\n\n${one.text}`,
+                  voice: one.voice,
+                  timeoutMs: 14000,
+                });
+                pairSegments.push({
+                  speaker: one.speaker,
+                  speakerLabel: one.speakerLabel,
+                  voice: one.voice,
+                  audioBase64: wav.audioBase64,
+                  mimeType: wav.mimeType,
+                });
+              } else {
+                const pairSpeakersMap = new Map<string, { speaker: string; voice: ExamVoiceName }>();
+                for (const t of pairTurns) {
+                  if (!pairSpeakersMap.has(t.speakerKey)) {
+                    pairSpeakersMap.set(t.speakerKey, { speaker: t.speakerKey, voice: t.voice });
+                  }
+                }
+                const pairSpeakers = Array.from(pairSpeakersMap.values());
+                const wav = await callGeminiGenerateContentTts({
+                  model,
+                  prompt: buildTranscriptPrompt(pairTurns),
+                  speakers: pairSpeakers.length >= 2 ? pairSpeakers : undefined,
+                  voice: pairSpeakers.length === 1 ? pairSpeakers[0].voice : undefined,
+                  timeoutMs: 16000,
+                });
+                pairSegments.push({
+                  speaker: pairTurns[0].speaker,
+                  speakerLabel: pairTurns.map((p) => p.speakerLabel).join(' / '),
+                  voice: pairTurns[0].voice,
+                  audioBase64: wav.audioBase64,
+                  mimeType: wav.mimeType,
+                });
+              }
+            }
+            if (pairSegments.length > 0) {
+              return {
+                mode: params.mode,
+                speakerCount: params.uniqueSpeakers.length,
+                segments: pairSegments,
+              };
+            }
+          }
+          throw err;
+        }
+      }
+
+      // Interactions v1beta 2-speaker native dialogue (gemini-3.8-flash-tts)
+      if (model === 'gemini-3.8-flash-tts' && params.uniqueSpeakers.length === 2) {
+        const wav = await callGeminiInteractionsTts({
+          model: 'gemini-3.8-flash-tts',
+          turns: params.turns.map((t) => ({ speakerKey: t.speakerKey, text: t.text, style: t.style })),
+          speakers: params.uniqueSpeakers,
+          language: params.languageTag,
+          timeoutMs: 16000,
+        });
+        return {
+          ...wav,
+          mode: 'dialogue',
+          speakerCount: 2,
+        };
+      }
+
+      // Per-turn fallback on gemini-3.8-flash-lite-tts / gemini-3.8-flash-tts only when healthy
+      if (model === 'gemini-3.8-flash-lite-tts' || model === 'gemini-3.8-flash-tts') {
+        const segs: Array<{
+          speaker: 'male' | 'female';
+          speakerLabel?: string;
+          voice?: string;
+          audioBase64: string;
+          mimeType: 'audio/wav' | 'audio/mpeg';
+        }> = [];
+        for (let i = 0; i < params.turns.length; i += 2) {
+          const batch = params.turns.slice(i, i + 2);
+          const batchOut = await Promise.all(
+            batch.map(async (turn) => {
+              const turnKey = `es-ES-turn-v3::${params.languageTag}::${turn.voice}::${turn.text}`;
+              const hit = getCachedTts(turnKey);
+              const wav =
+                hit ||
+                (await callGeminiInteractionsTts({
+                  model,
+                  turns: [{ text: turn.text, style: turn.style }],
+                  voice: turn.voice,
+                  language: params.languageTag,
+                  timeoutMs: 14000,
+                }));
+              if (!hit) setCachedTts(turnKey, wav);
+              return {
+                speaker: turn.speaker,
+                speakerLabel: turn.speakerLabel,
+                voice: turn.voice,
+                audioBase64: wav.audioBase64,
+                mimeType: wav.mimeType,
+              };
+            })
+          );
+          segs.push(...batchOut);
+        }
+        return {
+          mode: params.mode,
+          speakerCount: params.uniqueSpeakers.length,
+          segments: segs,
+        };
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  // Seamless natural multi-voice fallback via Gemini Live Native Audio when 10/day TTS models are cooling down
+  try {
+    const liveWav = await synthesizeExamAudioViaLiveFallback({
+      turns: params.turns,
+      languageTag: params.languageTag,
+    });
+    return {
+      ...liveWav,
+      mode: params.mode,
+      speakerCount: params.uniqueSpeakers.length,
+    };
+  } catch (liveErr) {
+    lastErr = liveErr;
+  }
+
+  const finalStatus = getErrorStatus(lastErr);
+  if (finalStatus === 429 || getAllStudioTtsCoolingDown()) {
+    throw makeTtsHttpError(
+      429,
+      'سهمیهٔ صدای طبیعی هوش مصنوعی موقتاً تکمیل شده است. چند دقیقه بعد دوباره تلاش کن.'
+    );
+  }
+  throw makeTtsHttpError(
+    503,
+    'صدای طبیعی چندگویندهٔ هوش مصنوعی فعلاً در دسترس نیست. چند لحظه بعد دوباره تلاش کن.'
+  );
+}
+
+export async function generateDialogueTts(params: {
+  lines: Array<{
+    speaker: 'male' | 'female';
+    text: string;
+    speakerName?: string;
+    speakerNumber?: number;
+    voice?: string;
+    style?: string;
+  }>;
+  maleVoice?: string;
+  femaleVoice?: string;
+  preferStudio?: boolean;
+  language?: string;
+}): Promise<{
+  audioBase64?: string;
+  mimeType?: 'audio/wav' | 'audio/mpeg';
+  mode?: 'dialogue' | 'single' | 'multi_monologue';
+  speakerCount?: number;
+  segments?: Array<{
+    speaker: 'male' | 'female';
+    speakerLabel?: string;
+    voice?: string;
+    audioBase64: string;
+    mimeType: 'audio/wav' | 'audio/mpeg';
+  }>;
+}> {
+  const cleanLines = params.lines.filter((l) => l.text && l.text.trim().length > 0);
   if (cleanLines.length === 0) {
     throw new Error('متنی برای تولید گفت‌وگوی صوتی ارسال نشده است.');
   }
 
-  const maleVoice = ['Puck', 'Charon', 'Fenrir'].includes(params.maleVoice || '')
-    ? params.maleVoice!
+  const allowedMale: readonly ExamVoiceName[] = MALE_VOICES;
+  const allowedFemale: readonly ExamVoiceName[] = FEMALE_VOICES;
+  const allowedAll: ExamVoiceName[] = [...allowedMale, ...allowedFemale];
+
+  const maleVoice: ExamVoiceName = allowedMale.includes(params.maleVoice as ExamVoiceName)
+    ? (params.maleVoice as ExamVoiceName)
     : 'Puck';
-  const femaleVoice = ['Aoede', 'Leda', 'Kore', 'Zephyr'].includes(params.femaleVoice || '')
-    ? params.femaleVoice!
+  const femaleVoice: ExamVoiceName = allowedFemale.includes(params.femaleVoice as ExamVoiceName)
+    ? (params.femaleVoice as ExamVoiceName)
     : 'Aoede';
 
-  const dialogueKey = `es-ES-dlg-v1::${maleVoice}::${femaleVoice}::${JSON.stringify(cleanLines)}`;
+  const languageTag = params.language || 'es-ES';
+  const normalizedTurns = cleanLines.map((line, idx) => {
+    const fallbackName = line.speaker === 'male' ? 'Carlos' : 'Lucia';
+    const rawName = (line.speakerName || fallbackName)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9_]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 24) || `Speaker_${idx + 1}`;
+    const chosenVoice: ExamVoiceName = allowedAll.includes(line.voice as ExamVoiceName)
+      ? (line.voice as ExamVoiceName)
+      : line.speaker === 'male'
+        ? maleVoice
+        : femaleVoice;
+    const style =
+      line.style?.trim() ||
+      (line.speaker === 'male'
+        ? `${buildAccentInstruction(languageTag)}. Conversational adult male speaker.`
+        : `${buildAccentInstruction(languageTag)}. Clear, warm adult female speaker.`);
+    return {
+      speaker: line.speaker,
+      speakerKey: rawName,
+      speakerLabel: line.speakerName || fallbackName,
+      speakerNumber: line.speakerNumber,
+      voice: chosenVoice,
+      text: line.text.trim(),
+      style,
+    };
+  });
+
+  const uniqueSpeakersMap = new Map<string, { speaker: string; voice: ExamVoiceName }>();
+  for (const t of normalizedTurns) {
+    if (!uniqueSpeakersMap.has(t.speakerKey)) {
+      uniqueSpeakersMap.set(t.speakerKey, { speaker: t.speakerKey, voice: t.voice });
+    }
+  }
+  const uniqueSpeakers = Array.from(uniqueSpeakersMap.values());
+  const mode: 'single' | 'dialogue' | 'multi_monologue' =
+    uniqueSpeakers.length <= 1 ? 'single' : uniqueSpeakers.length === 2 ? 'dialogue' : 'multi_monologue';
+
+  const dialogueKey = `es-dlg-v6::${languageTag}::${params.preferStudio ? 'studio' : 'std'}::${JSON.stringify(
+    normalizedTurns.map((t) => [t.speakerKey, t.speakerNumber ?? 0, t.voice, t.text])
+  )}`;
   const cached = getCachedTts(dialogueKey);
-  if (cached) return cached;
+  if (cached) {
+    return {
+      ...cached,
+      mode,
+      speakerCount: uniqueSpeakers.length,
+    };
+  }
 
-  if (Date.now() >= geminiTtsCooldownUntil) {
+  const shouldTryStudio = Boolean(params.preferStudio) || (!getAllStudioTtsCoolingDown() && Date.now() >= geminiTtsCooldownUntil);
+
+  if (shouldTryStudio) {
     try {
-      const ttsAi = getTtsAiClient();
-      const parts = cleanLines.map((line) => {
-        const speakerName = line.speaker === 'male' ? 'Carlos' : 'Lucía';
-        return {
-          text: `${speakerName}: ${line.text.trim()}`,
-          speechMetadata: {
-            speaker: speakerName,
-            style:
-              line.speaker === 'male'
-                ? `${SPAIN_CASTILIAN_VOICE_RULE} Conversational adult male speaker from Madrid.`
-                : `${SPAIN_CASTILIAN_VOICE_RULE} Clear, warm adult female speaker from Madrid.`,
-          },
-        };
-      });
-
-      const response = await ttsAi.models.generateContent({
-        model: 'gemini-3.8-flash-tts',
-        contents: [{ role: 'user', parts }],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            multiSpeakerVoiceConfig: {
-              speakerVoiceConfigs: [
-                {
-                  speaker: 'Carlos',
-                  voiceConfig: { prebuiltVoiceConfig: { voiceName: maleVoice } },
-                },
-                {
-                  speaker: 'Lucía',
-                  voiceConfig: { prebuiltVoiceConfig: { voiceName: femaleVoice } },
-                },
-              ],
-            },
-          },
-        },
-      });
-
-      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-      if (base64Audio) {
-        const entry: CachedAudioEntry = { audioBase64: base64Audio, mimeType: 'audio/wav' };
-        setCachedTts(dialogueKey, entry);
-        return entry;
+      if (mode === 'single') {
+        const sp = uniqueSpeakers[0];
+        const wavEntry = await synthesizeStudioSingleTurn({
+          text: normalizedTurns.map((t) => t.text).join(' '),
+          voice: sp.voice,
+          style: normalizedTurns[0].style,
+          language: languageTag,
+        });
+        setCachedTts(dialogueKey, wavEntry);
+        return { ...wavEntry, mode: 'single', speakerCount: 1 };
       }
+
+      const multiResult = await synthesizeMultiSpeakerWithModels({
+        turns: normalizedTurns,
+        uniqueSpeakers,
+        mode,
+        languageTag,
+      });
+      if (multiResult.audioBase64) {
+        setCachedTts(dialogueKey, {
+          audioBase64: multiResult.audioBase64,
+          mimeType: multiResult.mimeType || 'audio/wav',
+        });
+      }
+      return multiResult;
     } catch (err) {
+      if (params.preferStudio) {
+        throw err;
+      }
       const status = getErrorStatus(err);
       if (status === 429 || status === 503) {
-        geminiTtsCooldownUntil = Date.now() + 15 * 60 * 1000;
+        geminiTtsCooldownUntil = Date.now() + 5 * 60 * 1000;
       }
     }
   }
 
-  // Quota-free dual-speaker segmented Castilian Spanish (es-ES) synthesis fallback
+  if (params.preferStudio) {
+    throw makeTtsHttpError(
+      429,
+      'سهمیهٔ صدای طبیعی هوش مصنوعی موقتاً تکمیل شده است. چند دقیقه بعد دوباره تلاش کن.'
+    );
+  }
+
+  // Quota-free dual-speaker segmented Castilian Spanish (es-ES) synthesis fallback (non-exam callers only)
   const segments: Array<{
     speaker: 'male' | 'female';
     audioBase64: string;
@@ -837,7 +1908,92 @@ export async function generateDialogueTts(params: {
     });
   }
 
-  return { segments };
+  return { segments, mode: uniqueSpeakers.length >= 2 ? 'dialogue' : 'single', speakerCount: uniqueSpeakers.length };
+}
+
+export async function generateCertificationListeningAudio(params: {
+  script: string;
+  family: 'DELE' | 'SIELE';
+  taskNumber?: number;
+}): Promise<{
+  mode: 'single' | 'dialogue' | 'multi_monologue';
+  speakerCount: number;
+  variety: 'es-ES' | 'es-MX' | 'es-AR' | 'es';
+  speakers: Array<{ speakerLabel: string; gender: 'male' | 'female'; voice: string }>;
+  audioBase64?: string;
+  mimeType?: 'audio/wav' | 'audio/mpeg';
+  segments?: Array<{
+    speaker: 'male' | 'female';
+    speakerLabel?: string;
+    voice?: string;
+    audioBase64: string;
+    mimeType: 'audio/wav' | 'audio/mpeg';
+  }>;
+}> {
+  const parsed = parseExamListeningScript(params.script, params.family, params.taskNumber ?? 0);
+  if (parsed.turns.length === 0) {
+    throw makeTtsHttpError(400, 'متن فایل شنیداری این تکلیف موجود نیست.');
+  }
+
+  const languageTag =
+    parsed.variety === 'es-MX' ? 'es-MX' : parsed.variety === 'es-AR' ? 'es-AR' : 'es-ES';
+  const speakersSummary = parsed.speakers.map((s) => ({
+    speakerLabel: s.speakerLabel,
+    gender: s.gender,
+    voice: s.voice,
+  }));
+
+  const cacheKey = `es-exam-v6::${params.family}::${languageTag}::${parsed.mode}::${JSON.stringify(
+    parsed.turns.map((t) => [t.speakerKey, t.speakerNumber ?? 0, t.voice, t.text])
+  )}`;
+  const cached = getCachedTts(cacheKey);
+  if (cached) {
+    return {
+      mode: parsed.mode,
+      speakerCount: parsed.speakerCount,
+      variety: parsed.variety,
+      speakers: speakersSummary,
+      ...cached,
+    };
+  }
+
+  const pending = inFlightExamAudio.get(cacheKey);
+  if (pending) return pending;
+
+  const job = (async () => {
+    // Route ALL DELE/SIELE listening audio through fresh-session chunk-verified Live Voice:
+    // - zero turn swapping or dropped questions on interviews/dialogues
+    // - zero truncation on long SIELE monologues
+    // - zero 10/day TTS quota lockouts
+    // - pure cardinal number announcements ("1, 2, ...") starting from Speaker 1 on 3+ speaker sets
+    const wav = await synthesizeExamAudioViaLiveFallback({
+      turns: parsed.turns.map((t) => ({
+        speaker: t.gender,
+        speakerKey: t.speakerKey,
+        speakerLabel: t.speakerLabel,
+        speakerNumber: t.speakerNumber,
+        voice: t.voice,
+        text: t.text,
+      })),
+      languageTag,
+      announceNumbers: parsed.mode === 'multi_monologue' && parsed.speakerCount >= 3,
+    });
+    setCachedTts(cacheKey, wav);
+    return {
+      mode: parsed.mode,
+      speakerCount: parsed.speakerCount,
+      variety: parsed.variety,
+      speakers: speakersSummary,
+      ...wav,
+    };
+  })();
+
+  inFlightExamAudio.set(cacheKey, job);
+  try {
+    return await job;
+  } finally {
+    inFlightExamAudio.delete(cacheKey);
+  }
 }
 
 function normalizeAudioMime(rawMime: string | undefined, fileName?: string, bytes?: Buffer): string {
@@ -1989,6 +3145,38 @@ export async function importPdfToModule(params: {
     }
 
     if (params.targetModule === 'vocab') {
+      const vocabCats = (
+        params.existingCategories?.length
+          ? params.existingCategories
+          : [
+              'غذاها و میوه‌ها',
+              'حیوانات',
+              'توصیف ظاهر و شخصیت',
+              'خوراکی و کافه',
+              'سفر',
+              'احساسات و ارتباط',
+              'زمان و روزمرگی',
+              'خانه و فضا',
+              'کار و زندگی',
+              'مکان و جهت',
+              'افعال پرکاربرد',
+              'اسم‌ها',
+              'اتصال‌دهنده‌ها',
+              'توصیف و نظر',
+              'پوشاک و خرید',
+              'سلامت و بدن',
+              'تحصیل و آموزش',
+              'فناوری و ارتباطات',
+              'طبیعت و آب‌وهوا',
+              'حمل‌ونقل',
+              'شهر و خدمات',
+              'هنر و سرگرمی',
+              'پول و امور مالی',
+              'محیط‌زیست و جامعه',
+              'ورزش و فعالیت بدنی',
+              'واژه‌های من',
+            ]
+      ).slice(0, 40);
       const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
         ai.models.generateContent({
           model,
@@ -1996,7 +3184,7 @@ export async function importPdfToModule(params: {
             parts: [
               docPart,
               {
-                text: `Extract ALL distinct useful Spanish vocabulary items from this entire uploaded file ("${params.fileName}"). IMPORTANT: Do NOT limit yourself to 15 words — extract every single useful word, phrase, or vocabulary entry present in the document from beginning to end (skipping only duplicates, page numbers, or pure headers). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide the Spanish item, natural Persian meaning, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), a semantic category chosen from this exact list [${(params.existingCategories?.length ? params.existingCategories : ['غذاها و میوه‌ها','حیوانات','توصیف ظاهر و شخصیت','خوراکی و کافه','سفر','احساسات و ارتباط','زمان و روزمرگی','خانه و فضا','کار و زندگی','مکان و جهت','افعال پرکاربرد','اسم‌ها','اتصال‌دهنده‌ها','توصیف و نظر','پوشاک و خرید','سلامت و بدن','تحصیل و آموزش','فناوری و ارتباطات','طبیعت و آب‌وهوا','حمل‌ونقل','شهر و خدمات','هنر و سرگرمی','پول و امور مالی','محیط‌زیست و جامعه','ورزش و فعالیت بدنی','واژه‌های من']).slice(0,40).join('، ')}]. Do not put grammatical part of speech (such as noun or adjective) in the category field. Also provide a concise natural Spain Spanish example sentence and its fluent Persian translation.`,
+                text: `Extract ALL distinct useful Spanish vocabulary items from this entire uploaded file ("${params.fileName}"). IMPORTANT: Do NOT limit yourself to 15 words — extract every single useful word, phrase, or vocabulary entry present in the document from beginning to end (skipping only duplicates, page numbers, or pure headers). Use Peninsular Castilian Spanish (Spain, es-ES) conventions and Persian phonetic pronunciation with ث for z/ce/ci. For each word, provide the Spanish item, natural Persian meaning, Castilian Persian phonetic pronunciation, CEFR level (A1/A2/B1/B2), a semantic category chosen from this exact list [${vocabCats.join('، ')}]. If it is a Spanish verb infinitive (-ar/-er/-ir/-se), assign "افعال پرکاربرد" unless it is specifically travel/work/study/sport. NEVER assign verbs or non-food nouns into "غذاها و میوه‌ها" or "خوراکی و کافه". Do not put grammatical part of speech (such as noun or adjective) in the category field. Also provide a concise natural Spain Spanish example sentence and its fluent Persian translation.`,
               },
             ],
           },
@@ -2028,7 +3216,24 @@ export async function importPdfToModule(params: {
           },
         })
       );
-      return parseModelJson(response.text, 'استخراج واژگان از فایل با خطا مواجه شد.');
+      const parsed = parseModelJson<{ items?: Array<Record<string, string>> }>(
+        response.text,
+        'استخراج واژگان از فایل با خطا مواجه شد.'
+      );
+      return {
+        ...parsed,
+        items: Array.isArray(parsed.items)
+          ? parsed.items.map((item) => ({
+              ...item,
+              category: classifyVocabularyEntry({
+                es: item?.es || '',
+                fa: item?.fa || '',
+                serverCategory: item?.category,
+                availableCategories: vocabCats,
+              }),
+            }))
+          : [],
+      };
     }
 
     if (params.targetModule === 'grammar') {
@@ -2808,14 +4013,19 @@ Return clean JSON with:
       ? (String(parsed.suggestedLevel).toUpperCase() as 'A1' | 'A2' | 'B1' | 'B2')
       : 'A2';
     const rawCat = parsed.suggestedCategory?.trim() || '';
-    const neutralFallbackCat =
-      categoriesList.find((c) => c === 'واژه‌های من' || c === 'اسم‌ها') || categoriesList[0] || 'واژه‌های من';
+    const faMeaning = parsed.fa?.trim() || cleanEs;
+    const validatedCategory = classifyVocabularyEntry({
+      es: cleanEs,
+      fa: faMeaning,
+      serverCategory: rawCat,
+      availableCategories: categoriesList,
+    });
     const result = {
-      fa: parsed.fa?.trim() || cleanEs,
+      fa: faMeaning,
       pronunciation: parsed.pronunciation?.trim() || toBasicCastilianPronunciation(cleanEs),
       exampleEs: parsed.exampleEs?.trim() || `${cleanEs} es muy útil en español.`,
-      exampleFa: parsed.exampleFa?.trim() || parsed.fa?.trim() || cleanEs,
-      suggestedCategory: categoriesList.includes(rawCat) ? rawCat : neutralFallbackCat,
+      exampleFa: parsed.exampleFa?.trim() || faMeaning,
+      suggestedCategory: validatedCategory,
       suggestedLevel: lvl,
     };
     if (result.exampleEs && !result.exampleFa) {
@@ -2840,20 +4050,12 @@ Return clean JSON with:
         : params.kind === 'verb'
           ? `امروز می‌خواهم با دوستانم در مادرید ${meaning} را انجام دهم.`
           : `وقتی هر روز اسپانیایی صحبت می‌کنم از «${meaning}» استفاده می‌کنم.`;
-    const lowerEs = cleanEs.toLowerCase();
-    const isLikelyVerb =
-      params.kind === 'verb' ||
-      /^[a-záéíóúüñ]{2,}(?:ar|er|ir|ír)(?:se)?$/i.test(lowerEs);
-    const guessCategory =
-      isLikelyVerb && categoriesList.includes('افعال پرکاربرد')
-        ? 'افعال پرکاربرد'
-        : categoriesList.find((c) => c.includes('غذا') || c.includes('خوراکی')) &&
-            /(manzana|naranja|fresa|pan|queso|café|fruta|comida|leche|carne|pescado|paella)/.test(lowerEs)
-          ? categoriesList.find((c) => c.includes('غذا')) || 'خوراکی و کافه'
-          : categoriesList.find((c) => c.includes('حیوان')) &&
-              /(perro|gato|pájaro|caballo|pez|oso|león|tigre|conejo)/.test(lowerEs)
-            ? categoriesList.find((c) => c.includes('حیوان')) || 'حیوانات'
-            : categoriesList.find((category) => category === 'اسم‌ها' || category === 'واژه‌های من') || 'اسم‌ها';
+    const guessCategory = classifyVocabularyEntry({
+      es: cleanEs,
+      fa: meaning,
+      partOfSpeech: params.kind === 'verb' ? 'فعل' : '',
+      availableCategories: categoriesList,
+    });
     const result = {
       fa: meaning,
       pronunciation: toBasicCastilianPronunciation(cleanEs) || cleanEs,
@@ -2919,19 +4121,9 @@ export async function generateCertificationExamSection(params: {
     ? distribution.length
     : familySpecs[params.section] as number;
   const itemCount = distribution.reduce((sum, count) => sum + count, 0);
-  const taskFormatFor = (index: number): 'multiple-choice' | 'matching' | 'gap-fill' => {
-    if (params.family !== 'SIELE') return 'multiple-choice';
-    if (params.section === 'reading' && (index === 2 || index === 3)) return 'matching';
-    if (params.section === 'reading' && index === 4) return 'gap-fill';
-    if (params.section === 'listening' && (index === 0 || index === 2)) return 'matching';
-    return 'multiple-choice';
-  };
-  const sharedBankSizes: Record<string, number> = {
-    'reading-3': 3,
-    'reading-4': 10,
-    'listening-1': 15,
-    'listening-3': 11,
-  };
+  const taskFormatFor = (index: number) =>
+    expectedTaskFormatForCertification(params.family, params.section, index);
+  const sharedBankSizes = SIELE_SHARED_BANK_SIZES;
   const taskPlan = distribution.length
     ? distribution.map((count, index) => {
         const format = taskFormatFor(index);
@@ -2975,7 +4167,7 @@ export async function generateCertificationExamSection(params: {
 
   const ai = getAiClient();
   const response = await callModelsWithFallback(
-    TEXT_MODEL_FALLBACKS,
+    EXAM_EVAL_MODEL_FALLBACKS,
     (model) =>
       ai.models.generateContent({
         model,
@@ -2996,8 +4188,8 @@ Requirements:
 - Never repeat the same text, scenario, names, locations or question stems within this attempt. Make each new attempt clearly different.
 - Never copy or lightly paraphrase official exam model questions. Compose new, plausible content that tests the same communicative abilities.
 - Every reading stimulus must be coherent, informative and level-appropriate. Do not put the answer in the question wording.
-- Listening stimuli must be complete scripts written to sound natural when read aloud by Spain Spanish TTS. Use speaker labels (HOMBRE/MUJER) where useful. Do not include stage directions in the spoken text.
-- For taskFormat=multiple-choice or gap-fill, each item must have exactly three distinct local options, one unambiguously correct answer, and correctIndex 0..2. For taskFormat=matching, provide one shared optionBankEs of the precise size required in the task plan, set each item's options to [], and set correctIndex to the correct option's index in the shared bank. For SIELE Reading Task 4, set optionGroup=1 for gaps in the first text and 2 for gaps in the second text; correctIndex is 0..4 within that text's own five-fragment set. For all other matching tasks, omit optionGroup and point correctIndex to the full shared bank. Matching options may be reused only when the official task allows it; otherwise each option should be used at most once. Distractors should be plausible, not silly.
+- Listening stimuli must be 100% pure Spanish (never insert Persian words inside stimulusEs) written to sound natural when read aloud by natural multi-speaker TTS. For EVERY conversation, dialogue, interview, or multi-speaker task, put EACH speaker turn on its OWN separate line starting with an explicit speaker label followed by a colon (for example: "HOMBRE: ..." and "MUJER: ...", or "CLIENTE: ..." and "CAMARERA: ...", or "ENTREVISTADOR: ..." and "INVITADA: ..."). For multiple short monologues (such as DELE/SIELE Task 3 or matching recordings), ALWAYS write 6 to 8 distinct labeled speakers on separate lines ("HABLANTE 1: ...", "HABLANTE 2: ...", ... "HABLANTE 8: ..."). Never merge two speakers into one paragraph and never include stage directions inside the spoken text.
+- For taskFormat=multiple-choice or gap-fill, each item must have exactly three distinct local options, one unambiguously correct answer, and correctIndex 0..2. For taskFormat=matching, provide one shared optionBankEs of the precise size required in the task plan, set each item's options to [], and set correctIndex to the correct option's index in the shared bank. For SIELE Reading Task 4, set optionGroup=1 for items 1-4 (gaps in the first text) and optionGroup=2 for items 5-8 (gaps in the second text); correctIndex is 0..4 within that text's own five-fragment set. For ALL other tasks, set optionGroup=0 and point correctIndex to the full shared bank (or 0..2 for local options). Matching options may be reused only when the official task allows it; otherwise each option should be used at most once. Distractors should be plausible, not silly.
 - Use Spanish for stimulusEs, promptEs, titleEs and followUpsEs. Use clear fluent Persian only for titleFa, instructionsFa, promptFa and explanationFa.
 - Give one short Persian explanation sentence (maximum 18 words) for each correct answer; do not write long explanations.
 - For open tasks, give concrete context, audience, communicative purpose and content points. Speaking prompts must include follow-up questions where appropriate.
@@ -3037,7 +4229,7 @@ Requirements:
                           optionGroup: { type: Type.INTEGER },
                           explanationFa: { type: Type.STRING },
                         },
-                        required: ['promptFa', 'options', 'correctIndex', 'explanationFa'],
+                        required: ['promptFa', 'options', 'correctIndex', 'optionGroup', 'explanationFa'],
                       },
                     },
                     minWords: { type: Type.INTEGER },
@@ -3058,97 +4250,13 @@ Requirements:
 
   const parsed = parseModelJson<{ tasks?: CertificationExamTaskPayload[] }>(response.text, 'ساخت آزمون شبیه‌سازی‌شده ناموفق بود.');
   const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
-  if (rawTasks.length !== taskCount) {
-    throw new Error('مدل تعداد تکلیف‌های موردنیاز را تولید نکرد؛ دوباره تلاش کنید.');
-  }
-  const normalized = rawTasks.map((task, index) => {
-    const rawBank = Array.isArray(task.optionBankEs) ? task.optionBankEs.map((value) => String(value).trim()).filter(Boolean) : [];
-    const rawItems = Array.isArray(task.items) ? task.items : [];
-    const items = params.family === 'DELE' && (params.section === 'reading' || params.section === 'listening')
-      ? rawItems.map((item) => {
-          const options = Array.isArray(item.options) ? item.options.map((value) => String(value).trim()).filter(Boolean) : [];
-          const rawCorrectIndex = Number(item.correctIndex);
-          const correctAnswer = Number.isInteger(rawCorrectIndex) && rawCorrectIndex >= 0
-            ? (options[rawCorrectIndex] || rawBank[rawCorrectIndex] || '')
-            : '';
-          if (!correctAnswer) return item;
-          const distinctDistractors = [...new Set(options.filter((option) => option && option !== correctAnswer))];
-          const fallbackDistractors = params.section === 'reading'
-            ? ['No aparece en el texto', 'No se menciona en el texto']
-            : ['No aparece en la grabación', 'No se menciona en la conversación'];
-          const normalizedOptions = [correctAnswer, ...distinctDistractors];
-          for (const fallback of fallbackDistractors) {
-            if (normalizedOptions.length >= 3) break;
-            if (!normalizedOptions.includes(fallback)) normalizedOptions.push(fallback);
-          }
-          return { ...item, options: normalizedOptions.slice(0, 3), correctIndex: 0 };
-        })
-      : rawItems;
-    return {
-      taskNumber: index + 1,
-      titleFa: String(task.titleFa || 'تکلیف ' + (index + 1)).trim(),
-      titleEs: String(task.titleEs || 'Tarea ' + (index + 1)).trim(),
-      instructionsFa: String(task.instructionsFa || '').trim(),
-      stimulusEs: String(task.stimulusEs || '').trim(),
-      taskFormat: (params.family === 'DELE' ? 'multiple-choice' : (task.taskFormat === 'matching' || task.taskFormat === 'gap-fill' ? task.taskFormat : 'multiple-choice')) as CertificationExamTaskPayload['taskFormat'],
-      optionBankEs: params.family === 'DELE' ? [] : rawBank,
-      items,
-      minWords: Math.max(0, Math.min(1000, Number(task.minWords) || 0)),
-      maxWords: Math.max(0, Math.min(1200, Number(task.maxWords) || 0)),
-      followUpsEs: Array.isArray(task.followUpsEs) ? task.followUpsEs.filter((value) => typeof value === 'string').slice(0, 8) : [],
-      preparationSeconds: Math.max(0, Math.min(900, Number(task.preparationSeconds) || 0)),
-    };
+  return normalizeAndValidateCertificationTasks(rawTasks, {
+    family: params.family,
+    section: params.section,
+    taskCount,
+    distribution,
+    itemCount,
   });
-  if (params.section === 'reading' || params.section === 'listening') {
-    const actualItems = normalized.reduce((sum, task) => sum + task.items.length, 0);
-    if (actualItems !== itemCount || normalized.some((task, index) => {
-      const expectedBankSize = params.family === 'SIELE'
-        ? sharedBankSizes[params.section + '-' + (index + 1)] || 0
-        : 0;
-      if (task.taskFormat === 'matching') {
-        if (!expectedBankSize || task.optionBankEs.length !== expectedBankSize) return true;
-      } else if (task.optionBankEs.length > 0) {
-        return true;
-      }
-      if (task.items.length !== distribution[index] || task.taskFormat !== taskFormatFor(index)) return true;
-      if (params.family === 'SIELE' && params.section === 'reading' && index === 3) {
-        const firstGroup = task.items.filter((item) => item.optionGroup === 1);
-        const secondGroup = task.items.filter((item) => item.optionGroup === 2);
-        if (firstGroup.length !== 4 || secondGroup.length !== 4 ||
-            new Set(firstGroup.map((item) => item.correctIndex)).size !== 4 ||
-            new Set(secondGroup.map((item) => item.correctIndex)).size !== 4) return true;
-      }
-      if (params.family === 'SIELE' && params.section === 'listening' && (index === 0 || index === 2) &&
-          new Set(task.items.map((item) => item.correctIndex)).size !== task.items.length) return true;
-      return task.items.some((item) => {
-        const options = task.taskFormat === 'matching' ? task.optionBankEs : item.options;
-        const isGroupedReadingMatch = params.family === 'SIELE' && params.section === 'reading' && index === 3;
-        const maxIndex = task.taskFormat === 'matching' ? (isGroupedReadingMatch ? 4 : task.optionBankEs.length - 1) : 2;
-        const validGroup = !isGroupedReadingMatch || item.optionGroup === 1 || item.optionGroup === 2;
-        return !item.promptFa?.trim() || !Array.isArray(item.options) ||
-          (task.taskFormat === 'matching'
-            ? item.options.length !== 0
-            : item.options.length !== 3 || new Set(item.options.map((option) => String(option).trim())).size !== 3) ||
-          !Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > maxIndex ||
-          !validGroup || options.length < 1;
-      });
-    })) {
-      const invalidTask = normalized.findIndex((task, index) => {
-        if (task.items.length !== distribution[index] || task.taskFormat !== taskFormatFor(index)) return true;
-        return task.items.some((item) => !item.promptFa?.trim() || !Array.isArray(item.options) ||
-          item.options.length !== 3 || new Set(item.options.map((option) => String(option).trim())).size !== 3 ||
-          !Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > 2);
-      });
-      const reason = actualItems !== itemCount
-        ? `تعداد سؤال‌ها ${actualItems} است؛ ${itemCount} سؤال لازم بود.`
-        : invalidTask >= 0 ? `ساختار سؤال‌های تکلیف ${invalidTask + 1} کامل نیست.`
-        : 'ساختار پاسخ‌ها با قالب آزمون مطابقت ندارد.';
-      throw new Error('سؤالات تولیدشده معتبر نیستند: ' + reason + ' لطفاً دوباره تلاش کنید.');
-    }
-  } else if (normalized.some((task) => task.items.length > 0 || task.optionBankEs.length > 0 || task.taskFormat !== 'multiple-choice' || !task.instructionsFa || (!task.stimulusEs && !task.followUpsEs.length))) {
-    throw new Error('تکلیف تشریحی تولیدشده کامل نیست؛ دوباره تلاش کنید.');
-  }
-  return normalized;
 }
 
 export async function evaluateCertificationExamSection(params: {
@@ -3172,7 +4280,7 @@ export async function evaluateCertificationExamSection(params: {
     suggestedWordRange: [task.minWords || 0, task.maxWords || 0],
   }));
   const ai = getAiClient();
-  const response = await callModelsWithFallback(REVIEW_MODEL_FALLBACKS, (model) =>
+  const response = await callModelsWithFallback(EXAM_EVAL_MODEL_FALLBACKS, (model) =>
     ai.models.generateContent({
       model,
       contents: `Evaluate this ${params.family} ${params.level} Spanish mock-exam ${params.section} response for a Persian-speaking candidate. This is a practice estimate, not an official score.
@@ -3213,8 +4321,11 @@ Return JSON with score (0-100), feedbackFa and taskFeedback (one Persian item pe
 }
 
 export async function generateDynamicExamQuestions(params: {
-  scopeType: 'level' | 'grammar';
+  scopeType: 'level' | 'grammar' | 'dele' | 'siele';
   level?: string;
+  levels?: string[];
+  difficulty?: 'easy' | 'hard' | 'very_hard';
+  examFormat?: 'standard' | 'dele' | 'siele';
   grammarLessonId?: string;
   grammarTitleFa?: string;
   grammarTitleEs?: string;
@@ -3226,6 +4337,7 @@ export async function generateDynamicExamQuestions(params: {
   Array<{
     id: string;
     kind: 'vocab' | 'grammar' | 'verb' | 'listening';
+    level?: 'A1' | 'A2' | 'B1' | 'B2';
     promptFa: string;
     promptEs: string;
     speakText: string;
@@ -3236,16 +4348,49 @@ export async function generateDynamicExamQuestions(params: {
   }>
 > {
   const count = Math.max(3, Math.min(16, params.questionCount || 8));
-  const excludedList = (params.excludePrompts || []).slice(-24).filter(Boolean);
+  const excludedList = (params.excludePrompts || []).slice(-32).filter(Boolean);
   const avoidDirective =
     excludedList.length > 0
       ? `\nCRITICAL: This is attempt #${(params.attemptIndex ?? 1) + 1}. Generate COMPLETELY NEW scenarios, verbs, nouns, and sentences. NEVER repeat or paraphrase any of these previously asked prompts:\n- ${excludedList.join('\n- ')}`
       : '';
 
+  const validCefr = ['A1', 'A2', 'B1', 'B2'] as const;
+  const cleanLevels = Array.isArray(params.levels)
+    ? params.levels
+        .map((l) => String(l).trim().toUpperCase())
+        .filter((l): l is 'A1' | 'A2' | 'B1' | 'B2' => (validCefr as readonly string[]).includes(l))
+    : [];
+  const levelsDesc =
+    cleanLevels.length > 0
+      ? cleanLevels.join(', ')
+      : params.level && params.level !== 'ALL'
+        ? params.level
+        : 'A1, A2, B1, B2';
+
+  const isOfficialDele = params.scopeType === 'dele' || params.examFormat === 'dele';
+  const isOfficialSiele = params.scopeType === 'siele' || params.examFormat === 'siele';
+  const isOfficialExam = isOfficialDele || isOfficialSiele;
+
+  const difficulty =
+    params.difficulty === 'easy' || params.difficulty === 'very_hard'
+      ? params.difficulty
+      : 'hard';
+  const difficultyDirective = isOfficialExam
+    ? `Official ${isOfficialDele ? 'DELE (Instituto Cervantes)' : 'SIELE'} standard difficulty — do NOT apply artificial easy/very-hard overrides. Calibrate every item authentically to its tagged CEFR level within [${levelsDesc}].`
+    : difficulty === 'easy'
+      ? 'Difficulty EASY (آسان): straightforward everyday situations, direct clues, clear distinct distractors, single grammar rule per question.'
+      : difficulty === 'very_hard'
+        ? 'Difficulty VERY HARD (خیلی سخت): high-rigor exam questions — subtle near-synonym distractors, tricky ser/estar, por/para, preterite/imperfect/subjunctive contrasts, idiomatic Spain Spanish (es-ES) expressions, zero obvious giveaways.'
+        : 'Difficulty HARD (سخت): exam-grade multi-step items with realistic learner traps, careful tense/preposition selection, and plausible distractors.';
+
   const topicDirective =
     params.scopeType === 'grammar'
       ? `Target grammar topic ONLY: "${params.grammarTitleFa || ''}" (${params.grammarTitleEs || ''}). Summary: ${params.grammarSummary || ''}. Every single question must directly test this exact grammar rule in varied realistic Spain Spanish (es-ES) contexts (affirmative, negative, vosotros/tú/usted, irregulars, sentence correction, fill-in-the-blank).`
-      : `Target CEFR level: ${params.level || 'ALL'}. Mix grammar accuracy, Castilian vocabulary in context, and Spain verb conjugations.`;
+      : isOfficialDele
+        ? `Official DELE exam (Instituto Cervantes fixed-level diploma format) across CEFR levels: [${levelsDesc}]. Focus on authentic DELE Peninsular Spanish (es-ES) tasks: Tarea-style grammar/pragmatic register clozes (ser/estar, subjuntivo, conectores, tú vs usted) and 2-3 listening items ("kind": "listening") testing main idea & speaker intent in everyday Spain notices, dialogues, or radio clips.`
+        : isOfficialSiele
+          ? `Official SIELE exam (progressive digital pan-Hispanic certification format, strong Spain es-ES baseline) across CEFR levels: [${levelsDesc}]. Focus on authentic SIELE tasks: progressive vocabulary-in-context, discourse coherence, verbal aspect contrasts, and 2-3 listening comprehension items ("kind": "listening") testing specific detail extraction from announcements, voicemails, or interviews.`
+          : `Target CEFR levels: [${levelsDesc}]. Spread questions evenly across ALL requested CEFR levels [${levelsDesc}], mixing grammar accuracy, Castilian vocabulary in context, and Spain verb conjugations.`;
 
   const ai = getAiClient();
   const response = await callModelsWithFallback(
@@ -3255,20 +4400,24 @@ export async function generateDynamicExamQuestions(params: {
         model,
         contents: `Generate ${count} brand-new multiple-choice exam questions for a Persian-speaking learner of Peninsular Castilian Spanish (es-ES, Spain).
 ${topicDirective}
+${difficultyDirective}
 Random seed variation token: attempt-${params.attemptIndex ?? 0}-${Date.now()}
 ${avoidDirective}
 
 Requirements:
 - Return JSON object { "questions": [...] } with exactly ${count} items.
 - Each item has:
-  - "promptFa": clear question instruction in Persian.
-  - "promptEs": Spanish sentence/blank (e.g. with ___ if fill-in) or Spanish phrase being tested.
-  - "speakText": complete grammatical Spanish sentence (with blank filled in so audio speaks cleanly).
+  - "kind": one of "vocab", "grammar", "verb", or "listening" (for DELE/SIELE listening items where audio carries the utterance).
+  - "level": one of "A1", "A2", "B1", "B2" matching the tested level.
+  - "promptFa": clear question instruction in Persian (include CEFR tag like [B1] if multi-level).
+  - "promptEs": Spanish sentence/blank (e.g. with ___ if fill-in) or short context. For "listening", put a concise clue like "🔊 Escucha el diálogo (es-ES)" so the audio test isn't spoiled.
+  - "speakText": complete grammatical Spanish sentence (with blank filled in, or full spoken utterance for listening).
   - "translationFa": Persian translation or grammar focus note.
   - "options": array of EXACTLY 4 distinct choices (same type/language per question, never ambiguous).
   - "correctIndex": integer 0..3 matching the single unambiguously correct choice.
   - "explanationFa": clear concise Persian explanation of WHY the answer is right.`,
         config: {
+          temperature: 1.0,
           thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
           responseMimeType: 'application/json',
           responseSchema: {
@@ -3279,6 +4428,8 @@ Requirements:
                 items: {
                   type: Type.OBJECT,
                   properties: {
+                    kind: { type: Type.STRING },
+                    level: { type: Type.STRING },
                     promptFa: { type: Type.STRING },
                     promptEs: { type: Type.STRING },
                     speakText: { type: Type.STRING },
@@ -3308,6 +4459,8 @@ Requirements:
 
   const parsed = parseModelJson<{
     questions?: Array<{
+      kind?: string;
+      level?: string;
       promptFa?: string;
       promptEs?: string;
       speakText?: string;
@@ -3318,12 +4471,14 @@ Requirements:
     }>;
   }>(response.text, 'ساخت سؤالات جدید امتحان ناموفق بود.');
 
+  const excludedSet = new Set(excludedList.map((p) => p.trim().toLowerCase()));
   const stamp = Date.now();
   const raw = Array.isArray(parsed.questions) ? parsed.questions : [];
   return raw
     .filter(
       (q) =>
         Boolean(q.promptFa?.trim() && q.promptEs?.trim()) &&
+        !excludedSet.has(q.promptEs!.trim().toLowerCase()) &&
         Array.isArray(q.options) &&
         q.options.length === 4 &&
         new Set(q.options.map((o) => o.trim())).size === 4 &&
@@ -3331,17 +4486,36 @@ Requirements:
         q.correctIndex >= 0 &&
         q.correctIndex < 4
     )
-    .map((q, idx) => ({
-      id: `exam-${params.grammarLessonId || params.level || 'ai'}-ai-${stamp}-${idx}`,
-      kind: params.scopeType === 'grammar' ? ('grammar' as const) : ('vocab' as const),
-      promptFa: q.promptFa!.trim(),
-      promptEs: q.promptEs!.trim(),
-      speakText: (q.speakText || q.promptEs || '').trim(),
-      translationFa: (q.translationFa || '').trim(),
-      options: q.options!.map((o) => o.trim()),
-      correctIndex: q.correctIndex!,
-      explanationFa: (q.explanationFa || '').trim(),
-    }));
+    .map((q, idx) => {
+      const kRaw = (q.kind || '').trim().toLowerCase();
+      const resolvedKind: 'vocab' | 'grammar' | 'verb' | 'listening' =
+        kRaw === 'listening'
+          ? 'listening'
+          : kRaw === 'verb'
+            ? 'verb'
+            : kRaw === 'vocab'
+              ? 'vocab'
+              : params.scopeType === 'grammar'
+                ? 'grammar'
+                : 'grammar';
+      const lRaw = (q.level || '').trim().toUpperCase();
+      const resolvedLevel = (validCefr as readonly string[]).includes(lRaw)
+        ? (lRaw as 'A1' | 'A2' | 'B1' | 'B2')
+        : cleanLevels[0] || undefined;
+
+      return {
+        id: `exam-${params.grammarLessonId || cleanLevels.join('+') || params.level || 'ai'}-ai-${stamp}-${idx}`,
+        kind: resolvedKind,
+        level: resolvedLevel,
+        promptFa: q.promptFa!.trim(),
+        promptEs: q.promptEs!.trim(),
+        speakText: (q.speakText || q.promptEs || '').trim(),
+        translationFa: (q.translationFa || '').trim(),
+        options: q.options!.map((o) => o.trim()),
+        correctIndex: q.correctIndex!,
+        explanationFa: (q.explanationFa || '').trim(),
+      };
+    });
 }
 
 const VALID_MISTAKE_CATEGORIES = [
@@ -3990,6 +5164,511 @@ Requirements:
 
   return out;
 }
+
+export async function generateDeleSieleSpeakingPrompt(params: {
+  examFormat?: 'DELE' | 'SIELE';
+  levels?: string[];
+  excludePrompts?: string[];
+  attemptIndex?: number;
+}): Promise<{
+  id: string;
+  examFormat: 'DELE' | 'SIELE';
+  level: 'A1' | 'A2' | 'B1' | 'B2';
+  taskTypeLabelFa: string;
+  titleEs: string;
+  titleFa: string;
+  promptEs: string;
+  promptFa: string;
+  bulletPointsFa: string[];
+  usefulPhrasesEs: string[];
+  minWordsHint: number;
+  sampleAnswerEs: string;
+}> {
+  const validCefr = ['A1', 'A2', 'B1', 'B2'] as const;
+  const cleanLevels = Array.isArray(params.levels)
+    ? params.levels
+        .map((l) => String(l).trim().toUpperCase())
+        .filter((l): l is 'A1' | 'A2' | 'B1' | 'B2' => (validCefr as readonly string[]).includes(l))
+    : [];
+  const levelsPool = cleanLevels.length > 0 ? cleanLevels : (['A2'] as const);
+  const targetLevel = levelsPool[(params.attemptIndex ?? 0) % levelsPool.length];
+  const examFormat: 'DELE' | 'SIELE' = params.examFormat === 'SIELE' ? 'SIELE' : 'DELE';
+  const excluded = (params.excludePrompts || []).slice(-18).filter(Boolean).join(' | ');
+  const formatStyleNote =
+    examFormat === 'DELE'
+      ? 'DELE style (Instituto Cervantes): structured live-examiner monologue or everyday role-play interaction with clear communicative bullet points.'
+      : 'SIELE style (EIO digital recorded exam): timed recorded response to an audio/visual prompt, concise personal presentation, opinion, or proposal.';
+
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `Create ONE brand-new authentic ${examFormat} Speaking (Expresión e interacción orales) exam task at CEFR level ${targetLevel} for a Persian learner of Peninsular Spanish (Spain es-ES).
+Official exam standard: ${formatStyleNote}
+Seed nonce: ${Date.now()}-${params.attemptIndex ?? 0}
+${excluded ? `NEVER reuse or paraphrase any of these prompts: ${excluded}` : ''}
+
+Rules:
+- Match real ${examFormat} ${targetLevel} task style (A1: personal routine/roleplay; A2: recent experience/picture description/plan; B1: opinion + narration + advice; B2: formal argumentation/problem solving).
+- "promptEs": natural Spain Spanish oral examiner prompt addressed to the candidate (2-4 sentences).
+- "promptFa" & "titleFa" & "bulletPointsFa": crisp, fluent Persian guidance explaining what points to cover.
+- "usefulPhrasesEs": 4 natural Castilian phrases/connectors helpful for this task.
+- "sampleAnswerEs": authentic Spain Spanish model answer (around ${targetLevel === 'A1' ? '25' : targetLevel === 'A2' ? '40' : targetLevel === 'B1' ? '55' : '75'} words).
+- "minWordsHint": recommended minimum words (${targetLevel === 'A1' ? 15 : targetLevel === 'A2' ? 25 : targetLevel === 'B1' ? 40 : 55}).`,
+      config: {
+        temperature: 1.0,
+        thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            titleEs: { type: Type.STRING },
+            titleFa: { type: Type.STRING },
+            promptEs: { type: Type.STRING },
+            promptFa: { type: Type.STRING },
+            bulletPointsFa: { type: Type.ARRAY, items: { type: Type.STRING } },
+            usefulPhrasesEs: { type: Type.ARRAY, items: { type: Type.STRING } },
+            minWordsHint: { type: Type.INTEGER },
+            sampleAnswerEs: { type: Type.STRING },
+          },
+          required: [
+            'titleEs',
+            'titleFa',
+            'promptEs',
+            'promptFa',
+            'bulletPointsFa',
+            'usefulPhrasesEs',
+            'minWordsHint',
+            'sampleAnswerEs',
+          ],
+        },
+      },
+    })
+  );
+
+  const parsed = parseModelJson<{
+    titleEs?: string;
+    titleFa?: string;
+    promptEs?: string;
+    promptFa?: string;
+    bulletPointsFa?: string[];
+    usefulPhrasesEs?: string[];
+    minWordsHint?: number;
+    sampleAnswerEs?: string;
+  }>(response.text, 'تولید موضوع آزمون اسپیکینگ ناموفق بود.');
+
+  if (!parsed.promptEs?.trim() || !parsed.sampleAnswerEs?.trim()) {
+    throw new Error('پاسخ موضوع اسپیکینگ ناقص بود.');
+  }
+
+  return {
+    id: `ai-sp-${examFormat.toLowerCase()}-${targetLevel}-${Date.now()}`,
+    examFormat,
+    level: targetLevel,
+    taskTypeLabelFa: `آزمون شفاهی ${examFormat} ${targetLevel}`,
+    titleEs: parsed.titleEs?.trim() || 'Expresión oral',
+    titleFa: await ensurePersianFeedbackText(parsed.titleFa?.trim() || 'آزمون مکالمه پایان سطح'),
+    promptEs: parsed.promptEs.trim(),
+    promptFa: await ensurePersianFeedbackText(parsed.promptFa?.trim() || 'به پرسش اسپانیایی با جملات کامل پاسخ دهید.'),
+    bulletPointsFa: Array.isArray(parsed.bulletPointsFa) && parsed.bulletPointsFa.length > 0
+      ? parsed.bulletPointsFa.slice(0, 4).map((b) => String(b).trim())
+      : ['با جملات کامل اسپانیایی پاسخ دهید', 'از کلمات ربط مناسب سطح خود استفاده کنید'],
+    usefulPhrasesEs: Array.isArray(parsed.usefulPhrasesEs) && parsed.usefulPhrasesEs.length > 0
+      ? parsed.usefulPhrasesEs.slice(0, 4).map((p) => String(p).trim())
+      : ['En primer lugar...', 'Por eso...', 'Creo que...'],
+    minWordsHint: Math.max(12, Math.min(90, Number(parsed.minWordsHint) || 25)),
+    sampleAnswerEs: parsed.sampleAnswerEs.trim(),
+  };
+}
+
+export async function evaluateDeleSieleSpeaking(params: {
+  examFormat?: 'DELE' | 'SIELE';
+  responseEs: string;
+  taskPromptEs: string;
+  taskTitleFa: string;
+  level: string;
+  bulletPointsFa?: string[];
+}): Promise<{
+  scoreOutOf25: number;
+  fluencyScore: number;
+  grammarScore: number;
+  vocabularyScore: number;
+  taskCompletionScore: number;
+  passed: boolean;
+  overallFeedbackFa: string;
+  strengthsFa: string[];
+  mistakes: Array<{ wrong: string; corrected: string; explanationFa: string }>;
+  improvedResponseEs: string;
+  improvedResponseFa: string;
+}> {
+  const responseEs = params.responseEs.trim().slice(0, 3000);
+  if (responseEs.length < 3) {
+    throw new Error('پاسخ اسپانیایی برای ارزیابی خالی است.');
+  }
+  const examFormat: 'DELE' | 'SIELE' = params.examFormat === 'SIELE' ? 'SIELE' : 'DELE';
+  const rubricStrictness =
+    examFormat === 'DELE'
+      ? `Apply authentic official Instituto Cervantes DELE oral examiner criteria (uso de la lengua, coherencia, alcance, fluidez) strictly calibrated to CEFR ${params.level}.`
+      : `Apply authentic official SIELE EIO (Expresión e interacción orales) progressive rubric (cohesión, corrección, alcance, fluidez) strictly calibrated to CEFR ${params.level}.`;
+
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(REVIEW_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `You are an official ${examFormat} Speaking Examiner assessing a Persian-speaking candidate's Peninsular Castilian Spanish (es-ES) oral response.
+Target CEFR Level: ${params.level}
+${rubricStrictness}
+
+Exam Prompt (es-ES): ${params.taskPromptEs}
+Task Title (fa): ${params.taskTitleFa}
+Required Talking Points: ${(params.bulletPointsFa || []).join(' | ')}
+
+Candidate Spoken Response (transcribed/submitted):
+"""
+${responseEs}
+"""
+
+Evaluate strictly on a 0–25 scale (matching DELE's 25-point oral band; passing threshold >= 15/25):
+- "scoreOutOf25": integer 0..25 (average of the four criteria)
+- "fluencyScore", "grammarScore", "vocabularyScore", "taskCompletionScore": integers 0..25
+- "passed": boolean (true if scoreOutOf25 >= 15)
+- "overallFeedbackFa": warm, thorough 3-sentence Persian examiner assessment referencing their exact Spanish response
+- "strengthsFa": 2-3 short Persian bullets highlighting what they did well
+- "mistakes": array of specific errors found in candidate response ({ wrong, corrected (Spain es-ES), explanationFa (Persian) })
+- "improvedResponseEs": natural, polished Castilian Spanish (es-ES) version preserving the candidate's ideas at strong ${params.level} quality
+- "improvedResponseFa": fluent Persian translation of improvedResponseEs`,
+      config: {
+        thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            scoreOutOf25: { type: Type.INTEGER },
+            fluencyScore: { type: Type.INTEGER },
+            grammarScore: { type: Type.INTEGER },
+            vocabularyScore: { type: Type.INTEGER },
+            taskCompletionScore: { type: Type.INTEGER },
+            passed: { type: Type.BOOLEAN },
+            overallFeedbackFa: { type: Type.STRING },
+            strengthsFa: { type: Type.ARRAY, items: { type: Type.STRING } },
+            mistakes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  wrong: { type: Type.STRING },
+                  corrected: { type: Type.STRING },
+                  explanationFa: { type: Type.STRING },
+                },
+                required: ['wrong', 'corrected', 'explanationFa'],
+              },
+            },
+            improvedResponseEs: { type: Type.STRING },
+            improvedResponseFa: { type: Type.STRING },
+          },
+          required: [
+            'scoreOutOf25',
+            'fluencyScore',
+            'grammarScore',
+            'vocabularyScore',
+            'taskCompletionScore',
+            'passed',
+            'overallFeedbackFa',
+            'strengthsFa',
+            'mistakes',
+            'improvedResponseEs',
+            'improvedResponseFa',
+          ],
+        },
+      },
+    })
+  );
+
+  const parsed = parseModelJson<{
+    scoreOutOf25?: number;
+    fluencyScore?: number;
+    grammarScore?: number;
+    vocabularyScore?: number;
+    taskCompletionScore?: number;
+    passed?: boolean;
+    overallFeedbackFa?: string;
+    strengthsFa?: string[];
+    mistakes?: Array<{ wrong?: string; corrected?: string; explanationFa?: string }>;
+    improvedResponseEs?: string;
+    improvedResponseFa?: string;
+  }>(response.text, 'ارزیابی پاسخ اسپیکینگ ناموفق بود.');
+
+  const clamp25 = (n: unknown, fallback = 14) =>
+    Math.max(0, Math.min(25, Math.round(typeof n === 'number' ? n : fallback)));
+  const scoreOutOf25 = clamp25(parsed.scoreOutOf25, 15);
+  const mistakes = Array.isArray(parsed.mistakes)
+    ? parsed.mistakes
+        .filter((m) => Boolean(m?.wrong?.trim() && m?.corrected?.trim()))
+        .slice(0, 6)
+        .map((m) => ({
+          wrong: m.wrong!.trim(),
+          corrected: m.corrected!.trim(),
+          explanationFa: (m.explanationFa || 'ساختار جمله را با شکل طبیعی اسپانیایی مقایسه کنید.').trim(),
+        }))
+    : [];
+
+  return {
+    scoreOutOf25,
+    fluencyScore: clamp25(parsed.fluencyScore, scoreOutOf25),
+    grammarScore: clamp25(parsed.grammarScore, scoreOutOf25),
+    vocabularyScore: clamp25(parsed.vocabularyScore, scoreOutOf25),
+    taskCompletionScore: clamp25(parsed.taskCompletionScore, scoreOutOf25),
+    passed: scoreOutOf25 >= 15,
+    overallFeedbackFa: await ensurePersianFeedbackText(
+      parsed.overallFeedbackFa?.trim() || 'پاسخ شما ارزیابی شد؛ نسخه اصلاح‌شده را تمرین کنید.'
+    ),
+    strengthsFa:
+      Array.isArray(parsed.strengthsFa) && parsed.strengthsFa.length > 0
+        ? parsed.strengthsFa.slice(0, 3).map((s) => String(s).trim())
+        : ['پاسخگویی مستقیم به موضوع آزمون'],
+    mistakes,
+    improvedResponseEs: (parsed.improvedResponseEs || responseEs).trim(),
+    improvedResponseFa: await ensurePersianFeedbackText(
+      parsed.improvedResponseFa?.trim() || 'نسخه اصلاح‌شده اسپانیایی آماده تمرین است.'
+    ),
+  };
+}
+
+export async function generateDynamicPictureWords(params: {
+  levels?: string[];
+  count?: number;
+  excludeWords?: string[];
+}): Promise<
+  Array<{
+    id: string;
+    es: string;
+    fa: string;
+    pronunciation: string;
+    level: 'A1' | 'A2' | 'B1' | 'B2';
+    category: string;
+    exampleEs: string;
+    exampleFa: string;
+    visualHintFa: string;
+    sceneKey: string;
+    sceneCategory: 'object' | 'nature' | 'food' | 'travel' | 'animal' | 'city' | 'science' | 'music';
+    emoji: string;
+    isAiGenerated: boolean;
+  }>
+> {
+  const count = Math.max(4, Math.min(10, params.count || 6));
+  const validCefr = ['A1', 'A2', 'B1', 'B2'] as const;
+  const cleanLevels = Array.isArray(params.levels)
+    ? params.levels
+        .map((l) => String(l).trim().toUpperCase())
+        .filter((l): l is 'A1' | 'A2' | 'B1' | 'B2' => (validCefr as readonly string[]).includes(l))
+    : [];
+  const levelsDesc = cleanLevels.length > 0 ? cleanLevels.join(', ') : 'A1, A2, B1, B2';
+  const excluded = (params.excludeWords || []).slice(-60).filter(Boolean).join(', ');
+
+  const ai = getAiClient();
+  const response = await callModelsWithFallback(TEXT_MODEL_FALLBACKS, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: `Generate ${count} concrete, vividly picturable Peninsular Castilian Spanish (es-ES) NEW vocabulary words (with article el/la/los/las where appropriate) for a "Guess the Word from Picture" educational game.
+Target CEFR levels: [${levelsDesc}]
+Random nonce: ${Date.now()}
+${excluded ? `CRITICAL: NEVER generate any of these already-seen/known words: ${excluded}` : ''}
+
+Requirements:
+- Each word MUST represent a tangible, recognizable object, animal, food, instrument, landmark, tool, or natural phenomenon (not abstract nouns).
+- Include words beyond super-basic beginner clichés so the user genuinely learns fresh vocabulary!
+- "es": Spain Spanish word with definite article (e.g. "el pincel", "la alcachofa", "el tranvía").
+- "fa": Accurate natural Persian translation.
+- "pronunciation": Castilian Persian phonetics (with /θ/ rendered as ث for z/ce/ci, e.g. "اِل پینثِل").
+- "level": "A1" | "A2" | "B1" | "B2".
+- "category": Pick best matching Persian category from: غذاها و میوه‌ها, حیوانات, خوراکی و کافه, سفر, خانه و فضا, کار و زندگی, پوشاک و خرید, سلامت و بدن, تحصیل و آموزش, فناوری و ارتباطات, طبیعت و آب‌وهوا, حمل‌ونقل, شهر و خدمات, هنر و سرگرمی, ورزش و فعالیت بدنی, اشیای روزمره.
+- "exampleEs": Natural Spain Spanish sentence using the word.
+- "exampleFa": Natural Persian translation of exampleEs.
+- "visualHintFa": Short visual riddle clue in Persian describing what is shown in the picture WITHOUT saying its Spanish word.
+- "sceneCategory": one of "object", "nature", "food", "travel", "animal", "city", "science", "music".
+- "emoji": ONE expressive crystal-clear Unicode emoji visually depicting the item.`,
+      config: {
+        temperature: 1.05,
+        thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.MINIMAL) },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            words: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  es: { type: Type.STRING },
+                  fa: { type: Type.STRING },
+                  pronunciation: { type: Type.STRING },
+                  level: { type: Type.STRING },
+                  category: { type: Type.STRING },
+                  exampleEs: { type: Type.STRING },
+                  exampleFa: { type: Type.STRING },
+                  visualHintFa: { type: Type.STRING },
+                  sceneCategory: { type: Type.STRING },
+                  emoji: { type: Type.STRING },
+                },
+                required: [
+                  'es',
+                  'fa',
+                  'pronunciation',
+                  'level',
+                  'category',
+                  'exampleEs',
+                  'exampleFa',
+                  'visualHintFa',
+                  'sceneCategory',
+                  'emoji',
+                ],
+              },
+            },
+          },
+          required: ['words'],
+        },
+      },
+    })
+  );
+
+  const parsed = parseModelJson<{
+    words?: Array<{
+      es?: string;
+      fa?: string;
+      pronunciation?: string;
+      level?: string;
+      category?: string;
+      exampleEs?: string;
+      exampleFa?: string;
+      visualHintFa?: string;
+      sceneCategory?: string;
+      emoji?: string;
+    }>;
+  }>(response.text, 'تولید کلمات تصویری جدید ناموفق بود.');
+
+  const validScenes = ['object', 'nature', 'food', 'travel', 'animal', 'city', 'science', 'music'] as const;
+  const excludeLower = new Set((params.excludeWords || []).map((w) => w.trim().toLowerCase()));
+  const stamp = Date.now();
+  return (parsed.words || [])
+    .filter((w) => Boolean(w?.es?.trim() && w?.fa?.trim()) && !excludeLower.has(w.es!.trim().toLowerCase()))
+    .map((w, idx) => {
+      const lRaw = (w.level || '').trim().toUpperCase();
+      const level = (validCefr as readonly string[]).includes(lRaw)
+        ? (lRaw as 'A1' | 'A2' | 'B1' | 'B2')
+        : 'A2';
+      const sRaw = (w.sceneCategory || '').trim().toLowerCase();
+      const sceneCategory = (validScenes as readonly string[]).includes(sRaw)
+        ? (sRaw as (typeof validScenes)[number])
+        : 'object';
+      const es = w.es!.trim();
+      const fa = w.fa!.trim();
+      const classified = classifyVocabularyEntry({
+        es,
+        fa,
+        serverCategory: w.category,
+        availableCategories: [
+          'غذاها و میوه‌ها', 'حیوانات', 'خوراکی و کافه', 'سفر', 'خانه و فضا',
+          'کار و زندگی', 'پوشاک و خرید', 'سلامت و بدن', 'تحصیل و آموزش',
+          'فناوری و ارتباطات', 'طبیعت و آب‌وهوا', 'حمل‌ونقل', 'شهر و خدمات',
+          'هنر و سرگرمی', 'ورزش و فعالیت بدنی', 'اشیای روزمره', 'اسم‌ها',
+        ],
+      });
+      return {
+        id: `pic-ai-${stamp}-${idx}`,
+        es,
+        fa,
+        pronunciation: (w.pronunciation || '').trim(),
+        level,
+        category: classified,
+        exampleEs: (w.exampleEs || `Aquí tengo ${es}.`).trim(),
+        exampleFa: (w.exampleFa || `اینجا ${fa} دارم.`).trim(),
+        visualHintFa: (w.visualHintFa || `حدس بزنید تصویر چه چیزی را نشان می‌دهد`).trim(),
+        sceneKey: `ai_${sceneCategory}`,
+        sceneCategory,
+        emoji: (w.emoji || '✨').trim(),
+        isAiGenerated: true,
+      };
+    });
+}
+
+export async function generatePictureWordIllustration(params: {
+  wordEs: string;
+  wordFa?: string;
+  visualHintFa?: string;
+  sceneCategory?: string;
+  level?: string;
+}): Promise<{ imageBase64: string; mimeType: string }> {
+  const cleanEs = String(params.wordEs || '').trim().slice(0, 80);
+  if (!cleanEs) {
+    throw new Error('کلمه اسپانیایی برای ساخت تصویر مشخص نشده است.');
+  }
+  const cleanCategory = String(params.sceneCategory || 'object').trim().slice(0, 32);
+
+  const moodByCategory: Record<string, string> = {
+    object:
+      'intimate atmospheric lighting, warm golden highlights against cool twilight shadows, mossy wood or cobblestone surfaces, delicate floating dust motes',
+    nature:
+      'dramatic golden-hour or blue-hour landscape, volumetric light beams through mist, rich realistic foliage and terrain, subtle enchanting atmosphere',
+    food:
+      'warm sunlit rustic Mediterranean table, realistic glossy textures, steam or dewdrops, dappled sunlight and subtle storybook glow',
+    travel:
+      'cinematic atmospheric perspective, weathered stone or brass details, reflective water or mist, warm lantern glow and dreamy sky',
+    animal:
+      'lifelike fur, feather or shell textures, expressive natural posture, dappled enchanted forest or coastal lighting with subtle glowing bokeh',
+    city:
+      'charming realistic European cobblestone architecture at twilight, warm amber lanterns, soft wet reflections, delicate magical atmosphere',
+    science:
+      'gleaming antique brass, glass refraction, carved dark wood, soft candlelight and celestial starlight with floating dust motes',
+    music:
+      'polished aged wood and brass, warm glowing stage or courtyard lanterns, rich depth of field and subtle luminous air particles',
+  };
+  const mood = moodByCategory[cleanCategory] || moodByCategory.object;
+
+  const prompt = [
+    'Semi-realistic fantasy digital painting, cinematic full-bleed 16:9 landscape artwork.',
+    `ONLY ONE single isolated central hero object depicting: "${cleanEs}"${params.wordFa ? ` (meaning: ${params.wordFa.trim().slice(0, 60)})` : ''}.`,
+    'STRICT SINGLE-SUBJECT RULE: Place this ONE object alone in the center of an empty, bare, softly blurred surface (smooth dark stone, plain wood, or soft mist) with a dreamy shallow-depth-of-field bokeh backdrop. There must be ZERO other objects or competing props anywhere in the frame — NO letters, NO envelopes, NO parchment, NO maps, NO books, NO candles, NO lanterns, NO plants/ferns, NO tools, NO coins, NO extra frames, NO people, NO animals (unless the target word itself is an animal or plant).',
+    'The subject MUST be immediately unmistakable at a glance for a vocabulary guessing game — centered, unobstructed, generously framed, with accurate real-world proportions and rich believable materials (realistic metal patina, fabric weave, glass refraction, wood grain, water reflections, stone texture) plus subtle enchanting fantasy atmosphere (painterly brushwork, cinematic rim lighting, gentle ethereal glow, tiny drifting light motes). Never make it cartoonish, flat vector, minimalist icon, or sticker.',
+    `Lighting mood: ${mood}.`,
+    'STRICT NEGATIVE RULES: absolutely ZERO text, ZERO letters, ZERO numbers, ZERO Roman numerals, ZERO compass cardinal letters (no N/S/E/W), ZERO words, ZERO signage, ZERO labels, ZERO logos, ZERO watermarks, ZERO borders, ZERO UI panels anywhere in the image (keep dials, clocks, compasses, and surfaces purely geometric).',
+  ].join('\n\n');
+
+  const ai = getAiClient();
+  const response = await ai.models.generateContent({
+    model: 'gemini-3.1-flash-lite-image',
+    contents: prompt,
+    config: {
+      responseModalities: ['IMAGE'],
+      imageConfig: {
+        aspectRatio: '16:9',
+        imageSize: '1K',
+      },
+      thinkingConfig: {
+        thinkingLevel: ThinkingLevel.MINIMAL,
+      },
+    },
+  });
+
+  const imagePart = response.candidates
+    ?.flatMap((candidate) => candidate.content?.parts || [])
+    .find((part) => Boolean(part.inlineData?.data && part.inlineData.mimeType?.startsWith('image/')));
+
+  if (!imagePart?.inlineData?.data) {
+    const reason = response.promptFeedback?.blockReason;
+    throw new Error(
+      reason
+        ? `ساخت تصویر به‌دلیل محدودیت ایمنی متوقف شد: ${reason}`
+        : 'تصویر جدید از مدل دریافت نشد.'
+    );
+  }
+
+  return {
+    imageBase64: imagePart.inlineData.data,
+    mimeType: imagePart.inlineData.mimeType || 'image/jpeg',
+  };
+}
+
+
 
 
 

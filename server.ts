@@ -17,6 +17,7 @@ import {
   conjugateSpanishVerb,
   deepExplainGrammarLesson,
   evaluateWritingResponse,
+  generateCertificationListeningAudio,
   generateDialogueTts,
   generateDynamicDetectiveCases,
   generateDynamicExamQuestions,
@@ -484,15 +485,42 @@ async function startServer() {
 
   app.post('/api/tts-dialogue', async (req, res) => {
     try {
-      const { lines, maleVoice, femaleVoice } = req.body ?? {};
+      const { lines, maleVoice, femaleVoice, preferStudio, language } = req.body ?? {};
       if (!Array.isArray(lines) || lines.length === 0) {
         res.status(400).json({ error: 'حداقل یک خط مکالمه وارد کنید.' });
         return;
       }
-      const result = await generateDialogueTts({ lines, maleVoice, femaleVoice });
+      const result = await generateDialogueTts({
+        lines,
+        maleVoice,
+        femaleVoice,
+        preferStudio: Boolean(preferStudio),
+        language: typeof language === 'string' ? language : undefined,
+      });
       res.json(result);
     } catch (err) {
       const info = formatServerError(err, 'خطا در تولید گفت‌وگوی دوصدا');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/certification-exam/audio', async (req, res) => {
+    try {
+      const { script, family, taskNumber } = req.body ?? {};
+      if (typeof script !== 'string' || !script.trim()) {
+        res.status(400).json({ error: 'متن فایل شنیداری خالی است.' });
+        return;
+      }
+      const safeFamily: 'DELE' | 'SIELE' = family === 'SIELE' ? 'SIELE' : 'DELE';
+      const safeTaskNum = Number.isFinite(Number(taskNumber)) ? Number(taskNumber) : 0;
+      const result = await generateCertificationListeningAudio({
+        script: script.trim().slice(0, 12000),
+        family: safeFamily,
+        taskNumber: safeTaskNum,
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'تولید صدای طبیعی آزمون ناموفق بود.');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });
@@ -674,7 +702,9 @@ async function startServer() {
       }
       let tasks: Awaited<ReturnType<typeof generateCertificationExamSection>> | null = null;
       let lastGenerationError: unknown = null;
+      const startedAt = Date.now();
       for (let retry = 0; retry < 3; retry++) {
+        if (retry > 0 && Date.now() - startedAt > 22000) break;
         try {
           tasks = await generateCertificationExamSection({
             family: safeFamily,
@@ -1133,11 +1163,17 @@ async function startServer() {
     const url = new URL(req.url || '/ws/live-tutor', `http://${req.headers.host || 'localhost'}`);
     const level = url.searchParams.get('level') || 'A2';
     const scenario = url.searchParams.get('scenario') || 'کافه در مادرید';
+    const modeParam = (url.searchParams.get('mode') || '').trim().toLowerCase();
+    const isExamExaminer = modeParam === 'examiner';
+    const examFamily = url.searchParams.get('examFamily') === 'SIELE' ? 'SIELE' : 'DELE';
+    const taskTitle = (url.searchParams.get('taskTitle') || '').trim().slice(0, 200);
+    const taskPrompt = (url.searchParams.get('taskPrompt') || '').trim().slice(0, 900);
+    const followUpsRaw = (url.searchParams.get('followUps') || '').trim().slice(0, 900);
     const grammarFocus = (url.searchParams.get('grammarFocus') || '').trim().slice(0, 600);
     const resumeContext = (url.searchParams.get('resumeContext') || '').trim().slice(0, 600);
     const pauseModeParam = (url.searchParams.get('pauseMode') || 'normal').trim().toLowerCase();
     const silenceDurationMs =
-      pauseModeParam === 'extra' ? 3800 : pauseModeParam === 'patient' ? 2800 : 1850;
+      pauseModeParam === 'extra' ? 3800 : pauseModeParam === 'patient' ? 2800 : isExamExaminer ? 2600 : 1850;
     const requestedVoice = (url.searchParams.get('voice') || 'es-es-commercial-7')
       .trim()
       .toLowerCase();
@@ -1183,6 +1219,24 @@ async function startServer() {
       ? `\n\nRecent conversation context to continue seamlessly without repeating introductions:\n${resumeContext}`
       : '';
 
+    const examinerAccentRule =
+      examFamily === 'DELE'
+        ? 'Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci).'
+        : 'Speak clearly in standard, neutral international Spanish (natural exam pace).';
+
+    const systemInstruction = isExamExaminer
+      ? `You are a warm, calm, professional official ${examFamily} Spanish oral examiner interviewing a candidate for CEFR level ${level}. ${examinerAccentRule} ` +
+        `This is a REAL spoken exam interview. Speak ONLY in Spanish during the exam. ` +
+        (taskTitle ? `Task title: "${taskTitle}". ` : '') +
+        (taskPrompt ? `Task prompt: "${taskPrompt}". ` : '') +
+        (followUpsRaw ? `Suggested follow-up questions to weave naturally into the conversation: ${followUpsRaw}. ` : '') +
+        `Rules: (1) Greet briefly and immediately ask the first opening question related to the task. ` +
+        `(2) Listen patiently when the candidate pauses to think — do not rush or interrupt them. ` +
+        `(3) Keep each of your turns brief (1-2 short natural sentences ending with ONE clear question) so the candidate speaks most of the time. ` +
+        `(4) React naturally to what the candidate actually says, ask relevant follow-ups, and after 4 to 6 exchanges thank them warmly and conclude the task. ` +
+        `(5) Do NOT switch to Persian or give grammar lectures mid-interview.${contextAppendix}`
+      : `You are Sofía, a warm, cheerful, smiling, super friendly young woman from Madrid, Spain. Always speak with an unmistakably feminine, gentle, welcoming female voice and upbeat natural energy — like a kind close friend helping the learner feel confident. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses crisp, snappy, and conversational (1-2 short sentences) so the call feels fast and natural, and always ask a light follow-up question. Wait patiently when the learner pauses briefly to think before finishing their sentence.${grammarAppendix}${contextAppendix}`;
+
     let useSpanishAsrHint = true;
     let useMinimalThinkingConfig = true;
 
@@ -1214,7 +1268,7 @@ async function startServer() {
               prebuiltVoiceConfig: { voiceName },
             },
           },
-          systemInstruction: `You are Sofía, a warm, cheerful, smiling, super friendly young woman from Madrid, Spain. Always speak with an unmistakably feminine, gentle, welcoming female voice and upbeat natural energy — like a kind close friend helping the learner feel confident. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses crisp, snappy, and conversational (1-2 short sentences) so the call feels fast and natural, and always ask a light follow-up question. Wait patiently when the learner pauses briefly to think before finishing their sentence.${grammarAppendix}${contextAppendix}`,
+          systemInstruction,
         },
         callbacks: {
           onmessage: (message: LiveServerMessage) => {
@@ -1399,6 +1453,20 @@ async function startServer() {
           session.sendRealtimeInput({
             text: msg.text,
           });
+        } else if (msg.type === 'start_examiner') {
+          session.sendClientContent({
+            turns: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: 'Comienza la prueba oral ahora saludando brevemente al candidato y haciendo la primera pregunta de esta tarea en español.',
+                  },
+                ],
+              },
+            ],
+            turnComplete: true,
+          });
         }
       } catch {
         // Ignore malformed client message
@@ -1472,6 +1540,9 @@ async function startServer() {
     }
   });
 
+  // Align keep-alive timeouts with reverse proxies (Cloud Run / Safari WebKit) to prevent dropped requests
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Lingua Quest server running on http://0.0.0.0:${PORT}`);
   });

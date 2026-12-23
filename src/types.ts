@@ -198,6 +198,7 @@ export interface ConversationReviewReport {
 export interface GameQuizItem {
   id: string;
   kind: 'vocab' | 'grammar' | 'verb' | 'listening';
+  level?: CefrLevel;
   promptFa: string;
   promptEs: string;
   speakText: string;

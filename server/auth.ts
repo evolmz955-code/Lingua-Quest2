@@ -220,7 +220,9 @@ export function createAccountService(options?: {
   dataDir?: string;
   sessionSecret?: string;
 }): AccountService {
-  const dataDir = path.resolve(options?.dataDir || path.join(process.cwd(), '.data'));
+  const dataDir = path.resolve(
+    options?.dataDir || process.env.LQ_DATA_DIR?.trim() || path.join(process.cwd(), '.data')
+  );
   const storeFile = resolveSafeStoreFile(dataDir, 'accounts.json');
   const sessionSecret =
     options?.sessionSecret?.trim() ||

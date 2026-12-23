@@ -124,6 +124,7 @@ export interface UiStrings {
       sudoku: string;
       crossword: string;
       writing: string;
+      picture: string;
       exam: string;
     };
     vocab: {
@@ -200,7 +201,7 @@ const FA_STRINGS: UiStrings = {
     cards: {
       gamesTitle: 'بازی‌ها و آزمون‌ها',
       gamesSub: 'رایتینگ هوشمند، سودوکو و جدول گرامر، تست واژگان، جای‌خالی، نوشتاری و صرف فعل',
-      gamesMeta: '۱۴ بازی + امتحان',
+      gamesMeta: '۱۵ بازی + امتحان',
       vocabTitle: 'واژگان، اسلنگ و افعال',
       vocabSub: 'لغات روزمره، ۱۰۰ اصطلاح اسلنگ اسپانیا، صرف ۱۶ زمان فعل و بارگذاری PDF',
       vocabMetaSuffix: 'واژه افزوده',
@@ -267,6 +268,7 @@ const FA_STRINGS: UiStrings = {
       sudoku: 'سودوکوی گرامر',
       crossword: 'جدول کلمات',
       writing: 'رایتینگ هوشمند',
+      picture: 'حدس کلمه با تصویر',
       exam: 'بخش امتحان',
     },
     vocab: {
@@ -343,7 +345,7 @@ const EN_STRINGS: UiStrings = {
     cards: {
       gamesTitle: 'Games & Quizzes',
       gamesSub: 'AI Writing, Word Sudoku, Crosswords, vocab quizzes, cloze, spelling & verbs',
-      gamesMeta: '14 Games + Exam',
+      gamesMeta: '15 Games + Exam',
       vocabTitle: 'Vocab, Spain Slang & Verbs',
       vocabSub: 'Core words, 100 Spanish idioms, 16-tense verb conjugator & PDF import',
       vocabMetaSuffix: 'added words',
@@ -410,6 +412,7 @@ const EN_STRINGS: UiStrings = {
       sudoku: 'Word Sudoku',
       crossword: 'Crossword',
       writing: 'AI Writing',
+      picture: 'Picture Word Guess',
       exam: 'Exam Mode',
     },
     vocab: {
@@ -486,7 +489,7 @@ const ES_STRINGS: UiStrings = {
     cards: {
       gamesTitle: 'Juegos y Retos',
       gamesSub: 'Escritura IA, Sudoku gramatical, crucigramas, léxico, huecos y verbos',
-      gamesMeta: '14 Juegos + Examen',
+      gamesMeta: '15 Juegos + Examen',
       vocabTitle: 'Vocabulario, Argot y Verbos',
       vocabSub: 'Léxico diario, 100 expresiones de España, 16 tiempos verbales y carga PDF',
       vocabMetaSuffix: 'añadidas',
@@ -553,6 +556,7 @@ const ES_STRINGS: UiStrings = {
       sudoku: 'Sudoku Léxico',
       crossword: 'Crucigrama',
       writing: 'Escritura IA',
+      picture: 'Adivina con Imagen',
       exam: 'Examen',
     },
     vocab: {

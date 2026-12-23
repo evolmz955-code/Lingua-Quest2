@@ -35,6 +35,7 @@ import {
 } from './wordPuzzleLogic';
 import { buildDynamicDetectivePool } from '../components/CreativeGamesPanel';
 import { buildCommonsSearchUrl, buildOpenverseSearchUrl, chooseUnseenOpenverseImage, normalizeCommonsImages, normalizeOpenverseImages } from './openverseImages';
+import { cleanSpokenText, detectExamSpanishVariety, parseExamListeningScript } from './examAudioLogic';
 
 
 test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
@@ -2431,4 +2432,276 @@ test('SIELE practice levels retain the official Global exam structure', () => {
     assert.equal(spec.sections[1].itemCount, 38);
     assert.equal(spec.sections.reduce((sum, section) => sum + section.scoreMax, 0), 1000);
   }
+});
+
+test('parseExamListeningScript assigns two distinct natural voices to DELE/SIELE dialogues and strips labels/stage directions', () => {
+  const script = `HOMBRE: Hola, perdone, ¿dónde está la biblioteca central? [pausa]\nMUJER: Está justo al final de esta calle, frente a la plaza.\nHOMBRE: ¡Muchas gracias! (ríe)\nMUJER: De nada, que tengas buen día.`;
+  const parsed = parseExamListeningScript(script, 'DELE', 1);
+  assert.equal(parsed.mode, 'dialogue');
+  assert.equal(parsed.speakerCount, 2);
+  assert.equal(parsed.variety, 'es-ES');
+  assert.equal(parsed.turns.length, 4);
+  assert.notEqual(parsed.speakers[0].voice, parsed.speakers[1].voice);
+  assert.equal(parsed.speakers[0].gender, 'male');
+  assert.equal(parsed.speakers[1].gender, 'female');
+  assert.ok(!parsed.turns[0].text.includes('HOMBRE'));
+  assert.ok(!parsed.turns[0].text.includes('[pausa]'));
+  assert.ok(!parsed.turns[2].text.includes('(ríe)'));
+});
+
+test('parseExamListeningScript splits inline two-speaker paragraphs and multi-monologue SIELE tasks with distinct voices', () => {
+  const inlineDialogue = 'Carlos: Disculpa, ¿podemos platicar ahorita sobre el proyecto? Elena: Claro, tengo el boleto para la oficina en CDMX.';
+  const parsedInline = parseExamListeningScript(inlineDialogue, 'SIELE', 2);
+  assert.equal(parsedInline.mode, 'dialogue');
+  assert.equal(parsedInline.speakerCount, 2);
+  assert.equal(parsedInline.variety, 'es-MX');
+  assert.notEqual(parsedInline.speakers[0].voice, parsedInline.speakers[1].voice);
+
+  const multi = [
+    'HABLANTE 1: Prefiero viajar en tren porque es cómodo y rápido.',
+    'HABLANTE 2: A mí me encanta conducir por la costa durante el verano.',
+    'HABLANTE 3: Normalmente tomo el colectivo para ir al trabajo en Buenos Aires.',
+    'HABLANTE 4: Siempre compro billetes con antelación para ahorrar dinero.',
+  ].join('\n');
+  const parsedMulti = parseExamListeningScript(multi, 'SIELE', 3);
+  assert.equal(parsedMulti.mode, 'multi_monologue');
+  assert.equal(parsedMulti.speakerCount, 4);
+  assert.equal(parsedMulti.variety, 'es-AR');
+  assert.equal(new Set(parsedMulti.speakers.map((s) => s.voice)).size, 4);
+
+  const dashScript = '— Buenos días, ¿tiene una mesa libre cerca de la ventana?\n— Sí, pase por aquí, por favor.';
+  const parsedDash = parseExamListeningScript(dashScript, 'DELE', 0);
+  assert.equal(parsedDash.mode, 'dialogue');
+  assert.equal(parsedDash.speakerCount, 2);
+  assert.notEqual(parsedDash.speakers[0].voice, parsedDash.speakers[1].voice);
+
+  assert.equal(detectExamSpanishVariety('Hoy vamos al metro de Madrid.', 'DELE'), 'es-ES');
+  assert.equal(cleanSpokenText('**MUJER:** Hola [pausa] (ríe)'), 'MUJER: Hola');
+});
+
+test('parseExamListeningScript keeps metadata-prefixed monologues single-voice', () => {
+  const announcement = 'Aviso: El tren de las diez y media saldrá por la vía cuatro.\nHora: 10:30.\nRecuerda llevar tu billete.';
+  const parsed = parseExamListeningScript(announcement, 'DELE', 0);
+  assert.equal(parsed.mode, 'single');
+  assert.equal(parsed.speakerCount, 1);
+  assert.equal(parsed.turns.length, 1);
+});
+
+test('parseRetryAfterMs and selectExamTtsModels skip cooling-down models immediately', async () => {
+  const { parseRetryAfterMs, selectExamTtsModels } = await import('./examAudioLogic');
+
+  assert.equal(parseRetryAfterMs('Please retry in 3h20m41s'), (3 * 3600 + 20 * 60 + 41) * 1000);
+  assert.equal(parseRetryAfterMs('Please retry in 12.5s'), 60 * 1000); // clamped minimum 60s
+  assert.equal(parseRetryAfterMs('Please retry in 48h'), 6 * 60 * 60 * 1000); // clamped maximum 6h
+  assert.equal(parseRetryAfterMs('no hint here', 99000), 99000);
+
+  const now = 1_000_000;
+  const cooldowns = new Map<string, number>([
+    ['gemini-3.8-flash-lite-tts', now + 60_000],
+    ['gemini-3.8-flash-tts', now + 60_000],
+    ['gemini-2.5-pro-preview-tts', now + 60_000],
+  ]);
+
+  const multiModels = selectExamTtsModels('multi_monologue', cooldowns, now);
+  assert.deepEqual(multiModels, ['gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts']);
+
+  const dialogueModels = selectExamTtsModels('dialogue', cooldowns, now);
+  assert.deepEqual(dialogueModels, ['gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts']);
+
+  const expiredCooldowns = new Map<string, number>([['gemini-3.8-flash-tts', now - 1]]);
+  assert.ok(selectExamTtsModels('dialogue', expiredCooldowns, now).includes('gemini-3.8-flash-tts'));
+});
+
+test('parseExamListeningScript assigns 8 unique voices including Orus and parses Task 3 dash and numbered monologues', () => {
+  const eightSpeakers = [
+    'HABLANTE 1: Me encanta cocinar platos tradicionales los domingos.',
+    'HABLANTE 2: Suelo correr por el parque antes de ir a trabajar.',
+    'HABLANTE 3: Prefiero leer novelas históricas en mi tiempo libre.',
+    'HABLANTE 4: Los fines de semana visito museos con mi familia.',
+    'HABLANTE 5: Estoy aprendiendo a tocar la guitarra clásica en casa.',
+    'HABLANTE 6: Viajo en bicicleta para evitar el tráfico de la ciudad.',
+    'HABLANTE 7: Me interesa mucho la fotografía de paisajes naturales.',
+    'HABLANTE 8: Siempre veo documentales sobre ciencia por la noche.',
+  ].join('\n');
+  const parsedEight = parseExamListeningScript(eightSpeakers, 'DELE', 3);
+  assert.equal(parsedEight.mode, 'multi_monologue');
+  assert.equal(parsedEight.speakerCount, 8);
+  const eightVoices = parsedEight.speakers.map((s) => s.voice);
+  assert.equal(new Set(eightVoices).size, 8);
+  assert.ok(eightVoices.includes('Orus'));
+
+  const dashMulti = [
+    '— Creo que deberíamos mejorar el transporte público del barrio.',
+    '— Yo opino que hacen falta más zonas verdes cerca del río.',
+    '— A mí me preocupa principalmente el precio del alquiler.',
+    '— Pienso que la biblioteca debería abrir también los domingos.',
+  ].join('\n');
+  const parsedDashMulti = parseExamListeningScript(dashMulti, 'SIELE', 3);
+  assert.equal(parsedDashMulti.mode, 'multi_monologue');
+  assert.equal(parsedDashMulti.speakerCount, 4);
+  assert.equal(new Set(parsedDashMulti.speakers.map((s) => s.voice)).size, 4);
+
+  const numberedMulti = [
+    '1. Trabajo en una oficina en el centro y salgo a las seis.',
+    '2. Estudio medicina en la universidad y estudio por las noches.',
+    '3. Soy diseñadora gráfica y trabajo desde casa los lunes.',
+  ].join('\n');
+  const parsedNumbered = parseExamListeningScript(numberedMulti, 'DELE', 3);
+  assert.equal(parsedNumbered.mode, 'multi_monologue');
+  assert.equal(parsedNumbered.speakerCount, 3);
+  assert.equal(new Set(parsedNumbered.speakers.map((s) => s.voice)).size, 3);
+});
+
+test('exam audio assigns 8 unique voices even for all-male or all-female casts, adds pure speaker numbers, and chunks long SIELE text', async () => {
+  const { buildSpeakerAnnouncementEs, minExpectedPcmBytesForText, splitTextIntoSpeakableChunks } = await import('./examAudioLogic');
+
+  assert.equal(buildSpeakerAnnouncementEs(1), 'Uno.');
+  assert.equal(buildSpeakerAnnouncementEs(2), 'Dos.');
+  assert.equal(buildSpeakerAnnouncementEs(8), 'Ocho.');
+  assert.ok(minExpectedPcmBytesForText('Uno.') >= 8000);
+  assert.ok(minExpectedPcmBytesForText('En primer lugar creemos que este proyecto de movilidad urbana beneficiará a todas las familias.') >= 48000);
+
+  const allMale = [
+    'Carlos: Me encanta correr por las mañanas antes de entrar a la oficina.',
+    'Juan: Prefiero nadar en la piscina cubierta los martes y jueves.',
+    'Pedro: Suelo montar en bicicleta por el campo todos los domingos.',
+    'Miguel: Juego al fútbol con mis compañeros de trabajo los viernes.',
+    'Diego: Estoy aprendiendo a escalar en un rocódromo del barrio.',
+    'Pablo: Camino una hora diaria escuchando música o pódcasts.',
+    'Luis: Practico tenis desde que tenía quince años.',
+    'Javier: Me gusta hacer yoga en casa para relajar la espalda.',
+  ].join('\n');
+  const parsedAllMale = parseExamListeningScript(allMale, 'SIELE', 3);
+  assert.equal(parsedAllMale.speakerCount, 8);
+  assert.equal(new Set(parsedAllMale.speakers.map((s) => s.voice)).size, 8);
+  assert.deepEqual(parsedAllMale.turns.map((t) => t.speakerNumber), [1, 2, 3, 4, 5, 6, 7, 8]);
+
+  const allFemale = [
+    'Ana: Me apasiona la cocina mediterránea y pruebo recetas nuevas.',
+    'Lucía: Leo una novela distinta cada mes en mi biblioteca local.',
+    'Elena: Pinto acuarelas de paisajes cuando voy a la costa.',
+    'Sofía: Viajo en tren siempre que puedo para ver los pueblos.',
+    'Carmen: Asisto a clases de teatro dos tardes por semana.',
+    'Laura: Me gusta cuidar las plantas de mi terraza cada mañana.',
+    'Marta: Estudio fotografía digital y edito mis propias fotos.',
+    'Paula: Colecciono vinilos antiguos de música jazz española.',
+  ].join('\n');
+  const parsedAllFemale = parseExamListeningScript(allFemale, 'DELE', 3);
+  assert.equal(parsedAllFemale.speakerCount, 8);
+  assert.equal(new Set(parsedAllFemale.speakers.map((s) => s.voice)).size, 8);
+
+  // Presenter intro before numbered speakers leaves presenter unnumbered so Speaker 1 still gets 1
+  const presenterScript = [
+    'LOCUTOR: Escuche a cuatro personas hablando sobre su fin de semana.',
+    'HABLANTE 1:\nMe gusta ir al cine con mis amigos los viernes por la noche.',
+    'HABLANTE 2:\nPrefiero cocinar en casa y probar recetas tradicionales.',
+    'HABLANTE 3:\nSuelo hacer senderismo por la sierra todos los domingos.',
+    'HABLANTE 4:\nAprovecho el sábado para leer novelas en el jardín.',
+  ].join('\n');
+  const parsedPresenter = parseExamListeningScript(presenterScript, 'DELE', 3);
+  assert.equal(parsedPresenter.turns.length, 5);
+  assert.deepEqual(
+    parsedPresenter.turns.map((t) => t.speakerNumber),
+    [undefined, 1, 2, 3, 4]
+  );
+
+  // Unlabeled dialogue opener before labeled speaker turns is preserved instead of dropped
+  const unlabeledOpener = [
+    '¡Buenos días, Lucía! ¿Qué tal fue tu viaje por Andalucía?',
+    'LUCÍA: ¡Hola, Carlos! Fue inolvidable, visitamos Sevilla y Córdoba.',
+    'CARLOS: Qué maravilla, me encantaría ir la próxima primavera.',
+  ].join('\n');
+  const parsedOpener = parseExamListeningScript(unlabeledOpener, 'DELE', 1);
+  assert.equal(parsedOpener.turns.length, 3);
+  assert.ok(parsedOpener.turns[0].text.includes('Andalucía'));
+
+  const longSiele =
+    'En primer lugar, creo que el trabajo a distancia ha transformado por completo la vida cotidiana de miles de familias en España y América Latina. ' +
+    'Muchas personas ahora pueden ahorrar dos horas diarias de transporte y dedicar ese tiempo a la formación o al descanso. ' +
+    'Sin embargo, también existen retos importantes relacionados con la desconexión digital y la falta de contacto directo con los compañeros. ' +
+    'Por esa razón, numerosas empresas están apostando por un modelo híbrido que combina tres días presenciales con dos días en casa. ' +
+    'Al final, la clave consiste en organizar bien los horarios y mantener una comunicación clara con todo el equipo.';
+  const chunks = splitTextIntoSpeakableChunks(longSiele, 220);
+  assert.ok(chunks.length >= 3);
+  assert.ok(chunks.every((c) => c.length <= 220));
+  assert.equal(chunks.join(' '), longSiele);
+});
+
+test('certification exam validator normalizes SIELE Task 4 omitted optionGroup, global indices, and reports exact failing task', async () => {
+  const { normalizeAndValidateCertificationTasks } = await import('./certificationExamValidation');
+
+  const mkMcqItems = (count: number) =>
+    Array.from({ length: count }, (_, idx) => ({
+      promptFa: `سؤال ${idx + 1}`,
+      promptEs: '',
+      options: ['a', 'b', 'c'],
+      correctIndex: 1,
+      explanationFa: 'توضیح کوتاه.',
+    }));
+
+  const sieleReadingRaw = [
+    { taskFormat: 'multiple-choice' as const, optionBankEs: [], items: mkMcqItems(5) },
+    { taskFormat: 'multiple-choice' as const, optionBankEs: [], items: mkMcqItems(5) },
+    {
+      taskFormat: 'matching' as const,
+      optionBankEs: ['Texto A', 'Texto B', 'Texto C'],
+      items: Array.from({ length: 8 }, (_, idx) => ({
+        promptFa: `عبارت ${idx + 1}`,
+        promptEs: '',
+        // Accidental echoed local options should be stripped safely
+        options: ['Texto A', 'Texto B', 'Texto C'],
+        correctIndex: idx % 3,
+        explanationFa: 'توضیح کوتاه.',
+      })),
+    },
+    {
+      taskFormat: 'matching' as const,
+      optionBankEs: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10'],
+      // Intentionally omit optionGroup and use global indices 5..9 for second text
+      items: [0, 1, 2, 3, 5, 6, 7, 8].map((globalIdx, idx) => ({
+        promptFa: `جای خالی ${idx + 1}`,
+        promptEs: '',
+        options: [],
+        correctIndex: globalIdx,
+        explanationFa: 'توضیح کوتاه.',
+      })),
+    },
+    { taskFormat: 'gap-fill' as const, optionBankEs: [], items: mkMcqItems(12) },
+  ];
+
+  const validated = normalizeAndValidateCertificationTasks(sieleReadingRaw, {
+    family: 'SIELE',
+    section: 'reading',
+    taskCount: 5,
+    distribution: [5, 5, 8, 8, 12],
+    itemCount: 38,
+  });
+
+  assert.equal(validated.length, 5);
+  assert.deepEqual(validated[2].items.map((it) => it.options.length), [0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(validated[3].items.map((it) => it.optionGroup), [1, 1, 1, 1, 2, 2, 2, 2]);
+  assert.deepEqual(validated[3].items.map((it) => it.correctIndex), [0, 1, 2, 3, 0, 1, 2, 3]);
+
+  // Ensure an error in Task 5 names Task 5 (not Task 3)
+  const brokenTask5 = sieleReadingRaw.map((task, idx) =>
+    idx === 4
+      ? {
+          ...task,
+          items: task.items.map((item, itemIdx) =>
+            itemIdx === 0 ? { ...item, options: ['same', 'same', 'other'] } : item
+          ),
+        }
+      : task
+  );
+  assert.throws(
+    () =>
+      normalizeAndValidateCertificationTasks(brokenTask5, {
+        family: 'SIELE',
+        section: 'reading',
+        taskCount: 5,
+        distribution: [5, 5, 8, 8, 12],
+        itemCount: 38,
+      }),
+    /تکلیف 5/
+  );
 });

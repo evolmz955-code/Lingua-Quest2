@@ -1,0 +1,184 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId && request.auth.token.email_verified == true;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    function isStringList(val, maxItems) {
+      return val is list &&
+        val.size() <= maxItems &&
+        (val.size() == 0 || (val[0] is string && val[0].size() <= 200));
+    }
+
+    function isMapList(val, maxItems) {
+      return val is list &&
+        val.size() <= maxItems &&
+        (val.size() == 0 || val[0] is map);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() <= 80 &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStats(stats) {
+      return stats is map &&
+        stats.keys().hasAll(['xp', 'streakDays', 'gamesCompleted', 'completedLessons', 'currentLevel']) &&
+        stats.keys().hasOnly(['xp', 'streakDays', 'gamesCompleted', 'completedLessons', 'awardedGrammarIds', 'currentLevel']) &&
+        (stats.xp is int || stats.xp is float) && stats.xp >= 0 && stats.xp <= 10000000 &&
+        (stats.streakDays is int || stats.streakDays is float) && stats.streakDays >= 0 && stats.streakDays <= 100000 &&
+        (stats.gamesCompleted is int || stats.gamesCompleted is float) && stats.gamesCompleted >= 0 && stats.gamesCompleted <= 1000000 &&
+        isStringList(stats.completedLessons, 1000) &&
+        (!('awardedGrammarIds' in stats) || isStringList(stats.awardedGrammarIds, 1000)) &&
+        stats.currentLevel in ['A1', 'A2', 'B1', 'B2'];
+    }
+
+    function isValidAccountData(data) {
+      return data.keys().hasAll([
+          'ownerId', 'email', 'version', 'clientUpdatedAt', 'createdAt', 'updatedAt',
+          'customVocab', 'customVocabCategories', 'vocabCategoryOverrides',
+          'customSlangs', 'customVerbs', 'customGrammar', 'customStories',
+          'hiddenVocabIds', 'hiddenSlangIds', 'hiddenGrammarIds', 'hiddenStoryIds',
+          'learnedVocabIds', 'learnedSlangIds', 'learnedVerbInfinitives',
+          'savedDialogues', 'savedAiChats', 'savedClips', 'savedWritings',
+          'mistakes', 'stats', 'theme', 'uiLanguage', 'playbackRate', 'mascot'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'email', 'version', 'clientUpdatedAt', 'createdAt', 'updatedAt',
+          'customVocab', 'customVocabCategories', 'vocabCategoryOverrides',
+          'customSlangs', 'customVerbs', 'customGrammar', 'customStories',
+          'hiddenVocabIds', 'hiddenSlangIds', 'hiddenGrammarIds', 'hiddenStoryIds',
+          'learnedVocabIds', 'learnedSlangIds', 'learnedVerbInfinitives',
+          'savedDialogues', 'savedAiChats', 'savedClips', 'savedWritings',
+          'mistakes', 'stats', 'theme', 'uiLanguage', 'playbackRate', 'mascot'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.email is string && data.email.size() <= 254 &&
+        data.version == 1 &&
+        data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isMapList(data.customVocab, 2000) &&
+        isStringList(data.customVocabCategories, 200) &&
+        data.vocabCategoryOverrides is map &&
+        data.vocabCategoryOverrides.keys().size() <= 5000 &&
+        isMapList(data.customSlangs, 1000) &&
+        isMapList(data.customVerbs, 500) &&
+        isMapList(data.customGrammar, 500) &&
+        isMapList(data.customStories, 500) &&
+        isStringList(data.hiddenVocabIds, 2000) &&
+        isStringList(data.hiddenSlangIds, 1000) &&
+        isStringList(data.hiddenGrammarIds, 500) &&
+        isStringList(data.hiddenStoryIds, 500) &&
+        isStringList(data.learnedVocabIds, 5000) &&
+        isStringList(data.learnedSlangIds, 2000) &&
+        isStringList(data.learnedVerbInfinitives, 1000) &&
+        isMapList(data.savedDialogues, 500) &&
+        isMapList(data.savedAiChats, 500) &&
+        isMapList(data.savedClips, 500) &&
+        isMapList(data.savedWritings, 500) &&
+        isMapList(data.mistakes, 2000) &&
+        isValidStats(data.stats) &&
+        data.theme in ['light', 'dark'] &&
+        data.uiLanguage in ['fa', 'en', 'es'] &&
+        (data.playbackRate is int || data.playbackRate is float) &&
+        data.playbackRate >= 0.5 && data.playbackRate <= 2.5 &&
+        data.mascot in ['owl', 'fox', 'dragon'];
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'accountData' &&
+          isVerifiedOwner(userId) &&
+          parentUserExists(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'accountData' &&
+          isVerifiedOwner(userId) &&
+          isValidAccountData(incoming()) &&
+          incoming().ownerId == userId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'accountData' &&
+          isVerifiedOwner(userId) &&
+          isValidAccountData(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'clientUpdatedAt', 'updatedAt',
+            'customVocab', 'customVocabCategories', 'vocabCategoryOverrides',
+            'customSlangs', 'customVerbs', 'customGrammar', 'customStories',
+            'hiddenVocabIds', 'hiddenSlangIds', 'hiddenGrammarIds', 'hiddenStoryIds',
+            'learnedVocabIds', 'learnedSlangIds', 'learnedVerbInfinitives',
+            'savedDialogues', 'savedAiChats', 'savedClips', 'savedWritings',
+            'mistakes', 'stats', 'theme', 'uiLanguage', 'playbackRate', 'mascot'
+          ]) &&
+          parentUserExists(userId);
+        allow delete: if isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'accountData' &&
+          isVerifiedOwner(userId) &&
+          parentUserExists(userId);
+      }
+    }
+  }
+}

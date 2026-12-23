@@ -19,7 +19,7 @@ import { playSfx } from '../utils/soundEffects';
 import { buildOfflineVerbEntry, conjugateSpanishOffline } from '../utils/spanishConjugator';
 import { safeFetchJson } from '../utils/audioPlayer';
 import { DEFAULT_VOCAB_CATEGORIES } from '../data/curriculum';
-import { suggestVocabularyCategory } from '../utils/vocabCategorizer';
+import { classifyVocabularyEntry } from '../utils/vocabCategorizer';
 import { SpeakButton } from './SpeakButton';
 
 interface WordLookupModalProps {
@@ -256,12 +256,13 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
               fa: wordInfo.persianMeaning,
               pronunciation: wordInfo.pronunciation || 'تلفظ اسپانیا',
               level: 'A2',
-              category: suggestVocabularyCategory(
-                wordInfo.lemma || wordInfo.word,
-                DEFAULT_VOCAB_CATEGORIES,
-                'واژه‌های من',
-                wordInfo.persianMeaning
-              ),
+              category: classifyVocabularyEntry({
+                es: wordInfo.lemma || wordInfo.word,
+                fa: wordInfo.persianMeaning,
+                partOfSpeech: wordInfo.partOfSpeech,
+                availableCategories: DEFAULT_VOCAB_CATEGORIES,
+                fallback: 'اسم‌ها',
+              }),
               exampleEs: wordInfo.exampleEs || wordInfo.word,
               exampleFa: wordInfo.exampleFa || wordInfo.persianMeaning,
               isCustom: true,

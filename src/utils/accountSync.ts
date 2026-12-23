@@ -299,3 +299,221 @@ export function mergeAccountSnapshots(
     mascot: local.mascot ?? remote.mascot,
   };
 }
+
+const ACCOUNT_VAULT_PREFIX = 'lq_account_vault_v1:';
+
+export function normalizeVaultEmail(email: string | null | undefined): string {
+  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+}
+
+export function getAccountVaultStorageKey(email: string): string {
+  const normalized = normalizeVaultEmail(email);
+  return `${ACCOUNT_VAULT_PREFIX}${encodeURIComponent(normalized)}`;
+}
+
+export function hasMeaningfulAccountData(
+  snapshot: UserAccountSnapshot | null | undefined,
+  defaultDialogueIds: string[] = ['dlg-1']
+): boolean {
+  if (!snapshot) return false;
+  if (
+    snapshot.customVocab.length > 0 ||
+    snapshot.customVocabCategories.length > 0 ||
+    Object.keys(snapshot.vocabCategoryOverrides).length > 0 ||
+    snapshot.customSlangs.length > 0 ||
+    snapshot.customVerbs.length > 0 ||
+    snapshot.customGrammar.length > 0 ||
+    snapshot.customStories.length > 0 ||
+    snapshot.hiddenVocabIds.length > 0 ||
+    snapshot.hiddenSlangIds.length > 0 ||
+    snapshot.hiddenGrammarIds.length > 0 ||
+    snapshot.hiddenStoryIds.length > 0 ||
+    snapshot.learnedVocabIds.length > 0 ||
+    snapshot.learnedSlangIds.length > 0 ||
+    snapshot.learnedVerbInfinitives.length > 0 ||
+    snapshot.savedAiChats.length > 0 ||
+    snapshot.savedClips.length > 0 ||
+    snapshot.savedWritings.length > 0 ||
+    snapshot.mistakes.length > 0 ||
+    snapshot.stats.completedLessons.length > 0 ||
+    snapshot.stats.xp > DEFAULT_STATS.xp ||
+    snapshot.stats.streakDays > DEFAULT_STATS.streakDays ||
+    snapshot.stats.gamesCompleted > DEFAULT_STATS.gamesCompleted
+  ) {
+    return true;
+  }
+  const defaultSet = new Set(defaultDialogueIds);
+  return snapshot.savedDialogues.some((dlg) => dlg?.id && !defaultSet.has(dlg.id));
+}
+
+export function loadAccountVaultSnapshot(
+  email: string | null | undefined,
+  defaultDialogues: SavedDialogue[] = []
+): UserAccountSnapshot | null {
+  const normalized = normalizeVaultEmail(email);
+  if (!normalized || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(getAccountVaultStorageKey(normalized));
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return sanitizeAccountSnapshot(parsed, defaultDialogues);
+  } catch {
+    return null;
+  }
+}
+
+export function saveAccountVaultSnapshot(
+  email: string | null | undefined,
+  snapshot: UserAccountSnapshot
+): void {
+  const normalized = normalizeVaultEmail(email);
+  if (!normalized || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      getAccountVaultStorageKey(normalized),
+      JSON.stringify(sanitizeAccountSnapshot(snapshot))
+    );
+  } catch {
+    // Ignore storage quota / restricted storage errors
+  }
+}
+
+export function resolveHydratedAccountSnapshot(params: {
+  uid: string;
+  email: string | null | undefined;
+  lastUid: string;
+  lastEmail: string;
+  local: UserAccountSnapshot;
+  vault: UserAccountSnapshot | null;
+  remote: UserAccountSnapshot | null;
+  defaultDialogues?: SavedDialogue[];
+}): {
+  snapshot: UserAccountSnapshot;
+  shouldApplyToApp: boolean;
+  shouldPushToRemote: boolean;
+  nextLastUid: string;
+  nextLastEmail: string;
+} {
+  const defaultDialogues = params.defaultDialogues ?? [];
+  const defaultIds = defaultDialogues.map((d) => d.id);
+  const currentEmail = normalizeVaultEmail(params.email);
+  const prevEmail = normalizeVaultEmail(params.lastEmail);
+  const localClean = sanitizeAccountSnapshot(params.local, defaultDialogues);
+  const vaultClean = params.vault ? sanitizeAccountSnapshot(params.vault, defaultDialogues) : null;
+  const remoteClean = params.remote ? sanitizeAccountSnapshot(params.remote, defaultDialogues) : null;
+
+  const sameAccountIdentity =
+    (!params.lastUid && !prevEmail) ||
+    params.lastUid === params.uid ||
+    Boolean(currentEmail && prevEmail && currentEmail === prevEmail);
+
+  const localHasData = hasMeaningfulAccountData(localClean, defaultIds);
+  const vaultHasData = hasMeaningfulAccountData(vaultClean, defaultIds);
+
+  // Also protect guest/device-local data if user never signed into a different email before
+  // or if we recovered a local vault matching this email after a server republish/URL change.
+  const canKeepCurrentDeviceLocal =
+    sameAccountIdentity || (!prevEmail && localHasData);
+
+  const deviceBase =
+    canKeepCurrentDeviceLocal && vaultClean
+      ? mergeAccountSnapshots(localClean, vaultClean)
+      : canKeepCurrentDeviceLocal
+        ? localClean
+        : vaultClean;
+
+  if (remoteClean) {
+    if (deviceBase) {
+      const merged = mergeAccountSnapshots(deviceBase, remoteClean);
+      return {
+        snapshot: merged,
+        shouldApplyToApp: true,
+        shouldPushToRemote: true,
+        nextLastUid: params.uid,
+        nextLastEmail: currentEmail || prevEmail,
+      };
+    }
+    return {
+      snapshot: remoteClean,
+      shouldApplyToApp: true,
+      shouldPushToRemote: false,
+      nextLastUid: params.uid,
+      nextLastEmail: currentEmail,
+    };
+  }
+
+  if (deviceBase && (canKeepCurrentDeviceLocal || vaultHasData)) {
+    return {
+      snapshot: deviceBase,
+      shouldApplyToApp: true,
+      shouldPushToRemote: true,
+      nextLastUid: params.uid,
+      nextLastEmail: currentEmail || prevEmail,
+    };
+  }
+
+  const empty = createEmptyAccountSnapshot(defaultDialogues);
+  return {
+    snapshot: empty,
+    shouldApplyToApp: true,
+    shouldPushToRemote: true,
+    nextLastUid: params.uid,
+    nextLastEmail: currentEmail,
+  };
+}
+
+export function createAccountBackupPayload(
+  snapshot: UserAccountSnapshot,
+  email?: string | null
+): string {
+  const clean = sanitizeAccountSnapshot(snapshot);
+  return JSON.stringify(
+    {
+      app: 'LinguaQuest',
+      backupVersion: 1,
+      exportedAt: new Date().toISOString(),
+      email: normalizeVaultEmail(email) || undefined,
+      snapshot: clean,
+    },
+    null,
+    2
+  );
+}
+
+export function parseAccountBackupPayload(
+  rawText: string,
+  defaultDialogues: SavedDialogue[] = []
+): UserAccountSnapshot {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error('فایل پشتیبان JSON معتبر نیست.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('ساختار فایل پشتیبان نامعتبر است.');
+  }
+  const obj = parsed as Record<string, unknown>;
+  const candidate =
+    obj.snapshot && typeof obj.snapshot === 'object' && !Array.isArray(obj.snapshot)
+      ? obj.snapshot
+      : obj;
+
+  const hasKnownKey = [
+    'customVocab',
+    'customSlangs',
+    'customVerbs',
+    'mistakes',
+    'stats',
+    'learnedVocabIds',
+    'savedDialogues',
+  ].some((k) => k in (candidate as Record<string, unknown>));
+
+  if (!hasKnownKey) {
+    throw new Error('این فایل شامل اطلاعات حساب Lingua Quest نیست.');
+  }
+
+  return sanitizeAccountSnapshot(candidate, defaultDialogues);
+}
+

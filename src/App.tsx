@@ -42,6 +42,7 @@ import type {
   WordLookupResult,
 } from './types';
 import {
+  DEFAULT_VOCAB_CATEGORIES,
   INITIAL_DIALOGUES,
   INITIAL_GRAMMAR_LESSONS,
   INITIAL_SLANGS,
@@ -96,13 +97,17 @@ import {
   type AccountUserSummary,
 } from './utils/accountAuth';
 import {
-  createEmptyAccountSnapshot,
+  loadAccountVaultSnapshot,
   mergeAccountSnapshots,
+  normalizeVaultEmail,
+  resolveHydratedAccountSnapshot,
+  saveAccountVaultSnapshot,
   sanitizeAccountSnapshot,
   type UserAccountSnapshot,
 } from './utils/accountSync';
 
 const LAST_ACCOUNT_UID_KEY = 'lq_last_account_uid_v1';
+const LAST_ACCOUNT_EMAIL_KEY = 'lq_last_account_email_v1';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
@@ -209,6 +214,7 @@ export default function App() {
   const [savedWritingsTick, setSavedWritingsTick] = useState(0);
   const hydratedUidRef = useRef<string | null>(null);
   const syncTimerRef = useRef<number | null>(null);
+  const lastSyncedSignatureRef = useRef<string>('');
 
   const buildCurrentSnapshot = useCallback((): UserAccountSnapshot => ({
     version: 1,
@@ -347,9 +353,11 @@ export default function App() {
     }
   }, []);
 
-  // Hydrate and merge server-stored user data on login / session restore
+  // Hydrate and merge server-stored user data on login / session restore without wiping
+  // local/per-email data when switching to a newly published server URL
   useEffect(() => {
     const uid = accountUser?.uid;
+    const email = accountUser?.email ?? null;
     if (!uid) {
       hydratedUidRef.current = null;
       if (syncTimerRef.current) {
@@ -367,30 +375,35 @@ export default function App() {
         const remote = await fetchAccountAppData();
         if (cancelled) return;
         const lastUid = loadStorage<string>(LAST_ACCOUNT_UID_KEY, '');
+        const lastEmail = loadStorage<string>(LAST_ACCOUNT_EMAIL_KEY, '');
         const local = latestSnapshotRef.current;
-        const sameUserOrGuest = !lastUid || lastUid === uid;
+        const vault = loadAccountVaultSnapshot(email, INITIAL_DIALOGUES);
+        const sanitizedRemote = remote ? sanitizeAccountSnapshot(remote, INITIAL_DIALOGUES) : null;
 
-        if (remote) {
-          const sanitizedRemote = sanitizeAccountSnapshot(remote, INITIAL_DIALOGUES);
-          const merged = sameUserOrGuest
-            ? mergeAccountSnapshots(local, sanitizedRemote)
-            : sanitizedRemote;
-          applySnapshotToApp(merged);
-          saveStorage(LAST_ACCOUNT_UID_KEY, uid);
-          hydratedUidRef.current = uid;
-          if (sameUserOrGuest) {
-            void saveAccountAppData(merged).catch(() => undefined);
-          }
-        } else {
-          const initialForAccount = sameUserOrGuest
-            ? local
-            : createEmptyAccountSnapshot(INITIAL_DIALOGUES);
-          if (!sameUserOrGuest) {
-            applySnapshotToApp(initialForAccount);
-          }
-          saveStorage(LAST_ACCOUNT_UID_KEY, uid);
-          hydratedUidRef.current = uid;
-          void saveAccountAppData(initialForAccount).catch(() => undefined);
+        const resolution = resolveHydratedAccountSnapshot({
+          uid,
+          email,
+          lastUid,
+          lastEmail,
+          local,
+          vault,
+          remote: sanitizedRemote,
+          defaultDialogues: INITIAL_DIALOGUES,
+        });
+
+        if (resolution.shouldApplyToApp) {
+          applySnapshotToApp(resolution.snapshot);
+        }
+        saveAccountVaultSnapshot(email, resolution.snapshot);
+        saveStorage(LAST_ACCOUNT_UID_KEY, resolution.nextLastUid);
+        if (resolution.nextLastEmail) {
+          saveStorage(LAST_ACCOUNT_EMAIL_KEY, resolution.nextLastEmail);
+        }
+        const { updatedAt: _u, ...hydratedCore } = resolution.snapshot;
+        lastSyncedSignatureRef.current = `${uid}:${JSON.stringify(hydratedCore)}`;
+        hydratedUidRef.current = uid;
+        if (resolution.shouldPushToRemote) {
+          void saveAccountAppData(resolution.snapshot).catch(() => undefined);
         }
       } catch {
         if (!cancelled) {
@@ -402,19 +415,36 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [accountUser?.uid, applySnapshotToApp]);
+  }, [accountUser?.uid, accountUser?.email, applySnapshotToApp]);
 
-  // Debounced auto-save to account whenever user edits vocabulary, progress, mistakes, or settings
+  // Debounced auto-save (>= 1s) to cloud/server + per-email local device vault whenever user edits data
   useEffect(() => {
     const uid = accountUser?.uid;
+    const email = accountUser?.email;
+    if (email) {
+      saveAccountVaultSnapshot(email, latestSnapshotRef.current);
+    }
     if (!uid || hydratedUidRef.current !== uid) return;
+    const { updatedAt: _ignored, ...currentCore } = latestSnapshotRef.current;
+    const nextSignature = `${uid}:${JSON.stringify(currentCore)}`;
+    if (nextSignature === lastSyncedSignatureRef.current) return;
+
     if (syncTimerRef.current) {
       window.clearTimeout(syncTimerRef.current);
     }
     syncTimerRef.current = window.setTimeout(() => {
       syncTimerRef.current = null;
-      void saveAccountAppData(latestSnapshotRef.current).catch(() => undefined);
-    }, 650);
+      const snap = latestSnapshotRef.current;
+      const { updatedAt: _u2, ...snapCore } = snap;
+      const sig = `${uid}:${JSON.stringify(snapCore)}`;
+      if (sig === lastSyncedSignatureRef.current) return;
+      if (email) saveAccountVaultSnapshot(email, snap);
+      void saveAccountAppData(snap)
+        .then(() => {
+          lastSyncedSignatureRef.current = sig;
+        })
+        .catch(() => undefined);
+    }, 1200);
     return () => {
       if (syncTimerRef.current) {
         window.clearTimeout(syncTimerRef.current);
@@ -423,6 +453,7 @@ export default function App() {
     };
   }, [
     accountUser?.uid,
+    accountUser?.email,
     customVocab,
     customVocabCategories,
     vocabCategoryOverrides,
@@ -604,6 +635,9 @@ export default function App() {
     vocabCategoryOverrides[item.id]
       ? { ...item, category: vocabCategoryOverrides[item.id] }
       : item
+  );
+  const availableVocabCategories = Array.from(
+    new Set([...DEFAULT_VOCAB_CATEGORIES, ...customVocabCategories])
   );
   const allSlangs = [
     ...customSlangs,
@@ -1438,10 +1472,21 @@ export default function App() {
             learnedSlangIds={learnedSlangIds}
             learnedVerbInfinitives={learnedVerbInfinitives}
             completedLessons={stats.completedLessons}
+            availableVocabCategories={availableVocabCategories}
             mascot={mascot}
             onEarnXp={handleEarnXp}
             onLogMistake={handleLogMistake}
             onLogMistakes={handleLogMistakes}
+            onAddVocabItem={(item) => {
+              const key = item.es.trim().toLowerCase();
+              if (!key) return;
+              if (!allVocab.some((v) => v.es.trim().toLowerCase() === key)) {
+                playSfx('save');
+                setCustomVocab((prev) =>
+                  prev.some((v) => v.es.trim().toLowerCase() === key) ? prev : [item, ...prev]
+                );
+              }
+            }}
             onTapWord={handleTapWord}
             onAudioError={setToastError}
           />
@@ -1665,10 +1710,29 @@ export default function App() {
           setAccountOpen(false);
           setSettingsOpen(true);
         }}
+        onGetBackupSnapshot={() => latestSnapshotRef.current}
+        onImportBackupSnapshot={async (importedSnapshot) => {
+          const merged = mergeAccountSnapshots(latestSnapshotRef.current, importedSnapshot);
+          applySnapshotToApp(merged);
+          if (accountUser?.email) {
+            saveAccountVaultSnapshot(accountUser.email, merged);
+          } else {
+            const lastEmail = loadStorage<string>(LAST_ACCOUNT_EMAIL_KEY, '');
+            if (lastEmail) saveAccountVaultSnapshot(lastEmail, merged);
+          }
+          if (accountUser?.uid) {
+            await saveAccountAppData(merged).catch(() => undefined);
+          }
+        }}
         onSignOut={async () => {
           if (syncTimerRef.current) {
             window.clearTimeout(syncTimerRef.current);
             syncTimerRef.current = null;
+          }
+          if (accountUser?.email) {
+            saveAccountVaultSnapshot(accountUser.email, latestSnapshotRef.current);
+            const normalized = normalizeVaultEmail(accountUser.email);
+            if (normalized) saveStorage(LAST_ACCOUNT_EMAIL_KEY, normalized);
           }
           if (accountUser && hydratedUidRef.current === accountUser.uid) {
             try {

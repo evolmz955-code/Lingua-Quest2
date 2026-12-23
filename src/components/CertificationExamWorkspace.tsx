@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Award, BookOpen, CheckCircle2, Clock3, Headphones, Loader2, Mic, PenLine, RotateCcw, Sparkles, Trophy, Volume2, XCircle } from 'lucide-react';
+import { Award, BookOpen, CheckCircle2, Clock3, Headphones, Loader2, Mic, PenLine, RotateCcw, Sparkles, Square, Trophy, Users, Volume2, XCircle } from 'lucide-react';
 import type { UiLanguage } from '../types';
 import { apiFetch } from '../utils/apiBase';
 import { getCertificationExamSpec, getDeleQualification, type CertificationFamily, type CertificationLevel, type CertificationSection, type CertificationSectionSpec } from '../data/certificationExamSpecs';
+import { parseExamListeningScript } from '../utils/examAudioLogic';
+import { ExamLiveSpeakingPanel } from './ExamLiveSpeakingPanel';
 
 type ExamItem = {
   promptFa: string;
@@ -101,12 +103,36 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
   const [results, setResults] = useState<SectionResult[]>([]);
   const [sectionFeedback, setSectionFeedback] = useState('');
   const [audioCounts, setAudioCounts] = useState<Record<number, number>>({});
+  const [audioLoadingTask, setAudioLoadingTask] = useState<number | null>(null);
+  const [audioPlayingTask, setAudioPlayingTask] = useState<number | null>(null);
+  const [audioReadyTasks, setAudioReadyTasks] = useState<Record<number, boolean>>({});
+  const [audioWarmingTask, setAudioWarmingTask] = useState<number | null>(null);
   const [audioError, setAudioError] = useState('');
+  const [audioTaskErrors, setAudioTaskErrors] = useState<Record<number, string>>({});
   const [recordingTask, setRecordingTask] = useState<number | null>(null);
   const [speechError, setSpeechError] = useState('');
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const attemptRef = useRef(0);
   const listeningAudioRef = useRef<HTMLAudioElement | null>(null);
+  const listeningStopTokenRef = useRef(0);
+  const preloadEpochRef = useRef(0);
+  const listeningInFlightRef = useRef<Record<number, Promise<CachedListeningPayload>>>({});
+  const listeningCacheRef = useRef<Record<number, CachedListeningPayload>>({});
+  const preloadAbortControllersRef = useRef<Set<AbortController>>(new Set());
+
+  type CachedListeningPayload = {
+    audioBase64?: string;
+    mimeType?: 'audio/wav' | 'audio/mpeg';
+    blobUrl?: string;
+    segments?: Array<{
+      speaker: 'male' | 'female';
+      speakerLabel?: string;
+      voice?: string;
+      audioBase64: string;
+      mimeType: 'audio/wav' | 'audio/mpeg';
+      blobUrl?: string;
+    }>;
+  };
 
   const examSpec = useMemo(() => getCertificationExamSpec(family, level), [family, level]);
   const currentSectionSpec = examSpec.sections[sectionIndex];
@@ -126,29 +152,238 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     return () => window.clearInterval(timerId);
   }, [stage, sectionIndex]);
 
+  const SILENT_WAV_DATA_URI =
+    'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  const makeAudioBlobUrl = (base64: string, mimeType: 'audio/wav' | 'audio/mpeg'): string => {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+  };
+
+  const formatNetworkError = (err: unknown, fallbackFa: string, fallbackEn: string): string => {
+    const raw = err instanceof Error ? err.message : String(err || '');
+    const lower = raw.toLowerCase();
+    if (
+      lower.includes('load failed') ||
+      lower.includes('failed to fetch') ||
+      lower.includes('networkerror') ||
+      lower.includes('network request failed')
+    ) {
+      return isPersian
+        ? 'ارتباط با سرور قطع شد یا زمان پاسخ به پایان رسید؛ لطفاً دوباره تلاش کن.'
+        : 'Connection to the server was interrupted or timed out. Please try again.';
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      return isPersian
+        ? 'درخواست بیش از حد طول کشید؛ لطفاً دوباره تلاش کن.'
+        : 'The request took too long. Please try again.';
+    }
+    return raw.trim() || (isPersian ? fallbackFa : fallbackEn);
+  };
+
+  const isTransientNetworkError = (err: unknown): boolean => {
+    const raw = err instanceof Error ? err.message : String(err || '');
+    const lower = raw.toLowerCase();
+    return (
+      lower.includes('load failed') ||
+      lower.includes('failed to fetch') ||
+      lower.includes('networkerror') ||
+      lower.includes('network request failed')
+    );
+  };
+
+  const revokeListeningCache = () => {
+    preloadEpochRef.current += 1;
+    for (const controller of preloadAbortControllersRef.current) {
+      try { controller.abort(); } catch { /* ignore */ }
+    }
+    preloadAbortControllersRef.current.clear();
+    listeningInFlightRef.current = {};
+    const entries = Object.values(listeningCacheRef.current);
+    for (const entry of entries) {
+      if (entry.blobUrl?.startsWith('blob:')) URL.revokeObjectURL(entry.blobUrl);
+      if (entry.segments) {
+        for (const seg of entry.segments) {
+          if (seg.blobUrl?.startsWith('blob:')) URL.revokeObjectURL(seg.blobUrl);
+        }
+      }
+    }
+    listeningCacheRef.current = {};
+  };
+
+  const stopListeningPlayback = () => {
+    listeningStopTokenRef.current += 1;
+    if (listeningAudioRef.current) {
+      listeningAudioRef.current.pause();
+      listeningAudioRef.current.currentTime = 0;
+    }
+    setAudioPlayingTask(null);
+  };
+
+  const ensureListeningTaskAudio = (
+    task: ExamTask,
+    options?: { allowRetry?: boolean }
+  ): Promise<CachedListeningPayload> => {
+    const cached = listeningCacheRef.current[task.taskNumber];
+    if (cached) return Promise.resolve(cached);
+
+    const existing = listeningInFlightRef.current[task.taskNumber];
+    if (existing) return existing;
+
+    const taskNumber = task.taskNumber;
+    const allowRetry = options?.allowRetry !== false;
+
+    const request = (async (): Promise<CachedListeningPayload> => {
+      let lastErr: Error | null = null;
+      const maxAttempts = allowRetry ? 2 : 1;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 95000);
+        preloadAbortControllersRef.current.add(controller);
+        try {
+          const res = await apiFetch('/api/certification-exam/audio', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              script: task.stimulusEs,
+              family,
+              taskNumber,
+            }),
+          });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || (!json?.audioBase64 && (!Array.isArray(json?.segments) || json.segments.length === 0))) {
+            const err = new Error(
+              json?.error || (isPersian ? 'تولید صدای طبیعی ناموفق بود.' : 'Natural audio generation failed.')
+            ) as Error & { status?: number };
+            err.status = res.status;
+            throw err;
+          }
+          const mime: 'audio/wav' | 'audio/mpeg' = json.mimeType === 'audio/mpeg' ? 'audio/mpeg' : 'audio/wav';
+          const payload: CachedListeningPayload = {
+            audioBase64: json.audioBase64,
+            mimeType: mime,
+            blobUrl: json.audioBase64 ? makeAudioBlobUrl(json.audioBase64, mime) : undefined,
+            segments: Array.isArray(json.segments)
+              ? json.segments.map((seg: any) => {
+                  const segMime: 'audio/wav' | 'audio/mpeg' =
+                    seg.mimeType === 'audio/mpeg' ? 'audio/mpeg' : 'audio/wav';
+                  return {
+                    ...seg,
+                    mimeType: segMime,
+                    blobUrl: seg.audioBase64 ? makeAudioBlobUrl(seg.audioBase64, segMime) : undefined,
+                  };
+                })
+              : undefined,
+          };
+          listeningCacheRef.current[taskNumber] = payload;
+          setAudioReadyTasks((prev) => ({ ...prev, [taskNumber]: true }));
+          setAudioTaskErrors((prev) => {
+            if (!prev[taskNumber]) return prev;
+            const next = { ...prev };
+            delete next[taskNumber];
+            return next;
+          });
+          return payload;
+        } catch (err) {
+          const isAbort = err instanceof Error && err.name === 'AbortError';
+          const rawStatus = (err as { status?: number })?.status;
+          const typed: Error & { status?: number; isNetwork?: boolean; isAbort?: boolean } = new Error(
+            formatNetworkError(err, 'تولید صدای طبیعی ناموفق بود.', 'Natural audio generation failed.')
+          );
+          typed.status = rawStatus;
+          typed.isNetwork = isTransientNetworkError(err);
+          typed.isAbort = isAbort;
+          lastErr = typed;
+          // Never auto-retry quota/rate-limit (429), empty script (400), or aborted preloads
+          if (typed.status === 429 || typed.status === 400 || isAbort || attempt === maxAttempts) {
+            throw typed;
+          }
+          await new Promise((r) => window.setTimeout(r, typed.isNetwork ? 700 : 450));
+        } finally {
+          window.clearTimeout(timeoutId);
+          preloadAbortControllersRef.current.delete(controller);
+        }
+      }
+      throw lastErr || new Error(isPersian ? 'تولید صدای طبیعی ناموفق بود.' : 'Natural audio generation failed.');
+    })();
+
+    listeningInFlightRef.current[taskNumber] = request;
+    const cleanupInFlight = () => {
+      if (listeningInFlightRef.current[taskNumber] === request) {
+        delete listeningInFlightRef.current[taskNumber];
+      }
+    };
+    // Avoid request.finally() which returns an unhandled rejecting promise on failure
+    void request.then(cleanupInFlight, cleanupInFlight);
+    return request;
+  };
+
+  useEffect(() => {
+    if (stage !== 'running' || currentSection !== 'listening' || !content?.tasks?.length) {
+      setAudioWarmingTask(null);
+      return;
+    }
+    const epoch = ++preloadEpochRef.current;
+    let cancelled = false;
+    void (async () => {
+      for (const task of content.tasks) {
+        if (cancelled || preloadEpochRef.current !== epoch) break;
+        if (!task.stimulusEs?.trim() || listeningCacheRef.current[task.taskNumber]) continue;
+        setAudioWarmingTask(task.taskNumber);
+        try {
+          await ensureListeningTaskAudio(task, { allowRetry: false });
+        } catch (err) {
+          const status = (err as { status?: number })?.status;
+          // Stop background preloading cleanly if quota is temporarily full
+          if (status === 429) break;
+        }
+        if (cancelled || preloadEpochRef.current !== epoch) break;
+      }
+      if (!cancelled && preloadEpochRef.current === epoch) {
+        setAudioWarmingTask(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, currentSection, content, family]);
+
   useEffect(() => () => {
     if (recognitionRef.current) {
       try { recognitionRef.current.stop(); } catch { /* ignore */ }
     }
     if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
-    if (listeningAudioRef.current) { listeningAudioRef.current.pause(); listeningAudioRef.current.src = ''; listeningAudioRef.current = null; }
+    stopListeningPlayback();
+    revokeListeningCache();
   }, []);
 
   const loadSection = async (nextIndex: number) => {
     const nextSpec = examSpec.sections[nextIndex];
     if (!nextSpec) return;
+    stopListeningPlayback();
+    revokeListeningCache();
     setLoading(true);
     setError('');
     setAudioError('');
+    setAudioTaskErrors({});
+    setAudioReadyTasks({});
+    setAudioWarmingTask(null);
+    setAudioLoadingTask(null);
     setSpeechError('');
     setAnswers({});
     setResponses({});
     setAudioCounts({});
     setSectionFeedback('');
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 65000);
     try {
       const res = await apiFetch('/api/certification-exam/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           family,
           level,
@@ -156,7 +391,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           attemptIndex: ++attemptRef.current,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'ساخت محتوای آزمون ناموفق بود.');
       const tasks = Array.isArray(data?.tasks) ? data.tasks as ExamTask[] : [];
       if (tasks.length !== nextSpec.taskCount) {
@@ -173,8 +408,11 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
       setTimeLeft(nextSpec.durationMinutes * 60);
       setStage('running');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ارتباط با سرویس تولید آزمون برقرار نشد.');
+      setError(
+        formatNetworkError(err, 'ارتباط با سرویس تولید آزمون برقرار نشد.', 'Could not reach the exam generator service.')
+      );
     } finally {
+      window.clearTimeout(timeoutId);
       setLoading(false);
     }
   };
@@ -186,55 +424,121 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     await loadSection(0);
   };
 
+  const getSharedAudioElement = (): HTMLAudioElement => {
+    if (!listeningAudioRef.current) {
+      listeningAudioRef.current = new Audio();
+      listeningAudioRef.current.preload = 'auto';
+    }
+    return listeningAudioRef.current;
+  };
+
+  const playAudioUrlClip = async (src: string, stopToken: number): Promise<boolean> => {
+    if (listeningStopTokenRef.current !== stopToken) return false;
+    const audio = getSharedAudioElement();
+
+    return await new Promise<boolean>((resolve, reject) => {
+      if (listeningStopTokenRef.current !== stopToken) {
+        resolve(false);
+        return;
+      }
+      audio.onended = () => resolve(listeningStopTokenRef.current === stopToken);
+      audio.onerror = () =>
+        reject(new Error(isPersian ? 'پخش فایل صوتی ناموفق بود؛ دوباره امتحان کن.' : 'Audio playback failed. Try again.'));
+      audio.src = src;
+      void audio.play().catch((err) => {
+        reject(err instanceof Error ? err : new Error(isPersian ? 'پخش فایل صوتی ناموفق بود.' : 'Audio playback failed.'));
+      });
+    });
+  };
+
   const playListeningTask = async (task: ExamTask) => {
+    if (audioPlayingTask === task.taskNumber) {
+      stopListeningPlayback();
+      return;
+    }
+    if (audioLoadingTask !== null) return;
+
     const count = audioCounts[task.taskNumber] || 0;
     if (count >= 2) {
-      setAudioError(isPersian ? 'برای هر تکلیف حداکثر دو بار پخش در نظر گرفته شده است.' : 'Each audio task can be played twice.');
+      const msg = isPersian ? 'برای هر تکلیف حداکثر دو بار پخش در نظر گرفته شده است.' : 'Each audio task can be played twice.';
+      setAudioError(msg);
+      setAudioTaskErrors((prev) => ({ ...prev, [task.taskNumber]: msg }));
       return;
     }
     if (!task.stimulusEs?.trim()) {
-      setAudioError(isPersian ? 'متن فایل شنیداری این تکلیف موجود نیست.' : 'This task has no listening script.');
+      const msg = isPersian ? 'متن فایل شنیداری این تکلیف موجود نیست.' : 'This task has no listening script.';
+      setAudioError(msg);
+      setAudioTaskErrors((prev) => ({ ...prev, [task.taskNumber]: msg }));
       return;
     }
+
+    stopListeningPlayback();
     setAudioError('');
-    try {
-      // Use the app's natural Spanish TTS service (Gemini / Castilian neural MP3)
-      // instead of the device's robotic browser speechSynthesis voice.
-      const res = await apiFetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: task.stimulusEs,
-          voiceName: 'Aoede',
-          style: 'Natural, conversational native woman from Madrid. Authentic Peninsular Spanish pronunciation, realistic pauses and expressive intonation. Read the listening passage exactly as written; do not add words.',
-          preferStudio: true,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.audioBase64) throw new Error(data?.error || 'Natural audio generation failed.');
-      const mimeType = data.mimeType === 'audio/mpeg' ? 'audio/mpeg' : 'audio/wav';
-      const binary = atob(data.audioBase64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
-      if (listeningAudioRef.current) {
-        listeningAudioRef.current.pause();
-        if (listeningAudioRef.current.src.startsWith('blob:')) URL.revokeObjectURL(listeningAudioRef.current.src);
+    setAudioTaskErrors((prev) => {
+      if (!prev[task.taskNumber]) return prev;
+      const next = { ...prev };
+      delete next[task.taskNumber];
+      return next;
+    });
+    const stopToken = listeningStopTokenRef.current;
+
+    const cachedNow = listeningCacheRef.current[task.taskNumber];
+    if (!cachedNow) {
+      setAudioLoadingTask(task.taskNumber);
+      // Synchronously unlock the shared <audio> element inside the user gesture so delayed async
+      // audio never fails with NotAllowedError on the first tap.
+      try {
+        const audio = getSharedAudioElement();
+        audio.src = SILENT_WAV_DATA_URI;
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (listeningStopTokenRef.current === stopToken && audio.src === SILENT_WAV_DATA_URI) {
+              audio.pause();
+            }
+          }).catch(() => {});
+        }
+      } catch {
+        // Ignore unlock quirk
       }
-      const audio = new Audio(blobUrl);
-      listeningAudioRef.current = audio;
-      audio.onended = () => {
-        URL.revokeObjectURL(blobUrl);
-        if (listeningAudioRef.current === audio) listeningAudioRef.current = null;
-      };
-      audio.onerror = () => {
-        URL.revokeObjectURL(blobUrl);
-        setAudioError(isPersian ? 'پخش فایل صوتی ناموفق بود؛ دوباره امتحان کن.' : 'Audio playback failed. Try again.');
-      };
-      await audio.play();
+    }
+
+    try {
+      const data = cachedNow || (await ensureListeningTaskAudio(task, { allowRetry: true }));
+
+      if (listeningStopTokenRef.current !== stopToken) return;
+      setAudioLoadingTask(null);
+      setAudioPlayingTask(task.taskNumber);
       setAudioCounts((previous) => ({ ...previous, [task.taskNumber]: count + 1 }));
+
+      const mainSrc =
+        data.blobUrl || (data.audioBase64 ? makeAudioBlobUrl(data.audioBase64, data.mimeType || 'audio/wav') : '');
+      if (mainSrc) {
+        data.blobUrl = mainSrc;
+        await playAudioUrlClip(mainSrc, stopToken);
+      } else if (data.segments && data.segments.length > 0) {
+        for (let idx = 0; idx < data.segments.length; idx++) {
+          const seg = data.segments[idx];
+          const segSrc =
+            seg.blobUrl || makeAudioBlobUrl(seg.audioBase64, seg.mimeType === 'audio/mpeg' ? 'audio/mpeg' : 'audio/wav');
+          seg.blobUrl = segSrc;
+          const ok = await playAudioUrlClip(segSrc, stopToken);
+          if (!ok || listeningStopTokenRef.current !== stopToken) break;
+          if (idx + 1 < data.segments.length) {
+            await new Promise((r) => window.setTimeout(r, 420));
+          }
+        }
+      }
     } catch (err) {
-      setAudioError(err instanceof Error ? err.message : (isPersian ? 'تولید صدای طبیعی ناموفق بود.' : 'Natural audio generation failed.'));
+      if (listeningStopTokenRef.current !== stopToken) return;
+      const msg = formatNetworkError(err, 'تولید صدای طبیعی ناموفق بود.', 'Natural audio generation failed.');
+      setAudioError(msg);
+      setAudioTaskErrors((prev) => ({ ...prev, [task.taskNumber]: msg }));
+    } finally {
+      setAudioLoadingTask((curr) => (curr === task.taskNumber ? null : curr));
+      if (listeningStopTokenRef.current === stopToken) {
+        setAudioPlayingTask((curr) => (curr === task.taskNumber ? null : curr));
+      }
     }
   };
 
@@ -294,28 +598,35 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         percent = total ? (correct / total) * 100 : 0;
         feedbackFa = 'پاسخ درست: ' + correct + ' از ' + total + '. پاسخ‌های غلط نمرهٔ منفی ندارند.';
       } else {
-        const res = await apiFetch('/api/certification-exam/evaluate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            family,
-            level,
-            section: currentSection,
-            tasks: content.tasks.map((task) => ({
-              titleFa: task.titleFa,
-              instructionsFa: task.instructionsFa,
-              stimulusEs: task.stimulusEs,
-              response: responses[task.taskNumber] || '',
-              minWords: task.minWords,
-              maxWords: task.maxWords,
-            })),
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.error || 'ارزیابی پاسخ‌های تشریحی ناموفق بود.');
-        percent = Math.max(0, Math.min(100, Number(data.score) || 0));
-        feedbackFa = String(data.feedbackFa || '');
-        setSectionFeedback(feedbackFa);
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 25000);
+        try {
+          const res = await apiFetch('/api/certification-exam/evaluate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              family,
+              level,
+              section: currentSection,
+              tasks: content.tasks.map((task) => ({
+                titleFa: task.titleFa,
+                instructionsFa: task.instructionsFa,
+                stimulusEs: task.stimulusEs,
+                response: responses[task.taskNumber] || '',
+                minWords: task.minWords,
+                maxWords: task.maxWords,
+              })),
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.error || 'ارزیابی پاسخ‌های تشریحی ناموفق بود.');
+          percent = Math.max(0, Math.min(100, Number(data.score) || 0));
+          feedbackFa = String(data.feedbackFa || '');
+          setSectionFeedback(feedbackFa);
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
       }
       const points = Math.round((percent / 100) * currentSectionSpec.scoreMax * 10) / 10;
       const result: SectionResult = {
@@ -326,6 +637,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         feedbackFa,
       };
       setResults((previous) => [...previous.filter((item) => item.key !== currentSection), result]);
+      stopListeningPlayback();
       if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
       if (recognitionRef.current) {
         try { recognitionRef.current.stop(); } catch { /* ignore */ }
@@ -333,7 +645,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
       setRecordingTask(null);
       setStage('review');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ثبت پاسخ‌ها ناموفق بود.');
+      setError(formatNetworkError(err, 'ثبت پاسخ‌ها ناموفق بود.', 'Could not submit your answers. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -423,18 +735,89 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           {task.stimulusEs}
         </div>
       )}
-      {currentSection === 'listening' && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 px-3 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
-            <Headphones className="h-4 w-4 shrink-0" />
-            {isPersian ? 'فایل صوتی آزمون' : 'Listening audio'}
-            <span className="text-[10px] opacity-75 tabular-nums">({audioCounts[task.taskNumber] || 0}/2)</span>
+      {currentSection === 'listening' && (() => {
+        const audioMeta = parseExamListeningScript(task.stimulusEs, family, task.taskNumber);
+        const isThisLoading = audioLoadingTask === task.taskNumber;
+        const isThisPlaying = audioPlayingTask === task.taskNumber;
+        const playCount = audioCounts[task.taskNumber] || 0;
+        const speakerLabelText =
+          audioMeta.speakerCount >= 3
+            ? isPersian
+              ? `${audioMeta.speakerCount} گوینده متفاوت`
+              : `${audioMeta.speakerCount} distinct voices`
+            : audioMeta.speakerCount === 2
+              ? isPersian
+                ? 'مکالمه با ۲ صدای متفاوت'
+                : '2-speaker dialogue'
+              : isPersian
+                ? 'گوینده طبیعی'
+                : 'Natural voice';
+        const isThisReady = Boolean(audioReadyTasks[task.taskNumber]);
+        const isThisWarming = audioWarmingTask === task.taskNumber && !isThisReady && !isThisLoading;
+        const thisTaskError = audioTaskErrors[task.taskNumber];
+        return (
+          <div className="space-y-1.5">
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 px-3.5 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                {audioMeta.speakerCount >= 2 ? (
+                  <Users className="h-4 w-4 shrink-0" />
+                ) : (
+                  <Headphones className="h-4 w-4 shrink-0" />
+                )}
+                <span>{isPersian ? 'فایل صوتی آزمون' : 'Listening audio'}</span>
+                <span className="text-[11px] font-medium text-amber-800/85 dark:text-amber-300/90">
+                  · {speakerLabelText}
+                </span>
+                <span className="text-[10px] opacity-75 tabular-nums">({playCount}/2)</span>
+                {isThisReady && !isThisPlaying && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {isPersian ? 'آماده' : 'Ready'}
+                  </span>
+                )}
+                {isThisWarming && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    {isPersian ? 'در حال آماده‌سازی...' : 'Preparing...'}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={isThisLoading || (!isThisPlaying && playCount >= 2) || (audioLoadingTask !== null && !isThisLoading)}
+                onClick={() => void playListeningTask(task)}
+                className={`min-h-[40px] rounded-lg px-3.5 inline-flex items-center gap-2 text-xs font-bold text-white transition-colors disabled:opacity-45 ${
+                  isThisPlaying
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-amber-600 hover:bg-amber-700'
+                }`}
+              >
+                {isThisLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{isPersian ? 'در حال ساخت صدا...' : 'Generating...'}</span>
+                  </>
+                ) : isThisPlaying ? (
+                  <>
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                    <span>{isPersian ? 'توقف' : 'Stop'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-4 w-4" />
+                    <span>{isPersian ? 'پخش' : 'Play'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+            {thisTaskError && (
+              <p className="text-[11px] font-medium text-red-600 dark:text-red-300 px-1">
+                {thisTaskError}
+              </p>
+            )}
           </div>
-          <button type="button" disabled={(audioCounts[task.taskNumber] || 0) >= 2} onClick={() => playListeningTask(task)} className="min-h-[40px] rounded-lg bg-amber-600 text-white px-3 inline-flex items-center gap-2 text-xs font-bold disabled:opacity-40">
-            <Volume2 className="h-4 w-4" /> {isPersian ? 'پخش' : 'Play'}
-          </button>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 
@@ -468,8 +851,21 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
                   {task.followUpsEs.map((prompt, index) => <li key={index}>{prompt}</li>)}
                 </ul>
               )}
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-slate-500 dark:text-purple-300">{isPersian ? 'پاسخ را شفاهی بده؛ در صورت امکان از دکمهٔ میکروفون برای ثبت متن گفتار استفاده کن.' : 'Answer aloud; use the microphone to transcribe your response when supported.'}</p>
+              <ExamLiveSpeakingPanel
+                uiLang={uiLang}
+                family={family}
+                level={level}
+                taskNumber={task.taskNumber}
+                taskTitle={task.titleEs || task.titleFa}
+                taskPrompt={task.stimulusEs || task.instructionsFa}
+                followUpsEs={task.followUpsEs}
+                disabled={loading || stage !== 'running'}
+                onCandidateTranscript={(transcript) =>
+                  setResponses((previous) => ({ ...previous, [task.taskNumber]: transcript }))
+                }
+              />
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <p className="text-[11px] text-slate-500 dark:text-purple-300">{isPersian ? 'یا از میکروفون ساده / تایپ دستی برای ثبت پاسخ استفاده کن.' : 'Or use simple microphone dictation / typing below.'}</p>
                 <button type="button" onClick={() => startSpeechInput(task.taskNumber)} className={'min-h-[38px] rounded-lg px-3 inline-flex items-center gap-1.5 text-xs font-bold ' + (recordingTask === task.taskNumber ? 'bg-red-600 text-white' : 'bg-purple-700 text-white')}>
                   <Mic className="h-3.5 w-3.5" /> {recordingTask === task.taskNumber ? (isPersian ? 'توقف' : 'Stop') : (isPersian ? 'میکروفون' : 'Mic')}
                 </button>
@@ -585,6 +981,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           {audioError && <p className="text-xs text-amber-700 dark:text-amber-200">{audioError}</p>}
           {speechError && <p className="text-xs text-amber-700 dark:text-amber-200">{speechError}</p>}
           <div className="space-y-4">{content.tasks.map(showTaskContent)}</div>
+          {error && <p className="rounded-xl bg-red-50 dark:bg-red-950/30 p-2.5 text-xs text-red-700 dark:text-red-200">{error}</p>}
           <div className="flex items-center justify-between gap-3 flex-wrap border-t border-purple-100 dark:border-purple-900/60 pt-4">
             <span className="text-[11px] text-slate-500 dark:text-purple-300 tabular-nums">{isPersian ? 'پاسخ‌های ثبت‌شده' : 'Answered'}: {openSections ? Object.values(responses).filter((value) => value.trim()).length + ' / ' + currentSectionSpec.taskCount : answeredItems + ' / ' + totalItems}</span>
             <button type="button" disabled={loading} onClick={() => void finishSection()} className="min-h-[44px] rounded-xl bg-purple-700 hover:bg-purple-800 px-5 text-white inline-flex items-center gap-2 text-sm font-bold disabled:opacity-50">

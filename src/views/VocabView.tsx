@@ -25,7 +25,7 @@ import type {
   VocabItem,
 } from '../types';
 import { DEFAULT_VOCAB_CATEGORIES } from '../data/curriculum';
-import { inferVocabularyCategory, suggestVocabularyCategory } from '../utils/vocabCategorizer';
+import { classifyVocabularyEntry, inferVocabularyCategory, resolveNeutralVocabCategory } from '../utils/vocabCategorizer';
 import { safeFetchJson } from '../utils/audioPlayer';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
@@ -173,6 +173,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
     category?: boolean;
     level?: boolean;
   }>({});
+  const serverSuggestedCategoryRef = useRef<string | null>(null);
   const autoFillSeqRef = useRef(0);
   const conjugateSeqRef = useRef(0);
   const verbManualEditedRef = useRef<{
@@ -320,14 +321,17 @@ export const VocabView: React.FC<VocabViewProps> = ({
         if (data.exampleEs && (force || !edited.exampleEs)) setNewExampleEs(data.exampleEs);
         if (data.exampleFa && (force || !edited.exampleFa)) setNewExampleFa(data.exampleFa);
         if (kind === 'word') {
+          const rawServerCat = data.suggestedCategory?.trim() || null;
+          serverSuggestedCategoryRef.current = rawServerCat;
           if (!edited.category) {
-            const localCategory = inferVocabularyCategory(cleanedEs, allCategories, data.fa || '');
-            const serverCategory = data.suggestedCategory?.trim();
-            if (localCategory) {
-              setNewCategory(localCategory);
-            } else if (serverCategory && allCategories.includes(serverCategory)) {
-              setNewCategory(serverCategory);
-            }
+            setNewCategory(
+              classifyVocabularyEntry({
+                es: cleanedEs,
+                fa: data.fa || '',
+                serverCategory: rawServerCat,
+                availableCategories: allCategories,
+              })
+            );
           }
           if (
             data.suggestedLevel &&
@@ -351,15 +355,15 @@ export const VocabView: React.FC<VocabViewProps> = ({
   // Keep the category in sync with the word being entered. A manual category choice always wins.
   useEffect(() => {
     if (!showAddForm || addKind !== 'word' || manualEditedRef.current.category) return;
-    const inferred = inferVocabularyCategory(newEs, allCategories, newFa);
-    if (inferred) {
-      setNewCategory(inferred);
-    } else {
-      setNewCategory((current) =>
-        allCategories.includes(current) ? current : suggestVocabularyCategory(newEs, allCategories, 'اسم‌ها', newFa)
-      );
-    }
-  }, [showAddForm, addKind, newEs, newFa, newExampleEs, newExampleFa, allCategories]);
+    setNewCategory(
+      classifyVocabularyEntry({
+        es: newEs,
+        fa: newFa,
+        serverCategory: serverSuggestedCategoryRef.current,
+        availableCategories: allCategories,
+      })
+    );
+  }, [showAddForm, addKind, newEs, newFa, allCategories]);
 
   // Automatic lookup ONLY while manually adding words or slang (never triggers on PDF/file import).
   // Invalidate in-flight responses when the form closes or the source word changes.
@@ -414,9 +418,14 @@ export const VocabView: React.FC<VocabViewProps> = ({
       });
       setSubTab('slang');
     } else {
-      const chosenCat = allCategories.includes(newCategory.trim())
+      const chosenCat = manualEditedRef.current.category && allCategories.includes(newCategory.trim())
         ? newCategory.trim()
-        : suggestVocabularyCategory(newEs, allCategories, 'اسم‌ها', newFa);
+        : classifyVocabularyEntry({
+            es: newEs,
+            fa: newFa,
+            serverCategory: serverSuggestedCategoryRef.current,
+            availableCategories: allCategories,
+          });
       onAddCategory?.(chosenCat);
       onImportVocabItems([
         {
@@ -437,7 +446,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
     setNewPron('');
     setNewExampleEs('');
     setNewExampleFa('');
+    setNewCategory(resolveNeutralVocabCategory(allCategories, 'اسم‌ها'));
     manualEditedRef.current = {};
+    serverSuggestedCategoryRef.current = null;
     setShowAddForm(false);
   };
 
@@ -585,8 +596,12 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       playSfx('pop');
                       setAddKind(subTab === 'slang' ? 'slang' : 'word');
                       manualEditedRef.current = {};
+                      serverSuggestedCategoryRef.current = null;
                       if (!showAddForm) {
-                        setNewCategory(categoryFilter !== 'ALL' ? categoryFilter : 'اسم‌ها');
+                        setNewCategory(
+                          inferVocabularyCategory(newEs, allCategories, newFa) ||
+                            resolveNeutralVocabCategory(allCategories, 'اسم‌ها')
+                        );
                       }
                       setShowAddForm((s) => !s);
                     }}
@@ -649,12 +664,12 @@ export const VocabView: React.FC<VocabViewProps> = ({
                           fa: item.fa.trim(),
                           pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
                           level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
-                          category:
-                            inferVocabularyCategory(item.es, allCategories, item.fa) ||
-                            (allCategories.includes(item.category?.trim() || '') &&
-                            !['واژه واردشده', 'واژه‌های من'].includes(item.category?.trim() || '')
-                              ? item.category!.trim()
-                              : 'اسم‌ها'),
+                          category: classifyVocabularyEntry({
+                            es: item.es,
+                            fa: item.fa,
+                            serverCategory: item.category,
+                            availableCategories: allCategories,
+                          }),
                           exampleEs: item.exampleEs?.trim() || item.es.trim(),
                           exampleFa: item.exampleFa?.trim() || item.fa.trim(),
                           id: 'custom-v-' + batchId + '-' + idx,
@@ -897,7 +912,10 @@ export const VocabView: React.FC<VocabViewProps> = ({
               dir="ltr"
               required
               value={newEs}
-              onChange={(e) => setNewEs(e.target.value)}
+              onChange={(e) => {
+                serverSuggestedCategoryRef.current = null;
+                setNewEs(e.target.value);
+              }}
               placeholder={
                 addKind === 'slang'
                   ? 'اصطلاح اسپانیایی (مثلاً: ¡Qué guay!)'

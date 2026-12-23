@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Cloud,
+  Download,
   Eye,
   EyeOff,
   KeyRound,
@@ -12,6 +14,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Upload,
   UserCheck,
   UserPlus,
   UserRound,
@@ -22,10 +25,18 @@ import {
   changeAccountPassword,
   createAccount,
   isAccountAuthConfigured,
+  isFirebaseCloudAvailable,
+  isServerAuthAvailable,
   signInToAccount,
+  signInWithGoogleAccount,
   updateAccountDisplayName,
   type AccountUserSummary,
 } from '../utils/accountAuth';
+import {
+  createAccountBackupPayload,
+  parseAccountBackupPayload,
+  type UserAccountSnapshot,
+} from '../utils/accountSync';
 import type { UiLanguage } from '../types';
 
 type AccountMode = 'signin' | 'signup';
@@ -37,6 +48,8 @@ interface AccountModalProps {
   user: AccountUserSummary | null;
   onClose: () => void;
   onOpenSettings?: () => void;
+  onGetBackupSnapshot?: () => UserAccountSnapshot;
+  onImportBackupSnapshot?: (snapshot: UserAccountSnapshot) => Promise<void>;
   onSignOut: () => Promise<void>;
 }
 
@@ -47,8 +60,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   user,
   onClose,
   onOpenSettings,
+  onGetBackupSnapshot,
+  onImportBackupSnapshot,
   onSignOut,
 }) => {
+  const backupFileInputRef = useRef<HTMLInputElement | null>(null);
   const [mode, setMode] = useState<AccountMode>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -69,6 +85,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const isFa = uiLang === 'fa';
   const isEs = uiLang === 'es';
   const configured = isAccountAuthConfigured();
+  const cloudAvailable = isFirebaseCloudAvailable();
+  const serverAvailable = isServerAuthAvailable();
+  const isFirebaseUser = user?.provider === 'firebase';
   const dir = isFa ? 'rtl' : 'ltr';
 
   useEffect(() => {
@@ -134,15 +153,29 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setConfirmPassword('');
   };
 
+  const handleGoogleSignIn = async () => {
+    if (busy || !cloudAvailable) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await signInWithGoogleAccount();
+      onClose();
+    } catch (error) {
+      setMessage({ kind: 'error', text: accountErrorMessage(error, uiLang) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
-    if (!configured) {
+    if (!serverAvailable) {
       setMessage({
         kind: 'error',
         text: isFa
-          ? 'برای ورود در نسخه موبایل، ابتدا آدرس سرور را در تنظیمات ذخیره کن.'
-          : 'Set your server URL in Settings first to sign in on mobile.',
+          ? 'برای ورود با ایمیل و رمز در نسخه موبایل، ابتدا آدرس سرور را در تنظیمات ذخیره کن.'
+          : 'Set your server URL in Settings first for email/password sign-in on mobile.',
       });
       return;
     }
@@ -183,10 +216,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       const hint =
         mode === 'signin' && errCode === 'auth/invalid-credential'
           ? isFa
-            ? ' (زبان کیبورد/حروف بزرگ را بررسی کن؛ اگر قبلاً پیش از بازنشانی سرور حساب ساخته‌ای، یک بار دیگر از بخش «ساخت حساب» ثبت‌نام کن.)'
+            ? ' (اگر برنامه را آپدیت یا آدرس سرور جدید وارد کرده‌ای، سرور جدید هنوز این حساب را ندارد؛ کافی است از تب «ساخت حساب» با همین ایمیل دوباره ثبت‌نام کنی تا واژه‌ها و پیشرفت ذخیره‌شده روی گوشی خودکار حفظ و منتقل شود.)'
             : isEs
-              ? ' (Revisa mayúsculas/idioma del teclado; si la creaste antes de reiniciar el servidor, regístrate de nuevo.)'
-              : ' (Check keyboard layout/Caps Lock; if registered before a server reset, create the account again.)'
+              ? ' (Si actualizaste la app con una nueva URL de servidor, regístrate de nuevo en «Crear cuenta» con el mismo correo para conservar tus palabras y progreso.)'
+              : ' (If you updated the app or switched to a new server URL, create the account again using the same email—your saved device words and progress will stay preserved.)'
           : '';
       setMessage({ kind: 'error', text: `${baseText}${hint}` });
     } finally {
@@ -238,6 +271,60 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       });
     } catch (error) {
       setMessage({ kind: 'error', text: accountErrorMessage(error, uiLang) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportBackup = () => {
+    if (!onGetBackupSnapshot) return;
+    try {
+      const payload = createAccountBackupPayload(onGetBackupSnapshot(), user?.email);
+      const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `lingua-quest-backup-${stamp}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMessage({
+        kind: 'success',
+        text: isFa
+          ? 'فایل پشتیبان واژگان و پیشرفت آماده و ذخیره شد.'
+          : 'Backup file downloaded successfully.',
+      });
+    } catch {
+      setMessage({
+        kind: 'error',
+        text: isFa ? 'خطا در ساخت فایل پشتیبان.' : 'Could not create backup file.',
+      });
+    }
+  };
+
+  const handleImportBackupChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !onImportBackupSnapshot) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const text = await file.text();
+      const parsed = parseAccountBackupPayload(text);
+      await onImportBackupSnapshot(parsed);
+      setMessage({
+        kind: 'success',
+        text: isFa
+          ? 'پشتیبان با موفقیت بازیابی و با اطلاعات فعلی ترکیب شد.'
+          : 'Backup restored and merged cleanly.',
+      });
+    } catch (error) {
+      setMessage({
+        kind: 'error',
+        text: error instanceof Error ? error.message : 'خطا در بازیابی فایل پشتیبان.',
+      });
     } finally {
       setBusy(false);
     }
@@ -299,10 +386,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </h2>
             <p className="text-[11px] text-slate-600 dark:text-purple-200/80">
               {isFa
-                ? 'ورود امن بدون نیاز به سرویس‌های خارجی؛ نشست شما ذخیره می‌ماند.'
+                ? 'همگام‌سازی امن ابری و حفظ اطلاعات روی دستگاه در تمام نسخه‌ها.'
                 : isEs
-                  ? 'Acceso integrado seguro; tu sesión se conserva en el dispositivo.'
-                  : 'Built-in secure sign-in; your session stays saved on this device.'}
+                  ? 'Sincronización en la nube segura y respaldo en este dispositivo.'
+                  : 'Secure cloud sync with automatic on-device protection.'}
             </p>
           </div>
         </div>
@@ -329,11 +416,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
 
             <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/70 bg-emerald-50/80 dark:bg-emerald-950/30 p-3 flex items-start gap-2 text-xs leading-relaxed text-emerald-900 dark:text-emerald-200">
-              <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
+              {isFirebaseUser ? (
+                <Cloud className="h-4 w-4 shrink-0 mt-0.5" />
+              ) : (
+                <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
+              )}
               <span>
-                {isFa
-                  ? 'حساب فعال است و ورود بعدی خودکار انجام می‌شود؛ تا وقتی خارج نشوی، نشست شما حفظ می‌ماند.'
-                  : 'Your account is active and stays signed in automatically until you sign out.'}
+                {isFirebaseUser
+                  ? isFa
+                    ? 'حساب ابری گوگل فعال است؛ اطلاعات شما در فضای ابری ذخیره می‌شود و حتی با ریپابلیش یا تغییر آدرس سرور هرگز پاک نمی‌شود.'
+                    : isEs
+                      ? 'Cuenta en la nube de Google activa; tus datos permanecen guardados incluso al cambiar la URL del servidor.'
+                      : 'Google Cloud account is active; your data persists permanently across app updates and server changes.'
+                  : isFa
+                    ? 'حساب فعال است و ورود بعدی خودکار انجام می‌شود؛ تا وقتی خارج نشوی، نشست شما حفظ می‌ماند.'
+                    : 'Your account is active and stays signed in automatically until you sign out.'}
               </span>
             </div>
 
@@ -345,29 +442,31 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   : 'Your saved words, mistakes, stories, and progress sync automatically with your account and remain preserved across sign-out and sign-in.'}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setShowManagePanel((v) => !v);
-                setMessage(null);
-              }}
-              className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1E1538] text-xs font-bold text-purple-800 dark:text-amber-300 inline-flex items-center justify-center gap-2"
-            >
-              <UserCheck className="h-4 w-4" />
-              <span>
-                {showManagePanel
-                  ? isFa
-                    ? 'بستن مدیریت پروفایل و رمز'
-                    : 'Hide profile & security'
-                  : isFa
-                    ? 'ویرایش نام و تغییر رمز عبور'
-                    : isEs
-                      ? 'Editar perfil y contraseña'
-                      : 'Edit name & change password'}
-              </span>
-            </button>
+            {!isFirebaseUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowManagePanel((v) => !v);
+                  setMessage(null);
+                }}
+                className="w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1E1538] text-xs font-bold text-purple-800 dark:text-amber-300 inline-flex items-center justify-center gap-2"
+              >
+                <UserCheck className="h-4 w-4" />
+                <span>
+                  {showManagePanel
+                    ? isFa
+                      ? 'بستن مدیریت پروفایل و رمز'
+                      : 'Hide profile & security'
+                    : isFa
+                      ? 'ویرایش نام و تغییر رمز عبور'
+                      : isEs
+                        ? 'Editar perfil y contraseña'
+                        : 'Edit name & change password'}
+                </span>
+              </button>
+            )}
 
-            {showManagePanel && (
+            {!isFirebaseUser && showManagePanel && (
               <div className="space-y-4 rounded-2xl border border-purple-200/80 dark:border-purple-800/70 bg-white/75 dark:bg-[#120B27]/80 p-3.5">
                 <form onSubmit={handleUpdateName} className="space-y-2">
                   <label className="block space-y-1">
@@ -505,39 +604,76 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
           </div>
         ) : (
-          <div className="mt-6 space-y-4">
-            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-purple-200 dark:border-purple-800 bg-white/60 dark:bg-[#120B27]/60 p-1">
-              <button
-                type="button"
-                onClick={() => switchMode('signin')}
-                className={
-                  buttonClass +
-                  ' ' +
-                  (mode === 'signin'
-                    ? 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white'
-                    : 'text-purple-800 dark:text-purple-200')
-                }
-              >
-                <LogIn className="h-4 w-4" />
-                {copy.signin}
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('signup')}
-                className={
-                  buttonClass +
-                  ' ' +
-                  (mode === 'signup'
-                    ? 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white'
-                    : 'text-purple-800 dark:text-purple-200')
-                }
-              >
-                <UserPlus className="h-4 w-4" />
-                {copy.signup}
-              </button>
-            </div>
+          <div className="mt-5 space-y-4">
+            {cloudAvailable && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={busy}
+                  className={
+                    buttonClass +
+                    ' w-full border border-emerald-300/90 dark:border-emerald-700/70 bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md hover:brightness-105'
+                  }
+                >
+                  {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Cloud className="h-4 w-4" />}
+                  <span>
+                    {isFa
+                      ? 'ورود با گوگل (ذخیره دائمی ابری)'
+                      : isEs
+                        ? 'Entrar con Google (nube permanente)'
+                        : 'Continue with Google (Cloud Sync)'}
+                  </span>
+                </button>
+                <p className="text-[11px] text-center text-emerald-800 dark:text-emerald-300/90 leading-relaxed">
+                  {isFa
+                    ? 'اطلاعات شما با حساب گوگل پس از آپدیت، ریپابلیش و تغییر سرور همیشه محفوظ می‌ماند.'
+                    : 'Your words & progress stay synced across all app updates and server URLs.'}
+                </p>
+                {serverAvailable && (
+                  <div className="relative py-1 flex items-center gap-2 text-[11px] text-slate-400 dark:text-purple-300/60">
+                    <span className="flex-1 h-px bg-purple-200 dark:bg-purple-800/70" />
+                    <span>{isFa ? 'یا حساب ایمیل و رمز روی سرور' : isEs ? 'o con correo y contraseña' : 'or server email account'}</span>
+                    <span className="flex-1 h-px bg-purple-200 dark:bg-purple-800/70" />
+                  </div>
+                )}
+              </div>
+            )}
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            {serverAvailable ? (
+              <>
+                <div className="grid grid-cols-2 gap-2 rounded-2xl border border-purple-200 dark:border-purple-800 bg-white/60 dark:bg-[#120B27]/60 p-1">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signin')}
+                    className={
+                      buttonClass +
+                      ' ' +
+                      (mode === 'signin'
+                        ? 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white'
+                        : 'text-purple-800 dark:text-purple-200')
+                    }
+                  >
+                    <LogIn className="h-4 w-4" />
+                    {copy.signin}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    className={
+                      buttonClass +
+                      ' ' +
+                      (mode === 'signup'
+                        ? 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white'
+                        : 'text-purple-800 dark:text-purple-200')
+                    }
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    {copy.signup}
+                  </button>
+                </div>
+
+                <form onSubmit={handleSubmit} className="space-y-3">
               {mode === 'signup' && (
                 <label className="block space-y-1.5">
                   <span className="text-xs font-bold text-purple-950 dark:text-purple-100">
@@ -655,6 +791,42 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 {copy.submit}
               </button>
             </form>
+              </>
+            ) : (
+              <div className="space-y-3">
+                {message && (
+                  <p
+                    role="alert"
+                    aria-live="polite"
+                    className={
+                      'rounded-xl p-3 text-xs leading-relaxed ' +
+                      (message.kind === 'error'
+                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200'
+                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200')
+                    }
+                  >
+                    {message.text}
+                  </p>
+                )}
+                {onOpenSettings && (
+                  <div className="rounded-2xl border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/30 p-3 space-y-2">
+                    <p className="text-[11px] leading-relaxed text-amber-900 dark:text-amber-200">
+                      {isFa
+                        ? 'برای ورود با ایمیل/رمز سرور در موبایل، آدرس سرور را در تنظیمات وارد کن.'
+                        : 'To use server email/password sign-in on mobile, save your server URL in Settings.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onOpenSettings}
+                      className="min-h-[38px] w-full rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2"
+                    >
+                      <Settings className="h-4 w-4" />
+                      <span>{isFa ? 'تنظیمات سرور' : 'Server Settings'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <p className="text-[11px] text-center text-slate-500 dark:text-purple-300/80">
               {isFa
@@ -666,12 +838,48 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </div>
         )}
 
+        {authReady && (onGetBackupSnapshot || onImportBackupSnapshot) && (
+          <div className="mt-4 pt-3.5 border-t border-purple-200/70 dark:border-purple-800/60 space-y-2">
+            <input
+              ref={backupFileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportBackupChange}
+              className="hidden"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              {onGetBackupSnapshot && (
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  disabled={busy}
+                  className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1E1538] px-3 text-[11px] font-bold text-purple-900 dark:text-purple-100 inline-flex items-center justify-center gap-1.5 hover:bg-purple-50 dark:hover:bg-purple-900/40"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isFa ? 'خروجی پشتیبان' : 'Export backup'}</span>
+                </button>
+              )}
+              {onImportBackupSnapshot && (
+                <button
+                  type="button"
+                  onClick={() => backupFileInputRef.current?.click()}
+                  disabled={busy}
+                  className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1E1538] px-3 text-[11px] font-bold text-purple-900 dark:text-purple-100 inline-flex items-center justify-center gap-1.5 hover:bg-purple-50 dark:hover:bg-purple-900/40"
+                >
+                  <Upload className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isFa ? 'بازیابی پشتیبان' : 'Restore backup'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {!user && (
           <button
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="mt-4 w-full min-h-[42px] rounded-xl text-xs font-bold text-purple-700 dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/30"
+            className="mt-3 w-full min-h-[42px] rounded-xl text-xs font-bold text-purple-700 dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/30"
           >
             {copy.guest}
           </button>

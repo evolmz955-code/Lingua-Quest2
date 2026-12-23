@@ -145,6 +145,7 @@ export function buildGameDeck(params: {
   grammar: GrammarLesson[];
   verbs: VerbEntry[];
   mode: 'mixed' | 'vocab' | 'grammar' | 'verb' | 'cloze' | 'listening';
+  levels?: CefrLevel[];
   limit?: number;
   seed?: number;
   excludeIds?: string[];
@@ -152,6 +153,19 @@ export function buildGameDeck(params: {
   const limit = params.limit ?? 8;
   const seed = params.seed ?? 0;
   const excludeSet = new Set(params.excludeIds ?? []);
+  const activeLevels =
+    params.levels && params.levels.length > 0 && params.levels.length < 4
+      ? new Set<CefrLevel>(params.levels)
+      : null;
+  const filteredVocab = activeLevels
+    ? params.vocab.filter((v) => activeLevels.has(v.level))
+    : params.vocab;
+  const sourceVocab = filteredVocab.length >= 4 ? filteredVocab : params.vocab;
+  const filteredGrammar = activeLevels
+    ? params.grammar.filter((g) => activeLevels.has(g.level))
+    : params.grammar;
+  const sourceGrammar = filteredGrammar.length > 0 ? filteredGrammar : params.grammar;
+
   const prioritizeFresh = (items: GameQuizItem[]): GameQuizItem[] => {
     const fresh = items.filter((item) => !excludeSet.has(item.id));
     if (fresh.length >= limit) return fresh;
@@ -161,8 +175,8 @@ export function buildGameDeck(params: {
     );
     return [...fresh, ...seen];
   };
-  const rotatedVocab = seededShuffle(params.vocab, seed * 31 + 3);
-  const rotatedGrammar = seededShuffle(params.grammar, seed * 19 + 7);
+  const rotatedVocab = seededShuffle(sourceVocab, seed * 31 + 3);
+  const rotatedGrammar = seededShuffle(sourceGrammar, seed * 19 + 7);
   const rotatedVerbs = seededShuffle(params.verbs, seed * 23 + 11);
 
   const buildClozeItems = (): GameQuizItem[] => {
@@ -183,6 +197,7 @@ export function buildGameDeck(params: {
       out.push({
         id: `q-clz-${word.id}`,
         kind: 'vocab',
+        level: word.level,
         promptFa: `جای خالی را با واژه درست («${word.fa}») پر کنید:`,
         promptEs,
         speakText: word.exampleEs || word.es,
@@ -209,6 +224,7 @@ export function buildGameDeck(params: {
       out.push({
         id: `q-v-${word.id}`,
         kind: 'vocab',
+        level: word.level,
         promptFa: 'معنی درست این واژه اسپانیایی چیست؟',
         promptEs: word.es,
         speakText: word.es,
@@ -234,6 +250,7 @@ export function buildGameDeck(params: {
       out.push({
         id: `q-lst-${word.id}`,
         kind: 'listening',
+        level: word.level,
         promptFa: 'تلفظ اسپانیایی را گوش دهید و معنی درست آن را انتخاب کنید:',
         promptEs: '🔊 Escucha la pronunciación (es-ES)',
         speakText: word.es,
@@ -254,6 +271,7 @@ export function buildGameDeck(params: {
         out.push({
           id: `q-g-${lesson.id}-${i}`,
           kind: 'grammar',
+          level: lesson.level,
           promptFa: q.questionFa,
           promptEs: q.promptEs,
           speakText: q.promptEs.replace(/___+/g, q.options[q.correctIndex] || ''),
@@ -375,21 +393,53 @@ export interface GrammarDeepDivePoolEntry {
   practice?: Array<{ question: string; prompt?: string; answer: string; translation: string; explanation: string }>;
 }
 
+export type ExamDifficulty = 'easy' | 'hard' | 'very_hard';
+
+const CEFR_ORDER: CefrLevel[] = ['A1', 'A2', 'B1', 'B2'];
+
+export function normalizeExamLevels(
+  levels?: Array<CefrLevel | string> | CefrLevel | 'ALL'
+): CefrLevel[] {
+  if (!levels || levels === 'ALL') return [...CEFR_ORDER];
+  const raw = Array.isArray(levels) ? levels : [levels];
+  const valid = new Set<CefrLevel>();
+  for (const item of raw) {
+    if (item === 'A1' || item === 'A2' || item === 'B1' || item === 'B2') {
+      valid.add(item);
+    }
+  }
+  if (valid.size === 0) return ['A2'];
+  return CEFR_ORDER.filter((lvl) => valid.has(lvl));
+}
+
 export function buildExamDeck(params: {
   vocab: VocabItem[];
   grammar: GrammarLesson[];
   verbs: VerbEntry[];
-  scopeType: 'level' | 'grammar';
+  scopeType: 'level' | 'grammar' | 'dele' | 'siele';
   level?: CefrLevel | 'ALL';
+  levels?: CefrLevel[];
+  difficulty?: ExamDifficulty;
   grammarLessonId?: string;
   questionCount?: number;
   seed?: number;
   excludeIds?: string[];
+  excludePrompts?: string[];
   deepDiveMap?: Record<string, GrammarDeepDivePoolEntry>;
 }): GameQuizItem[] {
   const count = Math.max(3, Math.min(20, params.questionCount ?? 8));
   const seed = params.seed ?? 0;
+  const isOfficialExam = params.scopeType === 'dele' || params.scopeType === 'siele';
+  const difficulty: ExamDifficulty | 'official' = isOfficialExam
+    ? 'official'
+    : (params.difficulty ?? 'hard');
   const excludeSet = new Set(params.excludeIds ?? []);
+  const excludePromptSet = new Set(
+    (params.excludePrompts ?? []).map((p) => p.trim().toLowerCase()).filter(Boolean)
+  );
+  const isExcludedItem = (item: GameQuizItem): boolean =>
+    excludeSet.has(item.id) ||
+    excludePromptSet.has(item.promptEs.trim().toLowerCase());
 
   const shuffleOptionsKeepAnswer = (
     correct: string,
@@ -452,18 +502,22 @@ export function buildExamDeck(params: {
       for (const tense of targetTenses) {
         const forms = (verb.tenses[tense] || []).filter((f) => f.form && f.form !== '—');
         if (forms.length < 2) continue;
-        // Collect wrong forms from different pronouns & other tenses of the same verb so distractors are realistic
-        const otherFormsPool = [
-          ...forms.map((f) => f.form),
-          ...(verb.tenses.Presente || []).map((f) => f.form),
-          ...(verb.tenses['Presente de Subjuntivo'] || []).map((f) => f.form),
-          ...(verb.tenses['Pretérito Indefinido'] || []).map((f) => f.form),
-        ].filter((f) => f && f !== '—');
+        // Harder difficulties include close distractors across subjunctive & preterite
+        const otherFormsPool =
+          difficulty === 'easy'
+            ? [...forms.map((f) => f.form), ...(verb.tenses.Presente || []).map((f) => f.form)]
+            : [
+                ...forms.map((f) => f.form),
+                ...(verb.tenses.Presente || []).map((f) => f.form),
+                ...(verb.tenses['Presente de Subjuntivo'] || []).map((f) => f.form),
+                ...(verb.tenses['Pretérito Indefinido'] || []).map((f) => f.form),
+              ];
+        const cleanPool = otherFormsPool.filter((f) => f && f !== '—');
 
         for (let fi = 0; fi < forms.length; fi++) {
           const target = forms[fi];
           const distractors = seededShuffle(
-            otherFormsPool.filter((f) => f.toLowerCase() !== target.form.toLowerCase()),
+            cleanPool.filter((f) => f.toLowerCase() !== target.form.toLowerCase()),
             seed + vi * 11 + fi
           );
           if (distractors.length < 3) continue;
@@ -511,27 +565,27 @@ export function buildExamDeck(params: {
 
     for (let i = 0; i < allExamples.length; i++) {
       const ex = allExamples[i];
-      // ES → FA translation
-      const faDistractors = seededShuffle(
-        otherFaPool.filter((f) => f && f !== ex.fa),
-        seed + i * 7 + 3
-      );
-      if (faDistractors.length >= 3) {
-        const { options, correctIndex } = shuffleOptionsKeepAnswer(ex.fa, faDistractors, i + 51);
-        addToPool({
-          id: `exam-gr-${targetLesson.id}-tr-${i}`,
-          kind: 'grammar',
-          promptFa: `با توجه به درس «${targetLesson.titleFa}»، ترجمه دقیق این جمله چیست؟`,
-          promptEs: ex.es,
-          speakText: ex.es,
-          translationFa: ex.fa,
-          options,
-          correctIndex,
-          explanationFa: `${ex.noteFa} (${ex.es} → ${ex.fa})`,
-        });
+      if (difficulty !== 'very_hard') {
+        const faDistractors = seededShuffle(
+          otherFaPool.filter((f) => f && f !== ex.fa),
+          seed + i * 7 + 3
+        );
+        if (faDistractors.length >= 3) {
+          const { options, correctIndex } = shuffleOptionsKeepAnswer(ex.fa, faDistractors, i + 51);
+          addToPool({
+            id: `exam-gr-${targetLesson.id}-tr-${i}`,
+            kind: 'grammar',
+            promptFa: `با توجه به درس «${targetLesson.titleFa}»، ترجمه دقیق این جمله چیست؟`,
+            promptEs: ex.es,
+            speakText: ex.es,
+            translationFa: ex.fa,
+            options,
+            correctIndex,
+            explanationFa: `${ex.noteFa} (${ex.es} → ${ex.fa})`,
+          });
+        }
       }
 
-      // FA → ES reverse production
       const esDistractors = seededShuffle(
         otherEsPool.filter((s) => s && s !== ex.es),
         seed + i * 9 + 5
@@ -552,7 +606,7 @@ export function buildExamDeck(params: {
       }
     }
 
-    // 4. DeepDive common mistakes → Error Correction questions
+    // 4. DeepDive common mistakes → Error Correction questions (prioritized for hard/very_hard)
     if (deepDive?.commonMistakes && deepDive.commonMistakes.length > 0) {
       for (let i = 0; i < deepDive.commonMistakes.length; i++) {
         const mk = deepDive.commonMistakes[i];
@@ -581,7 +635,7 @@ export function buildExamDeck(params: {
       }
     }
 
-    // 5. Same-level fallback grammar items (keeping targetLesson.id in prefix only if truly needed)
+    // 5. Same-level fallback grammar items
     if (pool.length < count) {
       const sameLevelGrammar = params.grammar.filter(
         (g) => g.id !== targetLesson.id && g.level === targetLesson.level
@@ -600,41 +654,166 @@ export function buildExamDeck(params: {
       }
     }
 
-    // Prioritize unseen questions first, then shuffle cleanly by seed
-    const unseen = pool.filter((q) => !excludeSet.has(q.id));
-    const seen = pool.filter((q) => excludeSet.has(q.id));
+    const unseen = pool.filter((q) => !isExcludedItem(q));
+    const seen = pool.filter((q) => isExcludedItem(q));
     const orderedUnseen = seed > 0 ? seededShuffle(unseen, seed * 29 + 11) : unseen;
     const orderedSeen = seed > 0 ? seededShuffle(seen, seed * 37 + 13) : seen;
     return [...orderedUnseen, ...orderedSeen].slice(0, count);
   }
 
-  // Level-based exam
-  const targetLevel = params.level || 'ALL';
-  const filteredVocab =
-    targetLevel === 'ALL'
-      ? params.vocab
-      : params.vocab.filter((v) => v.level === targetLevel);
-  const filteredGrammar =
-    targetLevel === 'ALL'
-      ? params.grammar
-      : params.grammar.filter((g) => g.level === targetLevel);
+  // Multi-level exam ('level', 'dele', or 'siele')
+  const selectedLevels =
+    params.levels && params.levels.length > 0
+      ? normalizeExamLevels(params.levels)
+      : normalizeExamLevels(params.level);
 
-  const levelVocab = filteredVocab.length >= 4 ? filteredVocab : params.vocab;
-  const levelGrammar = filteredGrammar.length > 0 ? filteredGrammar : params.grammar;
+  // Build balanced per-level buckets so choosing e.g. A1 + B1 guarantees mixed items from both!
+  const perLevelBuckets: GameQuizItem[][] = selectedLevels.map((lvl, lvlIdx) => {
+    const filteredVocab = params.vocab.filter((v) => v.level === lvl);
+    const filteredGrammar = params.grammar.filter((g) => g.level === lvl);
+    const levelVocab = filteredVocab.length >= 4 ? filteredVocab : params.vocab;
+    const levelGrammar = filteredGrammar.length > 0 ? filteredGrammar : params.grammar;
+    const formatSalt = params.scopeType === 'dele' ? 101 : params.scopeType === 'siele' ? 211 : 0;
 
-  const rawMixed = buildGameDeck({
-    vocab: levelVocab,
-    grammar: levelGrammar,
-    verbs: params.verbs,
-    mode: 'mixed',
-    limit: Math.max(count * 3, 24),
-    seed,
+    let rawForLevel: GameQuizItem[] = [];
+    if (difficulty === 'easy') {
+      // Easy: prioritize straightforward vocab recognition & direct grammar quiz
+      const vItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'vocab',
+        limit: Math.max(count, 10),
+        seed: seed + lvlIdx * 17,
+      });
+      const gItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'grammar',
+        limit: Math.max(count, 10),
+        seed: seed + lvlIdx * 23,
+      });
+      rawForLevel = vItems.flatMap((v, idx) => (gItems[idx] ? [v, gItems[idx]] : [v]));
+    } else if (difficulty === 'very_hard') {
+      // Very hard: emphasize complex cloze, deep grammar traps, and multi-tense verbs
+      const clzItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'cloze',
+        limit: Math.max(count, 10),
+        seed: seed + lvlIdx * 31,
+      });
+      const gItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'grammar',
+        limit: Math.max(count, 10),
+        seed: seed + lvlIdx * 37,
+      });
+      const vbItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'verb',
+        limit: Math.max(count, 10),
+        seed: seed + lvlIdx * 41,
+      });
+      rawForLevel = gItems.flatMap((g, idx) =>
+        [g, vbItems[idx], clzItems[idx]].filter((x): x is GameQuizItem => Boolean(x))
+      );
+    } else if (params.scopeType === 'dele') {
+      // Official DELE Uso de la lengua: balanced Castilian grammar + contextual cloze
+      const gItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'grammar',
+        limit: Math.max(count, 10),
+        seed: seed + formatSalt + lvlIdx * 19,
+      });
+      const clzItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'cloze',
+        limit: Math.max(count, 10),
+        seed: seed + formatSalt + lvlIdx * 29,
+      });
+      rawForLevel = gItems.flatMap((g, idx) => (clzItems[idx] ? [g, clzItems[idx]] : [g]));
+    } else if (params.scopeType === 'siele') {
+      // Official SIELE Estructuras y Uso: vocabulary-in-context + verb usage + progressive grammar
+      const vItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'vocab',
+        limit: Math.max(count, 10),
+        seed: seed + formatSalt + lvlIdx * 23,
+      });
+      const vbItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'verb',
+        limit: Math.max(count, 10),
+        seed: seed + formatSalt + lvlIdx * 31,
+      });
+      const gItems = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'grammar',
+        limit: Math.max(count, 10),
+        seed: seed + formatSalt + lvlIdx * 37,
+      });
+      rawForLevel = vItems.flatMap((v, idx) =>
+        [vbItems[idx], v, gItems[idx]].filter((x): x is GameQuizItem => Boolean(x))
+      );
+    } else {
+      rawForLevel = buildGameDeck({
+        vocab: levelVocab,
+        grammar: levelGrammar,
+        verbs: params.verbs,
+        mode: 'mixed',
+        limit: Math.max(count * 2, 16),
+        seed: seed + lvlIdx * 19,
+      });
+    }
+
+    const unseen = rawForLevel.filter((q) => !isExcludedItem(q));
+    const seen = rawForLevel.filter((q) => isExcludedItem(q));
+    return [
+      ...seededShuffle(unseen, seed * 23 + lvlIdx * 13 + 5),
+      ...seededShuffle(seen, seed * 31 + lvlIdx * 17 + 7),
+    ];
   });
-  const unseen = rawMixed.filter((q) => !excludeSet.has(q.id));
-  const seen = rawMixed.filter((q) => excludeSet.has(q.id));
-  const orderedUnseen = seed > 0 ? seededShuffle(unseen, seed * 23 + 5) : unseen;
-  const orderedSeen = seed > 0 ? seededShuffle(seen, seed * 31 + 7) : seen;
-  return [...orderedUnseen, ...orderedSeen].slice(0, count);
+
+  // Interleave fairly across all selected CEFR levels
+  const merged: GameQuizItem[] = [];
+  const usedIds = new Set<string>();
+  const pointers = perLevelBuckets.map(() => 0);
+  while (merged.length < count) {
+    let added = false;
+    for (let bi = 0; bi < perLevelBuckets.length; bi++) {
+      const bucket = perLevelBuckets[bi];
+      while (pointers[bi] < bucket.length && usedIds.has(bucket[pointers[bi]].id)) {
+        pointers[bi]++;
+      }
+      const cand = bucket[pointers[bi]];
+      if (cand) {
+        pointers[bi]++;
+        usedIds.add(cand.id);
+        merged.push(cand);
+        added = true;
+        if (merged.length >= count) break;
+      }
+    }
+    if (!added) break;
+  }
+  return merged;
 }
 
 export function buildScrambleItems(

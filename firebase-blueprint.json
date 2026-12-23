@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile stored at the root user document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "User display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional user avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "UserAccountData": {
+      "title": "UserAccountData",
+      "description": "Private per-user vocabulary, progress, mistakes, and preferences snapshot stored as native Firestore Maps and Lists.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Isolated owner email address."
+        },
+        "version": {
+          "type": "number",
+          "description": "Snapshot schema version (1)."
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Client ISO timestamp for the snapshot."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        },
+        "customVocab": {
+          "type": "array",
+          "description": "User custom vocabulary items."
+        },
+        "customVocabCategories": {
+          "type": "array",
+          "description": "User custom vocabulary category names."
+        },
+        "vocabCategoryOverrides": {
+          "type": "object",
+          "description": "Per-word user category overrides."
+        },
+        "customSlangs": {
+          "type": "array",
+          "description": "User custom Spanish slang items."
+        },
+        "customVerbs": {
+          "type": "array",
+          "description": "User custom conjugated verb entries."
+        },
+        "customGrammar": {
+          "type": "array",
+          "description": "User custom grammar lessons."
+        },
+        "customStories": {
+          "type": "array",
+          "description": "User custom stories."
+        },
+        "hiddenVocabIds": {
+          "type": "array",
+          "description": "Built-in vocab IDs hidden by the user."
+        },
+        "hiddenSlangIds": {
+          "type": "array",
+          "description": "Built-in slang IDs hidden by the user."
+        },
+        "hiddenGrammarIds": {
+          "type": "array",
+          "description": "Built-in grammar IDs hidden by the user."
+        },
+        "hiddenStoryIds": {
+          "type": "array",
+          "description": "Built-in story IDs hidden by the user."
+        },
+        "learnedVocabIds": {
+          "type": "array",
+          "description": "Learned vocabulary IDs."
+        },
+        "learnedSlangIds": {
+          "type": "array",
+          "description": "Learned slang IDs."
+        },
+        "learnedVerbInfinitives": {
+          "type": "array",
+          "description": "Learned verb infinitives."
+        },
+        "savedDialogues": {
+          "type": "array",
+          "description": "Saved dual-voice dialogues."
+        },
+        "savedAiChats": {
+          "type": "array",
+          "description": "Saved AI conversations."
+        },
+        "savedClips": {
+          "type": "array",
+          "description": "Saved audio studio text clips."
+        },
+        "savedWritings": {
+          "type": "array",
+          "description": "Saved writing evaluations."
+        },
+        "mistakes": {
+          "type": "array",
+          "description": "User mistake review notebook entries."
+        },
+        "stats": {
+          "type": "object",
+          "description": "User XP, streak, completed lessons, and level."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "uiLanguage": {
+          "type": "string",
+          "enum": ["fa", "en", "es"]
+        },
+        "playbackRate": {
+          "type": "number"
+        },
+        "mascot": {
+          "type": "string",
+          "enum": ["owl", "fox", "dragon"]
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "version",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt",
+        "customVocab",
+        "customVocabCategories",
+        "vocabCategoryOverrides",
+        "customSlangs",
+        "customVerbs",
+        "customGrammar",
+        "customStories",
+        "hiddenVocabIds",
+        "hiddenSlangIds",
+        "hiddenGrammarIds",
+        "hiddenStoryIds",
+        "learnedVocabIds",
+        "learnedSlangIds",
+        "learnedVerbInfinitives",
+        "savedDialogues",
+        "savedAiChats",
+        "savedClips",
+        "savedWritings",
+        "mistakes",
+        "stats",
+        "theme",
+        "uiLanguage",
+        "playbackRate",
+        "mascot"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile documents."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserAccountData" },
+      "description": "Private user learning progress, vocabulary, and PII document (docId = accountData)."
+    }
+  }
+}
