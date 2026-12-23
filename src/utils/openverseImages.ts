@@ -166,7 +166,7 @@ export function chooseUnseenOpenverseImage(images: OpenverseImage[], seenIds: st
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
-function cacheKey(wordId: string): string { return 'lq_openverse_images_v6_' + wordId; }
+function cacheKey(wordId: string): string { return 'lq_openverse_images_v7_' + wordId; }
 function readCache(wordId: string): CachedImageResults | null {
   try {
     const raw = window.localStorage.getItem(cacheKey(wordId));
