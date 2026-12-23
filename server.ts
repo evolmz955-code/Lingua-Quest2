@@ -615,17 +615,29 @@ async function startServer() {
       const { family, level, section, attemptIndex } = req.body ?? {};
       const safeFamily = family === 'SIELE' ? 'SIELE' : family === 'DELE' ? 'DELE' : null;
       const safeSection = ['reading', 'listening', 'writing', 'speaking'].includes(section) ? section : null;
-      const safeLevel = ['A1', 'A2', 'B1', 'B2', 'ALL'].includes(level) ? level : 'A2';
-      if (!safeFamily || !safeSection || (safeFamily === 'DELE' && safeLevel === 'ALL')) {
+      const safeLevel = ['A1', 'A2', 'B1', 'B2', 'C1', 'ALL'].includes(level) ? level : 'A2';
+      if (!safeFamily || !safeSection || (safeFamily === 'DELE' && (safeLevel === 'ALL' || safeLevel === 'C1'))) {
         res.status(400).json({ error: 'نوع آزمون، سطح یا مهارت معتبر نیست.' });
         return;
       }
-      const tasks = await generateCertificationExamSection({
-        family: safeFamily,
-        level: safeFamily === 'SIELE' ? 'ALL' : safeLevel,
-        section: safeSection,
-        attemptIndex: typeof attemptIndex === 'number' ? attemptIndex : 0,
-      });
+      let tasks: Awaited<ReturnType<typeof generateCertificationExamSection>> | null = null;
+      let lastGenerationError: unknown = null;
+      for (let retry = 0; retry < 3; retry++) {
+        try {
+          tasks = await generateCertificationExamSection({
+            family: safeFamily,
+            level: safeLevel as 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'ALL',
+            section: safeSection,
+            attemptIndex: (typeof attemptIndex === 'number' ? attemptIndex : 0) + retry,
+          });
+          break;
+        } catch (generationError) {
+          lastGenerationError = generationError;
+          const message = generationError instanceof Error ? generationError.message : String(generationError);
+          if (!/سؤالات تولیدشده|تعداد تکلیف‌های موردنیاز|تکلیف تشریحی تولیدشده|ساخت آزمون شبیه‌سازی‌شده/i.test(message)) throw generationError;
+        }
+      }
+      if (!tasks) throw lastGenerationError instanceof Error ? lastGenerationError : new Error('ساخت آزمون پس از سه تلاش ناموفق بود.');
       res.json({ tasks });
     } catch (err) {
       const info = formatServerError(err, 'ساخت تکلیف‌های آزمون DELE/SIELE ناموفق بود.');
@@ -638,14 +650,14 @@ async function startServer() {
       const { family, level, section, tasks } = req.body ?? {};
       const safeFamily = family === 'SIELE' ? 'SIELE' : family === 'DELE' ? 'DELE' : null;
       const safeSection = section === 'writing' || section === 'speaking' ? section : null;
-      const safeLevel = ['A1', 'A2', 'B1', 'B2', 'ALL'].includes(level) ? level : 'A2';
+      const safeLevel = ['A1', 'A2', 'B1', 'B2', 'C1', 'ALL'].includes(level) ? level : 'A2';
       if (!safeFamily || !safeSection || !Array.isArray(tasks) || tasks.length < 1 || tasks.length > 6) {
         res.status(400).json({ error: 'اطلاعات پاسخ‌های آزمون معتبر نیست.' });
         return;
       }
       const result = await evaluateCertificationExamSection({
         family: safeFamily,
-        level: safeFamily === 'SIELE' ? 'ALL' : safeLevel,
+        level: safeLevel as 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'ALL',
         section: safeSection,
         tasks: tasks.map((task: any) => ({
           titleFa: typeof task?.titleFa === 'string' ? task.titleFa.slice(0, 300) : '',

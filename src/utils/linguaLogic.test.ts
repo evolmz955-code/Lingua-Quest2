@@ -2390,3 +2390,45 @@ test('Wikimedia Commons image normalization accepts only openly reusable licence
   assert.equal(images[0].license, 'CC BY-SA 4.0');
   assert.equal(images[0].creator, 'Example Photographer');
 });
+
+
+test('picture-word image filtering rejects related but incorrect objects', () => {
+  const base = {
+    thumbnail: 'https://example.test/thumb.jpg',
+    url: 'https://example.test/full.jpg',
+    license: 'cc0',
+    width: 1200,
+    height: 900,
+  };
+  const commonsPages = {
+    '1': { title: 'File:Mediterranean house exterior.jpg', pageid: 1, imageinfo: [{
+      thumburl: base.thumbnail, url: base.url, width: base.width, height: base.height,
+      extmetadata: { LicenseShortName: { value: 'CC0 1.0' } },
+    }] },
+    '2': { title: 'File:Wooden front door closeup.jpg', pageid: 2, imageinfo: [{
+      thumburl: base.thumbnail, url: base.url, width: base.width, height: base.height,
+      extmetadata: { LicenseShortName: { value: 'CC0 1.0' } },
+    }] },
+  };
+  const houseResults = normalizeCommonsImages(commonsPages, 'Mediterranean house exterior');
+  assert.equal(houseResults.length, 1);
+  assert.match(houseResults[0].title.toLowerCase(), /house/);
+
+  const openverseResults = normalizeOpenverseImages([
+    { id: 'door', title: 'Wooden front door', ...base },
+    { id: 'house', title: 'Mediterranean house exterior', ...base },
+  ], 'Mediterranean house exterior');
+  assert.equal(openverseResults.length, 1);
+  assert.equal(openverseResults[0].id, 'house');
+});
+
+
+test('SIELE practice levels retain the official Global exam structure', () => {
+  for (const level of ['A1', 'A2', 'B1', 'B2', 'C1'] as const) {
+    const spec = getCertificationExamSpec('SIELE', level);
+    assert.equal(spec.level, 'ALL');
+    assert.equal(spec.sections[0].itemCount, 38);
+    assert.equal(spec.sections[1].itemCount, 38);
+    assert.equal(spec.sections.reduce((sum, section) => sum + section.scoreMax, 0), 1000);
+  }
+});

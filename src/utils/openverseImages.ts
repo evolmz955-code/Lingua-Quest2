@@ -64,7 +64,40 @@ export function buildCommonsSearchUrl(query: string): string {
   return COMMONS_API + '?' + params.toString();
 }
 
-export function normalizeOpenverseImages(items: OpenverseApiImage[] | undefined): OpenverseImage[] {
+const CONCEPT_TERMS: Record<string, string[]> = {
+  house: ['house', 'building', 'home', 'residential'], door: ['door', 'doorway', 'entrance'],
+  chair: ['chair', 'armchair', 'seat'], lamp: ['lamp', 'lighting', 'light fixture'],
+  book: ['book'], pencil: ['pencil'], dog: ['dog'], cat: ['cat'], bird: ['bird'],
+  flower: ['flower'], sun: ['sun'], moon: ['moon'], tree: ['tree'], mountain: ['mountain'],
+  beach: ['beach'], rain: ['rain'], snow: ['snow'], wind: ['wind'], car: ['car', 'automobile'],
+  bicycle: ['bicycle', 'bike'], train: ['train'], airplane: ['airplane', 'aircraft', 'plane'],
+  bus: ['bus'], umbrella: ['umbrella'], shirt: ['shirt'], shoe: ['shoe', 'shoes', 'footwear'],
+  backpack: ['backpack', 'rucksack'], watch: ['watch', 'wristwatch'],
+  smartphone: ['smartphone', 'mobile phone', 'cell phone'], camera: ['camera'], key: ['key'],
+  handbag: ['handbag', 'purse', 'bag'], guitar: ['guitar'], palette: ['palette'],
+  pills: ['pills', 'tablets', 'medicine'], stethoscope: ['stethoscope'],
+};
+function getRequiredConceptTerms(query: string): string[] {
+  const clean = query.toLowerCase();
+  const entry = Object.entries(CONCEPT_TERMS).find(([key]) => clean.includes(key));
+  return entry?.[1] || clean.split(/[^a-z]+/).filter((word) => word.length > 3).slice(-2);
+}
+const CONCEPT_EXCLUSIONS: Record<string, string[]> = {
+  house: ['door', 'doorway', 'window', 'room', 'interior', 'furniture'],
+  chair: ['wheelchair', 'chairlift'],
+  car: ['carpet', 'cartoon'],
+};
+function matchesConcept(title: string, query: string): boolean {
+  const normalized = title.toLowerCase().replace(/[_-]+/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const words = new Set(normalized.split(' '));
+  const terms = getRequiredConceptTerms(query);
+  const key = Object.keys(CONCEPT_TERMS).find((candidate) => query.toLowerCase().includes(candidate));
+  const excluded = key ? CONCEPT_EXCLUSIONS[key] || [] : [];
+  const hasSubject = terms.some((term) => term.includes(' ') ? normalized.includes(term) : words.has(term));
+  const hasConflictingSubject = excluded.some((term) => term.includes(' ') ? normalized.includes(term) : words.has(term));
+  return hasSubject && !hasConflictingSubject;
+}
+export function normalizeOpenverseImages(items: OpenverseApiImage[] | undefined, query = ''): OpenverseImage[] {
   if (!Array.isArray(items)) return [];
   const seen = new Set<string>();
   const normalized: OpenverseImage[] = [];
@@ -74,7 +107,8 @@ export function normalizeOpenverseImages(items: OpenverseApiImage[] | undefined)
     const imageUrl = isHttpsUrl(item.url) ? item.url : thumbnail;
     const license = typeof item.license === 'string' ? item.license.toLowerCase() : '';
     if (!id || seen.has(id) || !thumbnail || !imageUrl || !allowedLicenses.has(license)
-      || (Number(item.width) || 0) < 360 || (Number(item.height) || 0) < 260) continue;
+      || (Number(item.width) || 0) < 360 || (Number(item.height) || 0) < 260
+      || (query && !matchesConcept(String(item.title || ''), query))) continue;
     seen.add(id);
     normalized.push({
       id, title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : 'Untitled image',
@@ -89,7 +123,7 @@ export function normalizeOpenverseImages(items: OpenverseApiImage[] | undefined)
   return normalized;
 }
 
-export function normalizeCommonsImages(pages: Record<string, CommonsPage> | undefined): OpenverseImage[] {
+export function normalizeCommonsImages(pages: Record<string, CommonsPage> | undefined, query = ''): OpenverseImage[] {
   if (!pages) return [];
   const seen = new Set<string>();
   const results: OpenverseImage[] = [];
@@ -100,10 +134,11 @@ export function normalizeCommonsImages(pages: Record<string, CommonsPage> | unde
     const full = info?.url;
     const licenseName = stripHtml(meta.LicenseShortName?.value || meta.License?.value || '');
     const normalizedLicense = licenseName.toLowerCase().replace(/\s+/g, '');
-    const isAllowed = /^(cc0|publicdomain|pd|ccby([1-4](\.0)?)?|ccby-sa([1-4](\.0)?)?)$/.test(normalizedLicense);
+    const isAllowed = /^(cc0(1\.0)?|publicdomain|pd|ccby([1-4](\.0)?)?|ccby-sa([1-4](\.0)?)?)$/.test(normalizedLicense);
     const id = String(page.pageid || page.title || '');
     if (!id || seen.has(id) || !isAllowed || !isHttpsUrl(thumb) || !isHttpsUrl(full)
-      || (info?.width || 0) < 360 || (info?.height || 0) < 260) continue;
+      || (info?.width || 0) < 360 || (info?.height || 0) < 260
+      || (query && !matchesConcept(page.title || '', query))) continue;
     seen.add(id);
     const creator = stripHtml(meta.Artist?.value || '');
     const licenseUrl = meta.LicenseUrl?.value || '';
@@ -127,7 +162,7 @@ export function chooseUnseenOpenverseImage(images: OpenverseImage[], seenIds: st
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
-function cacheKey(wordId: string): string { return 'lq_openverse_images_v2_' + wordId; }
+function cacheKey(wordId: string): string { return 'lq_openverse_images_v3_' + wordId; }
 function readCache(wordId: string): CachedImageResults | null {
   try {
     const raw = window.localStorage.getItem(cacheKey(wordId));
@@ -160,12 +195,12 @@ async function fetchPage(query: string, page: number): Promise<{ images: Openver
   if (page === 1) {
     try {
       const commons = await requestJson<CommonsSearchResponse>(buildCommonsSearchUrl(query));
-      const images = normalizeCommonsImages(commons.query?.pages);
+      const images = normalizeCommonsImages(commons.query?.pages, query);
       if (images.length) return { images, pageCount: 1 };
     } catch { /* try Openverse as a second independent source */ }
   }
   const data = await requestJson<OpenverseSearchResponse>(buildOpenverseSearchUrl(query, page));
-  return { images: normalizeOpenverseImages(data.results), pageCount: Math.max(1, Number(data.page_count) || 1) };
+  return { images: normalizeOpenverseImages(data.results, query), pageCount: Math.max(1, Number(data.page_count) || 1) };
 }
 
 export async function getFreshOpenverseImage(wordId: string, query: string): Promise<OpenverseImage | null> {

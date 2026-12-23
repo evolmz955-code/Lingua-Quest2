@@ -149,7 +149,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           family,
-          level: family === 'SIELE' ? 'ALL' : level,
+          level,
           section: nextSpec.key,
           attemptIndex: ++attemptRef.current,
         }),
@@ -268,7 +268,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             family,
-            level: family === 'SIELE' ? 'ALL' : level,
+            level,
             section: currentSection,
             tasks: content.tasks.map((task) => ({
               titleFa: task.titleFa,
@@ -477,7 +477,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
 
           <div className="grid grid-cols-2 gap-2">
             {(['DELE', 'SIELE'] as const).map((value) => (
-              <button key={value} type="button" onClick={() => setFamily(value)} className={'min-h-[56px] rounded-xl border-2 text-sm font-extrabold ' + (family === value ? 'border-purple-700 bg-purple-50 text-purple-900 dark:bg-purple-950/40 dark:text-white' : 'border-purple-200 dark:border-purple-800 text-slate-600 dark:text-purple-200')}>
+              <button key={value} type="button" onClick={() => { setFamily(value); if (value === 'DELE' && level === 'C1') setLevel('B2'); }} className={'min-h-[56px] rounded-xl border-2 text-sm font-extrabold ' + (family === value ? 'border-purple-700 bg-purple-50 text-purple-900 dark:bg-purple-950/40 dark:text-white' : 'border-purple-200 dark:border-purple-800 text-slate-600 dark:text-purple-200')}>
                 {value}
                 <span className="block text-[10px] font-medium mt-0.5">{value === 'DELE' ? (isPersian ? 'سطح‌محور' : 'Level-based') : (isPersian ? 'چندسطحی' : 'Multilevel')}</span>
               </button>
@@ -494,8 +494,16 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/25 p-3 text-xs leading-relaxed text-indigo-900 dark:text-indigo-100">
-              {isPersian ? 'SIELE آزمون چندسطحی A1 تا C1 است؛ همهٔ داوطلبان هر چهار مهارت را می‌گذرانند و نتیجه براساس نمرهٔ کل و نمرهٔ هر مهارت گزارش می‌شود.' : 'SIELE is a multilevel A1–C1 test. All candidates complete the four skills; results are reported by skill and total score.'}
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-purple-950 dark:text-purple-100">{isPersian ? 'سطح تمرینی SIELE را انتخاب کن' : 'Choose SIELE practice level'}</p>
+              <div className="grid grid-cols-5 gap-2">
+                {(['A1', 'A2', 'B1', 'B2', 'C1'] as const).map((value) => (
+                  <button key={value} type="button" onClick={() => setLevel(value)} className={'min-h-[42px] rounded-xl border text-sm font-extrabold ' + (level === value ? 'bg-purple-700 border-purple-700 text-white' : 'bg-purple-50 dark:bg-[#21183A] border-purple-200 dark:border-purple-800 text-purple-900 dark:text-white')}>{value}</button>
+                ))}
+              </div>
+              <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/25 p-3 text-xs leading-relaxed text-indigo-900 dark:text-indigo-100">
+                {isPersian ? 'ساختار آزمون همچنان SIELE Global است؛ این انتخاب فقط دشواری سؤال‌ها را برای تمرین در سطح انتخابی تنظیم می‌کند و سطح رسمی صادر نمی‌کند.' : 'The exam keeps the SIELE Global structure; this setting adjusts practice question difficulty only and does not issue an official level.'}
+              </div>
             </div>
           )}
 
@@ -525,7 +533,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         <>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
-              <p className="text-[10px] font-bold tracking-wide text-purple-600 dark:text-amber-300">{family} {family === 'DELE' ? level : 'GLOBAL'} · {sectionIndex + 1}/4</p>
+              <p className="text-[10px] font-bold tracking-wide text-purple-600 dark:text-amber-300">{family} {level} · {sectionIndex + 1}/4</p>
               <h3 className="text-lg font-extrabold text-purple-950 dark:text-white">{sectionLabel(currentSection!, uiLang)}</h3>
               <p className="text-[11px] text-slate-500 dark:text-purple-300">{currentSectionSpec.durationMinutes} {isPersian ? 'دقیقه' : 'minutes'} · {currentSectionSpec.taskCount} {isPersian ? 'تکلیف' : 'tasks'} · {currentSectionSpec.itemCount} {isPersian ? 'سؤال/تکلیف' : 'items/tasks'}</p>
             </div>
@@ -579,7 +587,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           <div className="text-center space-y-2">
             <Trophy className="h-12 w-12 mx-auto text-amber-500" />
             <h3 className="text-xl font-extrabold text-purple-950 dark:text-white">{isPersian ? 'کارنامهٔ آزمون' : 'Exam report'}</h3>
-            <p className="text-xs text-slate-500 dark:text-purple-300">{family} {family === 'DELE' ? level : 'GLOBAL'}</p>
+            <p className="text-xs text-slate-500 dark:text-purple-300">{family} {level}</p>
             <p className="text-3xl font-black text-purple-800 dark:text-amber-300 tabular-nums">{overallPoints} / {overallMax}</p>
             <p className="text-[11px] text-slate-500 dark:text-purple-300">{isPersian ? 'نمرهٔ تمرینی تقریبی؛ جایگزین نتیجهٔ رسمی مؤسسهٔ آزمون نیست.' : 'Approximate practice score; not an official exam result.'}</p>
           </div>
