@@ -21,7 +21,7 @@ export interface CertificationExamSpec {
   sections: CertificationSectionSpec[];
 }
 
-const DELE: Record<Exclude<CertificationLevel, 'ALL'>, Omit<CertificationExamSpec, 'family' | 'level'>> = {
+const DELE: Record<Exclude<CertificationLevel, 'ALL' | 'C1'>, Omit<CertificationExamSpec, 'family' | 'level'>> = {
   A1: {
     totalMinutes: 105,
     sections: [
@@ -72,7 +72,7 @@ const SIELE: Omit<CertificationExamSpec, 'family' | 'level'> = {
 
 export function getCertificationExamSpec(family: CertificationFamily, level: CertificationLevel = 'A2'): CertificationExamSpec {
   if (family === 'SIELE') return { family, level: level === 'ALL' ? 'B1' : level, ...SIELE };
-  const safeLevel = level === 'ALL' ? 'A2' : level;
+  const safeLevel = level === 'ALL' || level === 'C1' ? 'A2' : level;
   return { family, level: safeLevel, ...DELE[safeLevel] };
 }
 
