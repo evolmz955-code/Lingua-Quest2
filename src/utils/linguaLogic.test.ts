@@ -2361,7 +2361,7 @@ test('Wikimedia Commons search uses anonymous CORS and image thumbnails', () => 
   assert.equal(url.searchParams.get('origin'), '*');
   assert.equal(url.searchParams.get('gsrnamespace'), '6');
   assert.equal(url.searchParams.get('gsrlimit'), '50');
-  assert.equal(url.searchParams.get('iiurlwidth'), '1000');
+  assert.equal(url.searchParams.get('iiurlwidth'), '640');
   assert.equal(url.searchParams.get('gsrsearch'), 'filetype:bitmap red apple fruit');
 });
 

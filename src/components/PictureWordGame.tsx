@@ -8,7 +8,7 @@ import {
   Trophy, Sparkles, RotateCcw, ArrowRight, CheckCircle2, XCircle,
 } from 'lucide-react';
 import type { CefrLevel, NewMistakeInput, UiLanguage } from '../types';
-import { getFreshOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
+import { getFreshOpenverseImage, prefetchOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
 
 type PictureWord = {
   id: string;
@@ -163,6 +163,21 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
   const imageSearchTerm = current ? IMAGE_SEARCH_TERMS[current.id] || current.es : '';
 
   useEffect(() => {
+    const nextWord = round[index + 1];
+    if (!nextWord) return;
+    let active = true;
+    const query = IMAGE_SEARCH_TERMS[nextWord.id] || nextWord.es;
+    void prefetchOpenverseImage(nextWord.id, query).then((image) => {
+      if (active && image && typeof Image !== 'undefined') {
+        const preload = new Image();
+        preload.decoding = 'async';
+        preload.src = image.thumbnail;
+      }
+    });
+    return () => { active = false; };
+  }, [round, index]);
+
+  useEffect(() => {
     let active = true;
     setOnlineImage(null);
     if (!current || !imageSearchTerm) {
@@ -290,7 +305,8 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
             <img
               src={onlineImage.thumbnail}
               alt={current?.es || 'Spanish vocabulary image'}
-              loading="lazy"
+              loading="eager"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setOnlineImage(null)}
               className="absolute inset-0 h-full w-full object-cover"

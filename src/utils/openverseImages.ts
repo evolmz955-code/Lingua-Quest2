@@ -37,6 +37,7 @@ const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 20;
 const inflight = new Map<string, Promise<OpenverseImage | null>>();
+const prefetched = new Map<string, OpenverseImage>();
 const allowedLicenses = new Set(['cc0', 'pdm', 'by', 'by-sa']);
 
 function isHttpsUrl(value: unknown): value is string {
@@ -59,7 +60,7 @@ export function buildCommonsSearchUrl(query: string): string {
   const params = new URLSearchParams({
     action: 'query', generator: 'search', gsrsearch: 'filetype:bitmap ' + query.trim().slice(0, 140),
     gsrnamespace: '6', gsrlimit: '50', prop: 'imageinfo', iiprop: 'url|extmetadata',
-    iiurlwidth: '1000', format: 'json', formatversion: '2', origin: '*',
+    iiurlwidth: '640', format: 'json', formatversion: '2', origin: '*',
   });
   return COMMONS_API + '?' + params.toString();
 }
@@ -162,7 +163,7 @@ export function chooseUnseenOpenverseImage(images: OpenverseImage[], seenIds: st
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
-function cacheKey(wordId: string): string { return 'lq_openverse_images_v3_' + wordId; }
+function cacheKey(wordId: string): string { return 'lq_openverse_images_v4_' + wordId; }
 function readCache(wordId: string): CachedImageResults | null {
   try {
     const raw = window.localStorage.getItem(cacheKey(wordId));
@@ -178,7 +179,7 @@ function writeCache(wordId: string, cache: CachedImageResults): void {
 
 async function requestJson<T>(url: string): Promise<T> {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 10000);
+  const timeout = window.setTimeout(() => controller.abort(), 4500);
   try {
     const response = await fetch(url, {
       method: 'GET', headers: { Accept: 'application/json' },
@@ -190,20 +191,45 @@ async function requestJson<T>(url: string): Promise<T> {
 }
 
 async function fetchPage(query: string, page: number): Promise<{ images: OpenverseImage[]; pageCount: number }> {
-  // Wikimedia Commons is tried first because it allows anonymous browser API access
-  // with CORS and provides a much larger request budget than Openverse anonymous access.
-  if (page === 1) {
-    try {
-      const commons = await requestJson<CommonsSearchResponse>(buildCommonsSearchUrl(query));
-      const images = normalizeCommonsImages(commons.query?.pages, query);
-      if (images.length) return { images, pageCount: 1 };
-    } catch { /* try Openverse as a second independent source */ }
+  if (page > 1) {
+    const data = await requestJson<OpenverseSearchResponse>(buildOpenverseSearchUrl(query, page));
+    return { images: normalizeOpenverseImages(data.results, query), pageCount: Math.max(1, Number(data.page_count) || 1) };
   }
-  const data = await requestJson<OpenverseSearchResponse>(buildOpenverseSearchUrl(query, page));
-  return { images: normalizeOpenverseImages(data.results, query), pageCount: Math.max(1, Number(data.page_count) || 1) };
+  // Ask both free providers at once. The first provider returning relevant, licensed
+  // results wins; a slow or unreachable provider no longer blocks the other one.
+  const commonsRequest = requestJson<CommonsSearchResponse>(buildCommonsSearchUrl(query))
+    .then((commons) => {
+      const images = normalizeCommonsImages(commons.query?.pages, query);
+      if (!images.length) throw new Error('NO_RELEVANT_COMMONS_IMAGES');
+      return { images, pageCount: 1 };
+    });
+  const openverseRequest = requestJson<OpenverseSearchResponse>(buildOpenverseSearchUrl(query, 1))
+    .then((data) => {
+      const images = normalizeOpenverseImages(data.results, query);
+      if (!images.length) throw new Error('NO_RELEVANT_OPENVERSE_IMAGES');
+      return { images, pageCount: Math.max(1, Number(data.page_count) || 1) };
+    });
+  try {
+    return await Promise.any([commonsRequest, openverseRequest]);
+  } catch {
+    return { images: [], pageCount: 1 };
+  }
+}
+
+export async function prefetchOpenverseImage(wordId: string, query: string): Promise<OpenverseImage | null> {
+  const ready = prefetched.get(wordId);
+  if (ready) return ready;
+  const image = await getFreshOpenverseImage(wordId, query);
+  if (image) prefetched.set(wordId, image);
+  return image;
 }
 
 export async function getFreshOpenverseImage(wordId: string, query: string): Promise<OpenverseImage | null> {
+  const ready = prefetched.get(wordId);
+  if (ready) {
+    prefetched.delete(wordId);
+    return ready;
+  }
   const existing = inflight.get(wordId);
   if (existing) return existing;
   const promise = (async () => {
