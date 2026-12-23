@@ -3110,7 +3110,7 @@ Requirements:
 
 export async function evaluateCertificationExamSection(params: {
   family: 'DELE' | 'SIELE';
-  level: 'A1' | 'A2' | 'B1' | 'B2' | 'ALL';
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'ALL';
   section: 'writing' | 'speaking';
   tasks: Array<{
     titleFa?: string;
