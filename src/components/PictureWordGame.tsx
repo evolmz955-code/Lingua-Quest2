@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { CefrLevel, NewMistakeInput, UiLanguage } from '../types';
 import { getFreshOpenverseImage, prefetchOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
+import { getApiBaseUrl } from '../utils/apiBase';
 
 type PictureWord = {
   id: string;
@@ -120,6 +121,11 @@ const PALETTES = [
   { bg: 'from-[#F9EDC9] via-[#F5E3C2] to-[#F4D6DF]', glow: 'bg-[#E3B44E]/30', ink: 'text-[#79552D]', chip: 'bg-[#FFFBEB]/90' },
   { bg: 'from-[#E4E0FF] via-[#DCDDF8] to-[#D7ECF2]', glow: 'bg-[#9388D8]/30', ink: 'text-[#51457E]', chip: 'bg-[#F8F7FF]/90' },
 ];
+
+function imageProxyUrl(url: string): string {
+  const base = getApiBaseUrl() || (typeof window !== 'undefined' ? window.location.origin : '');
+  return new URL('/api/image-proxy?url=' + encodeURIComponent(url), base || 'http://localhost').toString();
+}
 
 function shuffle<T,>(items: T[]): T[] {
   const result = [...items];
@@ -303,15 +309,17 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
         <div className={'relative overflow-hidden rounded-[26px] border border-white/70 dark:border-white/10 bg-gradient-to-br ' + palette.bg + ' min-h-[245px] sm:min-h-[290px] flex items-center justify-center shadow-[0_18px_50px_-28px_rgba(38,25,67,0.45)]'}>
           {onlineImage ? (
             <img
-              src={onlineImage.thumbnail}
+              src={imageProxyUrl(onlineImage.thumbnail)}
               alt={current?.es || 'Spanish vocabulary image'}
               loading="eager"
               decoding="async"
               referrerPolicy="no-referrer"
               onError={(event) => {
+                const image = event.currentTarget;
                 const fallbackUrl = onlineImage.imageUrl;
-                if (fallbackUrl && event.currentTarget.src !== fallbackUrl) {
-                  event.currentTarget.src = fallbackUrl;
+                if (fallbackUrl && fallbackUrl !== onlineImage.thumbnail && image.dataset.fallbackAttempted !== 'true') {
+                  image.dataset.fallbackAttempted = 'true';
+                  image.src = imageProxyUrl(fallbackUrl);
                 } else {
                   setOnlineImage(null);
                 }
