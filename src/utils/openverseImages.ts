@@ -88,17 +88,19 @@ const CONCEPT_EXCLUSIONS: Record<string, string[]> = {
   car: ['carpet', 'cartoon', 'racecar toy'],
   book: ['bookcase', 'bookshelf'],
 };
+const CONCEPT_EXCLUSIONS: Record<string, string[]> = {
+  house: ['door', 'doorway', 'window', 'room', 'interior', 'furniture'],
+  chair: ['wheelchair', 'chairlift'],
+  car: ['carpet', 'cartoon'],
+};
 function matchesConcept(title: string, query: string): boolean {
-  const normalized = title.toLowerCase().replace(/[_-]+/g, ' ').replace(/[^a-z0-9 ]/g, ' ');
+  const normalized = title.toLowerCase().replace(/[_-]+/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();
+  const words = new Set(normalized.split(' '));
   const terms = getRequiredConceptTerms(query);
   const key = Object.keys(CONCEPT_TERMS).find((candidate) => query.toLowerCase().includes(candidate));
   const excluded = key ? CONCEPT_EXCLUSIONS[key] || [] : [];
-  const hasSubject = terms.some((term) => new RegExp('(^|\\\\s)' + term.replace(/[.*+?^{}()|[\\\\]\\\\]/g, '\\\\function matchesConcept(title: string, query: string): boolean {
-  const normalized = title.toLowerCase().replace(/[_-]+/g, ' ');
-  const terms = getRequiredConceptTerms(query);
-  return terms.length > 0 && terms.some((term) => normalized.includes(term));
-}') + '($|\\\\s)').test(normalized));
-  const hasConflictingSubject = excluded.some((term) => new RegExp('(^|\\\\s)' + term + '($|\\\\s)').test(normalized));
+  const hasSubject = terms.some((term) => term.includes(' ') ? normalized.includes(term) : words.has(term));
+  const hasConflictingSubject = excluded.some((term) => term.includes(' ') ? normalized.includes(term) : words.has(term));
   return hasSubject && !hasConflictingSubject;
 }
 export function normalizeOpenverseImages(items: OpenverseApiImage[] | undefined, query = ''): OpenverseImage[] {
