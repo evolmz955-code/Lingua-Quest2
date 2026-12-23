@@ -106,6 +106,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
   const [speechError, setSpeechError] = useState('');
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const attemptRef = useRef(0);
+  const listeningAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const examSpec = useMemo(() => getCertificationExamSpec(family, level), [family, level]);
   const currentSectionSpec = examSpec.sections[sectionIndex];
@@ -130,6 +131,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
       try { recognitionRef.current.stop(); } catch { /* ignore */ }
     }
     if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
+    if (listeningAudioRef.current) { listeningAudioRef.current.pause(); listeningAudioRef.current.src = ''; listeningAudioRef.current = null; }
   }, []);
 
   const loadSection = async (nextIndex: number) => {
@@ -184,27 +186,56 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     await loadSection(0);
   };
 
-  const playListeningTask = (task: ExamTask) => {
+  const playListeningTask = async (task: ExamTask) => {
     const count = audioCounts[task.taskNumber] || 0;
     if (count >= 2) {
       setAudioError(isPersian ? 'برای هر تکلیف حداکثر دو بار پخش در نظر گرفته شده است.' : 'Each audio task can be played twice.');
       return;
     }
-    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
-      setAudioError(isPersian ? 'پخش گفتار در این مرورگر پشتیبانی نمی‌شود.' : 'Speech playback is not supported in this browser.');
+    if (!task.stimulusEs?.trim()) {
+      setAudioError(isPersian ? 'متن فایل شنیداری این تکلیف موجود نیست.' : 'This task has no listening script.');
       return;
     }
-    const utterance = new SpeechSynthesisUtterance(task.stimulusEs);
-    utterance.lang = 'es-ES';
-    utterance.rate = 0.94;
-    const voices = window.speechSynthesis.getVoices();
-    const voice = voices.find((item) => item.lang.toLowerCase() === 'es-es') || voices.find((item) => item.lang.toLowerCase().startsWith('es'));
-    if (voice) utterance.voice = voice;
-    utterance.onerror = () => setAudioError(isPersian ? 'پخش صوت ناموفق بود؛ دوباره امتحان کن.' : 'Audio playback failed. Try again.');
-    setAudioCounts((previous) => ({ ...previous, [task.taskNumber]: count + 1 }));
     setAudioError('');
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+    try {
+      // Use the app's natural Spanish TTS service (Gemini / Castilian neural MP3)
+      // instead of the device's robotic browser speechSynthesis voice.
+      const res = await apiFetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: task.stimulusEs,
+          voiceName: 'Aoede',
+          style: 'Natural, conversational native woman from Madrid. Authentic Peninsular Spanish pronunciation, realistic pauses and expressive intonation. Read the listening passage exactly as written; do not add words.',
+          preferStudio: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.audioBase64) throw new Error(data?.error || 'Natural audio generation failed.');
+      const mimeType = data.mimeType === 'audio/mpeg' ? 'audio/mpeg' : 'audio/wav';
+      const binary = atob(data.audioBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+      if (listeningAudioRef.current) {
+        listeningAudioRef.current.pause();
+        if (listeningAudioRef.current.src.startsWith('blob:')) URL.revokeObjectURL(listeningAudioRef.current.src);
+      }
+      const audio = new Audio(blobUrl);
+      listeningAudioRef.current = audio;
+      audio.onended = () => {
+        URL.revokeObjectURL(blobUrl);
+        if (listeningAudioRef.current === audio) listeningAudioRef.current = null;
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(blobUrl);
+        setAudioError(isPersian ? 'پخش فایل صوتی ناموفق بود؛ دوباره امتحان کن.' : 'Audio playback failed. Try again.');
+      };
+      await audio.play();
+      setAudioCounts((previous) => ({ ...previous, [task.taskNumber]: count + 1 }));
+    } catch (err) {
+      setAudioError(err instanceof Error ? err.message : (isPersian ? 'تولید صدای طبیعی ناموفق بود.' : 'Natural audio generation failed.'));
+    }
   };
 
   const startSpeechInput = (taskNumber: number) => {
