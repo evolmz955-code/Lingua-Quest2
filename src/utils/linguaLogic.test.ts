@@ -2421,3 +2421,11 @@ test('picture-word image filtering rejects related but incorrect objects', () =>
   assert.equal(openverseResults.length, 1);
   assert.equal(openverseResults[0].id, 'house');
 });
+
+
+test('SIELE mock exam keeps the selected CEFR practice level', () => {
+  assert.equal(getCertificationExamSpec('SIELE', 'A1').level, 'A1');
+  assert.equal(getCertificationExamSpec('SIELE', 'B2').level, 'B2');
+  assert.equal(getCertificationExamSpec('SIELE', 'C1').level, 'C1');
+  assert.equal(getCertificationExamSpec('SIELE', 'C1').sections[0].itemCount, 38);
+});
