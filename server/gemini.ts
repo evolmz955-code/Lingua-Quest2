@@ -1260,6 +1260,7 @@ export async function translateDialogueBatch(params: {
         contents: `Translate each numbered Castilian Spanish (Spain es-ES) dialogue line below into natural, fluent Persian (فارسی). Return an array with the EXACT same count (${cleanLines.length}) in the exact same order.\n\nLines:\n${numbered}`,
         config: {
           thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+          maxOutputTokens: 16384,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -2897,12 +2898,12 @@ const SIELE_CERTIFICATION_SPECS = {
 
 export async function generateCertificationExamSection(params: {
   family: 'DELE' | 'SIELE';
-  level: 'A1' | 'A2' | 'B1' | 'B2' | 'ALL';
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'ALL';
   section: 'reading' | 'listening' | 'writing' | 'speaking';
   attemptIndex?: number;
 }): Promise<CertificationExamTaskPayload[]> {
-  const level = params.family === 'SIELE' ? 'ALL' : (params.level === 'ALL' ? 'A2' : params.level);
-  const familySpecs = params.family === 'SIELE' ? SIELE_CERTIFICATION_SPECS : DELE_CERTIFICATION_SPECS[level];
+  const level = params.level === 'ALL' ? (params.family === 'SIELE' ? 'B1' : 'A2') : params.level;
+  const familySpecs = params.family === 'SIELE' ? SIELE_CERTIFICATION_SPECS : DELE_CERTIFICATION_SPECS[level as keyof typeof DELE_CERTIFICATION_SPECS];
   const distribution = params.section === 'reading' || params.section === 'listening'
     ? familySpecs[params.section] as number[]
     : [];
