@@ -3076,6 +3076,16 @@ Requirements:
       } else if (task.optionBankEs.length > 0) {
         return true;
       }
+      if (task.items.length !== distribution[index] || task.taskFormat !== taskFormatFor(index)) return true;
+      if (params.family === 'SIELE' && params.section === 'reading' && index === 3) {
+        const firstGroup = task.items.filter((item) => item.optionGroup === 1);
+        const secondGroup = task.items.filter((item) => item.optionGroup === 2);
+        if (firstGroup.length !== 4 || secondGroup.length !== 4 ||
+            new Set(firstGroup.map((item) => item.correctIndex)).size !== 4 ||
+            new Set(secondGroup.map((item) => item.correctIndex)).size !== 4) return true;
+      }
+      if (params.family === 'SIELE' && params.section === 'listening' && (index === 0 || index === 2) &&
+          new Set(task.items.map((item) => item.correctIndex)).size !== task.items.length) return true;
       return task.items.some((item) => {
         const options = task.taskFormat === 'matching' ? task.optionBankEs : item.options;
         const isGroupedReadingMatch = params.family === 'SIELE' && params.section === 'reading' && index === 3;
@@ -3091,7 +3101,7 @@ Requirements:
     })) {
       throw new Error('سؤالات تولیدشده از نظر تعداد یا ساختار پاسخ معتبر نیستند؛ دوباره تلاش کنید.');
     }
-  } else if (normalized.some((task) => task.items.length > 0 || !task.instructionsFa || (!task.stimulusEs && !task.followUpsEs.length))) {
+  } else if (normalized.some((task) => task.items.length > 0 || task.optionBankEs.length > 0 || task.taskFormat !== 'multiple-choice' || !task.instructionsFa || (!task.stimulusEs && !task.followUpsEs.length))) {
     throw new Error('تکلیف تشریحی تولیدشده کامل نیست؛ دوباره تلاش کنید.');
   }
   return normalized;

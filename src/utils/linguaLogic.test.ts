@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { getCertificationExamSpec, getCertificationTaskTotal } from '../data/certificationExamSpecs';
+import { getCertificationExamSpec, getCertificationTaskTotal, getDeleQualification } from '../data/certificationExamSpecs';
 import assert from 'node:assert/strict';
 import {
   buildExamDeck,
@@ -2278,4 +2278,20 @@ test('SIELE Global uses its multilevel 5/6 receptive tasks and four 250-point sk
   ]);
   assert.equal(getCertificationTaskTotal('SIELE', 'ALL', 'reading'), 38);
   assert.equal(getCertificationTaskTotal('SIELE', 'ALL', 'listening'), 38);
+});
+
+
+test('DELE qualification requires at least 30 points in both official groups', () => {
+  assert.deepEqual(getDeleQualification([
+    { key: 'reading', points: 15 },
+    { key: 'writing', points: 15 },
+    { key: 'listening', points: 15 },
+    { key: 'speaking', points: 15 },
+  ]), { group1: 30, group2: 30, passed: true });
+  assert.equal(getDeleQualification([
+    { key: 'reading', points: 14.9 },
+    { key: 'writing', points: 15 },
+    { key: 'listening', points: 25 },
+    { key: 'speaking', points: 25 },
+  ]).passed, false);
 });

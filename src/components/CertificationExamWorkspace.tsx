@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Award, BookOpen, CheckCircle2, Clock3, Headphones, Loader2, Mic, PenLine, RotateCcw, Sparkles, Trophy, Volume2, XCircle } from 'lucide-react';
 import type { UiLanguage } from '../types';
 import { apiFetch } from '../utils/apiBase';
-import { getCertificationExamSpec, type CertificationFamily, type CertificationLevel, type CertificationSection, type CertificationSectionSpec } from '../data/certificationExamSpecs';
+import { getCertificationExamSpec, getDeleQualification, type CertificationFamily, type CertificationLevel, type CertificationSection, type CertificationSectionSpec } from '../data/certificationExamSpecs';
 
 type ExamItem = {
   promptFa: string;
@@ -113,6 +113,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
   const isPersian = uiLang === 'fa';
   const overallPoints = results.reduce((sum, item) => sum + item.points, 0);
   const overallMax = results.reduce((sum, item) => sum + item.maxPoints, 0);
+  const deleQualification = family === 'DELE' ? getDeleQualification(results) : null;
   const totalItems = content?.tasks.reduce((sum, task) => sum + task.items.length, 0) || 0;
   const answeredItems = Object.keys(answers).length;
 
@@ -591,6 +592,27 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
             ))}
           </div>
           {family === 'SIELE' && <p className="rounded-xl bg-indigo-50 dark:bg-indigo-950/30 p-3 text-xs text-indigo-900 dark:text-indigo-100">{isPersian ? 'SIELE رسمی برای هر مهارت تا ۲۵۰ امتیاز و در مجموع تا ۱۰۰۰ امتیاز گزارش می‌کند. آزمون تمرینی حاضر معادل‌سازی رسمی سطح را صادر نمی‌کند.' : 'Official SIELE reports up to 250 points per skill and 1,000 overall. This mock does not issue an official CEFR equivalence.'}</p>}
+          {family === 'DELE' && deleQualification && (
+            <div className="rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/60 dark:bg-[#21183A] p-3 space-y-2">
+              <p className="text-xs font-extrabold text-purple-950 dark:text-white">{isPersian ? 'بررسی معیار قبولی DELE' : 'DELE qualification groups'}</p>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-lg bg-white/80 dark:bg-[#18122E] p-2">
+                  <p className="text-slate-500 dark:text-purple-300">{isPersian ? 'گروه ۱ · خواندن + نوشتن' : 'Group 1 · Reading + Writing'}</p>
+                  <p className="font-black text-purple-900 dark:text-amber-300 tabular-nums">{deleQualification.group1.toFixed(1)} / 50</p>
+                  <p className="text-[10px] text-slate-500 dark:text-purple-300">{isPersian ? 'حداقل ۳۰' : 'Minimum 30'}</p>
+                </div>
+                <div className="rounded-lg bg-white/80 dark:bg-[#18122E] p-2">
+                  <p className="text-slate-500 dark:text-purple-300">{isPersian ? 'گروه ۲ · شنیدن + گفتن' : 'Group 2 · Listening + Speaking'}</p>
+                  <p className="font-black text-purple-900 dark:text-amber-300 tabular-nums">{deleQualification.group2.toFixed(1)} / 50</p>
+                  <p className="text-[10px] text-slate-500 dark:text-purple-300">{isPersian ? 'حداقل ۳۰' : 'Minimum 30'}</p>
+                </div>
+              </div>
+              <p className={'text-sm font-extrabold ' + (deleQualification.passed ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300')}>
+                {deleQualification.passed ? (isPersian ? 'نتیجهٔ شبیه‌سازی: معیار امتیازیِ قبولی را گذراندی.' : 'Mock result: both group thresholds reached.') : (isPersian ? 'نتیجهٔ شبیه‌سازی: حداقل امتیاز هر دو گروه کسب نشده است.' : 'Mock result: one or both group thresholds were not reached.')}
+              </p>
+              <p className="text-[10px] leading-relaxed text-slate-500 dark:text-purple-300">{isPersian ? 'این برآورد آموزشی است؛ مخصوصاً نمرهٔ گفتاری از روی متن پیاده‌شده، و نمرهٔ نوشتاری با هوش مصنوعی محاسبه شده و تأیید رسمی DELE نیست.' : 'Practice estimate only; writing and transcript-based speaking scores are not official DELE marks.'}</p>
+            </div>
+          )}
           <button type="button" onClick={() => { setStage('intro'); setContent(null); setResults([]); setError(''); }} className="w-full min-h-[46px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white inline-flex items-center justify-center gap-2 font-bold text-sm">
             <RotateCcw className="h-4 w-4" /> {isPersian ? 'آزمون تازه با سؤال‌های جدید' : 'New exam with fresh questions'}
           </button>

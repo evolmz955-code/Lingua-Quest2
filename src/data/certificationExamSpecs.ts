@@ -83,3 +83,24 @@ export function getCertificationTaskDistribution(family: CertificationFamily, le
 export function getCertificationTaskTotal(family: CertificationFamily, level: CertificationLevel, section: CertificationSection): number {
   return getCertificationExamSpec(family, level).sections.find((item) => item.key === section)?.itemCount || 0;
 }
+
+
+export interface DeleSectionMark {
+  key: CertificationSection;
+  points: number;
+}
+
+export function getDeleQualification(marks: DeleSectionMark[]): {
+  group1: number;
+  group2: number;
+  passed: boolean;
+} {
+  const scoreFor = (key: CertificationSection) => marks.find((item) => item.key === key)?.points || 0;
+  const group1 = scoreFor('reading') + scoreFor('writing');
+  const group2 = scoreFor('listening') + scoreFor('speaking');
+  return {
+    group1,
+    group2,
+    passed: group1 >= 30 && group2 >= 30,
+  };
+}
