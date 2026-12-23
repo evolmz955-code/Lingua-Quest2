@@ -85,12 +85,6 @@ function getRequiredConceptTerms(query: string): string[] {
 const CONCEPT_EXCLUSIONS: Record<string, string[]> = {
   house: ['door', 'doorway', 'window', 'room', 'interior', 'furniture'],
   chair: ['wheelchair', 'chairlift'],
-  car: ['carpet', 'cartoon', 'racecar toy'],
-  book: ['bookcase', 'bookshelf'],
-};
-const CONCEPT_EXCLUSIONS: Record<string, string[]> = {
-  house: ['door', 'doorway', 'window', 'room', 'interior', 'furniture'],
-  chair: ['wheelchair', 'chairlift'],
   car: ['carpet', 'cartoon'],
 };
 function matchesConcept(title: string, query: string): boolean {
@@ -142,7 +136,9 @@ export function normalizeCommonsImages(pages: Record<string, CommonsPage> | unde
     const normalizedLicense = licenseName.toLowerCase().replace(/\s+/g, '');
     const isAllowed = /^(cc0|publicdomain|pd|ccby([1-4](\.0)?)?|ccby-sa([1-4](\.0)?)?)$/.test(normalizedLicense);
     const id = String(page.pageid || page.title || '');
-    if (!id || seen.has(id) || !isAllowed || !isHttpsUrl(thumb) || !isHttpsUrl(full)\n      || (info?.width || 0) < 360 || (info?.height || 0) < 260\n      || (query && !matchesConcept(page.title || '', query))) continue;
+    if (!id || seen.has(id) || !isAllowed || !isHttpsUrl(thumb) || !isHttpsUrl(full)
+      || (info?.width || 0) < 360 || (info?.height || 0) < 260
+      || (query && !matchesConcept(page.title || '', query))) continue;
     seen.add(id);
     const creator = stripHtml(meta.Artist?.value || '');
     const licenseUrl = meta.LicenseUrl?.value || '';
