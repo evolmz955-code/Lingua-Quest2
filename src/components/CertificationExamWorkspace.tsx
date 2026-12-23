@@ -477,7 +477,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
 
           <div className="grid grid-cols-2 gap-2">
             {(['DELE', 'SIELE'] as const).map((value) => (
-              <button key={value} type="button" onClick={() => setFamily(value)} className={'min-h-[56px] rounded-xl border-2 text-sm font-extrabold ' + (family === value ? 'border-purple-700 bg-purple-50 text-purple-900 dark:bg-purple-950/40 dark:text-white' : 'border-purple-200 dark:border-purple-800 text-slate-600 dark:text-purple-200')}>
+              <button key={value} type="button" onClick={() => { setFamily(value); if (value === 'DELE' && level === 'C1') setLevel('B2'); }} className={'min-h-[56px] rounded-xl border-2 text-sm font-extrabold ' + (family === value ? 'border-purple-700 bg-purple-50 text-purple-900 dark:bg-purple-950/40 dark:text-white' : 'border-purple-200 dark:border-purple-800 text-slate-600 dark:text-purple-200')}>
                 {value}
                 <span className="block text-[10px] font-medium mt-0.5">{value === 'DELE' ? (isPersian ? 'سطح‌محور' : 'Level-based') : (isPersian ? 'چندسطحی' : 'Multilevel')}</span>
               </button>
