@@ -3000,6 +3000,7 @@ Requirements:
 - Return only the JSON object. No markdown.`,
         config: {
           thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
+          maxOutputTokens: 16384,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
