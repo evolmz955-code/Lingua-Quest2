@@ -2928,8 +2928,12 @@ export async function generateCertificationExamSection(params: {
         const format = taskFormatFor(index);
         const bankSize = sharedBankSizes[params.section + '-' + (index + 1)];
         const bankDetail = params.section === 'reading' && index === 3
-          ? '; optionBankEs has two ordered groups of five fragments (first text=A-E, second text=F-J); each item must set optionGroup=1 or 2 and correctIndex=0..4 within that group; item.options must be empty'
-          : '; each item correctIndex points into the full shared bank; item.options must be empty';
+          ? '; optionBankEs has two ordered groups of five fragments (first text=A-E, second text=F-J); each item must set optionGroup=1 or 2 and correctIndex=0..4 within that group; four fragments are used and one is a distractor for each text; item.options must be empty'
+          : params.section === 'listening' && index === 0
+            ? '; one two-speaker conversation of about 150-170 words, five short gap statements, choose five correct options from the shared 15-option bank; item.options must be empty'
+            : params.section === 'listening' && index === 2
+              ? '; eight short informal monologues on a common theme matched to 11 descriptions; exactly three bank options are not used; item.options must be empty'
+              : '; each item correctIndex points into the full shared bank; item.options must be empty';
         return 'Task ' + (index + 1) + ': exactly ' + count + ' items; format=' + format +
           (bankSize ? '; one shared optionBankEs with exactly ' + bankSize + ' options' + bankDetail :
             format === 'gap-fill' ? '; each item has exactly 3 local options' : '; each item has exactly 3 local options');
@@ -2940,7 +2944,7 @@ export async function generateCertificationExamSection(params: {
     ? params.section === 'reading'
       ? 'SIELE Global reading has five progressive tasks. Task 1: five independent everyday mini-texts with one question per text (3-option MCQ). Task 2: one practical/personal text with five questions (3-option MCQ). Task 3: read three short texts and match eight statements to the correct one of exactly three text labels in a shared option bank. Task 4: read two incomplete texts, each with four gaps; each text has its own five sentence-fragment choices (ten fragments total in optionBankEs, first five for text 1 and next five for text 2), with one distractor per text. Task 5: twelve contextual gaps in a long specialist text, each with three local options. Item counts: 5, 5, 8, 8, 12.'
       : params.section === 'listening'
-        ? 'SIELE Global listening has six progressive tasks. Task 1: five short dialogues/information situations matched to a shared bank of exactly 15 options. Task 2: five short radio/news extracts with three-option questions. Task 3: eight short monologues matched to a shared bank of exactly 11 descriptions. Tasks 4-6: detailed interview, discussion and complex extended recording with three-option questions. Counts: 5, 5, 8, 8, 6, 6. The candidate hears each recording twice.'
+        ? 'SIELE Global listening has six progressive tasks. Task 1: one 150-170-word conversation between two speakers about a familiar everyday topic; candidates hear it twice and complete five short statements by selecting five of fifteen shared options (ten distractors). Task 2: five short radio/news monologues, each with a three-option question. Task 3: eight short informal monologues on one common theme; match each person to one of eleven descriptions, with three unused distractors. Tasks 4-6: a detailed interview, an extended discussion and a complex recording, each with three-option questions. Counts: 5, 5, 8, 8, 6, 6.'
         : params.section === 'writing'
           ? 'SIELE Global written expression has two tasks, each based on a written stimulus and answered with an original written response. The whole section lasts 50 minutes and is assessed by expert raters.'
           : 'SIELE Global oral expression has five progressive A1-C1 speaking tasks. The candidate responds orally to prompts or recordings through a recording system. The section lasts about 15 minutes and is assessed by expert raters.'
