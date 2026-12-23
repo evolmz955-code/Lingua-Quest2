@@ -2423,9 +2423,12 @@ test('picture-word image filtering rejects related but incorrect objects', () =>
 });
 
 
-test('SIELE mock exam keeps the selected CEFR practice level', () => {
-  assert.equal(getCertificationExamSpec('SIELE', 'A1').level, 'A1');
-  assert.equal(getCertificationExamSpec('SIELE', 'B2').level, 'B2');
-  assert.equal(getCertificationExamSpec('SIELE', 'C1').level, 'C1');
-  assert.equal(getCertificationExamSpec('SIELE', 'C1').sections[0].itemCount, 38);
+test('SIELE practice levels retain the official Global exam structure', () => {
+  for (const level of ['A1', 'A2', 'B1', 'B2', 'C1'] as const) {
+    const spec = getCertificationExamSpec('SIELE', level);
+    assert.equal(spec.level, 'ALL');
+    assert.equal(spec.sections[0].itemCount, 38);
+    assert.equal(spec.sections[1].itemCount, 38);
+    assert.equal(spec.sections.reduce((sum, section) => sum + section.scoreMax, 0), 1000);
+  }
 });
