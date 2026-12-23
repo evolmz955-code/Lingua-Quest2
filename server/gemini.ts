@@ -3029,7 +3029,7 @@ Requirements:
                           optionGroup: { type: Type.INTEGER },
                           explanationFa: { type: Type.STRING },
                         },
-                        required: ['promptFa', 'promptEs', 'options', 'correctIndex', 'explanationFa'],
+                        required: ['promptFa', 'options', 'correctIndex', 'explanationFa'],
                       },
                     },
                     minWords: { type: Type.INTEGER },
@@ -3053,20 +3053,44 @@ Requirements:
   if (rawTasks.length !== taskCount) {
     throw new Error('مدل تعداد تکلیف‌های موردنیاز را تولید نکرد؛ دوباره تلاش کنید.');
   }
-  const normalized = rawTasks.map((task, index) => ({
-    taskNumber: index + 1,
-    titleFa: String(task.titleFa || 'تکلیف ' + (index + 1)).trim(),
-    titleEs: String(task.titleEs || 'Tarea ' + (index + 1)).trim(),
-    instructionsFa: String(task.instructionsFa || '').trim(),
-    stimulusEs: String(task.stimulusEs || '').trim(),
-    taskFormat: (task.taskFormat === 'matching' || task.taskFormat === 'gap-fill' ? task.taskFormat : 'multiple-choice') as CertificationExamTaskPayload['taskFormat'],
-    optionBankEs: Array.isArray(task.optionBankEs) ? task.optionBankEs.map((value) => String(value).trim()).filter(Boolean) : [],
-    items: Array.isArray(task.items) ? task.items : [],
-    minWords: Math.max(0, Math.min(1000, Number(task.minWords) || 0)),
-    maxWords: Math.max(0, Math.min(1200, Number(task.maxWords) || 0)),
-    followUpsEs: Array.isArray(task.followUpsEs) ? task.followUpsEs.filter((value) => typeof value === 'string').slice(0, 8) : [],
-    preparationSeconds: Math.max(0, Math.min(900, Number(task.preparationSeconds) || 0)),
-  }));
+  const normalized = rawTasks.map((task, index) => {
+    const rawBank = Array.isArray(task.optionBankEs) ? task.optionBankEs.map((value) => String(value).trim()).filter(Boolean) : [];
+    const rawItems = Array.isArray(task.items) ? task.items : [];
+    const items = params.family === 'DELE' && (params.section === 'reading' || params.section === 'listening')
+      ? rawItems.map((item) => {
+          const options = Array.isArray(item.options) ? item.options.map((value) => String(value).trim()).filter(Boolean) : [];
+          const rawCorrectIndex = Number(item.correctIndex);
+          const correctAnswer = Number.isInteger(rawCorrectIndex) && rawCorrectIndex >= 0
+            ? (options[rawCorrectIndex] || rawBank[rawCorrectIndex] || '')
+            : '';
+          if (!correctAnswer) return item;
+          const distinctDistractors = [...new Set(options.filter((option) => option && option !== correctAnswer))];
+          const fallbackDistractors = params.section === 'reading'
+            ? ['No aparece en el texto', 'No se menciona en el texto']
+            : ['No aparece en la grabación', 'No se menciona en la conversación'];
+          const normalizedOptions = [correctAnswer, ...distinctDistractors];
+          for (const fallback of fallbackDistractors) {
+            if (normalizedOptions.length >= 3) break;
+            if (!normalizedOptions.includes(fallback)) normalizedOptions.push(fallback);
+          }
+          return { ...item, options: normalizedOptions.slice(0, 3), correctIndex: 0 };
+        })
+      : rawItems;
+    return {
+      taskNumber: index + 1,
+      titleFa: String(task.titleFa || 'تکلیف ' + (index + 1)).trim(),
+      titleEs: String(task.titleEs || 'Tarea ' + (index + 1)).trim(),
+      instructionsFa: String(task.instructionsFa || '').trim(),
+      stimulusEs: String(task.stimulusEs || '').trim(),
+      taskFormat: (params.family === 'DELE' ? 'multiple-choice' : (task.taskFormat === 'matching' || task.taskFormat === 'gap-fill' ? task.taskFormat : 'multiple-choice')) as CertificationExamTaskPayload['taskFormat'],
+      optionBankEs: params.family === 'DELE' ? [] : rawBank,
+      items,
+      minWords: Math.max(0, Math.min(1000, Number(task.minWords) || 0)),
+      maxWords: Math.max(0, Math.min(1200, Number(task.maxWords) || 0)),
+      followUpsEs: Array.isArray(task.followUpsEs) ? task.followUpsEs.filter((value) => typeof value === 'string').slice(0, 8) : [],
+      preparationSeconds: Math.max(0, Math.min(900, Number(task.preparationSeconds) || 0)),
+    };
+  });
   if (params.section === 'reading' || params.section === 'listening') {
     const actualItems = normalized.reduce((sum, task) => sum + task.items.length, 0);
     if (actualItems !== itemCount || normalized.some((task, index) => {
@@ -3101,7 +3125,17 @@ Requirements:
           !validGroup || options.length < 1;
       });
     })) {
-      throw new Error('سؤالات تولیدشده از نظر تعداد یا ساختار پاسخ معتبر نیستند؛ دوباره تلاش کنید.');
+      const invalidTask = normalized.findIndex((task, index) => {
+        if (task.items.length !== distribution[index] || task.taskFormat !== taskFormatFor(index)) return true;
+        return task.items.some((item) => !item.promptFa?.trim() || !Array.isArray(item.options) ||
+          item.options.length !== 3 || new Set(item.options.map((option) => String(option).trim())).size !== 3 ||
+          !Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > 2);
+      });
+      const reason = actualItems !== itemCount
+        ? `تعداد سؤال‌ها ${actualItems} است؛ ${itemCount} سؤال لازم بود.`
+        : invalidTask >= 0 ? `ساختار سؤال‌های تکلیف ${invalidTask + 1} کامل نیست.`
+        : 'ساختار پاسخ‌ها با قالب آزمون مطابقت ندارد.';
+      throw new Error('سؤالات تولیدشده معتبر نیستند: ' + reason + ' لطفاً دوباره تلاش کنید.');
     }
   } else if (normalized.some((task) => task.items.length > 0 || task.optionBankEs.length > 0 || task.taskFormat !== 'multiple-choice' || !task.instructionsFa || (!task.stimulusEs && !task.followUpsEs.length))) {
     throw new Error('تکلیف تشریحی تولیدشده کامل نیست؛ دوباره تلاش کنید.');
