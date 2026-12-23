@@ -1260,7 +1260,7 @@ export async function translateDialogueBatch(params: {
         contents: `Translate each numbered Castilian Spanish (Spain es-ES) dialogue line below into natural, fluent Persian (فارسی). Return an array with the EXACT same count (${cleanLines.length}) in the exact same order.\n\nLines:\n${numbered}`,
         config: {
           thinkingConfig: { thinkingLevel: resolveThinkingLevelForModel(model, ThinkingLevel.LOW) },
-          maxOutputTokens: 16384,
+          maxOutputTokens: 32768,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -2991,7 +2991,7 @@ Requirements:
 - Listening stimuli must be complete scripts written to sound natural when read aloud by Spain Spanish TTS. Use speaker labels (HOMBRE/MUJER) where useful. Do not include stage directions in the spoken text.
 - For taskFormat=multiple-choice or gap-fill, each item must have exactly three distinct local options, one unambiguously correct answer, and correctIndex 0..2. For taskFormat=matching, provide one shared optionBankEs of the precise size required in the task plan, set each item's options to [], and set correctIndex to the correct option's index in the shared bank. For SIELE Reading Task 4, set optionGroup=1 for gaps in the first text and 2 for gaps in the second text; correctIndex is 0..4 within that text's own five-fragment set. For all other matching tasks, omit optionGroup and point correctIndex to the full shared bank. Matching options may be reused only when the official task allows it; otherwise each option should be used at most once. Distractors should be plausible, not silly.
 - Use Spanish for stimulusEs, promptEs, titleEs and followUpsEs. Use clear fluent Persian only for titleFa, instructionsFa, promptFa and explanationFa.
-- Provide detailed but concise explanations in Persian that justify each correct answer.
+- Give one short Persian explanation sentence (maximum 18 words) for each correct answer; do not write long explanations.
 - For open tasks, give concrete context, audience, communicative purpose and content points. Speaking prompts must include follow-up questions where appropriate.
 - ${wordLengthGuide}
 - ${diversityGuide}
@@ -3093,7 +3093,7 @@ Requirements:
         const isGroupedReadingMatch = params.family === 'SIELE' && params.section === 'reading' && index === 3;
         const maxIndex = task.taskFormat === 'matching' ? (isGroupedReadingMatch ? 4 : task.optionBankEs.length - 1) : 2;
         const validGroup = !isGroupedReadingMatch || item.optionGroup === 1 || item.optionGroup === 2;
-        return !item.promptFa?.trim() || !item.promptEs?.trim() || !Array.isArray(item.options) ||
+        return !item.promptFa?.trim() || !Array.isArray(item.options) ||
           (task.taskFormat === 'matching'
             ? item.options.length !== 0
             : item.options.length !== 3 || new Set(item.options.map((option) => String(option).trim())).size !== 3) ||
