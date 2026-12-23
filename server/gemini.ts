@@ -3053,7 +3053,7 @@ Requirements:
     titleEs: String(task.titleEs || 'Tarea ' + (index + 1)).trim(),
     instructionsFa: String(task.instructionsFa || '').trim(),
     stimulusEs: String(task.stimulusEs || '').trim(),
-    taskFormat: task.taskFormat === 'matching' || task.taskFormat === 'gap-fill' ? task.taskFormat : 'multiple-choice',
+    taskFormat: (task.taskFormat === 'matching' || task.taskFormat === 'gap-fill' ? task.taskFormat : 'multiple-choice') as CertificationExamTaskPayload['taskFormat'],
     optionBankEs: Array.isArray(task.optionBankEs) ? task.optionBankEs.map((value) => String(value).trim()).filter(Boolean) : [],
     items: Array.isArray(task.items) ? task.items : [],
     minWords: Math.max(0, Math.min(1000, Number(task.minWords) || 0)),
