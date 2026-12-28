@@ -22,6 +22,7 @@ import {
   generateDynamicDetectiveCases,
   generateDynamicExamQuestions,
   generateCertificationExamSection,
+  generateCertificationSpeakingPhoto,
   evaluateCertificationExamSection,
   generateDynamicQuestStory,
   generatePersianTts,
@@ -33,6 +34,8 @@ import {
   lookupSpanishWord,
   reviewConversationMistakes,
   runTutorChatTurn,
+  importWebResourceToLibrary,
+  searchWebLibraryResources,
   transcribeAudioAndMaybeTranslate,
   translateDialogueBatch,
   translateText,
@@ -60,7 +63,7 @@ function formatServerError(
   const raw = err instanceof Error ? err.message : String(err || '');
   const upper = raw.toUpperCase();
 
-  if (raw.includes('429') || upper.includes('RESOURCE_EXHAUSTED') || upper.includes('QUOTA')) {
+  if (/\b429\b(?!\s*bytes)/.test(raw) || upper.includes('RESOURCE_EXHAUSTED') || upper.includes('QUOTA')) {
     return {
       status: 429,
       code: 'QUOTA_EXCEEDED',
@@ -411,6 +414,37 @@ async function startServer() {
     }
   });
 
+  const isPrivateOrUnsafeHost = (hostname: string): boolean => {
+    const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+    if (h === '::1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) return true;
+    const ipv4 = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+    if (ipv4) {
+      const a = Number(ipv4[1]);
+      const b = Number(ipv4[2]);
+      if (a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const isAllowedImageEntryHost = (hostname: string): boolean => {
+    const host = hostname.toLowerCase();
+    return (
+      host === 'upload.wikimedia.org' ||
+      host === 'thumb.wikimedia.org' ||
+      host === 'commons.wikimedia.org' ||
+      host === 'api.openverse.org' ||
+      host.endsWith('.openverse.org') ||
+      host === 'images.unsplash.com' ||
+      host === 'images.pexels.com' ||
+      host === 'cdn.pixabay.com' ||
+      host === 'live.staticflickr.com' ||
+      /^farm[0-9]+[.]staticflickr[.]com$/.test(host)
+    );
+  };
+
   // Serve licensed vocabulary images through the app server. This avoids browser/WebView
   // hotlink and cross-origin failures while restricting requests to known public image CDNs.
   app.get('/api/image-proxy', async (req, res) => {
@@ -422,24 +456,65 @@ async function startServer() {
       res.status(400).end();
       return;
     }
-    const host = target.hostname.toLowerCase();
-    const allowedHost = host === 'upload.wikimedia.org' || host === 'images.unsplash.com' ||
-      host === 'images.pexels.com' || host === 'cdn.pixabay.com' ||
-      host === 'live.staticflickr.com' || /^farm[0-9]+[.]staticflickr[.]com$/.test(host);
-    if (target.protocol !== 'https:' || !allowedHost || target.username || target.password ||
-        (target.port && target.port !== '443')) {
+    if (
+      target.protocol !== 'https:' ||
+      !isAllowedImageEntryHost(target.hostname) ||
+      isPrivateOrUnsafeHost(target.hostname) ||
+      target.username ||
+      target.password ||
+      (target.port && target.port !== '443')
+    ) {
       res.status(403).end();
       return;
     }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 9000);
     try {
-      const upstream = await fetch(target.toString(), {
-        method: 'GET',
-        redirect: 'error',
-        signal: controller.signal,
-        headers: { Accept: 'image/avif,image/webp,image/*,*/*;q=0.8', 'User-Agent': 'LinguaQuest/1.0' },
-      });
+      let currentUrl = target;
+      let upstream: Response | null = null;
+      for (let hop = 0; hop <= 3; hop++) {
+        const resp = await fetch(currentUrl.toString(), {
+          method: 'GET',
+          redirect: 'manual',
+          signal: controller.signal,
+          headers: {
+            Accept: 'image/avif,image/webp,image/*,*/*;q=0.8',
+            'User-Agent': 'LinguaQuest/1.0 (https://linguaquest.app)',
+          },
+        });
+        if (resp.status >= 300 && resp.status < 400) {
+          const loc = resp.headers.get('location');
+          if (!loc || hop === 3) {
+            res.status(502).end();
+            return;
+          }
+          let nextUrl: URL;
+          try {
+            nextUrl = new URL(loc, currentUrl);
+          } catch {
+            res.status(502).end();
+            return;
+          }
+          if (
+            nextUrl.protocol !== 'https:' ||
+            isPrivateOrUnsafeHost(nextUrl.hostname) ||
+            nextUrl.username ||
+            nextUrl.password ||
+            (nextUrl.port && nextUrl.port !== '443')
+          ) {
+            res.status(403).end();
+            return;
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+        upstream = resp;
+        break;
+      }
+      if (!upstream) {
+        res.status(502).end();
+        return;
+      }
       const contentType = (upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       const length = Number(upstream.headers.get('content-length') || 0);
       if (!upstream.ok || !contentType.startsWith('image/') || (length && length > 8 * 1024 * 1024)) {
@@ -458,6 +533,91 @@ async function startServer() {
       res.status(200).send(bytes);
     } catch {
       res.status(502).end();
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+
+  // Search openly licensed image metadata server-side to avoid browser CORS blocks on Openverse/Commons.
+  app.get('/api/image-search', async (req, res) => {
+    const rawQuery = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 180) : '';
+    const page = Math.max(1, Math.min(10, Math.floor(Number(req.query.page) || 1)));
+    if (!rawQuery) {
+      res.json({ source: 'none', results: [], pages: {}, pageCount: 1 });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const headers = {
+      Accept: 'application/json',
+      'User-Agent': 'LinguaQuest/1.0 (https://linguaquest.app)',
+    };
+
+    try {
+      if (page === 1) {
+        const commonsParams = new URLSearchParams({
+          action: 'query',
+          generator: 'search',
+          gsrsearch: 'filetype:bitmap ' + rawQuery.slice(0, 140),
+          gsrnamespace: '6',
+          gsrlimit: '30',
+          prop: 'imageinfo',
+          iiprop: 'url|extmetadata',
+          iiurlwidth: '640',
+          format: 'json',
+          formatversion: '2',
+        });
+        const commonsResp = await fetch(`https://commons.wikimedia.org/w/api.php?${commonsParams.toString()}`, {
+          method: 'GET',
+          headers,
+          signal: controller.signal,
+        }).catch(() => null);
+        if (commonsResp?.ok) {
+          const commonsData = await commonsResp.json().catch(() => null) as {
+            error?: { code?: string };
+            query?: { pages?: Record<string, unknown> };
+          } | null;
+          if (!commonsData?.error && commonsData?.query?.pages) {
+            res.json({ source: 'commons', pages: commonsData.query.pages, pageCount: 1 });
+            return;
+          }
+        }
+      }
+
+      const ovParams = new URLSearchParams({
+        q: rawQuery,
+        page: String(page),
+        page_size: '20',
+        license_type: 'commercial',
+        license: 'cc0,pdm,by,by-sa',
+        category: 'photograph',
+        filter_dead: 'true',
+        mature: 'false',
+      });
+      const ovResp = await fetch(`https://api.openverse.org/v1/images/?${ovParams.toString()}`, {
+        method: 'GET',
+        headers,
+        signal: controller.signal,
+      }).catch(() => null);
+      if (ovResp?.ok) {
+        const ovData = await ovResp.json().catch(() => null) as {
+          results?: unknown[];
+          page_count?: number;
+        } | null;
+        if (Array.isArray(ovData?.results) && ovData.results.length > 0) {
+          res.json({
+            source: 'openverse',
+            results: ovData.results,
+            pageCount: Math.max(1, Number(ovData.page_count) || 1),
+          });
+          return;
+        }
+      }
+
+      res.json({ source: 'none', results: [], pages: {}, pageCount: 1 });
+    } catch {
+      res.json({ source: 'none', results: [], pages: {}, pageCount: 1 });
     } finally {
       clearTimeout(timeout);
     }
@@ -703,8 +863,8 @@ async function startServer() {
       let tasks: Awaited<ReturnType<typeof generateCertificationExamSection>> | null = null;
       let lastGenerationError: unknown = null;
       const startedAt = Date.now();
-      for (let retry = 0; retry < 3; retry++) {
-        if (retry > 0 && Date.now() - startedAt > 22000) break;
+      for (let retry = 0; retry < 2; retry++) {
+        if (retry > 0 && Date.now() - startedAt > 36000) break;
         try {
           tasks = await generateCertificationExamSection({
             family: safeFamily,
@@ -723,6 +883,29 @@ async function startServer() {
       res.json({ tasks });
     } catch (err) {
       const info = formatServerError(err, 'ساخت تکلیف‌های آزمون DELE/SIELE ناموفق بود.');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/certification-exam/photo', async (req, res) => {
+    try {
+      const { scenePrompt, titleEs, family, level } = req.body ?? {};
+      const safeFamily = family === 'SIELE' ? 'SIELE' : 'DELE';
+      const safeScene = typeof scenePrompt === 'string' ? scenePrompt.trim() : '';
+      const safeTitle = typeof titleEs === 'string' ? titleEs.trim() : '';
+      if (!safeScene && !safeTitle) {
+        res.status(400).json({ error: 'توضیح صحنه برای ساخت تصویر بخش شفاهی ارسال نشده است.' });
+        return;
+      }
+      const result = await generateCertificationSpeakingPhoto({
+        scenePrompt: safeScene || safeTitle,
+        titleEs: safeTitle,
+        family: safeFamily,
+        level: typeof level === 'string' ? level : undefined,
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'ساخت تصویر بخش شفاهی ناموفق بود.');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });
@@ -927,7 +1110,7 @@ async function startServer() {
 
   app.post('/api/import-pdf', async (req, res) => {
     try {
-      const { targetModule, fileBase64, mimeType, fileName, existingCategories } = req.body ?? {};
+      const { targetModule, fileBase64, mimeType, fileName, existingCategories, libraryMode, academicGenreHint } = req.body ?? {};
       const maxUploadBytes = 15 * 1024 * 1024;
       const cleanFileB64 =
         typeof fileBase64 === 'string'
@@ -957,6 +1140,11 @@ async function startServer() {
         return;
       }
       const moduleKey = targetModule as 'vocab' | 'slang' | 'grammar' | 'library';
+      const safeLibraryMode = libraryMode === 'academic' ? 'academic' : 'story';
+      const safeGenreHint =
+        academicGenreHint === 'scientific' || academicGenreHint === 'literary'
+          ? academicGenreHint
+          : undefined;
       const result = await importPdfToModule({
         targetModule: moduleKey,
         fileBase64: cleanFileB64,
@@ -965,6 +1153,8 @@ async function startServer() {
         existingCategories: Array.isArray(existingCategories)
           ? existingCategories.filter((category): category is string => typeof category === 'string').slice(0, 40)
           : undefined,
+        libraryMode: safeLibraryMode,
+        academicGenreHint: safeGenreHint,
       });
       res.json(result);
     } catch (err) {
@@ -1082,6 +1272,82 @@ async function startServer() {
       res.json(result);
     } catch (err) {
       const info = formatServerError(err, 'ساخت کاور داستان ناموفق بود.');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/library/web-search', async (req, res) => {
+    try {
+      const { query, level, kind } = req.body ?? {};
+      const cleanQuery = typeof query === 'string' ? query.trim().slice(0, 180) : '';
+      if (cleanQuery.length < 2) {
+        res.status(400).json({ error: 'لطفاً موضوع یا عبارت جستجو را وارد کنید (حداقل ۲ حرف).' });
+        return;
+      }
+      const safeLevel: 'A1' | 'A2' | 'B1' | 'B2' =
+        level === 'A1' || level === 'A2' || level === 'B1' || level === 'B2' ? level : 'A2';
+      const safeKind: 'story' | 'scientific' | 'literary' =
+        kind === 'scientific' || kind === 'literary' ? kind : 'story';
+
+      const result = await searchWebLibraryResources({
+        query: cleanQuery,
+        level: safeLevel,
+        kind: safeKind,
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'جستجوی اینترنتی در منابع اسپانیایی ناموفق بود.');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  app.post('/api/library/web-import', async (req, res) => {
+    try {
+      const {
+        titleEs,
+        titleFa,
+        summaryFa,
+        excerptEs,
+        sourceUrl,
+        sourceName,
+        level,
+        kind,
+        summaryMode,
+        disciplineFa,
+        disciplineEs,
+      } = req.body ?? {};
+      if (typeof titleEs !== 'string' || !titleEs.trim()) {
+        res.status(400).json({ error: 'اطلاعات منبع انتخاب‌شده ناقص است.' });
+        return;
+      }
+      const safeLevel: 'A1' | 'A2' | 'B1' | 'B2' =
+        level === 'A1' || level === 'A2' || level === 'B1' || level === 'B2' ? level : 'A2';
+      const safeKind: 'story' | 'scientific' | 'literary' =
+        kind === 'scientific' || kind === 'literary' ? kind : 'story';
+      const numSummaryMode = typeof summaryMode === 'number' ? summaryMode : Number(summaryMode);
+      const safeSummaryMode: 'full' | 'light' | 'medium' | 'short' | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 =
+        summaryMode === 'light' || summaryMode === 'medium' || summaryMode === 'short' || summaryMode === 'full'
+          ? summaryMode
+          : Number.isFinite(numSummaryMode) && numSummaryMode >= 20 && numSummaryMode <= 100
+            ? (Math.max(20, Math.min(100, Math.round(numSummaryMode / 10) * 10)) as 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100)
+            : 'full';
+
+      const extracted = await importWebResourceToLibrary({
+        titleEs: titleEs.trim().slice(0, 180),
+        titleFa: typeof titleFa === 'string' ? titleFa.trim().slice(0, 180) : titleEs.trim().slice(0, 180),
+        summaryFa: typeof summaryFa === 'string' ? summaryFa.trim().slice(0, 450) : '',
+        excerptEs: typeof excerptEs === 'string' ? excerptEs.trim().slice(0, 500) : undefined,
+        sourceUrl: typeof sourceUrl === 'string' ? sourceUrl.trim().slice(0, 1200) : undefined,
+        sourceName: typeof sourceName === 'string' ? sourceName.trim().slice(0, 100) : undefined,
+        level: safeLevel,
+        kind: safeKind,
+        summaryMode: safeSummaryMode,
+        disciplineFa: typeof disciplineFa === 'string' ? disciplineFa.trim().slice(0, 80) : undefined,
+        disciplineEs: typeof disciplineEs === 'string' ? disciplineEs.trim().slice(0, 80) : undefined,
+      });
+      res.json(extracted);
+    } catch (err) {
+      const info = formatServerError(err, 'دریافت و ذخیره‌سازی این منبع ناموفق بود.');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });

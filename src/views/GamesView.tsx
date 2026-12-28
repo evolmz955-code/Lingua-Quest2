@@ -756,6 +756,10 @@ export const GamesView: React.FC<GamesViewProps> = ({
           sourceLabel: sourceMap[mode] || 'بازی‌ها و آزمون‌ها',
           promptContext: currentQ.promptEs || currentQ.promptFa,
           explanationFa: currentQ.explanationFa || currentQ.translationFa || '',
+          ruleTipFa:
+            currentQ.translationFa && currentQ.translationFa !== currentQ.explanationFa
+              ? currentQ.translationFa
+              : undefined,
           level: mode === 'exam' && examLevel !== 'ALL' ? examLevel : undefined,
         });
       }
@@ -1787,6 +1791,8 @@ const handleCrosswordCheck = () => {
                 key={'certification-' + roundSeed}
                 uiLang={uiLang}
                 onEarnXp={onEarnXp}
+                onLogMistake={onLogMistake}
+                onLogMistakes={onLogMistakes}
               />
             ) : mode === 'detective' || mode === 'blitz' || mode === 'quest' ? (
               <CreativeGamesPanel

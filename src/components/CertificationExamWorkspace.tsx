@@ -1,9 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Award, BookOpen, CheckCircle2, Clock3, Headphones, Loader2, Mic, PenLine, RotateCcw, Sparkles, Square, Trophy, Users, Volume2, XCircle } from 'lucide-react';
-import type { UiLanguage } from '../types';
+import { Award, BookOpen, Camera, CheckCircle2, Clock3, Headphones, Loader2, Mic, PenLine, RotateCcw, Sparkles, Square, Trophy, Users, Volume2, XCircle } from 'lucide-react';
+import type { NewMistakeInput, UiLanguage } from '../types';
 import { apiFetch } from '../utils/apiBase';
 import { getCertificationExamSpec, getDeleQualification, type CertificationFamily, type CertificationLevel, type CertificationSection, type CertificationSectionSpec } from '../data/certificationExamSpecs';
 import { parseExamListeningScript } from '../utils/examAudioLogic';
+import {
+  buildCertificationExamMistakes,
+  isSpeakingPhotoTask,
+  type CertificationEvalMistake,
+} from '../utils/certificationExamValidation';
 import { ExamLiveSpeakingPanel } from './ExamLiveSpeakingPanel';
 
 type ExamItem = {
@@ -21,6 +26,7 @@ type ExamTask = {
   titleEs: string;
   instructionsFa: string;
   stimulusEs: string;
+  imagePromptEs?: string;
   items: ExamItem[];
   taskFormat: 'multiple-choice' | 'matching' | 'gap-fill';
   optionBankEs: string[];
@@ -31,7 +37,15 @@ type ExamTask = {
 };
 
 type GeneratedSection = { tasks: ExamTask[] };
-type SectionResult = { key: CertificationSection; percent: number; points: number; maxPoints: number; feedbackFa?: string; taskFeedback?: string[] };
+type SectionResult = {
+  key: CertificationSection;
+  percent: number;
+  points: number;
+  maxPoints: number;
+  feedbackFa?: string;
+  taskFeedback?: string[];
+  loggedMistakesCount?: number;
+};
 
 type SpeechRecognitionLike = {
   lang: string;
@@ -52,6 +66,8 @@ type SpeechRecognitionWindow = Window & {
 interface CertificationExamWorkspaceProps {
   uiLang: UiLanguage;
   onEarnXp: (xp: number) => void;
+  onLogMistake?: (item: NewMistakeInput) => void;
+  onLogMistakes?: (items: NewMistakeInput[]) => void;
 }
 
 const SECTION_ICONS = {
@@ -89,7 +105,12 @@ function sectionLabel(key: CertificationSection, uiLang: UiLanguage): string {
   return uiLang === 'fa' ? fa[key] : en[key];
 }
 
-export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProps> = ({ uiLang, onEarnXp }) => {
+export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProps> = ({
+  uiLang,
+  onEarnXp,
+  onLogMistake,
+  onLogMistakes,
+}) => {
   const [family, setFamily] = useState<CertificationFamily>('DELE');
   const [level, setLevel] = useState<CertificationLevel>('A2');
   const [stage, setStage] = useState<'intro' | 'running' | 'review' | 'complete'>('intro');
@@ -111,14 +132,20 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
   const [audioTaskErrors, setAudioTaskErrors] = useState<Record<number, string>>({});
   const [recordingTask, setRecordingTask] = useState<number | null>(null);
   const [speechError, setSpeechError] = useState('');
+  const [speakingPhotos, setSpeakingPhotos] = useState<
+    Record<number, { dataUrl?: string; loading?: boolean; error?: string }>
+  >({});
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const attemptRef = useRef(0);
   const listeningAudioRef = useRef<HTMLAudioElement | null>(null);
   const listeningStopTokenRef = useRef(0);
   const preloadEpochRef = useRef(0);
   const listeningInFlightRef = useRef<Record<number, Promise<CachedListeningPayload>>>({});
+  const listeningInFlightMetaRef = useRef<Record<number, { isPreload: boolean }>>({});
   const listeningCacheRef = useRef<Record<number, CachedListeningPayload>>({});
-  const preloadAbortControllersRef = useRef<Set<AbortController>>(new Set());
+  const preloadAbortControllersRef = useRef<Map<AbortController, { taskNumber: number; isPreload: boolean }>>(new Map());
+  const speakingPhotoEpochRef = useRef(0);
+  const speakingPhotoControllersRef = useRef<Set<AbortController>>(new Set());
 
   type CachedListeningPayload = {
     audioBase64?: string;
@@ -194,13 +221,22 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     );
   };
 
+  const abortSpeakingPhotos = () => {
+    speakingPhotoEpochRef.current += 1;
+    for (const controller of speakingPhotoControllersRef.current) {
+      try { controller.abort(); } catch { /* ignore */ }
+    }
+    speakingPhotoControllersRef.current.clear();
+  };
+
   const revokeListeningCache = () => {
     preloadEpochRef.current += 1;
-    for (const controller of preloadAbortControllersRef.current) {
+    for (const controller of preloadAbortControllersRef.current.keys()) {
       try { controller.abort(); } catch { /* ignore */ }
     }
     preloadAbortControllersRef.current.clear();
     listeningInFlightRef.current = {};
+    listeningInFlightMetaRef.current = {};
     const entries = Object.values(listeningCacheRef.current);
     for (const entry of entries) {
       if (entry.blobUrl?.startsWith('blob:')) URL.revokeObjectURL(entry.blobUrl);
@@ -211,6 +247,15 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
       }
     }
     listeningCacheRef.current = {};
+  };
+
+  const abortCompetingPreloads = (priorityTaskNumber: number) => {
+    preloadEpochRef.current += 1;
+    for (const [controller, meta] of preloadAbortControllersRef.current.entries()) {
+      if (meta.isPreload && meta.taskNumber !== priorityTaskNumber) {
+        try { controller.abort(); } catch { /* ignore */ }
+      }
+    }
   };
 
   const stopListeningPlayback = () => {
@@ -224,7 +269,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
 
   const ensureListeningTaskAudio = (
     task: ExamTask,
-    options?: { allowRetry?: boolean }
+    options?: { allowRetry?: boolean; isPreload?: boolean }
   ): Promise<CachedListeningPayload> => {
     const cached = listeningCacheRef.current[task.taskNumber];
     if (cached) return Promise.resolve(cached);
@@ -234,6 +279,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
 
     const taskNumber = task.taskNumber;
     const allowRetry = options?.allowRetry !== false;
+    const isPreload = Boolean(options?.isPreload);
 
     const request = (async (): Promise<CachedListeningPayload> => {
       let lastErr: Error | null = null;
@@ -241,7 +287,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const controller = new AbortController();
         const timeoutId = window.setTimeout(() => controller.abort(), 95000);
-        preloadAbortControllersRef.current.add(controller);
+        preloadAbortControllersRef.current.set(controller, { taskNumber, isPreload });
         try {
           const res = await apiFetch('/api/certification-exam/audio', {
             method: 'POST',
@@ -311,14 +357,69 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     })();
 
     listeningInFlightRef.current[taskNumber] = request;
+    listeningInFlightMetaRef.current[taskNumber] = { isPreload };
     const cleanupInFlight = () => {
       if (listeningInFlightRef.current[taskNumber] === request) {
         delete listeningInFlightRef.current[taskNumber];
+        delete listeningInFlightMetaRef.current[taskNumber];
       }
     };
     // Avoid request.finally() which returns an unhandled rejecting promise on failure
     void request.then(cleanupInFlight, cleanupInFlight);
     return request;
+  };
+
+  const fetchSpeakingPhoto = async (task: ExamTask, epoch = speakingPhotoEpochRef.current) => {
+    const taskNumber = task.taskNumber;
+    const scenePrompt = (task.imagePromptEs || task.stimulusEs || task.titleEs || '').trim();
+    if (!scenePrompt) return;
+
+    setSpeakingPhotos((prev) => ({
+      ...prev,
+      [taskNumber]: { loading: true },
+    }));
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+    speakingPhotoControllersRef.current.add(controller);
+    try {
+      const res = await apiFetch('/api/certification-exam/photo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          scenePrompt,
+          titleEs: task.titleEs,
+          family,
+          level,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.imageBase64) {
+        throw new Error(json?.error || (isPersian ? 'ساخت تصویر توصیف شفاهی ناموفق بود.' : 'Failed to generate speaking photo.'));
+      }
+      if (speakingPhotoEpochRef.current !== epoch) return;
+      const mime = typeof json.mimeType === 'string' && json.mimeType.startsWith('image/') ? json.mimeType : 'image/jpeg';
+      setSpeakingPhotos((prev) => ({
+        ...prev,
+        [taskNumber]: {
+          dataUrl: `data:${mime};base64,${json.imageBase64}`,
+          loading: false,
+        },
+      }));
+    } catch (err) {
+      if (speakingPhotoEpochRef.current !== epoch || (err instanceof Error && err.name === 'AbortError')) return;
+      setSpeakingPhotos((prev) => ({
+        ...prev,
+        [taskNumber]: {
+          loading: false,
+          error: formatNetworkError(err, 'بارگذاری تصویر بخش شفاهی ناموفق بود.', 'Could not load speaking photo.'),
+        },
+      }));
+    } finally {
+      window.clearTimeout(timeoutId);
+      speakingPhotoControllersRef.current.delete(controller);
+    }
   };
 
   useEffect(() => {
@@ -334,7 +435,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         if (!task.stimulusEs?.trim() || listeningCacheRef.current[task.taskNumber]) continue;
         setAudioWarmingTask(task.taskNumber);
         try {
-          await ensureListeningTaskAudio(task, { allowRetry: false });
+          await ensureListeningTaskAudio(task, { allowRetry: false, isPreload: true });
         } catch (err) {
           const status = (err as { status?: number })?.status;
           // Stop background preloading cleanly if quota is temporarily full
@@ -351,6 +452,21 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     };
   }, [stage, currentSection, content, family]);
 
+  useEffect(() => {
+    if (stage !== 'running' || currentSection !== 'speaking' || !content?.tasks?.length) {
+      return;
+    }
+    const epoch = ++speakingPhotoEpochRef.current;
+    for (const task of content.tasks) {
+      if (isSpeakingPhotoTask(task, family, level, 'speaking')) {
+        void fetchSpeakingPhoto(task, epoch);
+      }
+    }
+    return () => {
+      abortSpeakingPhotos();
+    };
+  }, [stage, currentSection, content, family, level]);
+
   useEffect(() => () => {
     if (recognitionRef.current) {
       try { recognitionRef.current.stop(); } catch { /* ignore */ }
@@ -358,6 +474,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
     stopListeningPlayback();
     revokeListeningCache();
+    abortSpeakingPhotos();
   }, []);
 
   const loadSection = async (nextIndex: number) => {
@@ -365,6 +482,8 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     if (!nextSpec) return;
     stopListeningPlayback();
     revokeListeningCache();
+    abortSpeakingPhotos();
+    setSpeakingPhotos({});
     setLoading(true);
     setError('');
     setAudioError('');
@@ -482,6 +601,8 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     });
     const stopToken = listeningStopTokenRef.current;
 
+    abortCompetingPreloads(task.taskNumber);
+    setAudioWarmingTask(null);
     const cachedNow = listeningCacheRef.current[task.taskNumber];
     if (!cachedNow) {
       setAudioLoadingTask(task.taskNumber);
@@ -504,7 +625,20 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     }
 
     try {
-      const data = cachedNow || (await ensureListeningTaskAudio(task, { allowRetry: true }));
+      const wasPreloadInFlight = Boolean(listeningInFlightMetaRef.current[task.taskNumber]?.isPreload);
+      let data: CachedListeningPayload;
+      if (cachedNow) {
+        data = cachedNow;
+      } else if (wasPreloadInFlight) {
+        try {
+          data = await ensureListeningTaskAudio(task, { allowRetry: true, isPreload: false });
+        } catch {
+          // A single-attempt background preload failed transiently; run a dedicated user-initiated attempt
+          data = await ensureListeningTaskAudio(task, { allowRetry: true, isPreload: false });
+        }
+      } else {
+        data = await ensureListeningTaskAudio(task, { allowRetry: true, isPreload: false });
+      }
 
       if (listeningStopTokenRef.current !== stopToken) return;
       setAudioLoadingTask(null);
@@ -588,6 +722,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     try {
       let percent = 0;
       let feedbackFa = '';
+      let evaluationMistakes: CertificationEvalMistake[] = [];
       if (currentSection === 'reading' || currentSection === 'listening') {
         let correct = 0;
         let total = 0;
@@ -623,11 +758,31 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           if (!res.ok) throw new Error(data?.error || 'ارزیابی پاسخ‌های تشریحی ناموفق بود.');
           percent = Math.max(0, Math.min(100, Number(data.score) || 0));
           feedbackFa = String(data.feedbackFa || '');
+          if (Array.isArray(data.mistakes)) {
+            evaluationMistakes = data.mistakes as CertificationEvalMistake[];
+          }
           setSectionFeedback(feedbackFa);
         } finally {
           window.clearTimeout(timeoutId);
         }
       }
+
+      const mistakeInputs = buildCertificationExamMistakes({
+        family,
+        level,
+        section: currentSection,
+        tasks: content.tasks,
+        answers,
+        evaluationMistakes,
+      });
+      if (mistakeInputs.length > 0) {
+        if (onLogMistakes) {
+          onLogMistakes(mistakeInputs);
+        } else if (onLogMistake) {
+          mistakeInputs.forEach((m) => onLogMistake(m));
+        }
+      }
+
       const points = Math.round((percent / 100) * currentSectionSpec.scoreMax * 10) / 10;
       const result: SectionResult = {
         key: currentSection,
@@ -635,6 +790,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         points,
         maxPoints: currentSectionSpec.scoreMax,
         feedbackFa,
+        loggedMistakesCount: mistakeInputs.length,
       };
       setResults((previous) => [...previous.filter((item) => item.key !== currentSection), result]);
       stopListeningPlayback();
@@ -844,42 +1000,93 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
               <p className="text-[10px] text-slate-500 dark:text-purple-300">{isPersian ? 'راهنمای حجم متن: ' : 'Suggested length: '}{task.minWords}–{task.maxWords} {isPersian ? 'کلمه' : 'words'}</p>
             </div>
           )
-          : (
-            <div className="space-y-2">
-              {task.followUpsEs?.length > 0 && (
-                <ul className="list-disc ps-5 space-y-1 text-sm font-es text-purple-900 dark:text-purple-100" dir="ltr">
-                  {task.followUpsEs.map((prompt, index) => <li key={index}>{prompt}</li>)}
-                </ul>
-              )}
-              <ExamLiveSpeakingPanel
-                uiLang={uiLang}
-                family={family}
-                level={level}
-                taskNumber={task.taskNumber}
-                taskTitle={task.titleEs || task.titleFa}
-                taskPrompt={task.stimulusEs || task.instructionsFa}
-                followUpsEs={task.followUpsEs}
-                disabled={loading || stage !== 'running'}
-                onCandidateTranscript={(transcript) =>
-                  setResponses((previous) => ({ ...previous, [task.taskNumber]: transcript }))
-                }
-              />
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <p className="text-[11px] text-slate-500 dark:text-purple-300">{isPersian ? 'یا از میکروفون ساده / تایپ دستی برای ثبت پاسخ استفاده کن.' : 'Or use simple microphone dictation / typing below.'}</p>
-                <button type="button" onClick={() => startSpeechInput(task.taskNumber)} className={'min-h-[38px] rounded-lg px-3 inline-flex items-center gap-1.5 text-xs font-bold ' + (recordingTask === task.taskNumber ? 'bg-red-600 text-white' : 'bg-purple-700 text-white')}>
-                  <Mic className="h-3.5 w-3.5" /> {recordingTask === task.taskNumber ? (isPersian ? 'توقف' : 'Stop') : (isPersian ? 'میکروفون' : 'Mic')}
-                </button>
+          : (() => {
+            const isPhotoTask = isSpeakingPhotoTask(task, family, level, 'speaking');
+            const photoState = speakingPhotos[task.taskNumber];
+            const promptForExaminer = [
+              task.stimulusEs || task.instructionsFa,
+              isPhotoTask && task.imagePromptEs
+                ? `[Escena visible en la fotografía del candidato]: ${task.imagePromptEs}`
+                : '',
+            ]
+              .filter(Boolean)
+              .join('\n\n');
+            return (
+              <div className="space-y-3">
+                {isPhotoTask && (
+                  <div className="rounded-2xl overflow-hidden border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#120D24]">
+                    <div className="px-3.5 py-2 border-b border-purple-200/80 dark:border-purple-800/80 flex items-center justify-between gap-2 text-xs font-bold text-purple-900 dark:text-purple-100">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Camera className="h-3.5 w-3.5 text-purple-600 dark:text-amber-300" />
+                        {isPersian ? 'تصویر رسمی توصیف شفاهی' : 'Official speaking photo'}
+                      </span>
+                      {photoState?.error && (
+                        <button
+                          type="button"
+                          onClick={() => void fetchSpeakingPhoto(task)}
+                          className="text-[11px] font-bold text-purple-700 dark:text-amber-300 hover:underline inline-flex items-center gap-1"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          {isPersian ? 'تلاش دوباره' : 'Retry'}
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative aspect-video w-full bg-purple-100/70 dark:bg-[#1A1333] flex items-center justify-center">
+                      {photoState?.dataUrl ? (
+                        <img
+                          src={photoState.dataUrl}
+                          alt={task.titleEs || task.titleFa}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : photoState?.error ? (
+                        <div className="px-4 text-center space-y-2">
+                          <p className="text-xs text-red-600 dark:text-red-300">{photoState.error}</p>
+                        </div>
+                      ) : (
+                        <div className="px-4 text-center inline-flex items-center gap-2 text-xs font-semibold text-purple-800 dark:text-purple-200">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>{isPersian ? 'در حال ساخت تصویر صحنه برای توصیف شفاهی...' : 'Generating scene photo for description...'}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {task.followUpsEs?.length > 0 && (
+                  <ul className="list-disc ps-5 space-y-1 text-sm font-es text-purple-900 dark:text-purple-100" dir="ltr">
+                    {task.followUpsEs.map((prompt, index) => <li key={index}>{prompt}</li>)}
+                  </ul>
+                )}
+                <ExamLiveSpeakingPanel
+                  uiLang={uiLang}
+                  family={family}
+                  level={level}
+                  taskNumber={task.taskNumber}
+                  taskTitle={task.titleEs || task.titleFa}
+                  taskPrompt={promptForExaminer}
+                  followUpsEs={task.followUpsEs}
+                  disabled={loading || stage !== 'running'}
+                  onCandidateTranscript={(transcript) =>
+                    setResponses((previous) => ({ ...previous, [task.taskNumber]: transcript }))
+                  }
+                />
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <p className="text-[11px] text-slate-500 dark:text-purple-300">{isPersian ? 'یا از میکروفون ساده / تایپ دستی برای ثبت پاسخ استفاده کن.' : 'Or use simple microphone dictation / typing below.'}</p>
+                  <button type="button" onClick={() => startSpeechInput(task.taskNumber)} className={'min-h-[38px] rounded-lg px-3 inline-flex items-center gap-1.5 text-xs font-bold ' + (recordingTask === task.taskNumber ? 'bg-red-600 text-white' : 'bg-purple-700 text-white')}>
+                    <Mic className="h-3.5 w-3.5" /> {recordingTask === task.taskNumber ? (isPersian ? 'توقف' : 'Stop') : (isPersian ? 'میکروفون' : 'Mic')}
+                  </button>
+                </div>
+                <textarea
+                  value={responses[task.taskNumber] || ''}
+                  onChange={(event) => setResponses((previous) => ({ ...previous, [task.taskNumber]: event.target.value }))}
+                  rows={5}
+                  placeholder={isPersian ? 'متن گفتارت اینجا ثبت می‌شود؛ می‌توانی دستی هم بنویسی...' : 'Speech transcript appears here; you can also type it...'}
+                  className="w-full rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#120D24] p-3 font-es text-sm leading-7 text-purple-950 dark:text-white"
+                  dir="ltr"
+                />
               </div>
-              <textarea
-                value={responses[task.taskNumber] || ''}
-                onChange={(event) => setResponses((previous) => ({ ...previous, [task.taskNumber]: event.target.value }))}
-                rows={5}
-                placeholder={isPersian ? 'متن گفتارت اینجا ثبت می‌شود؛ می‌توانی دستی هم بنویسی...' : 'Speech transcript appears here; you can also type it...'}
-                className="w-full rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#120D24] p-3 font-es text-sm leading-7 text-purple-950 dark:text-white"
-                dir="ltr"
-              />
-            </div>
-          )}
+            );
+          })()}
     </article>
   );
 
@@ -1002,6 +1209,13 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           <p className="text-3xl font-black text-purple-800 dark:text-amber-300 tabular-nums">{currentResult.points} / {currentResult.maxPoints}</p>
           <p className="text-sm font-bold text-slate-600 dark:text-purple-200">{currentResult.percent}%</p>
           {currentResult.feedbackFa && <p className="rounded-xl bg-purple-50 dark:bg-[#21183A] p-3 text-xs leading-relaxed text-slate-700 dark:text-purple-100">{currentResult.feedbackFa}</p>}
+          {(currentResult.loggedMistakesCount || 0) > 0 && (
+            <p className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/25 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-200">
+              {isPersian
+                ? `${currentResult.loggedMistakesCount} اشتباه با جواب درست و توضیح در بخش «اشکالات» ثبت شد.`
+                : `${currentResult.loggedMistakesCount} mistake(s) saved to your Mistakes notebook with explanations.`}
+            </p>
+          )}
           {error && <p className="text-xs text-red-600 dark:text-red-300">{error}</p>}
           <button type="button" disabled={loading} onClick={() => void moveOn()} className="min-h-[46px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-6 inline-flex items-center gap-2 font-bold text-sm disabled:opacity-50">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}

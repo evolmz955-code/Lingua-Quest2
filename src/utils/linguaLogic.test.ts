@@ -2679,8 +2679,15 @@ test('certification exam validator normalizes SIELE Task 4 omitted optionGroup, 
 
   assert.equal(validated.length, 5);
   assert.deepEqual(validated[2].items.map((it) => it.options.length), [0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(validated[2].optionBankEs, ['Texto A', 'Texto B', 'Texto C']);
   assert.deepEqual(validated[3].items.map((it) => it.optionGroup), [1, 1, 1, 1, 2, 2, 2, 2]);
-  assert.deepEqual(validated[3].items.map((it) => it.correctIndex), [0, 1, 2, 3, 0, 1, 2, 3]);
+  const resolvedFragments = validated[3].items.map((it) => {
+    const base = it.optionGroup === 2 ? 5 : 0;
+    return validated[3].optionBankEs[base + it.correctIndex];
+  });
+  assert.deepEqual(resolvedFragments, ['f1', 'f2', 'f3', 'f4', 'f6', 'f7', 'f8', 'f9']);
+  assert.equal(new Set(validated[3].optionBankEs.slice(0, 5)).size, 5);
+  assert.equal(new Set(validated[3].optionBankEs.slice(5, 10)).size, 5);
 
   // Ensure an error in Task 5 names Task 5 (not Task 3)
   const brokenTask5 = sieleReadingRaw.map((task, idx) =>
@@ -2705,3 +2712,1007 @@ test('certification exam validator normalizes SIELE Task 4 omitted optionGroup, 
     /تکلیف 5/
   );
 });
+
+test('exam audio parser alternates generic numbered slots and avoids phantom 3rd speaker on 2-speaker opener', () => {
+  const genericSlots = [
+    'LOCUTOR 1: El tren de las nueve saldrá desde el andén cuatro.',
+    'LOCUTOR 2: La biblioteca cerrará este viernes por mantenimiento.',
+    'LOCUTOR 3: Se ofrece habitación luminosa cerca de la universidad.',
+    'LOCUTOR 4: Recuerde validar su billete antes de subir al autobús.',
+    'LOCUTOR 5: La exposición de fotografía abrirá hasta las ocho.',
+  ].join('\n');
+  const parsedGeneric = parseExamListeningScript(genericSlots, 'SIELE', 2);
+  assert.equal(parsedGeneric.speakerCount, 5);
+  assert.equal(new Set(parsedGeneric.speakers.map((s) => s.voice)).size, 5);
+  assert.deepEqual(
+    parsedGeneric.speakers.map((s) => s.gender),
+    ['male', 'female', 'male', 'female', 'male']
+  );
+
+  const openerTwoSpeaker = [
+    'Hola María, ¿ya compraste las entradas para el museo del domingo?',
+    'MARÍA: Todavía no, Carlos, estaba esperando tu confirmación.',
+    'CARLOS: Perfecto, entonces las saco esta tarde por internet.',
+    'MARÍA: Genial, así evitamos hacer cola en la puerta.',
+  ].join('\n');
+  const parsedTwo = parseExamListeningScript(openerTwoSpeaker, 'DELE', 1);
+  assert.equal(parsedTwo.mode, 'dialogue');
+  assert.equal(parsedTwo.speakerCount, 2);
+  assert.equal(parsedTwo.turns.length, 4);
+  assert.notEqual(parsedTwo.speakers[0].gender, parsedTwo.speakers[1].gender);
+});
+
+test('listening validator shuffles DELE MCQ answers away from index 0 and scrambles SIELE matching banks', async () => {
+  const { normalizeAndValidateCertificationTasks, isSpeakingPhotoTask } = await import(
+    './certificationExamValidation'
+  );
+
+  const deleListeningRaw = Array.from({ length: 4 }, (_, taskIdx) => ({
+    taskFormat: 'multiple-choice' as const,
+    optionBankEs: [],
+    items: Array.from({ length: 6 }, (__, idx) => ({
+      promptFa: `سؤال شنیداری ${taskIdx + 1}-${idx + 1}`,
+      promptEs: `Pregunta ${taskIdx + 1}-${idx + 1}`,
+      options: [
+        `Correcta ${taskIdx + 1}-${idx + 1}`,
+        `Distractor A ${idx + 1}`,
+        `Distractor B ${idx + 1}`,
+      ],
+      correctIndex: 0,
+      explanationFa: 'توضیح کوتاه.',
+    })),
+  }));
+
+  const validatedDele = normalizeAndValidateCertificationTasks(deleListeningRaw, {
+    family: 'DELE',
+    section: 'listening',
+    taskCount: 4,
+    distribution: [6, 6, 6, 6],
+    itemCount: 24,
+  });
+  const indices = validatedDele.flatMap((t) => t.items.map((it) => it.correctIndex));
+  assert.ok(new Set(indices).size >= 2, 'DELE answers must spread across indices, not stay all 0');
+  validatedDele.forEach((t, tIdx) => {
+    t.items.forEach((it, iIdx) => {
+      assert.equal(it.options[it.correctIndex], `Correcta ${tIdx + 1}-${iIdx + 1}`);
+    });
+  });
+
+  // SIELE Listening matching banks must scramble sequential answers while keeping resolved text identical
+  const sieleListeningRaw = [
+    {
+      taskFormat: 'matching' as const,
+      optionBankEs: Array.from({ length: 15 }, (_, i) => `Opt-${i}`),
+      items: [0, 1, 2, 3, 4].map((ci, i) => ({
+        promptFa: `عبارت ${i + 1}`,
+        promptEs: '',
+        options: [],
+        correctIndex: ci,
+        explanationFa: 'توضیح کوتاه.',
+      })),
+    },
+    {
+      taskFormat: 'multiple-choice' as const,
+      optionBankEs: [],
+      items: Array.from({ length: 5 }, (_, i) => ({
+        promptFa: `S2-${i}`,
+        promptEs: '',
+        options: ['ok', 'd1', 'd2'],
+        correctIndex: 0,
+        explanationFa: 'توضیح.',
+      })),
+    },
+    {
+      taskFormat: 'matching' as const,
+      optionBankEs: Array.from({ length: 11 }, (_, i) => `Desc-${i}`),
+      items: [0, 1, 2, 3, 4, 5, 6, 7].map((ci, i) => ({
+        promptFa: `گوینده ${i + 1}`,
+        promptEs: '',
+        options: [],
+        correctIndex: ci,
+        explanationFa: 'توضیح کوتاه.',
+      })),
+    },
+    ...([8, 6, 6] as const).map((cnt, tIdx) => ({
+      taskFormat: 'multiple-choice' as const,
+      optionBankEs: [],
+      items: Array.from({ length: cnt }, (_, i) => ({
+        promptFa: `T${tIdx + 4}-${i}`,
+        promptEs: '',
+        options: ['correct', 'wrong1', 'wrong2'],
+        correctIndex: 0,
+        explanationFa: 'توضیح.',
+      })),
+    })),
+  ];
+
+  const validatedSiele = normalizeAndValidateCertificationTasks(sieleListeningRaw, {
+    family: 'SIELE',
+    section: 'listening',
+    taskCount: 6,
+    distribution: [5, 5, 8, 8, 6, 6],
+    itemCount: 38,
+  });
+  const t1Resolved = validatedSiele[0].items.map((it) => validatedSiele[0].optionBankEs[it.correctIndex]);
+  assert.deepEqual(t1Resolved, ['Opt-0', 'Opt-1', 'Opt-2', 'Opt-3', 'Opt-4']);
+  assert.notDeepEqual(validatedSiele[0].items.map((it) => it.correctIndex), [0, 1, 2, 3, 4]);
+
+  const t3Resolved = validatedSiele[2].items.map((it) => validatedSiele[2].optionBankEs[it.correctIndex]);
+  assert.deepEqual(t3Resolved, ['Desc-0', 'Desc-1', 'Desc-2', 'Desc-3', 'Desc-4', 'Desc-5', 'Desc-6', 'Desc-7']);
+  assert.notDeepEqual(validatedSiele[2].items.map((it) => it.correctIndex), [0, 1, 2, 3, 4, 5, 6, 7]);
+
+  // Official speaking photo task detection
+  assert.equal(isSpeakingPhotoTask({ taskNumber: 2, titleEs: 'Descripción de una foto' }, 'DELE', 'A2', 'speaking'), true);
+  assert.equal(isSpeakingPhotoTask({ taskNumber: 3, titleEs: 'Descripción de una fotografía' }, 'DELE', 'B1', 'speaking'), true);
+  assert.equal(isSpeakingPhotoTask({ taskNumber: 2, titleEs: 'Tarea 2' }, 'SIELE', 'B1', 'speaking'), true);
+  assert.equal(isSpeakingPhotoTask({ taskNumber: 2, titleEs: 'Exposición de un tema' }, 'DELE', 'A1', 'speaking'), false);
+  assert.equal(isSpeakingPhotoTask({ taskNumber: 2, titleEs: 'Audio' }, 'SIELE', 'B1', 'listening'), false);
+});
+
+test('certification exam mistake builder extracts wrong answers, correct answers, and explanations for Mistakes tab', async () => {
+  const { buildCertificationExamMistakes } = await import('./certificationExamValidation');
+  const { upsertMistakesBatch } = await import('./mistakeLog');
+
+  const listeningTask = {
+    taskNumber: 1,
+    titleFa: 'گفت‌وگوی روزمره',
+    titleEs: 'Conversación cotidiana',
+    instructionsFa: 'گوش دهید',
+    stimulusEs: 'HOMBRE: Llegamos a las diez.\nMUJER: Vale.',
+    taskFormat: 'multiple-choice' as const,
+    optionBankEs: [],
+    items: [
+      {
+        promptFa: 'قطار چه ساعتی می‌رسد؟',
+        promptEs: '¿A qué hora llega el tren?',
+        options: ['A las ocho', 'A las diez', 'A las doce'],
+        correctIndex: 1,
+        explanationFa: 'گوینده می‌گوید ساعت ده می‌رسند.',
+      },
+      {
+        promptFa: 'سؤال بدون پاسخ',
+        promptEs: '',
+        options: ['Sí', 'No', 'Tal vez'],
+        correctIndex: 0,
+        explanationFa: 'موافق است.',
+      },
+    ],
+    minWords: 0,
+    maxWords: 0,
+    followUpsEs: [],
+    preparationSeconds: 0,
+  };
+
+  const groupedReadingTask = {
+    taskNumber: 4,
+    titleFa: 'جای‌گذازی متن',
+    titleEs: 'Completar textos',
+    instructionsFa: 'انتخاب کنید',
+    stimulusEs: 'Texto con hueco.',
+    taskFormat: 'matching' as const,
+    optionBankEs: ['frag A', 'frag B', 'frag C', 'frag D', 'frag E', 'frag F', 'frag G', 'frag H', 'frag I', 'frag J'],
+    items: [
+      {
+        promptFa: 'جای خالی ۵',
+        promptEs: 'Hueco 5',
+        options: [],
+        correctIndex: 2,
+        optionGroup: 2,
+        explanationFa: 'عبارت H ادامه منطقی پاراگراف است.',
+      },
+    ],
+    minWords: 0,
+    maxWords: 0,
+    followUpsEs: [],
+    preparationSeconds: 0,
+  };
+
+  const objMistakes = buildCertificationExamMistakes({
+    family: 'SIELE',
+    level: 'B1',
+    section: 'listening',
+    tasks: [listeningTask],
+    answers: { '1-0': 0 }, // 1-1 left unanswered should not pollute Mistakes
+  });
+  assert.equal(objMistakes.length, 1);
+  assert.equal(objMistakes[0].wrongText, 'A las ocho');
+  assert.equal(objMistakes[0].correctedText, 'A las diez');
+  assert.ok(objMistakes[0].explanationFa.includes('ساعت ده'));
+  assert.ok(objMistakes[0].explanationFa.includes('A las diez'));
+  assert.ok(objMistakes[0].sourceLabel.includes('SIELE B1'));
+
+  const readMistakes = buildCertificationExamMistakes({
+    family: 'SIELE',
+    level: 'B1',
+    section: 'reading',
+    tasks: [groupedReadingTask],
+    answers: { '4-0': 0 }, // picked group-2 index 0 ('frag F') instead of index 2 ('frag H')
+  });
+  assert.equal(readMistakes.length, 1);
+  assert.equal(readMistakes[0].category, 'reading');
+  assert.equal(readMistakes[0].wrongText, 'frag F');
+  assert.equal(readMistakes[0].correctedText, 'frag H');
+
+  const writingMistakes = buildCertificationExamMistakes({
+    family: 'DELE',
+    level: 'A2',
+    section: 'writing',
+    tasks: [
+      {
+        ...listeningTask,
+        taskNumber: 1,
+        titleFa: 'ایمیل به دوست',
+        titleEs: 'Correo electrónico',
+      },
+    ],
+    evaluationMistakes: [
+      {
+        taskNumber: 1,
+        original: 'Yo soy muy cansado ayer',
+        corrected: 'Yo estuve muy cansado ayer',
+        category: 'verb',
+        explanationFa: 'برای حالت موقت در گذشته از estar استفاده می‌شود نه ser.',
+        ruleTipFa: 'estar + صفت برای وضعیت و احساس',
+      },
+    ],
+  });
+  assert.equal(writingMistakes.length, 1);
+  assert.equal(writingMistakes[0].category, 'verb');
+  assert.equal(writingMistakes[0].correctedText, 'Yo estuve muy cansado ayer');
+
+  const saved = upsertMistakesBatch([], [...objMistakes, ...readMistakes, ...writingMistakes]);
+  assert.equal(saved.length, 3);
+});
+
+test('listening validator enforces official task audio kinds (dialogue, single, multi_monologue) and speaker-to-item counts', async () => {
+  const {
+    normalizeAndValidateCertificationTasks,
+    countNumberedMonologueSpeakers,
+    getOfficialTaskBlueprint,
+  } = await import('./certificationExamValidation');
+  const { parseExamListeningScript } = await import('./examAudioLogic');
+
+  const mkSpeakers = (n: number) =>
+    Array.from({ length: n }, (_, i) => `HABLANTE ${i + 1}: Me gusta viajar en tren porque es cómodo.`).join('\n');
+  const dialogueScript = 'HOMBRE: ¿Qué hiciste el domingo?\nMUJER: Fui al museo con mi hermana.';
+
+  assert.equal(countNumberedMonologueSpeakers(mkSpeakers(8)), 8);
+  assert.equal(countNumberedMonologueSpeakers(mkSpeakers(6)), 6);
+  assert.equal(getOfficialTaskBlueprint('DELE', 'A2', 'listening', 0).listeningAudioKind, 'dialogue');
+  assert.equal(getOfficialTaskBlueprint('DELE', 'A2', 'listening', 1).listeningAudioKind, 'multi_monologue');
+  assert.equal(getOfficialTaskBlueprint('DELE', 'A2', 'listening', 2).listeningAudioKind, 'dialogue');
+  assert.equal(getOfficialTaskBlueprint('DELE', 'A2', 'listening', 3).listeningAudioKind, 'multi_monologue');
+  assert.equal(getOfficialTaskBlueprint('DELE', 'B1', 'listening', 1).listeningAudioKind, 'single');
+
+  const mkDeleA2ListeningTasks = (
+    overrides: Partial<Record<number, { stimulusEs?: string; options?: string[] }>> = {}
+  ) =>
+    [6, 6, 6, 7].map((cnt, tIdx) => ({
+      taskFormat: 'multiple-choice' as const,
+      optionBankEs: [],
+      stimulusEs:
+        overrides[tIdx]?.stimulusEs ??
+        (tIdx === 1 ? mkSpeakers(6) : tIdx === 3 ? mkSpeakers(7) : dialogueScript),
+      items: Array.from({ length: cnt }, (__, i) => ({
+        promptFa: `سؤال ${i + 1}`,
+        promptEs: `Pregunta ${i + 1}`,
+        options: overrides[tIdx]?.options ? [...overrides[tIdx]!.options!] : ['Opción uno', 'Opción dos', 'Opción tres'],
+        correctIndex: 0,
+        explanationFa: 'توضیح کوتاه.',
+      })),
+    }));
+
+  // Rejects 8 speakers when DELE A2 Task 2 (multi_monologue) only has 6 items
+  assert.throws(
+    () =>
+      normalizeAndValidateCertificationTasks(
+        mkDeleA2ListeningTasks({ 1: { stimulusEs: mkSpeakers(8) } }),
+        {
+          family: 'DELE',
+          level: 'A2',
+          section: 'listening',
+          taskCount: 4,
+          distribution: [6, 6, 6, 7],
+          itemCount: 25,
+        }
+      ),
+    /تعداد گوینده‌های تکلیف 2/
+  );
+
+  // Rejects numbered monologues on DELE A2 Task 3 (must be a 2-speaker dialogue)
+  assert.throws(
+    () =>
+      normalizeAndValidateCertificationTasks(
+        mkDeleA2ListeningTasks({ 2: { stimulusEs: mkSpeakers(6) } }),
+        {
+          family: 'DELE',
+          level: 'A2',
+          section: 'listening',
+          taskCount: 4,
+          distribution: [6, 6, 6, 7],
+          itemCount: 25,
+        }
+      ),
+    /تکلیف 3 باید گفتگوی دونفره باشد/
+  );
+
+  // Rejects multi-speaker scripts on DELE B1 Task 2 (must be 1 continuous monologue)
+  const mkDeleB1Tasks = (task2Stimulus: string) =>
+    [6, 6, 6, 6, 6].map((cnt, tIdx) => ({
+      taskFormat: 'multiple-choice' as const,
+      optionBankEs: [],
+      stimulusEs:
+        tIdx === 1
+          ? task2Stimulus
+          : tIdx === 0 || tIdx === 3
+            ? mkSpeakers(6)
+            : dialogueScript,
+      items: Array.from({ length: cnt }, (__, i) => ({
+        promptFa: `سؤال ${i + 1}`,
+        promptEs: `Pregunta ${i + 1}`,
+        options: ['Opción uno', 'Opción dos', 'Opción tres'],
+        correctIndex: 0,
+        explanationFa: 'توضیح کوتاه.',
+      })),
+    }));
+
+  assert.throws(
+    () =>
+      normalizeAndValidateCertificationTasks(mkDeleB1Tasks(mkSpeakers(6)), {
+        family: 'DELE',
+        level: 'B1',
+        section: 'listening',
+        taskCount: 5,
+        distribution: [6, 6, 6, 6, 6],
+        itemCount: 30,
+      }),
+    /تکلیف 2 باید یک تک‌گویی پیوسته با یک گوینده باشد/
+  );
+
+  // Accepts DELE B1 when Task 2 is a 1-speaker personal monologue and Tasks 1/4 are 6-speaker monologues
+  const validB1 = normalizeAndValidateCertificationTasks(
+    mkDeleB1Tasks('LOCUTORA: El verano pasado viajé sola por el norte de España y conocí pueblos preciosos.'),
+    {
+      family: 'DELE',
+      level: 'B1',
+      section: 'listening',
+      taskCount: 5,
+      distribution: [6, 6, 6, 6, 6],
+      itemCount: 30,
+    }
+  );
+  assert.equal(validB1.length, 5);
+
+  // Rejects 1-option matching leakage without fabricating "No aparece en la grabación"
+  assert.throws(
+    () =>
+      normalizeAndValidateCertificationTasks(
+        mkDeleA2ListeningTasks({ 1: { options: ['Prefiere el tren'] } }),
+        {
+          family: 'DELE',
+          level: 'A2',
+          section: 'listening',
+          taskCount: 4,
+          distribution: [6, 6, 6, 7],
+          itemCount: 25,
+        }
+      ),
+    /باید دقیقاً ۳ گزینهٔ متفاوت داشته باشد/
+  );
+
+  // Rejects Persian text inside options
+  assert.throws(
+    () =>
+      normalizeAndValidateCertificationTasks(
+        mkDeleA2ListeningTasks({ 1: { options: ['ساعت شش صبح', 'Opción dos', 'Opción tres'] } }),
+        {
+          family: 'DELE',
+          level: 'A2',
+          section: 'listening',
+          taskCount: 4,
+          distribution: [6, 6, 6, 7],
+          itemCount: 25,
+        }
+      ),
+    /باید به زبان اسپانیایی باشند/
+  );
+
+  // Passes when DELE A2 follows official audio modes (2-speaker dialogues + 6/7 numbered announcements)
+  const valid = normalizeAndValidateCertificationTasks(mkDeleA2ListeningTasks(), {
+    family: 'DELE',
+    level: 'A2',
+    section: 'listening',
+    taskCount: 4,
+    distribution: [6, 6, 6, 7],
+    itemCount: 25,
+  });
+  assert.equal(valid.length, 4);
+  assert.equal(countNumberedMonologueSpeakers(valid[1].stimulusEs), 6);
+  assert.equal(countNumberedMonologueSpeakers(valid[3].stimulusEs), 7);
+
+  // Also detects & splits inline concatenated labels without whitespace ("...equipo.HABLANTE 2: ...")
+  const inlineSix = Array.from({ length: 6 }, (_, i) => `HABLANTE ${i + 1}: El tren sale a las ${i + 1}.`).join('');
+  assert.equal(countNumberedMonologueSpeakers(inlineSix), 6);
+  const parsedInline = parseExamListeningScript(inlineSix, 'DELE', 3);
+  assert.equal(parsedInline.mode, 'multi_monologue');
+  assert.equal(parsedInline.speakerCount, 6);
+  assert.equal(parsedInline.turns.length, 6);
+});
+
+test('picture-word curated catalog covers all 42 words and filters out multi-character or unrelated photos', async () => {
+  const { CURATED_SINGLE_SUBJECT_IMAGES } = await import('./openverseImages');
+  const expectedIds = [
+    'pw-manzana', 'pw-platano', 'pw-cereza', 'pw-pescado', 'pw-cafe', 'pw-comida',
+    'pw-casa', 'pw-puerta', 'pw-silla', 'pw-lampara', 'pw-libro', 'pw-lapiz',
+    'pw-perro', 'pw-gato', 'pw-pajaro', 'pw-flor', 'pw-sol', 'pw-luna',
+    'pw-arbol', 'pw-montana', 'pw-playa', 'pw-lluvia', 'pw-nieve', 'pw-viento',
+    'pw-coche', 'pw-bici', 'pw-tren', 'pw-avion', 'pw-autobus', 'pw-paraguas',
+    'pw-camisa', 'pw-zapatos', 'pw-mochila', 'pw-reloj', 'pw-telefono', 'pw-camara',
+    'pw-llave', 'pw-maletin', 'pw-guitarra', 'pw-paleta', 'pw-pastillas', 'pw-medico',
+  ];
+  for (const id of expectedIds) {
+    const entries = CURATED_SINGLE_SUBJECT_IMAGES[id];
+    assert.ok(Array.isArray(entries) && entries.length >= 1, `Missing curated image for ${id}`);
+    assert.ok(entries[0].thumbnail.startsWith('https://'), `Invalid URL for ${id}`);
+  }
+
+  const base = {
+    thumbnail: 'https://example.test/thumb.jpg',
+    url: 'https://example.test/full.jpg',
+    license: 'cc0',
+    width: 1200,
+    height: 900,
+  };
+  const shirtFiltered = normalizeOpenverseImages([
+    { id: 'bad1', title: 'Smiling woman wearing a button up shirt', ...base },
+    { id: 'bad2', title: 'Group of friends in neon shirts', ...base },
+    { id: 'bad3', title: 'DSC27457 trip photo', ...base },
+    { id: 'good1', title: 'Folded white dress shirt', ...base },
+  ], 'folded dress shirt');
+  assert.deepEqual(shirtFiltered.map((x) => x.id), ['good1']);
+
+  const bagFiltered = normalizeOpenverseImages([
+    { id: 'badbag1', title: 'Kim and Khloe Kardashian Handbag', ...base },
+    { id: 'badbag2', title: 'Five soccer players photoshopped with handbags', ...base },
+    { id: 'goodbag1', title: 'Brown leather handbag on table', ...base },
+  ], 'handbag tote bag');
+  assert.deepEqual(bagFiltered.map((x) => x.id), ['goodbag1']);
+
+  const dogFiltered = normalizeOpenverseImages([
+    { id: 'baddog', title: 'Family with dog in park', ...base },
+    { id: 'gooddog', title: 'Golden retriever dog portrait', ...base },
+  ], 'single dog');
+  assert.deepEqual(dogFiltered.map((x) => x.id), ['gooddog']);
+});
+
+test('scientific and literary library texts cover A1-B2 evenly and filter/group cleanly', async () => {
+  const { SCIENTIFIC_LITERARY_TEXTS, filterAcademicTexts, groupTextsByLevel } = await import('../data/scientificLiteraryTexts');
+  assert.equal(SCIENTIFIC_LITERARY_TEXTS.length, 16);
+  const ids = new Set(SCIENTIFIC_LITERARY_TEXTS.map((item) => item.id));
+  assert.equal(ids.size, 16, 'All scientific and literary text IDs must be unique');
+
+  for (const level of ['A1', 'A2', 'B1', 'B2'] as const) {
+    const atLevel = SCIENTIFIC_LITERARY_TEXTS.filter((item) => item.level === level);
+    assert.equal(atLevel.length, 4, `Level ${level} should have 4 texts`);
+    assert.equal(atLevel.filter((item) => item.genre === 'scientific').length, 2, `Level ${level} should have 2 scientific texts`);
+    assert.equal(atLevel.filter((item) => item.genre === 'literary').length, 2, `Level ${level} should have 2 literary texts`);
+  }
+
+  for (const item of SCIENTIFIC_LITERARY_TEXTS) {
+    assert.ok(item.titleEs.trim() && item.titleFa.trim(), `Missing bilingual title for ${item.id}`);
+    assert.ok(item.disciplineFa?.trim() && item.disciplineEs?.trim(), `Missing discipline for ${item.id}`);
+    assert.ok(item.paragraphs.length >= 4, `${item.id} needs >= 4 paragraphs`);
+    assert.ok(item.glossary.length >= 4, `${item.id} needs >= 4 glossary items`);
+    assert.equal(item.readingQuestions?.length, 3, `${item.id} must define 3 comprehension questions`);
+    const questions = getReadingQuestionsForStory(item);
+    assert.ok(questions.length >= 3, `${item.id} must return at least 3 comprehension questions`);
+    for (const q of questions) {
+      assert.equal(q.options.length, 3);
+      assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length);
+    }
+  }
+
+  const onlyScientificB2 = filterAcademicTexts(SCIENTIFIC_LITERARY_TEXTS, { genre: 'scientific', level: 'B2' });
+  assert.equal(onlyScientificB2.length, 2);
+  assert.ok(onlyScientificB2.every((item) => item.genre === 'scientific' && item.level === 'B2'));
+
+  const searchGps = filterAcademicTexts(SCIENTIFIC_LITERARY_TEXTS, { query: 'GPS' });
+  assert.equal(searchGps.length, 1);
+  assert.equal(searchGps[0].id, 'sci-b2-relatividad-gps');
+
+  const grouped = groupTextsByLevel(filterAcademicTexts(SCIENTIFIC_LITERARY_TEXTS, { genre: 'literary' }));
+  assert.deepEqual(grouped.map((g) => g.level), ['A1', 'A2', 'B1', 'B2']);
+  assert.ok(grouped.every((g) => g.items.length === 2));
+});
+
+test('mergeAcademicLibraryTexts separates stories, preserves overrides, puts custom uploads first, and respects hidden IDs', async () => {
+  const {
+    SCIENTIFIC_LITERARY_TEXTS,
+    isAcademicLibraryItem,
+    mergeAcademicLibraryTexts,
+  } = await import('../data/scientificLiteraryTexts');
+
+  const customSci = {
+    ...SCIENTIFIC_LITERARY_TEXTS[0],
+    id: 'custom-acad-1',
+    titleEs: 'La energía solar',
+    titleFa: 'انرژی خورشیدی',
+    genre: 'scientific' as const,
+    isCustom: true,
+  };
+  const builtInOverride = {
+    ...SCIENTIFIC_LITERARY_TEXTS[1],
+    coverImage: 'idb://sci-a1-plantas-respiran',
+  };
+  const customStory = {
+    ...SCIENTIFIC_LITERARY_TEXTS[0],
+    id: 'custom-st-99',
+    genre: undefined,
+    isCustom: true,
+  };
+
+  assert.equal(isAcademicLibraryItem(customSci), true);
+  assert.equal(isAcademicLibraryItem(customStory), false);
+
+  const merged = mergeAcademicLibraryTexts(
+    SCIENTIFIC_LITERARY_TEXTS,
+    [customSci, builtInOverride, customStory],
+    ['lit-a1-molinos-mancha']
+  );
+
+  assert.equal(merged.length, 16, '1 custom added + 16 built-in - 1 hidden = 16');
+  assert.equal(merged[0].id, 'custom-acad-1', 'Newly uploaded academic text appears first');
+  assert.equal(merged.some((item) => item.id === 'custom-st-99'), false, 'Non-academic stories stay excluded');
+  assert.equal(merged.some((item) => item.id === 'lit-a1-molinos-mancha'), false, 'Hidden IDs are filtered out');
+  const overridden = merged.filter((item) => item.id === SCIENTIFIC_LITERARY_TEXTS[1].id);
+  assert.equal(overridden.length, 1, 'Overridden built-in text must not duplicate');
+  assert.equal(overridden[0].coverImage, 'idb://sci-a1-plantas-respiran');
+});
+
+test('academic cover classifier assigns all 12 dedicated categories to built-in and uploaded texts', async () => {
+  const {
+    ACADEMIC_COVER_CATEGORIES,
+    ACADEMIC_COVER_CATEGORY_META,
+    classifyAcademicCoverCategory,
+    inferAcademicGenreFromText,
+    resolveAcademicCoverCategory,
+    SCIENTIFIC_LITERARY_TEXTS,
+  } = await import('../data/scientificLiteraryTexts');
+
+  assert.equal(ACADEMIC_COVER_CATEGORIES.length, 12, 'Expected 12 dedicated academic cover categories');
+
+  const expectedBuiltIns: Record<string, string> = {
+    'sci-a1-ciclo-agua': 'sci-earth',
+    'sci-a1-plantas-respiran': 'sci-botany',
+    'sci-a2-luz-arcoiris': 'sci-physics',
+    'sci-a2-abejas-polinizacion': 'sci-botany',
+    'sci-b1-memoria-cerebro': 'sci-biology',
+    'sci-b1-corrientes-oceanicas': 'sci-ocean',
+    'sci-b2-relatividad-gps': 'sci-space',
+    'sci-b2-ia-lenguaje': 'sci-computing',
+    'lit-a1-molinos-mancha': 'lit-classic',
+    'lit-a1-luna-olivar': 'lit-poetry',
+    'lit-a2-cartas-pueblo': 'lit-chronicle',
+    'lit-a2-reloj-estacion': 'lit-travel',
+    'lit-b1-espejo-palabras': 'lit-essay',
+    'lit-b1-lluvia-cristales': 'lit-poetry',
+    'lit-b2-caminos-castilla': 'lit-classic',
+    'lit-b2-biblioteca-memoria': 'lit-essay',
+  };
+
+  const usedCategories = new Set<string>();
+  for (const item of SCIENTIFIC_LITERARY_TEXTS) {
+    const category = resolveAcademicCoverCategory(item);
+    usedCategories.add(category);
+    assert.equal(category, expectedBuiltIns[item.id], `Unexpected cover category for ${item.id}`);
+    assert.equal(ACADEMIC_COVER_CATEGORY_META[category].genre, item.genre);
+  }
+  assert.equal(usedCategories.size, 12, 'Every built-in academic cover category should be represented');
+
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'La refracción de la luz y los prismas ópticos',
+      titleFa: 'شکست نور و منشورهای نوری',
+      paragraphs: [{ es: 'La física estudia la óptica y la energía cuántica.', fa: 'فیزیک اپتیک و انرژی کوانتومی را بررسی می‌کند.' }],
+    }),
+    'sci-physics'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'Los agujeros negros y las galaxias lejanas',
+      titleFa: 'سیاه‌چاله‌ها و کهکشان‌های دوردست',
+      paragraphs: [{ es: 'La astronomía espacial estudia la órbita de cada planeta.', fa: 'نجوم فضایی مدار هر سیاره را بررسی می‌کند.' }],
+    }),
+    'sci-space'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'Algoritmos de inteligencia artificial y código',
+      titleFa: 'الگوریتم‌های هوش مصنوعی و رایانه',
+      paragraphs: [{ es: 'El software y la computación transforman la tecnología moderna.', fa: 'نرم‌افزار و فناوری دیجیتال جهان را دگرگون می‌کنند.' }],
+    }),
+    'sci-computing'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'El deshielo de los glaciares y el clima',
+      titleFa: 'ذوب یخچال‌ها و اقلیم زمین',
+      paragraphs: [{ es: 'La geología y la atmósfera regulan las lluvias.', fa: 'زمین‌شناسی و اتمسفر بارش را تنظیم می‌کنند.' }],
+    }),
+    'sci-earth'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'Las corrientes del océano y los arrecifes marinos',
+      titleFa: 'جریان‌های اقیانوسی و مرجان‌های دریایی',
+      paragraphs: [{ es: 'La oceanografía estudia la salinidad y la profundidad marina.', fa: 'اقیانوس‌شناسی شوری آب دریا را بررسی می‌کند.' }],
+    }),
+    'sci-ocean'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'La fotosíntesis en los bosques y las flores',
+      titleFa: 'فتوسنتز در جنگل‌ها و گیاهان',
+      paragraphs: [{ es: 'Las abejas y la polinización protegen el ecosistema.', fa: 'زنبورها و گرده‌افشانی اکوسیستم را حفظ می‌کنند.' }],
+    }),
+    'sci-botany'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'Las neuronas y la genética celular',
+      titleFa: 'نورون‌ها و ژنتیک سلولی',
+      paragraphs: [{ es: 'La biología explica cómo el cerebro guarda recuerdos.', fa: 'زیست‌شناسی توضیح می‌دهد مغز چگونه خاطره می‌سازد.' }],
+    }),
+    'sci-biology'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'Crónica de caballeros en Castilla',
+      titleFa: 'روایت شوالیه‌ها در کاستیا',
+      paragraphs: [{ es: 'Una novela clásica de Cervantes y los molinos.', fa: 'رمانی کلاسیک درباره سروانتس.' }],
+    }),
+    'lit-classic'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'Poemas nocturnos bajo la luna',
+      titleFa: 'شعرهای شبانه زیر نور ماه',
+      paragraphs: [{ es: 'Versos de poesía lírica entre hojas de otoño.', fa: 'سروده‌هایی شاعرانه در پاییز.' }],
+    }),
+    'lit-poetry'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'Ensayo sobre la filosofía del lenguaje',
+      titleFa: 'جستاری در فلسفه زبان و کتابخانه',
+      paragraphs: [{ es: 'Los manuscritos antiguos enriquecen nuestra lectura crítica.', fa: 'نسخه‌های خطی خوانش نقادانه ما را غنی می‌کنند.' }],
+    }),
+    'lit-essay'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'Diario de viaje en tren por el otoño',
+      titleFa: 'سفرنامه قطار در فصل پاییز',
+      paragraphs: [{ es: 'En el andén de la estación espera el viajero con su maleta.', fa: 'مسافر با چمدان روی سکوی ایستگاه منتظر است.' }],
+    }),
+    'lit-travel'
+  );
+  assert.equal(
+    classifyAcademicCoverCategory({
+      titleEs: 'Crónica del pueblo y los balcones con geranios',
+      titleFa: 'گزارش ادبی از روستا و بالکن‌های شمعدانی',
+      paragraphs: [{ es: 'En la plaza del barrio antiguo la tradición popular sigue viva.', fa: 'در میدان محله قدیمی سنت بومی زنده است.' }],
+    }),
+    'lit-chronicle'
+  );
+
+  assert.equal(
+    inferAcademicGenreFromText({
+      titleEs: 'Antología de poesía y versos románticos',
+      paragraphs: [{ es: 'Cada poema canta la melancolía de la lluvia.', fa: 'هر شعر اندوه باران را می‌سراید.' }],
+    }),
+    'literary'
+  );
+  assert.equal(
+    inferAcademicGenreFromText({
+      titleEs: 'La fotosíntesis en los bosques húmedos',
+      paragraphs: [{ es: 'Las plantas producen oxígeno mediante energía solar.', fa: 'گیاهان با انرژی خورشیدی اکسیژن می‌سازند.' }],
+    }),
+    'scientific'
+  );
+
+  assert.equal(
+    resolveAcademicCoverCategory({ genre: 'scientific', coverCategory: 'sci-ocean', titleEs: 'Texto general' }),
+    'sci-ocean'
+  );
+  assert.equal(
+    resolveAcademicCoverCategory({ genre: 'literary', coverCategory: 'sci-space', titleEs: 'Poema de otoño' }),
+    'lit-poetry'
+  );
+});
+
+test('webLibraryLogic validates URLs, extracts citations, deduplicates results, and builds StoryItems', async () => {
+  const {
+    buildStoryItemFromWebExtract,
+    extractUrlCitationsFromInteractionSteps,
+    isSafeHttpUrl,
+    normalizeWebSearchResults,
+  } = await import('./webLibraryLogic');
+
+  assert.equal(isSafeHttpUrl('https://cvc.cervantes.es/aula/lecturas/'), true);
+  assert.equal(isSafeHttpUrl('http://example.org/story'), true);
+  assert.equal(isSafeHttpUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeHttpUrl('data:text/html,<script>'), false);
+  assert.equal(isSafeHttpUrl(''), false);
+
+  const citations = extractUrlCitationsFromInteractionSteps([
+    {
+      type: 'model_output',
+      content: [
+        {
+          type: 'text',
+          text: 'Result',
+          annotations: [
+            { type: 'url_citation', url: 'https://www.agenciasinc.es/Noticias/Espacio', title: 'Agencia SINC' },
+            { type: 'url_citation', url: 'https://www.agenciasinc.es/Noticias/Espacio', title: 'Duplicate' },
+            { type: 'url_citation', url: 'javascript:void(0)', title: 'Unsafe' },
+          ],
+        },
+      ],
+    },
+  ]);
+  assert.equal(citations.length, 1);
+  assert.equal(citations[0].title, 'Agencia SINC');
+
+  const normalized = normalizeWebSearchResults({
+    rawItems: [
+      {
+        titleEs: 'Los misterios de los océanos profundos',
+        titleFa: 'رازهای اعماق اقیانوس‌ها',
+        summaryFa: 'مقاله‌ای درباره جریان‌های دریایی و موجودات اعماق.',
+        excerptEs: 'El océano cubre más del setenta por ciento de la Tierra.',
+        level: 'B1',
+        kind: 'scientific',
+        sourceUrl: 'javascript:bad()',
+      },
+      {
+        titleEs: 'Los misterios de los océanos profundos',
+        titleFa: 'تکراری',
+      },
+      {
+        titleEs: '   ',
+      },
+    ],
+    citations,
+    requestedLevel: 'B1',
+    requestedKind: 'scientific',
+  });
+  assert.equal(normalized.length, 1, 'Duplicates and blank titles must be skipped');
+  assert.equal(normalized[0].coverCategory, 'sci-ocean', 'Auto cover category matches ocean topic');
+  assert.equal(normalized[0].sourceUrl, 'https://www.agenciasinc.es/Noticias/Espacio', 'Unsafe URL falls back to citation URL');
+
+  const storyItem = buildStoryItemFromWebExtract({
+    id: 'web-acad-test-1',
+    searchResult: normalized[0],
+    extracted: {
+      titleEs: 'Los misterios de los océanos profundos',
+      titleFa: 'رازهای اعماق اقیانوس‌ها',
+      summaryFa: 'مقاله علمی دوزبانه درباره اقیانوس‌ها.',
+      paragraphs: [
+        { es: 'El océano profundo guarda ecosistemas fascinantes.', fa: 'اعماق اقیانوس اکوسیستم‌های شگفت‌انگیزی دارد.', speaker: 'narrator' },
+      ],
+      glossary: [{ word: 'ecosistema', meaningFa: 'اکوسیستم', pronunciation: 'اِکوسیستما' }],
+      readingQuestions: [
+        {
+          questionFa: 'اعماق اقیانوس چه چیزی دارد؟',
+          questionEs: '¿Qué guarda el océano profundo?',
+          options: ['Ecosistemas fascinantes.', 'Montañas secas.', 'Ciudades antiguas.'],
+          correctIndex: 0,
+          explanationFa: 'در بند اول متن ذکر شده است.',
+        },
+        {
+          questionFa: 'سؤال ناقص با گزینه تکراری',
+          questionEs: 'Invalid duplicate',
+          options: ['Igual', 'Igual', 'Otro'],
+          correctIndex: 0,
+          explanationFa: 'باید فیلتر شود.',
+        },
+      ],
+    },
+  });
+
+  assert.equal(storyItem.id, 'web-acad-test-1');
+  assert.equal(storyItem.genre, 'scientific');
+  assert.equal(storyItem.coverCategory, 'sci-ocean');
+  assert.equal(storyItem.sourceUrl, 'https://www.agenciasinc.es/Noticias/Espacio');
+  assert.equal(storyItem.paragraphs.length, 1);
+  assert.equal(storyItem.glossary.length, 1);
+  assert.equal(storyItem.readingQuestions?.length, 1, 'Duplicate-option quiz question must be filtered out');
+});
+
+test('freeWebLibrary pure helpers clean HTML, split extracts, detect Persian, and pick glossary terms', async () => {
+  const {
+    cleanSnippetText,
+    cleanWikisourceSnippet,
+    extractCandidateGlossaryWords,
+    getCanonicalWorkKey,
+    hasPersianScript,
+    splitSpanishExtractIntoParagraphs,
+  } = await import('../../server/freeWebLibrary');
+
+  assert.equal(hasPersianScript('فضا و نجوم'), true);
+  assert.equal(hasPersianScript('astronomía y planetas'), false);
+  assert.equal(cleanSnippetText('<span class="searchmatch">Quijote</span> &amp; Sancho'), 'Quijote & Sancho');
+  assert.equal(
+    cleanWikisourceSnippet('i: i ← Advertencia Obras de Cervantes descargar como →'),
+    'Obras de Cervantes'
+  );
+  assert.equal(
+    getCanonicalWorkKey('Misterio (Bazán)/11'),
+    getCanonicalWorkKey('Misterio (Bazán)/18')
+  );
+  assert.equal(
+    getCanonicalWorkKey('El ingenioso hidalgo Don Quijote (1842)/Tomo I'),
+    getCanonicalWorkKey('El ingenioso hidalgo Don Quijote/Tomo II')
+  );
+
+  const rawExtract = `== Introducción ==\nLos agujeros negros son regiones del espacio con una gravedad extremadamente intensa [1]. Ni siquiera la luz puede escapar una vez que cruza el horizonte de sucesos.\n\n== Formación ==\nSe forman cuando estrellas muy masivas agotan su combustible nuclear y colapsan bajo su propio peso gravitatorio en el centro de las galaxias.`;
+  const paragraphs = splitSpanishExtractIntoParagraphs(rawExtract, 4, 240);
+  assert.equal(paragraphs.length, 2);
+  assert.equal(paragraphs[0].includes('=='), false, 'Wiki headings must be stripped');
+  assert.equal(paragraphs[0].includes('[1]'), false, 'Citation brackets must be stripped');
+
+  const glossary = extractCandidateGlossaryWords(paragraphs.join(' '), 5);
+  assert.ok(glossary.length >= 3, 'Should extract meaningful Spanish glossary words');
+  assert.equal(glossary.includes('puede'), false, 'Stopwords must be excluded');
+});
+
+test('freeWebLibrary open-web parser enforces domain diversity, SSRF guards, and clean article extraction', async () => {
+  const {
+    extractGutenbergBody,
+    extractReadableTextFromHtml,
+    isBlockedWebDomain,
+    isPrivateIpAddress,
+    parseDuckDuckGoHtmlResults,
+    selectDiverseCandidates,
+  } = await import('../../server/freeWebLibrary');
+
+  assert.equal(isBlockedWebDomain('https://es.scribd.com/doc/123'), true);
+  assert.equal(isBlockedWebDomain('https://www.youtube.com/watch?v=abc'), true);
+  assert.equal(isBlockedWebDomain('https://example.org/file.pdf'), true);
+  assert.equal(isBlockedWebDomain('https://ciencia.nasa.gov/universo/'), false);
+
+  assert.equal(isPrivateIpAddress('127.0.0.1'), true);
+  assert.equal(isPrivateIpAddress('169.254.169.254'), true);
+  assert.equal(isPrivateIpAddress('10.0.0.5'), true);
+  assert.equal(isPrivateIpAddress('192.168.1.10'), true);
+  assert.equal(isPrivateIpAddress('::1'), true);
+  assert.equal(isPrivateIpAddress('93.184.216.34'), false);
+
+  const mockHtml = `
+    <html><head><style>body{}</style><script>alert(1)</script></head>
+    <body>
+      <nav>Menú principal Buscar Inicio</nav>
+      <article>
+        <p>La exploración espacial moderna nos permite estudiar planetas lejanos con una precisión extraordinaria.</p>
+        <p>Gracias a los telescopios orbitales, los astrónomos observan galaxias formadas hace miles de millones de años.</p>
+        <p>Cookies: acepta nuestra política de privacidad para continuar navegando por el sitio web.</p>
+      </article>
+      <footer>Todos los derechos reservados © 2026</footer>
+    </body></html>`;
+  const extracted = extractReadableTextFromHtml(mockHtml, 1000);
+  assert.equal(extracted.includes('exploración espacial moderna'), true);
+  assert.equal(extracted.includes('telescopios orbitales'), true);
+  assert.equal(extracted.includes('Cookies'), false, 'Boilerplate lines must be excluded');
+  assert.equal(extracted.includes('alert(1)'), false, 'Scripts must be stripped');
+
+  const gutenbergRaw = `Header info\n*** START OF THE PROJECT GUTENBERG EBOOK CUENTOS ***\n\nEn una tarde tranquila de otoño, el viajero llegó a la pequeña estación del norte con un libro viejo bajo el brazo.\n\nLas luces de la ciudad brillaban detrás de la niebla mientras esperaba el último tren hacia Madrid.\n\n*** END OF THE PROJECT GUTENBERG EBOOK CUENTOS ***\nFooter`;
+  const gBody = extractGutenbergBody(gutenbergRaw, 1000);
+  assert.equal(gBody.includes('pequeña estación del norte'), true);
+  assert.equal(gBody.includes('Header info'), false);
+
+  const ddgHtml = `
+    <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fciencia.nasa.gov%2Funiverso%2F">Universo - NASA Ciencia</a>
+    <a class="result__snippet">Explora galaxias, planetas y agujeros negros en español con artículos actualizados.</a>
+    <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.scribd.com%2Fdoc%2F9">Documento bloqueado</a>
+    <a class="result__snippet">No debe aparecer este resultado.</a>
+    <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fes.wikipedia.org%2Fwiki%2FAstronom%C3%ADa">Astronomía - Wikipedia</a>
+    <a class="result__snippet">La astronomía es la ciencia natural que estudia los cuerpos celestes.</a>
+  `;
+  const parsed = parseDuckDuckGoHtmlResults(ddgHtml, 'scientific', 8);
+  assert.equal(parsed.length, 2, 'Blocked Scribd domain must be filtered out');
+  assert.equal(parsed[0].sourceName, 'NASA Ciencia');
+  assert.ok(parsed[0].priority > parsed[1].priority, 'Non-wiki web sources should outrank Wikipedia');
+
+  const diverse = selectDiverseCandidates([
+    { titleEs: 'Wiki Uno', excerptEs: '...', sourceName: 'Wikipedia (es)', sourceUrl: 'https://es.wikipedia.org/wiki/Uno', disciplineEs: 'Enc', disciplineFa: '', priority: 35 },
+    { titleEs: 'Wiki Dos', excerptEs: '...', sourceName: 'Wikipedia (es)', sourceUrl: 'https://es.wikipedia.org/wiki/Dos', disciplineEs: 'Enc', disciplineFa: '', priority: 35 },
+    { titleEs: 'NASA Uno', excerptEs: '...', sourceName: 'NASA Ciencia', sourceUrl: 'https://ciencia.nasa.gov/1', disciplineEs: 'Sci', disciplineFa: '', priority: 100 },
+    { titleEs: 'SINC Uno', excerptEs: '...', sourceName: 'Agencia SINC', sourceUrl: 'https://www.agenciasinc.es/1', disciplineEs: 'Sci', disciplineFa: '', priority: 100 },
+    { titleEs: 'BBC Uno', excerptEs: '...', sourceName: 'BBC Mundo', sourceUrl: 'https://www.bbc.com/mundo/1', disciplineEs: 'Sci', disciplineFa: '', priority: 100 },
+    { titleEs: 'DOAJ Uno', excerptEs: '...', sourceName: 'Revista Física', sourceUrl: 'https://revistas.usal.es/1', disciplineEs: 'Sci', disciplineFa: '', priority: 88 },
+    { titleEs: 'Cultura Uno', excerptEs: '...', sourceName: 'Cultura Genial', sourceUrl: 'https://www.culturagenial.com/es/1', disciplineEs: 'Sci', disciplineFa: '', priority: 100 },
+  ], 8);
+  const wikiCount = diverse.filter((d) => d.sourceUrl.includes('wikipedia.org')).length;
+  assert.equal(wikiCount, 1, 'Wikipedia must be capped at 1 result when diverse sources exist');
+  assert.equal(diverse[0].sourceName, 'NASA Ciencia');
+});
+
+test('freeWebLibrary blocks blurb/catalog domains, filters listicles, and summarizes extractively in order', async () => {
+  const {
+    cleanSnippetText,
+    countWords,
+    isBlockedWebDomain,
+    isLowQualityListicleOrBlurb,
+    summarizeSpanishTextExtractively,
+  } = await import('../../server/freeWebLibrary');
+
+  assert.equal(
+    cleanSnippetText('EL EXTRA&Ntilde;O d&iacute;a &laquo;ocurri&oacute;&raquo; &#x00E9;xito'),
+    'EL EXTRAÑO día «ocurrió» éxito'
+  );
+  assert.equal(isLowQualityListicleOrBlurb('Los 25 libros de misterio que más nos gustan', 'https://www.hola.com/x'), true);
+  assert.equal(isLowQualityListicleOrBlurb('Reseña y sinopsis de la novela', 'https://example.org/post'), true);
+  assert.equal(isLowQualityListicleOrBlurb('El almohadón de plumas', 'https://ciudadseva.com/texto/el-almohadon-de-plumas/'), false);
+
+  assert.equal(isBlockedWebDomain('https://openlibrary.org/works/OL1W'), true);
+  assert.equal(isBlockedWebDomain('https://www.goodreads.com/book/show/1'), true);
+  assert.equal(isBlockedWebDomain('https://news.google.com/rss/articles/abc'), true);
+  assert.equal(isBlockedWebDomain('https://www.hola.com/actualidad/2025'), true);
+  assert.equal(isBlockedWebDomain('https://www.scielo.cl/scielo.php'), true);
+  assert.equal(isBlockedWebDomain('https://ciudadseva.com/texto/el-almohadon-de-plumas/'), false);
+  assert.equal(isBlockedWebDomain('https://theconversation.com/es/ciencia-123'), false);
+
+  const { isGoodPersianTranslation } = await import('../../server/freeWebLibrary');
+  const { normalizeSummaryPercent } = await import('./webLibraryLogic');
+
+  assert.equal(normalizeSummaryPercent('full'), 100);
+  assert.equal(normalizeSummaryPercent('light'), 70);
+  assert.equal(normalizeSummaryPercent('medium'), 40);
+  assert.equal(normalizeSummaryPercent('short'), 20);
+  assert.equal(normalizeSummaryPercent(60), 60);
+  assert.equal(normalizeSummaryPercent(35), 40);
+  assert.equal(normalizeSummaryPercent(10), 100);
+
+  assert.equal(isGoodPersianTranslation('این یک ترجمه روان و کامل فارسی است.'), true);
+  assert.equal(isGoodPersianTranslation('En una estación antigua de Toledo el reloj marcaba las siete.'), false);
+  assert.equal(isGoodPersianTranslation('یا El hecho ocurrió en un día crudo y ventoso de marzo en Madrid.'), false);
+  assert.equal(isGoodPersianTranslation(''), false);
+
+  const paragraphs = [
+    'En una estación antigua de Toledo, el reloj de la torre marcaba las siete de la tarde. La lluvia fina cubría los adoquines grises y el olor del café recién hecho salía de la pequeña cafetería cercana.',
+    'El viajero guardó su cuaderno azul en el abrigo y observó cómo llegaba el último tren nocturno desde Madrid con luces cálidas en cada ventanilla.',
+    'Dentro del vagón había silencio, salvo el murmullo constante de las ruedas sobre el hierro húmedo y el sonido de un periódico doblándose despacio.',
+    'Una mujer mayor leía una carta amarillenta junto a la ventana empañada mientras los olivares desaparecían en la oscuridad de la llanura manchega.',
+    'Al llegar a Ciudad Real subió un joven violinista que llevaba una funda desgastada y una sonrisa cansada tras horas de concierto.',
+    'Cuando el conductor anunció la próxima parada en Córdoba, el cielo ya estaba completamente despejado y las estrellas iluminaban todo el valle.',
+    'El viajero recordó la promesa que había escrito cinco años atrás en ese mismo tren y sacó su bolígrafo negro para añadir una línea nueva.',
+    'Al amanecer caminó lentamente por el patio de los naranjos y comprendió que algunos viajes terminan justo cuando volvemos a escuchar nuestra propia historia.',
+  ];
+  const longText = paragraphs.join('\n\n');
+
+  const fullWords = countWords(longText);
+  const fullOut = summarizeSpanishTextExtractively(longText, 100);
+  const p80Out = summarizeSpanishTextExtractively(longText, 80);
+  const p50Out = summarizeSpanishTextExtractively(longText, 50);
+  const p20Out = summarizeSpanishTextExtractively(longText, 20);
+
+  assert.deepEqual(fullOut, paragraphs, 'Full mode (100%) must keep original paragraphs verbatim');
+  assert.equal(p20Out[0], paragraphs[0], 'Condensed fallback must keep the opening paragraph');
+  assert.equal(p20Out[p20Out.length - 1], paragraphs[paragraphs.length - 1], 'Condensed fallback must keep the closing paragraph');
+  assert.ok(countWords(p80Out.join(' ')) <= fullWords, '80% must not exceed full text');
+  assert.ok(countWords(p50Out.join(' ')) < countWords(p80Out.join(' ')), '50% must be shorter than 80%');
+  assert.ok(countWords(p20Out.join(' ')) < countWords(p50Out.join(' ')), '20% must be shorter than 50%');
+
+  const p50Indices = p50Out.map((p) => paragraphs.indexOf(p));
+  assert.ok(p50Indices.every((idx) => idx >= 0), 'Every paragraph must remain intact (no choppy fragments)');
+  for (let i = 1; i < p50Indices.length; i++) {
+    assert.ok(p50Indices[i] > p50Indices[i - 1], 'Paragraphs must preserve chronological narrative order');
+  }
+});
+
+
+
+
+
+

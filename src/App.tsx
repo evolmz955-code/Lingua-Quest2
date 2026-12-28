@@ -6,6 +6,11 @@ import { MORE_STORIES } from './data/moreStories';
 import { EXTENDED_GRAMMAR_LESSONS } from './data/grammarExtended';
 import { FOUNDATION_GRAMMAR_LESSONS } from './data/grammarFoundations';
 import {
+  isAcademicLibraryItem,
+  mergeAcademicLibraryTexts,
+  SCIENTIFIC_LITERARY_TEXTS,
+} from './data/scientificLiteraryTexts';
+import {
   AlertCircle,
   BookOpen,
   BookOpenCheck,
@@ -665,11 +670,21 @@ export default function App() {
   // Merge default readers with saved overrides by id. Updating a built-in story
   // (for example, replacing its cover) must replace that reader, not duplicate it.
   const storyById = new Map<string, StoryItem>();
-  for (const story of [...INITIAL_STORIES, ...EXTENDED_STORIES, ...MORE_STORIES, ...customStories]) {
+  for (const story of [
+    ...INITIAL_STORIES,
+    ...EXTENDED_STORIES,
+    ...MORE_STORIES,
+    ...customStories.filter((item) => !isAcademicLibraryItem(item)),
+  ]) {
     storyById.set(story.id, story);
   }
   const allStories = Array.from(storyById.values()).filter(
     (item) => !hiddenStoryIds.includes(item.id)
+  );
+  const allAcademicTexts = mergeAcademicLibraryTexts(
+    SCIENTIFIC_LITERARY_TEXTS,
+    customStories,
+    hiddenStoryIds
   );
 
   const handleSelectTab = (tab: AppTab) => {
@@ -756,7 +771,7 @@ export default function App() {
     (sentenceEs: string): string => {
       const cleanTarget = sentenceEs.trim().toLowerCase();
       if (!cleanTarget) return '';
-      for (const story of allStories) {
+      for (const story of [...allStories, ...allAcademicTexts]) {
         for (const para of story.paragraphs) {
           const pEs = para.es.trim().toLowerCase();
           if (pEs === cleanTarget || (cleanTarget.length >= 12 && pEs.includes(cleanTarget))) {
@@ -783,7 +798,7 @@ export default function App() {
       }
       return '';
     },
-    [allStories, allGrammar, allVocab, allSlangs]
+    [allStories, allAcademicTexts, allGrammar, allVocab, allSlangs]
   );
 
   const ensureExampleTranslation = useCallback(
@@ -963,7 +978,7 @@ export default function App() {
         }
       }
 
-      const storyGlossaryMatch = allStories
+      const storyGlossaryMatch = [...allStories, ...allAcademicTexts]
         .flatMap((st) => st.glossary)
         .find((g) => candidateForms.includes(g.word.toLowerCase()));
       if (storyGlossaryMatch) {
@@ -1051,7 +1066,7 @@ export default function App() {
         }
       }
     },
-    [allVocab, allSlangs, allVerbs, allStories, findLocalSentenceTranslation, ensureExampleTranslation]
+    [allVocab, allSlangs, allVerbs, allStories, allAcademicTexts, findLocalSentenceTranslation, ensureExampleTranslation]
   );
 
   const handleToggleLearnedVocab = (id: string) => {
@@ -1154,9 +1169,12 @@ export default function App() {
 
   const handleDeleteStory = (id: string) => {
     playSfx('pop');
-    const isBuiltInStory = [...INITIAL_STORIES, ...EXTENDED_STORIES, ...MORE_STORIES].some(
-      (story) => story.id === id
-    );
+    const isBuiltInStory = [
+      ...INITIAL_STORIES,
+      ...EXTENDED_STORIES,
+      ...MORE_STORIES,
+      ...SCIENTIFIC_LITERARY_TEXTS,
+    ].some((story) => story.id === id);
     if (isBuiltInStory) {
       // Removing a replaced-cover override must also hide the underlying built-in story;
       // otherwise the original card reappears immediately after deleting its override.
@@ -1593,6 +1611,7 @@ export default function App() {
           <LibraryView
             uiLang={uiLang}
             stories={allStories}
+            academicTexts={allAcademicTexts}
             hiddenCount={hiddenStoryIds.length}
             onAddStory={(story) => setCustomStories((prev) => [story, ...prev])}
             onUpdateStory={(story) => setCustomStories((prev) => {

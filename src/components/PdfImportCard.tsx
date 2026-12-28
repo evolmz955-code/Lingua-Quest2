@@ -12,6 +12,8 @@ interface PdfImportCardProps {
   availableCategories?: string[];
   title?: string;
   description?: string;
+  buttonLabel?: string;
+  extraBody?: Record<string, unknown>;
   uiLang?: UiLanguage;
   extraAction?: React.ReactNode;
   children?: React.ReactNode;
@@ -26,6 +28,8 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
   availableCategories = [],
   title = '',
   description = '',
+  buttonLabel,
+  extraBody,
   uiLang = 'fa',
   extraAction,
   children,
@@ -125,6 +129,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
             fileBase64,
             mimeType: resolvedMime,
             fileName: file.name,
+            ...(extraBody ?? {}),
             ...(targetModule === 'vocab' ? { existingCategories: availableCategories } : {}),
           }),
         },
@@ -246,7 +251,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
             ) : (
               <>
                 <FileUp className={`${compact ? 'h-3 w-3' : 'h-4 w-4'} shrink-0`} />
-                <span className="truncate">{t.common.uploadPdfBtn}</span>
+                <span className="truncate">{buttonLabel || t.common.uploadPdfBtn}</span>
               </>
             )}
           </button>

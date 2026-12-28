@@ -42,26 +42,26 @@ export interface ParsedExamAudioScript {
 export const CORE_MALE_VOICES: readonly ExamVoiceName[] = ['Charon', 'Puck', 'Fenrir', 'Orus'];
 export const CORE_FEMALE_VOICES: readonly ExamVoiceName[] = ['Aoede', 'Leda', 'Kore', 'Zephyr'];
 
-// Ordered for maximum pitch, timbre, and age contrast across consecutive speakers
+// Ordered for maximum verified F0/timbre/age contrast across consecutive speakers
 export const MALE_VOICES: readonly ExamVoiceName[] = [
   'Charon',   // deep resonant baritone
-  'Puck',     // bright energetic young man
+  'Puck',     // bright energetic young tenor
   'Fenrir',   // strong gravelly mature man
-  'Orus',     // steady calm mid-low adult
   'Algenib',  // deep husky older man
-  'Iapetus',  // clear crisp tenor
+  'Orus',     // steady calm mid-low adult
+  'Iapetus',  // clear crisp young male
+  'Schedar',  // neutral measured radio narrator
   'Umbriel',  // warm relaxed storyteller
-  'Schedar',  // neutral measured narrator
 ];
 export const FEMALE_VOICES: readonly ExamVoiceName[] = [
-  'Aoede',      // warm expressive adult woman
   'Leda',       // youthful light high pitch
+  'Gacrux',     // rich mature low alto
   'Kore',       // crisp firm news-anchor
   'Zephyr',     // bright lively fast cadence
-  'Gacrux',     // rich mature alto
+  'Aoede',      // warm expressive adult woman
+  'Callirrhoe', // easy-going conversational tone
   'Despina',    // smooth calm gentle woman
   'Erinome',    // sharp articulate speaker
-  'Callirrhoe', // easy-going conversational tone
 ];
 
 export const VOICE_PERSONA_DIRECTIONS: Readonly<Record<ExamVoiceName, string>> = {
@@ -237,6 +237,18 @@ const NON_SPEAKER_LABELS = new Set([
   'observación',
   'conclusion',
   'conclusión',
+  'conversacion',
+  'conversación',
+  'dialogo',
+  'diálogo',
+  'situacion',
+  'situación',
+  'escena',
+  'noticia',
+  'fragmento',
+  'llamada',
+  'caso',
+  'parte',
 ]);
 
 const KNOWN_MALE_NAMES = new Set([
@@ -390,11 +402,13 @@ function splitInlineSpeakerTurns(text: string): string[] {
   // If the script put multiple labeled speakers on a single paragraph, split cleanly before each label
   // Matches patterns like: "HOMBRE: Hola. MUJER: Buenos días." or "Cliente: ... Camarero: ..."
   const labelPattern =
-    /(?:^|\s)(\*{0,2}(?:[A-ZÁÉÍÓÚÑ][A-Za-záéíóúñÁÉÍÓÚÑ0-9]+(?:\s+[A-Za-záéíóúñÁÉÍÓÚÑ0-9]{1,14})?)\*{0,2}\s*:)/g;
+    /(?:^|[\s.!?…"»)])(\*{0,2}(?:[A-ZÁÉÍÓÚÑ][A-Za-záéíóúñÁÉÍÓÚÑ0-9]+(?:\s+[A-Za-záéíóúñÁÉÍÓÚÑ0-9]{1,14})?)\*{0,2}\s*:)/g;
   const matches: Array<{ index: number; rawLabel: string }> = [];
   let match: RegExpExecArray | null;
   while ((match = labelPattern.exec(text)) !== null) {
-    const startOffset = match.index + (match[0].startsWith(' ') ? 1 : 0);
+    const firstCh = match[0].charAt(0);
+    const hasPrefixDelimiter = /[\s.!?…"»)]/.test(firstCh);
+    const startOffset = match.index + (hasPrefixDelimiter ? 1 : 0);
     const rawLabel = match[1].replace(/\*/g, '').replace(/:$/, '').trim();
     const norm = normalizeLabelToken(rawLabel.replace(/\d+/g, ''));
     if (!rawLabel || rawLabel.length > 26 || NON_SPEAKER_LABELS.has(norm)) continue;
@@ -406,6 +420,7 @@ function splitInlineSpeakerTurns(text: string): string[] {
     const atSentenceStart =
       startOffset === 0 ||
       beforeChar === '\n' ||
+      /[.!?…"»)]/.test(beforeChar) ||
       /[.!?…"»)]/.test(beforePrev) ||
       (beforeChar === ' ' && /[.!?…"»):]/.test(text.slice(Math.max(0, startOffset - 4), startOffset)));
     const isKnown =
@@ -520,11 +535,26 @@ export function parseExamListeningScript(
   }
 
   if (matchedLabeledLines >= 2 && leadingUnlabeledLines.length > 0) {
-    // Only keep non-metadata leading line if it looks like real spoken Spanish (> 3 words) and prepend under a neutral opener
+    // Preserve spoken opener before first explicit label without creating a phantom 3rd speaker
+    // in a 2-speaker conversation (assign to the other labeled speaker when there are 2 speakers).
     const combinedLead = leadingUnlabeledLines.join(' ').trim();
     const isIntroHeading = /^(?:audio|pista|grabaci[oó]n|tarea|instrucciones|tema|t[ií]tulo)\b/i.test(combinedLead);
     if (!isIntroHeading && combinedLead.split(/\s+/).length >= 3) {
-      rawTurns.unshift({ label: 'Interlocutor 0', text: combinedLead });
+      const distinctLabels: string[] = [];
+      for (const turn of rawTurns) {
+        const nk = normalizeLabelToken(turn.label);
+        if (!distinctLabels.some((lbl) => normalizeLabelToken(lbl) === nk)) {
+          distinctLabels.push(turn.label);
+        }
+      }
+      const firstLabeled = distinctLabels[0] || '';
+      const secondLabeled = distinctLabels[1] || '';
+      const firstHasExplicitIndex = /\b1$/.test(firstLabeled.trim());
+      const openerLabel =
+        distinctLabels.length === 2 && !firstHasExplicitIndex && secondLabeled
+          ? secondLabeled
+          : 'Interlocutor 0';
+      rawTurns.unshift({ label: openerLabel, text: combinedLead });
     }
     leadingUnlabeledLines = [];
   }
@@ -630,10 +660,17 @@ export function parseExamListeningScript(
 
     const index = speakerMap.size;
     let gender = detectSpeakerGender(rawLabel, index);
-    // If there are only 2 speakers with generic/unlabeled names (e.g. Persona 1/2), ensure opposite genders
-    const isGeneric = /^(hablante|persona|interlocutor|voz|speaker|audio|mensaje|texto|a|b|c|d|e|f|g|h)\s*\d*$/i.test(
-      rawLabel.trim()
-    );
+    // Generic role or indexed candidate slots (e.g. Persona 1, Locutor 2, Anuncio 3, Invitado 4)
+    // alternate gender across consecutive speakers so 3+ speaker sets never share similar voices.
+    const trimmedLabel = rawLabel.trim();
+    const bareRoleToken = normalizeLabelToken(rawLabel.replace(/\d+/g, ''));
+    const hasExplicitHumanFirstName =
+      KNOWN_FEMALE_NAMES.has(bareRoleToken) || KNOWN_MALE_NAMES.has(bareRoleToken);
+    const hasSlotIndex = /\s*(?:\d{1,2}|[a-h])$/i.test(trimmedLabel) && !hasExplicitHumanFirstName;
+    const isGeneric =
+      /^(hablante|persona|interlocutor|interlocutora|locutor|locutora|voz|speaker|audio|mensaje|texto|grabacion|anuncio|aviso|monologo|opinion|testimonio|participante|candidato|candidata|invitado|invitada|entrevistado|entrevistada|narrador|narradora|declaracion|a|b|c|d|e|f|g|h)\s*\d*$/i.test(
+        normalizeLabelToken(trimmedLabel)
+      ) || hasSlotIndex;
     if (isGeneric && index > 0) {
       const prev = Array.from(speakerMap.values())[index - 1];
       gender = prev.gender === 'female' ? 'male' : 'female';

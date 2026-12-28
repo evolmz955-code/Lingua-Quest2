@@ -124,9 +124,30 @@ export interface ReadingQuestion {
   explanationFa: string;
 }
 
+export type AcademicCoverCategory =
+  | 'sci-physics'
+  | 'sci-space'
+  | 'sci-computing'
+  | 'sci-earth'
+  | 'sci-ocean'
+  | 'sci-botany'
+  | 'sci-biology'
+  | 'lit-classic'
+  | 'lit-poetry'
+  | 'lit-essay'
+  | 'lit-travel'
+  | 'lit-chronicle';
+
 export interface StoryItem {
   id: string;
   level: CefrLevel;
+  genre?: 'story' | 'scientific' | 'literary';
+  coverCategory?: AcademicCoverCategory;
+  storyCoverKey?: string;
+  disciplineFa?: string;
+  disciplineEs?: string;
+  authorOrSourceFa?: string;
+  sourceUrl?: string;
   titleEs: string;
   titleFa: string;
   summaryFa: string;

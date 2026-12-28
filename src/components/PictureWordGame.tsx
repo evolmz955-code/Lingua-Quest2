@@ -10,6 +10,21 @@ import {
 import type { CefrLevel, NewMistakeInput, UiLanguage } from '../types';
 import { getFreshOpenverseImage, prefetchOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
 import { getApiBaseUrl } from '../utils/apiBase';
+import { renderA1A2PictureScene } from './PictureScenesA1A2';
+import picParaguasFantasy from '../assets/images/pic_paraguas_fantasy_1797921219767.jpg';
+import picBicicletaFantasy from '../assets/images/pic_bicicleta_fantasy_1797921219991.jpg';
+import picLlaveSolo from '../assets/images/pic_llave_solo_1797921874213.jpg';
+import picRelojSolo from '../assets/images/pic_reloj_solo_1797921875012.jpg';
+import picManzanaSolo from '../assets/images/pic_manzana_solo_1797921876951.jpg';
+
+const BUNDLED_WORD_FALLBACKS: Record<string, { src?: string; sceneKey?: string }> = {
+  'pw-manzana': { src: picManzanaSolo, sceneKey: 'manzana' },
+  'pw-bici': { src: picBicicletaFantasy, sceneKey: 'bicicleta' },
+  'pw-paraguas': { src: picParaguasFantasy, sceneKey: 'paraguas' },
+  'pw-llave': { src: picLlaveSolo, sceneKey: 'llave' },
+  'pw-reloj': { src: picRelojSolo, sceneKey: 'reloj' },
+  'pw-mochila': { sceneKey: 'mochila' },
+};
 
 type PictureWord = {
   id: string;
@@ -73,40 +88,40 @@ const IMAGE_SEARCH_TERMS: Record<string, string> = {
   'pw-platano': 'banana fruit',
   'pw-cereza': 'cherries fruit',
   'pw-pescado': 'whole fish',
-  'pw-cafe': 'cup of coffee',
-  'pw-comida': 'healthy prepared meal',
-  'pw-casa': 'Mediterranean house exterior',
+  'pw-cafe': 'cup of espresso coffee',
+  'pw-comida': 'plate of food meal',
+  'pw-casa': 'single house exterior',
   'pw-puerta': 'wooden front door',
-  'pw-silla': 'armchair furniture',
+  'pw-silla': 'wooden armchair chair',
   'pw-lampara': 'desk lamp',
-  'pw-libro': 'closed hardcover book',
-  'pw-lapiz': 'yellow pencil',
-  'pw-perro': 'pet dog portrait',
-  'pw-gato': 'domestic cat portrait',
-  'pw-pajaro': 'small songbird',
-  'pw-flor': 'single flower',
-  'pw-sol': 'sun in blue sky',
-  'pw-luna': 'moon in night sky',
-  'pw-arbol': 'green tree',
-  'pw-montana': 'mountain landscape',
-  'pw-playa': 'sandy beach sea',
-  'pw-lluvia': 'rain falling on street',
-  'pw-nieve': 'snowfall winter landscape',
-  'pw-viento': 'wind blowing trees',
-  'pw-coche': 'modern passenger car',
+  'pw-libro': 'hardcover book',
+  'pw-lapiz': 'wooden pencil',
+  'pw-perro': 'single dog',
+  'pw-gato': 'domestic cat',
+  'pw-pajaro': 'small songbird perched',
+  'pw-flor': 'single flower blossom',
+  'pw-sol': 'bright sun sunrise sky',
+  'pw-luna': 'full moon night sky',
+  'pw-arbol': 'single green oak tree',
+  'pw-montana': 'mountain peak',
+  'pw-playa': 'sandy beach ocean',
+  'pw-lluvia': 'raindrops rain',
+  'pw-nieve': 'snowman snow winter',
+  'pw-viento': 'windsock wind',
+  'pw-coche': 'parked sedan car',
   'pw-bici': 'bicycle side view',
   'pw-tren': 'passenger train',
-  'pw-avion': 'airplane in sky',
+  'pw-avion': 'commercial airplane',
   'pw-autobus': 'city bus',
   'pw-paraguas': 'open umbrella',
-  'pw-camisa': 'button up shirt',
+  'pw-camisa': 'folded dress shirt',
   'pw-zapatos': 'pair of shoes',
-  'pw-mochila': 'backpack',
-  'pw-reloj': 'wristwatch',
+  'pw-mochila': 'backpack bag',
+  'pw-reloj': 'analog wristwatch',
   'pw-telefono': 'smartphone mobile phone',
   'pw-camara': 'digital camera',
-  'pw-llave': 'metal house key',
-  'pw-maletin': 'handbag',
+  'pw-llave': 'metal key',
+  'pw-maletin': 'handbag tote bag',
   'pw-guitarra': 'acoustic guitar',
   'pw-paleta': 'artist paint palette',
   'pw-pastillas': 'medicine pills tablets',
@@ -177,7 +192,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
       if (active && image && typeof Image !== 'undefined') {
         const preload = new Image();
         preload.decoding = 'async';
-        preload.src = image.thumbnail;
+        preload.src = imageProxyUrl(image.thumbnail);
       }
     });
     return () => { active = false; };
@@ -191,7 +206,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
       return;
     }
     setImageLoading(true);
-    void getFreshOpenverseImage(current.id, imageSearchTerm)
+    void getFreshOpenverseImage(current.id, imageSearchTerm, imageRetry > 0)
       .then((image) => {
         if (active) setOnlineImage(image);
       })
@@ -221,7 +236,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
     setCorrect(0);
     setMistakes(0);
     setFinished(false);
-    setImageRetry((value) => value + 1);
+    setImageRetry(0);
   };
 
   const answer = (choice: string) => {
@@ -247,11 +262,12 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
   const next = () => {
     if (index + 1 >= round.length) {
       setFinished(true);
-      onEarnXp(score + (selected === current?.es ? 0 : 0));
+      onEarnXp(score);
       return;
     }
     setIndex((value) => value + 1);
     setSelected(null);
+    setImageRetry(0);
   };
 
   const labels = {
@@ -306,48 +322,71 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
       </div>
 
       <div className="space-y-2">
-        <div className={'relative overflow-hidden rounded-[26px] border border-white/70 dark:border-white/10 bg-gradient-to-br ' + palette.bg + ' min-h-[245px] sm:min-h-[290px] flex items-center justify-center shadow-[0_18px_50px_-28px_rgba(38,25,67,0.45)]'}>
+        <div className={'relative overflow-hidden rounded-[26px] border border-white/70 dark:border-white/10 bg-gradient-to-br ' + palette.bg + ' h-[250px] sm:h-[300px] flex items-center justify-center shadow-[0_18px_50px_-28px_rgba(38,25,67,0.45)]'}>
           {onlineImage ? (
-            <img
-              src={imageProxyUrl(onlineImage.thumbnail)}
-              alt={current?.es || 'Spanish vocabulary image'}
-              loading="eager"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={(event) => {
-                const image = event.currentTarget;
-                const fallbackUrl = onlineImage.imageUrl;
-                if (fallbackUrl && fallbackUrl !== onlineImage.thumbnail && image.dataset.fallbackAttempted !== 'true') {
-                  image.dataset.fallbackAttempted = 'true';
-                  image.src = imageProxyUrl(fallbackUrl);
-                } else {
-                  setOnlineImage(null);
-                }
-              }}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          ) : (
-            <div className="relative flex flex-col items-center gap-3 px-5 py-7">
-              <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-[34px] bg-white/65 shadow-[0_20px_55px_-25px_rgba(54,34,86,0.42)] ring-1 ring-white/80 flex items-center justify-center">
-                {PictureIcon && <PictureIcon className={'h-[78px] w-[78px] sm:h-[96px] sm:w-[96px] ' + palette.ink} strokeWidth={1.35} />}
+            <>
+              <img
+                src={imageProxyUrl(onlineImage.thumbnail)}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 h-full w-full object-cover blur-2xl scale-110 opacity-40 pointer-events-none"
+              />
+              <img
+                key={onlineImage.id}
+                src={imageProxyUrl(onlineImage.thumbnail)}
+                alt={current?.es || 'Spanish vocabulary image'}
+                loading="eager"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={(event) => {
+                  const image = event.currentTarget;
+                  const fallbackUrl = onlineImage.imageUrl;
+                  if (fallbackUrl && fallbackUrl !== onlineImage.thumbnail && image.dataset.fallbackAttempted !== 'true') {
+                    image.dataset.fallbackAttempted = 'true';
+                    image.src = imageProxyUrl(fallbackUrl);
+                  } else {
+                    setOnlineImage(null);
+                  }
+                }}
+                className="relative z-[1] h-full w-full object-contain p-2 drop-shadow-[0_12px_24px_rgba(15,23,42,0.3)]"
+              />
+            </>
+          ) : (() => {
+            const bundledMeta = current ? BUNDLED_WORD_FALLBACKS[current.id] : undefined;
+            const bundledSvg = bundledMeta?.sceneKey ? renderA1A2PictureScene(bundledMeta.sceneKey) : null;
+            if (bundledMeta?.src && !imageLoading) {
+              return (
+                <img
+                  src={bundledMeta.src}
+                  alt={current?.es || 'Spanish vocabulary illustration'}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              );
+            }
+            if (bundledSvg && !imageLoading) {
+              return <div className="absolute inset-0 h-full w-full">{bundledSvg}</div>;
+            }
+            return (
+              <div className="relative flex flex-col items-center gap-3 px-5 py-7">
+                <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-[34px] bg-white/75 shadow-[0_20px_55px_-25px_rgba(54,34,86,0.42)] ring-1 ring-white/80 flex items-center justify-center">
+                  {PictureIcon && <PictureIcon className={'h-[78px] w-[78px] sm:h-[96px] sm:w-[96px] ' + palette.ink} strokeWidth={1.35} />}
+                </div>
+                {imageLoading && (
+                  <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-bold text-purple-800 animate-pulse">
+                    {uiLang === 'fa' ? 'در حال بارگذاری تصویر…' : uiLang === 'es' ? 'Cargando imagen…' : 'Loading image…'}
+                  </span>
+                )}
               </div>
-              {imageLoading ? (
-                <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-bold text-purple-800 animate-pulse">
-                  {uiLang === 'fa' ? 'در حال پیدا کردن تصویر تازه…' : uiLang === 'es' ? 'Buscando otra imagen…' : 'Finding a fresh image…'}
-                </span>
-              ) : (
-                <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-bold text-slate-600">
-                  {uiLang === 'fa' ? 'تصویر جایگزین' : uiLang === 'es' ? 'Imagen alternativa' : 'Fallback illustration'}
-                </span>
-              )}
-            </div>
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/5 to-slate-950/10 pointer-events-none" />
-          <div className="absolute top-4 left-5 text-white/90 drop-shadow"><Sparkles className="h-6 w-6" /></div>
-          <div className="absolute bottom-4 right-4">
+            );
+          })()}
+          <div className="absolute inset-0 z-[2] bg-gradient-to-t from-slate-950/65 via-transparent to-slate-950/10 pointer-events-none" />
+          <div className="absolute top-4 left-5 z-[3] text-white/90 drop-shadow"><Sparkles className="h-6 w-6" /></div>
+          <div className="absolute bottom-4 right-4 z-[3]">
             <span className="rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-extrabold text-slate-800 shadow">{current?.category}</span>
           </div>
-          <div className="absolute bottom-4 left-4 text-white/80 text-[10px] font-bold tracking-wide">{onlineImage?.source?.toUpperCase() || 'IMAGE'}</div>
+          <div className="absolute bottom-4 left-4 z-[3] text-white/85 text-[10px] font-bold tracking-wide">{onlineImage?.source?.toUpperCase() || 'IMAGE'}</div>
         </div>
         <div className="flex items-center justify-between gap-2 min-h-[28px]">
           <p className="min-w-0 text-[10px] leading-relaxed text-slate-500 dark:text-purple-300">

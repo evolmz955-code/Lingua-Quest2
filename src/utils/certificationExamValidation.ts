@@ -1,3 +1,6 @@
+import type { CefrLevel, MistakeCategory, NewMistakeInput } from '../types';
+import { parseExamListeningScript } from './examAudioLogic';
+
 export type CertificationTaskFormat = 'multiple-choice' | 'matching' | 'gap-fill';
 
 export interface CertificationExamTaskLike {
@@ -20,6 +23,114 @@ export interface CertificationExamTaskLike {
   maxWords: number;
   followUpsEs: string[];
   preparationSeconds: number;
+  imagePromptEs?: string;
+}
+
+export function isSpeakingPhotoTask(
+  task: Pick<Partial<CertificationExamTaskLike>, 'taskNumber' | 'titleFa' | 'titleEs' | 'instructionsFa' | 'stimulusEs' | 'imagePromptEs'>,
+  family: 'DELE' | 'SIELE',
+  level: string,
+  section: 'reading' | 'listening' | 'writing' | 'speaking'
+): boolean {
+  if (section !== 'speaking') return false;
+  if (task.imagePromptEs && task.imagePromptEs.trim().length > 8) return true;
+  if (family === 'DELE' && level === 'A2' && task.taskNumber === 2) return true;
+  if (family === 'DELE' && level === 'B1' && task.taskNumber === 3) return true;
+  if (family === 'SIELE' && task.taskNumber === 2) return true;
+  const combined = `${task.titleEs || ''} ${task.titleFa || ''} ${task.instructionsFa || ''} ${task.stimulusEs || ''}`;
+  return /\b(foto|fotograf[ií]a|imagen|retrato|ilustraci[oó]n)\b|توصیف تصویر|توصیف عکس|عکس زیر|تصویر زیر/i.test(
+    combined
+  );
+}
+
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) || 1;
+}
+
+function seededPermutation(length: number, seed: number): number[] {
+  const perm = Array.from({ length }, (_, idx) => idx);
+  let state = (seed >>> 0) || 1;
+  for (let i = length - 1; i > 0; i--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const j = state % (i + 1);
+    const tmp = perm[i];
+    perm[i] = perm[j];
+    perm[j] = tmp;
+  }
+  return perm;
+}
+
+function shuffleLocalMcqItem<T extends { options: string[]; correctIndex: number }>(
+  item: T,
+  seed: number
+): T {
+  if (!Array.isArray(item.options) || item.options.length !== 3) return item;
+  if (!Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > 2) {
+    return item;
+  }
+  const perm = seededPermutation(3, seed);
+  // Ensure answer does not trivially stay pinned at index 0 when seed mod 3 shifts it
+  if (perm.every((v, idx) => v === idx)) {
+    const first = perm.shift()!;
+    perm.push(first);
+  }
+  const shuffledOptions = perm.map((oldIdx) => item.options[oldIdx]);
+  const newCorrectIndex = perm.indexOf(item.correctIndex);
+  return {
+    ...item,
+    options: shuffledOptions,
+    correctIndex: newCorrectIndex >= 0 ? newCorrectIndex : item.correctIndex,
+  };
+}
+
+function shuffleMatchingBankRange<
+  T extends { correctIndex: number; optionGroup?: number }
+>(
+  optionBankEs: string[],
+  items: T[],
+  startIdx: number,
+  endIdxExclusive: number,
+  filterItem: (item: T) => boolean,
+  seed: number
+): { optionBankEs: string[]; items: T[] } {
+  const sliceLen = endIdxExclusive - startIdx;
+  if (sliceLen <= 2 || startIdx < 0 || endIdxExclusive > optionBankEs.length) {
+    return { optionBankEs, items };
+  }
+  let perm = seededPermutation(sliceLen, seed);
+  // If permutation leaves 3+ sequential matching items in original ascending order, add rotation
+  const remapCheck = (p: number[]) => {
+    const mapped = items
+      .filter(filterItem)
+      .map((it) => p.indexOf(it.correctIndex));
+    let runs = 0;
+    for (let i = 1; i < mapped.length; i++) {
+      if (mapped[i] === mapped[i - 1] + 1) runs += 1;
+    }
+    return runs;
+  };
+  if (remapCheck(perm) >= 2) {
+    perm = seededPermutation(sliceLen, seed ^ 0x9e3779b9);
+  }
+  if (perm.every((v, idx) => v === idx)) {
+    perm = [...perm.slice(1), perm[0]];
+  }
+  const nextBank = [...optionBankEs];
+  for (let i = 0; i < sliceLen; i++) {
+    nextBank[startIdx + i] = optionBankEs[startIdx + perm[i]];
+  }
+  const nextItems = items.map((item) => {
+    if (!filterItem(item)) return item;
+    if (item.correctIndex < 0 || item.correctIndex >= sliceLen) return item;
+    const remapped = perm.indexOf(item.correctIndex);
+    return remapped >= 0 ? { ...item, correctIndex: remapped } : item;
+  });
+  return { optionBankEs: nextBank, items: nextItems };
 }
 
 export const SIELE_SHARED_BANK_SIZES: Record<string, number> = {
@@ -41,15 +152,231 @@ export function expectedTaskFormatForCertification(
   return 'multiple-choice';
 }
 
+export function countNumberedMonologueSpeakers(stimulusEs: string): number {
+  const nums = new Set<number>();
+  const text = String(stimulusEs || '');
+  const re = /(?:^|[\r\n\s.!?…"»)])(?:HABLANTE|LOCUTOR|PERSONA|VOZ|ORADOR|ANUNCIO|MENSAJE|AUDIO)\s+(\d{1,2})\s*:/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const n = Number(m[1]);
+    if (Number.isInteger(n) && n >= 1 && n <= 20) nums.add(n);
+  }
+  return nums.size;
+}
+
+export type ListeningAudioKind = 'single' | 'dialogue' | 'multi_monologue';
+
+export interface OfficialTaskBlueprint {
+  listeningAudioKind?: ListeningAudioKind;
+  formatNoteEs: string;
+}
+
+function inferExamLevelFromSpec(
+  family: 'DELE' | 'SIELE',
+  section: 'reading' | 'listening' | 'writing' | 'speaking',
+  distribution?: number[],
+  explicitLevel?: string
+): 'A1' | 'A2' | 'B1' | 'B2' {
+  const up = String(explicitLevel || '').trim().toUpperCase();
+  if (up === 'A1' || up === 'A2' || up === 'B1' || up === 'B2') return up;
+  if (family === 'SIELE') return 'B1';
+  if (section === 'reading' && distribution?.length === 4) {
+    if (distribution[1] === 6) return 'A1';
+    if (distribution[1] === 8) return 'A2';
+    if (distribution[1] === 10) return 'B2';
+  }
+  if (section === 'reading' && distribution?.length === 5) return 'B1';
+  if (section === 'listening' && distribution?.length === 4) {
+    if (distribution[0] === 5) return 'A1';
+    return 'A2';
+  }
+  if (section === 'listening' && distribution?.length === 5) return 'B1';
+  return 'A2';
+}
+
+export function getOfficialTaskBlueprint(
+  family: 'DELE' | 'SIELE',
+  level: string,
+  section: 'reading' | 'listening' | 'writing' | 'speaking',
+  taskIndex: number
+): OfficialTaskBlueprint {
+  if (family === 'SIELE') {
+    if (section === 'reading') {
+      const notes = [
+        'Five short independent everyday texts (notices, messages, emails), one 3-option question per text.',
+        'One practical or personal text (~250 words) with five 3-option questions.',
+        'Three short related texts labeled "Texto A", "Texto B", "Texto C"; match eight statements to the exact three labels in optionBankEs.',
+        'Two incomplete texts, each with four numbered gaps [1]..[4]; optionBankEs holds 10 sentence fragments (first 5 for Text 1, next 5 for Text 2, with 1 distractor per text).',
+        'One long specialized text with 12 numbered lexical/grammatical gaps [1]..[12], each with 3 local options.',
+      ];
+      return { formatNoteEs: notes[taskIndex] || notes[0] };
+    }
+    if (section === 'listening') {
+      const specs: Array<{ kind: ListeningAudioKind; note: string }> = [
+        {
+          kind: 'dialogue',
+          note: 'One everyday 2-speaker conversation (~160 words, strictly HOMBRE: and MUJER: turns, NO numbered speakers); match 5 short gap statements to the 15-option bank.',
+        },
+        {
+          kind: 'multi_monologue',
+          note: 'Five short independent radio or public announcements ("ANUNCIO 1:" through "ANUNCIO 5:", 5 distinct speakers), one 3-option question per announcement.',
+        },
+        {
+          kind: 'multi_monologue',
+          note: 'Eight short informal monologues on one common theme ("HABLANTE 1:" through "HABLANTE 8:", 8 distinct speakers) matched 1-to-1 to the 11-option bank.',
+        },
+        {
+          kind: 'dialogue',
+          note: 'One extended 2-speaker radio or specialist interview (strictly ENTREVISTADOR: and INVITADO: turns, NO numbered speakers), eight 3-option questions.',
+        },
+        {
+          kind: 'single',
+          note: 'One extended formal academic or professional talk/lecture by ONE single continuous speaker (PONENTE: ..., 1 voice only, NO numbered speakers), six 3-option questions.',
+        },
+        {
+          kind: 'dialogue',
+          note: 'One complex formal 2-speaker panel discussion or specialist debate (strictly MODERADORA: and ESPECIALISTA: turns, NO numbered speakers), six 3-option questions.',
+        },
+      ];
+      const spec = specs[taskIndex] || specs[0];
+      return { listeningAudioKind: spec.kind, formatNoteEs: spec.note };
+    }
+    return { formatNoteEs: 'Official SIELE open-response communicative task.' };
+  }
+
+  const lvl = inferExamLevelFromSpec('DELE', section, undefined, level);
+  if (section === 'reading') {
+    const byLevel: Record<'A1' | 'A2' | 'B1' | 'B2', string[]> = {
+      A1: [
+        'Five short everyday messages, notes, or emails with 5 three-option questions.',
+        'Six short public signs, notices, or announcements with 6 three-option questions.',
+        'Three short personal profiles/notices (A, B, C) with 6 matching three-option questions.',
+        'One practical brochure, timetable, or form text with 8 straightforward factual three-option questions.',
+      ],
+      A2: [
+        'One everyday personal email, letter, or message with 5 three-option questions.',
+        'Six to eight short public advertisements, listings, or offers with 8 factual three-option questions.',
+        'Three short personal texts sharing experiences or preferences with 6 comparison three-option questions.',
+        'One short narrative, biography, or practical informative article with 6 three-option questions.',
+      ],
+      B1: [
+        'Six short ads, reviews, or announcements matched to reader needs via 6 three-option questions.',
+        'One informative or biographical article (~350-450 words) with 6 three-option questions.',
+        'Three short experience/opinion texts compared across 6 three-option questions.',
+        'One informative text containing 6 numbered sentence-gaps [1]..[6]; each item has 3 sentence-fragment options.',
+        'One continuous text containing 6 numbered lexical/grammatical gaps [1]..[6]; each item has 3 vocabulary or grammar options.',
+      ],
+      B2: [
+        'One complex public or professional article (~400-450 words) with 6 three-option questions.',
+        'Four short experiential/opinion texts (Texto A..D) with 10 three-option questions identifying which author states each point.',
+        'One journalistic/informative text with 6 numbered fragment-gaps [1]..[6]; each item has 3 fragment options.',
+        'One continuous formal text with 14 numbered lexical/grammatical gaps [1]..[14]; each item has 3 language options.',
+      ],
+    };
+    return { formatNoteEs: byLevel[lvl][taskIndex] || byLevel.A2[0] };
+  }
+
+  if (section === 'listening') {
+    const byLevel: Record<'A1' | 'A2' | 'B1' | 'B2', Array<{ kind: ListeningAudioKind; note: string }>> = {
+      A1: [
+        {
+          kind: 'dialogue',
+          note: 'Five short everyday 2-person dialogues using strictly 2 speakers (HOMBRE: and MUJER:, starting each mini-dialogue naturally with "Conversación uno.", "Conversación dos.", etc.; NEVER HABLANTE 1..5); one 3-option question per dialogue.',
+        },
+        {
+          kind: 'multi_monologue',
+          note: 'Five short everyday public notices or announcements ("ANUNCIO 1:" through "ANUNCIO 5:", 5 distinct voices), one 3-option question each.',
+        },
+        {
+          kind: 'dialogue',
+          note: 'One continuous 2-speaker conversation between friends or family planning activities/times (strictly HOMBRE: and MUJER: turns, NO numbered speakers); 8 factual 3-option questions.',
+        },
+        {
+          kind: 'multi_monologue',
+          note: 'Seven short personal statements ("HABLANTE 1:" through "HABLANTE 7:", 7 distinct voices) about daily life or hobbies, one 3-option question per speaker.',
+        },
+      ],
+      A2: [
+        {
+          kind: 'dialogue',
+          note: 'Six short everyday 2-person conversations in shops, cafés, hotels, or stations using strictly 2 speakers (HOMBRE: and MUJER:, starting each mini-dialogue with "Conversación uno." .. "Conversación seis."; NEVER HABLANTE 1..6); 6 three-option questions.',
+        },
+        {
+          kind: 'multi_monologue',
+          note: 'Six short radio ads, notices, or public announcements ("ANUNCIO 1:" through "ANUNCIO 6:", 6 distinct voices), one 3-option question per announcement.',
+        },
+        {
+          kind: 'dialogue',
+          note: 'One continuous conversation between two friends or colleagues (strictly HOMBRE: and MUJER: turns, NO numbered speakers) with 6 three-option questions ("¿Quién lo dice?" / specific details across the dialogue).',
+        },
+        {
+          kind: 'multi_monologue',
+          note: 'Seven short voicemail messages or personal opinions ("MENSAJE 1:" through "MENSAJE 7:", 7 distinct voices), one 3-option question per speaker.',
+        },
+      ],
+      B1: [
+        {
+          kind: 'multi_monologue',
+          note: 'Six short voicemail messages, calls, or announcements ("MENSAJE 1:" through "MENSAJE 6:", 6 distinct voices), one 3-option question each.',
+        },
+        {
+          kind: 'single',
+          note: 'One continuous personal monologue / travel or life anecdote spoken by ONE single speaker (LOCUTORA: ..., 1 continuous paragraph/voice only, NEVER HABLANTE 1..6); 6 three-option comprehension questions.',
+        },
+        {
+          kind: 'dialogue',
+          note: 'Six short radio news bulletins read by two news anchors alternating cleanly (strictly LOCUTOR: and LOCUTORA: introducing "Noticia uno." .. "Noticia seis.", NO numbered speakers); one 3-option question per news brief.',
+        },
+        {
+          kind: 'multi_monologue',
+          note: 'Six speakers expressing short opinions or experiences on a common theme ("HABLANTE 1:" through "HABLANTE 6:", 6 distinct voices), one 3-option question per speaker.',
+        },
+        {
+          kind: 'dialogue',
+          note: 'One extended informal conversation between two friends or acquaintances (strictly HOMBRE: and MUJER: turns, NO numbered speakers); 6 three-option questions on attitudes and details.',
+        },
+      ],
+      B2: [
+        {
+          kind: 'dialogue',
+          note: 'Six short conversations in public or professional contexts using strictly 2 speakers (HOMBRE: and MUJER:, opening each with "Conversación uno." .. "Conversación seis.", NO numbered speakers); 6 three-option questions.',
+        },
+        {
+          kind: 'dialogue',
+          note: 'One extended conversation between two people discussing a topic ("¿Quién lo dice?", strictly HOMBRE: and MUJER: turns, NO numbered speakers); 6 three-option questions.',
+        },
+        {
+          kind: 'dialogue',
+          note: 'One radio or media interview (strictly ENTREVISTADOR: and INVITADA: turns, NO numbered speakers); 6 deep-comprehension three-option questions.',
+        },
+        {
+          kind: 'multi_monologue',
+          note: 'Six short opinion testimonies on a social/cultural topic ("HABLANTE 1:" through "HABLANTE 6:", 6 distinct voices), one 3-option question per speaker.',
+        },
+        {
+          kind: 'single',
+          note: 'One long academic or cultural conference talk by ONE single speaker (PONENTE: ..., 1 voice only, NO numbered speakers); 6 three-option questions.',
+        },
+      ],
+    };
+    const spec = byLevel[lvl][taskIndex] || byLevel[lvl][0];
+    return { listeningAudioKind: spec.kind, formatNoteEs: spec.note };
+  }
+
+  return { formatNoteEs: 'Official DELE open-response communicative task.' };
+}
+
 function validateObjectiveTask(
   task: CertificationExamTaskLike,
   index: number,
   params: {
     family: 'DELE' | 'SIELE';
+    level?: string;
     section: 'reading' | 'listening';
     expectedItems: number;
     expectedFormat: CertificationTaskFormat;
     expectedBankSize: number;
+    expectedAudioKind?: ListeningAudioKind;
   }
 ): string | null {
   if (task.taskFormat !== params.expectedFormat) {
@@ -112,11 +439,16 @@ function validateObjectiveTask(
       if (isGroupedReadingMatch && item.optionGroup !== 1 && item.optionGroup !== 2) {
         return `گروه گزینهٔ سؤال ${itemIndex + 1} در تکلیف ${index + 1} مشخص نیست.`;
       }
-    } else if (
-      item.options.length !== 3 ||
-      new Set(item.options.map((option) => String(option).trim())).size !== 3
-    ) {
-      return `سؤال ${itemIndex + 1} در تکلیف ${index + 1} باید دقیقاً ۳ گزینهٔ متفاوت داشته باشد.`;
+    } else {
+      if (
+        item.options.length !== 3 ||
+        new Set(item.options.map((option) => String(option).trim())).size !== 3
+      ) {
+        return `سؤال ${itemIndex + 1} در تکلیف ${index + 1} باید دقیقاً ۳ گزینهٔ متفاوت داشته باشد.`;
+      }
+      if (item.options.some((option) => /[\u0600-\u06FF]/.test(String(option)))) {
+        return `گزینه‌های سؤال ${itemIndex + 1} در تکلیف ${index + 1} باید به زبان اسپانیایی باشند.`;
+      }
     }
     if (
       !Number.isInteger(item.correctIndex) ||
@@ -127,6 +459,41 @@ function validateObjectiveTask(
     }
   }
 
+  if (
+    task.taskFormat === 'matching' &&
+    task.optionBankEs.some((opt) => /[\u0600-\u06FF]/.test(String(opt)))
+  ) {
+    return `بانک گزینه‌های تکلیف ${index + 1} باید به زبان اسپانیایی باشد.`;
+  }
+
+  if (params.section === 'listening' && task.stimulusEs.trim()) {
+    const numberedSpeakers = countNumberedMonologueSpeakers(task.stimulusEs);
+    const audioKind = params.expectedAudioKind;
+    if (audioKind === 'multi_monologue') {
+      if (numberedSpeakers !== params.expectedItems) {
+        return `تعداد گوینده‌های تکلیف ${index + 1} (${numberedSpeakers} گوینده) با تعداد سؤال‌ها (${params.expectedItems}) برابر نیست.`;
+      }
+    } else if (audioKind === 'single') {
+      if (numberedSpeakers > 0) {
+        return `تکلیف ${index + 1} باید یک تک‌گویی پیوسته با یک گوینده باشد، نه چند گویندهٔ شماره‌گذاری‌شده.`;
+      }
+      const parsed = parseExamListeningScript(task.stimulusEs, params.family, index + 1);
+      if (parsed.speakerCount !== 1) {
+        return `تکلیف ${index + 1} باید دقیقاً با ۱ گوینده باشد (الان ${parsed.speakerCount} گوینده).`;
+      }
+    } else if (audioKind === 'dialogue') {
+      if (numberedSpeakers > 0) {
+        return `تکلیف ${index + 1} باید گفتگوی دونفره باشد، نه گوینده‌های شماره‌گذاری‌شده.`;
+      }
+      const parsed = parseExamListeningScript(task.stimulusEs, params.family, index + 1);
+      if (parsed.speakerCount !== 2) {
+        return `تکلیف ${index + 1} باید دقیقاً ۲ گوینده برای مکالمه/مصاحبه داشته باشد (الان ${parsed.speakerCount}).`;
+      }
+    } else if (numberedSpeakers >= 3 && numberedSpeakers !== params.expectedItems) {
+      return `تعداد گوینده‌های تکلیف ${index + 1} (${numberedSpeakers} گوینده) با تعداد سؤال‌ها (${params.expectedItems}) برابر نیست.`;
+    }
+  }
+
   return null;
 }
 
@@ -134,6 +501,7 @@ export function normalizeAndValidateCertificationTasks(
   rawTasks: Array<Partial<CertificationExamTaskLike>>,
   params: {
     family: 'DELE' | 'SIELE';
+    level?: string;
     section: 'reading' | 'listening' | 'writing' | 'speaking';
     taskCount: number;
     distribution: number[];
@@ -198,23 +566,13 @@ export function normalizeAndValidateCertificationTasks(
             explanationFa: String(item.explanationFa || '').trim(),
           };
         }
-        const distinctDistractors = [
-          ...new Set(options.filter((option) => option && option !== correctAnswer)),
-        ];
-        const fallbackDistractors =
-          params.section === 'reading'
-            ? ['No aparece en el texto', 'No se menciona en el texto']
-            : ['No aparece en la grabación', 'No se menciona en la conversación'];
-        const normalizedOptions = [correctAnswer, ...distinctDistractors];
-        for (const fallback of fallbackDistractors) {
-          if (normalizedOptions.length >= 3) break;
-          if (!normalizedOptions.includes(fallback)) normalizedOptions.push(fallback);
-        }
+        const distinctOptions = [...new Set(options)];
+        const resolvedCorrectIndex = distinctOptions.indexOf(correctAnswer);
         return {
           promptFa: String(item.promptFa || '').trim(),
           promptEs: String(item.promptEs || '').trim(),
-          options: normalizedOptions.slice(0, 3),
-          correctIndex: 0,
+          options: distinctOptions,
+          correctIndex: resolvedCorrectIndex >= 0 ? resolvedCorrectIndex : rawCorrectIndex,
           explanationFa: String(item.explanationFa || '').trim(),
         };
       });
@@ -280,12 +638,77 @@ export function normalizeAndValidateCertificationTasks(
       }));
     }
 
-    const optionBankEs =
+    let optionBankEs =
       params.family === 'DELE'
         ? []
         : taskFormat === 'matching'
           ? rawBank
           : [];
+
+    const expectedTaskItems = params.distribution[index] || 0;
+    if (
+      (params.section === 'reading' || params.section === 'listening') &&
+      taskFormat !== 'matching' &&
+      expectedTaskItems > 0 &&
+      items.length > expectedTaskItems
+    ) {
+      items = items.slice(0, expectedTaskItems);
+    }
+
+    // Shuffle local MCQ / gap-fill options deterministically so DELE & SIELE never leave all answers at A (0)
+    const taskSeedBase = hashSeed(
+      `${params.family}:${params.section}:${index}:${String(task.titleEs || '')}:${String(task.stimulusEs || '').slice(0, 80)}`
+    );
+    if (taskFormat === 'multiple-choice' || taskFormat === 'gap-fill') {
+      items = items.map((item, itemIdx) =>
+        shuffleLocalMcqItem(
+          item,
+          hashSeed(`${taskSeedBase}:${itemIdx}:${item.promptFa}:${item.promptEs}`)
+        )
+      );
+    } else if (taskFormat === 'matching' && optionBankEs.length >= 5) {
+      // Never shuffle Texto A / Texto B / Texto C labels (Reading Task 3)
+      const isTextLabelsOnly =
+        params.section === 'reading' && index === 2 && optionBankEs.length === 3;
+      if (!isTextLabelsOnly) {
+        if (isGroupedReadingMatch && optionBankEs.length === 10) {
+          const g1 = shuffleMatchingBankRange(
+            optionBankEs,
+            items,
+            0,
+            5,
+            (it) => it.optionGroup === 1,
+            taskSeedBase ^ 0x11
+          );
+          const g2 = shuffleMatchingBankRange(
+            g1.optionBankEs,
+            g1.items,
+            5,
+            10,
+            (it) => it.optionGroup === 2,
+            taskSeedBase ^ 0x22
+          );
+          optionBankEs = g2.optionBankEs;
+          items = g2.items;
+        } else {
+          const shuffled = shuffleMatchingBankRange(
+            optionBankEs,
+            items,
+            0,
+            optionBankEs.length,
+            () => true,
+            taskSeedBase ^ 0x33
+          );
+          optionBankEs = shuffled.optionBankEs;
+          items = shuffled.items;
+        }
+      }
+    }
+
+    const imagePromptEs =
+      typeof task.imagePromptEs === 'string' && task.imagePromptEs.trim()
+        ? task.imagePromptEs.trim().slice(0, 400)
+        : undefined;
 
     return {
       taskNumber: index + 1,
@@ -302,6 +725,7 @@ export function normalizeAndValidateCertificationTasks(
         ? task.followUpsEs.filter((value) => typeof value === 'string').slice(0, 8)
         : [],
       preparationSeconds: Math.max(0, Math.min(900, Number(task.preparationSeconds) || 0)),
+      ...(imagePromptEs ? { imagePromptEs } : {}),
     };
   });
 
@@ -312,9 +736,15 @@ export function normalizeAndValidateCertificationTasks(
         `سؤالات تولیدشده معتبر نیستند: تعداد سؤال‌ها ${actualItems} است؛ ${params.itemCount} سؤال لازم بود. لطفاً دوباره تلاش کنید.`
       );
     }
+    const resolvedLevel = inferExamLevelFromSpec(params.family, params.section, params.distribution, params.level);
     for (let index = 0; index < normalized.length; index++) {
+      const blueprint =
+        params.section === 'listening'
+          ? getOfficialTaskBlueprint(params.family, resolvedLevel, 'listening', index)
+          : undefined;
       const reason = validateObjectiveTask(normalized[index], index, {
         family: params.family,
+        level: resolvedLevel,
         section: params.section,
         expectedItems: params.distribution[index],
         expectedFormat: expectedTaskFormatForCertification(params.family, params.section, index),
@@ -322,6 +752,7 @@ export function normalizeAndValidateCertificationTasks(
           params.family === 'SIELE'
             ? SIELE_SHARED_BANK_SIZES[`${params.section}-${index + 1}`] || 0
             : 0,
+        expectedAudioKind: blueprint?.listeningAudioKind,
       });
       if (reason) {
         throw new Error(`سؤالات تولیدشده معتبر نیستند: ${reason} لطفاً دوباره تلاش کنید.`);
@@ -342,3 +773,164 @@ export function normalizeAndValidateCertificationTasks(
 
   return normalized;
 }
+
+export interface CertificationEvalMistake {
+  taskNumber?: number;
+  original?: string;
+  corrected?: string;
+  category?: string;
+  explanationFa?: string;
+  ruleTipFa?: string;
+}
+
+export function resolveCertificationItemOption(
+  task: Pick<CertificationExamTaskLike, 'taskFormat' | 'optionBankEs'>,
+  item: { options: string[]; optionGroup?: number },
+  optionIndex: number
+): string {
+  if (!Number.isInteger(optionIndex) || optionIndex < 0) return '';
+  if (
+    task.taskFormat === 'matching' &&
+    task.optionBankEs.length === 10 &&
+    (item.optionGroup === 1 || item.optionGroup === 2)
+  ) {
+    const base = (Number(item.optionGroup) - 1) * 5;
+    return String(task.optionBankEs[base + optionIndex] || '').trim();
+  }
+  if (task.taskFormat === 'matching' && task.optionBankEs.length > 0) {
+    return String(task.optionBankEs[optionIndex] || '').trim();
+  }
+  return String(item.options?.[optionIndex] || '').trim();
+}
+
+const VALID_EXAM_MISTAKE_CATEGORIES: ReadonlySet<MistakeCategory> = new Set([
+  'grammar',
+  'vocab',
+  'verb',
+  'spelling',
+  'conversation',
+  'writing',
+  'reading',
+  'other',
+]);
+
+function normalizeExamMistakeLevel(level?: string): CefrLevel | undefined {
+  const up = String(level || '').trim().toUpperCase();
+  if (up === 'A1' || up === 'A2' || up === 'B1' || up === 'B2') return up;
+  if (up === 'C1') return 'B2';
+  return undefined;
+}
+
+export function buildCertificationExamMistakes(params: {
+  family: 'DELE' | 'SIELE';
+  level?: string;
+  section: 'reading' | 'listening' | 'writing' | 'speaking';
+  tasks: CertificationExamTaskLike[];
+  answers?: Record<string, number>;
+  evaluationMistakes?: CertificationEvalMistake[];
+}): NewMistakeInput[] {
+  const sectionFaMap: Record<typeof params.section, string> = {
+    reading: 'درک مطلب',
+    listening: 'درک شنیداری',
+    writing: 'نوشتاری',
+    speaking: 'شفاهی',
+  };
+  const ceLevel = normalizeExamMistakeLevel(params.level);
+  const levelLabel =
+    params.level && params.level !== 'ALL' ? ` ${params.level}` : '';
+  const sourceLabel = `امتحان ${params.family}${levelLabel} · ${sectionFaMap[params.section]}`;
+
+  if (params.section === 'reading' || params.section === 'listening') {
+    const out: NewMistakeInput[] = [];
+    const answers = params.answers || {};
+    const category: MistakeCategory =
+      params.section === 'reading' ? 'reading' : 'other';
+
+    for (const task of params.tasks) {
+      task.items.forEach((item, itemIdx) => {
+        const key = `${task.taskNumber}-${itemIdx}`;
+        const selected = answers[key];
+        if (selected === undefined || selected === item.correctIndex) return;
+
+        const wrongText = resolveCertificationItemOption(task, item, selected);
+        const correctedText = resolveCertificationItemOption(
+          task,
+          item,
+          item.correctIndex
+        );
+        if (!wrongText && !correctedText) return;
+
+        const promptParts = [
+          item.promptEs?.trim(),
+          item.promptFa?.trim(),
+        ].filter(Boolean);
+        const promptContext =
+          promptParts.join(' — ') ||
+          `${task.titleFa || ''} (تکلیف ${task.taskNumber})`;
+
+        const baseExplanation = (item.explanationFa || '').trim();
+        const explanationFa = baseExplanation
+          ? correctedText && !baseExplanation.includes(correctedText)
+            ? `${baseExplanation} (جواب درست: ${correctedText})`
+            : baseExplanation
+          : correctedText
+            ? `پاسخ درست در متن/فایل صوتی «${correctedText}» است.`
+            : 'پاسخ انتخابی نادرست بود.';
+
+        out.push({
+          wrongText: wrongText || 'گزینهٔ نادرست',
+          correctedText: correctedText || 'پاسخ نامشخص',
+          category,
+          sourceLabel,
+          promptContext,
+          explanationFa,
+          ruleTipFa: `${sourceLabel} · تکلیف ${task.taskNumber}: ${task.titleFa || task.titleEs}`,
+          level: ceLevel,
+        });
+      });
+    }
+    return out;
+  }
+
+  const evalItems = Array.isArray(params.evaluationMistakes)
+    ? params.evaluationMistakes
+    : [];
+  const defaultCategory: MistakeCategory =
+    params.section === 'writing' ? 'writing' : 'conversation';
+  const out: NewMistakeInput[] = [];
+
+  for (const raw of evalItems) {
+    const wrongText = String(raw?.original || '').trim();
+    const correctedText = String(raw?.corrected || '').trim();
+    if (!wrongText || !correctedText || wrongText === correctedText) continue;
+
+    const rawCat = String(raw?.category || '').trim() as MistakeCategory;
+    const category = VALID_EXAM_MISTAKE_CATEGORIES.has(rawCat)
+      ? rawCat
+      : defaultCategory;
+    const taskNum = Number.isInteger(Number(raw?.taskNumber))
+      ? Number(raw?.taskNumber)
+      : undefined;
+    const matchedTask = taskNum
+      ? params.tasks.find((t) => t.taskNumber === taskNum)
+      : undefined;
+
+    out.push({
+      wrongText,
+      correctedText,
+      category,
+      sourceLabel,
+      promptContext: matchedTask
+        ? `تکلیف ${matchedTask.taskNumber}: ${matchedTask.titleFa || matchedTask.titleEs}`
+        : undefined,
+      explanationFa:
+        String(raw?.explanationFa || '').trim() ||
+        `شکل درست عبارت «${correctedText}» است.`,
+      ruleTipFa: String(raw?.ruleTipFa || '').trim() || undefined,
+      level: ceLevel,
+    });
+  }
+
+  return out;
+}
+
