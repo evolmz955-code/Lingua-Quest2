@@ -956,6 +956,13 @@ async function startServer() {
           titleFa: typeof task?.titleFa === 'string' ? task.titleFa.slice(0, 300) : '',
           instructionsFa: typeof task?.instructionsFa === 'string' ? task.instructionsFa.slice(0, 1200) : '',
           stimulusEs: typeof task?.stimulusEs === 'string' ? task.stimulusEs.slice(0, 1600) : '',
+          imagePromptEs: typeof task?.imagePromptEs === 'string' ? task.imagePromptEs.slice(0, 1200) : '',
+          followUpsEs: Array.isArray(task?.followUpsEs)
+            ? task.followUpsEs
+                .filter((value: unknown): value is string => typeof value === 'string')
+                .map((value: string) => value.slice(0, 300))
+                .slice(0, 8)
+            : [],
           response: typeof task?.response === 'string' ? task.response.slice(0, 5000) : '',
           minWords: Number.isFinite(task?.minWords) ? Number(task.minWords) : 0,
           maxWords: Number.isFinite(task?.maxWords) ? Number(task.maxWords) : 0,
