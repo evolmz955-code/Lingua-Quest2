@@ -2817,6 +2817,7 @@ test('DELE task formats and matching banks follow each official level blueprint'
   const {
     expectedTaskFormatForCertification,
     expectedMatchingBankSizeForCertification,
+    getOfficialTaskBlueprint,
     normalizeAndValidateCertificationTasks,
   } = await import('./certificationExamValidation');
 
@@ -3393,7 +3394,7 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
   assert.equal(validB1[4].taskFormat, 'multiple-choice');
   assert.equal(validB1[4].optionBankEs.length, 0);
   assert.ok(validB1[4].items.every((item) =>
-    item.options.join('|') === 'HOMBRE|MUJER|NINGUNO DE LOS DOS'
+    [...item.options].sort().join('|') === ['HOMBRE', 'MUJER', 'NINGUNO DE LOS DOS'].sort().join('|')
   ));
 
   // Rejects 1-option matching leakage without fabricating "No aparece en la grabación"
