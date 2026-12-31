@@ -699,12 +699,14 @@ export function normalizeVerbEntry(entry: VerbEntry): VerbEntry {
       rows.every((row, index) => row?.pronoun === expectedPronouns[index]);
     const hasUsableForms =
       hasExpectedPronouns &&
-      rows.every((row, index) =>
-        typeof row?.form === 'string' &&
-        (key === 'Imperativo' || key === 'Imperativo negativo') && index === 0
+      rows.every((row, index) => {
+        if (typeof row?.form !== 'string') return false;
+        const isImperativePlaceholder =
+          (key === 'Imperativo' || key === 'Imperativo negativo') && index === 0;
+        return isImperativePlaceholder
           ? row.form === '—'
-          : row.form.trim().length > 0 && row.form !== '—'
-      );
+          : row.form.trim().length > 0 && row.form !== '—';
+      });
     if (hasUsableForms) {
       tenses[key] = rows as ConjugationForm[];
     }
