@@ -2485,7 +2485,7 @@ test('SIELE speaking blueprints follow the five official interaction and express
   assert.match(notes[0], /four independent recorded personal questions/i);
   assert.match(notes[1], /photograph/i);
   assert.match(notes[2], /two separate simulated situations/i);
-  assert.match(notes[3], /80-120 Spanish words/i);
+  assert.match(notes[3], /80-120 words/i);
   assert.match(notes[3], /three independent spoken questions/i);
   assert.match(notes[4], /C1 argumentative monologue/i);
   assert.match(notes[4], /two minutes to prepare/i);
@@ -2713,8 +2713,10 @@ test('SIELE matching formats, candidate selections and writing lengths follow th
     family: 'SIELE', section: 'listening', taskNumber: 4, ...shared,
   }), false);
 
-  const selected = { '6-0': 3, '6-2': 7 };
+  const selected = { '6-0': 3, '6-2': 7, '3-1': 4, '1-0': 9 };
   assert.equal(isMatchingOptionSelectedByAnotherItem(selected, 6, 1, 3), true);
+  assert.equal(isMatchingOptionSelectedByAnotherItem(selected, 3, 0, 4), true);
+  assert.equal(isMatchingOptionSelectedByAnotherItem(selected, 1, 1, 9), true);
   assert.equal(isMatchingOptionSelectedByAnotherItem(selected, 6, 0, 3), false);
   assert.equal(isMatchingOptionSelectedByAnotherItem(selected, 5, 1, 3), false);
 
