@@ -2694,8 +2694,14 @@ test('exam audio assigns 8 unique voices even for all-male or all-female casts, 
   assert.equal(chunks.join(' '), longSiele);
 });
 
-test('only the SIELE grouped reading task uses the two-part ten-option matching bank UI', async () => {
-  const { isGroupedMatchingBankForCertification } = await import('./certificationExamValidation');
+test('SIELE matching formats, candidate selections and writing lengths follow the official task specifications', async () => {
+  const {
+    isGroupedMatchingBankForCertification,
+    isMatchingOptionSelectedByAnotherItem,
+    expectedTaskFormatForCertification,
+    expectedMatchingBankSizeForCertification,
+    getOfficialTaskBlueprint,
+  } = await import('./certificationExamValidation');
   const shared = { taskFormat: 'matching' as const, optionBankSize: 10 };
   assert.equal(isGroupedMatchingBankForCertification({
     family: 'SIELE', section: 'reading', taskNumber: 4, ...shared,
@@ -2706,6 +2712,18 @@ test('only the SIELE grouped reading task uses the two-part ten-option matching 
   assert.equal(isGroupedMatchingBankForCertification({
     family: 'SIELE', section: 'listening', taskNumber: 4, ...shared,
   }), false);
+
+  const selected = { '6-0': 3, '6-2': 7 };
+  assert.equal(isMatchingOptionSelectedByAnotherItem(selected, 6, 1, 3), true);
+  assert.equal(isMatchingOptionSelectedByAnotherItem(selected, 6, 0, 3), false);
+  assert.equal(isMatchingOptionSelectedByAnotherItem(selected, 5, 1, 3), false);
+
+  assert.equal(expectedTaskFormatForCertification('SIELE', 'listening', 5, 'C1'), 'matching');
+  assert.equal(expectedMatchingBankSizeForCertification('SIELE', 'C1', 'listening', 5), 12);
+  assert.match(getOfficialTaskBlueprint('SIELE', 'B2', 'listening', 4).formatNoteEs, /six clearly separated consecutive audio fragments/i);
+  assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'listening', 5).formatNoteEs, /450-500 words/i);
+  assert.match(getOfficialTaskBlueprint('SIELE', 'B1', 'writing', 0).formatNoteEs, /100-150 words/i);
+  assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'writing', 1).formatNoteEs, /250-300 words/i);
 });
 
 test('DELE task formats and matching banks follow each official level blueprint', async () => {
