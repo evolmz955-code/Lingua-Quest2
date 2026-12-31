@@ -157,7 +157,6 @@ export function expectedTaskFormatForCertification(
   const normalizedLevel = String(level || 'A2').toUpperCase();
   if (section === 'reading') {
     if (normalizedLevel === 'A1' && (taskIndex === 1 || taskIndex === 2)) return 'matching';
-    if (normalizedLevel === 'A1' && taskIndex === 3) return 'gap-fill';
     if (normalizedLevel === 'A2' && taskIndex === 2) return 'matching';
     if (normalizedLevel === 'B1' && [0, 2, 3].includes(taskIndex)) return 'matching';
     if (normalizedLevel === 'B2' && (taskIndex === 1 || taskIndex === 2)) return 'matching';
