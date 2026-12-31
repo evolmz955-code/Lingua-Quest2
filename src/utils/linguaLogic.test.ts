@@ -2570,11 +2570,15 @@ test('SIELE speaking blueprints follow the five official interaction and express
   const notes = Array.from({ length: 5 }, (_, index) =>
     getOfficialTaskBlueprint('SIELE', 'ALL', 'speaking', index).formatNoteEs
   );
-  assert.match(notes[0], /four independent recorded personal questions/i);
-  assert.match(notes[1], /photograph/i);
-  assert.match(notes[2], /two separate simulated situations/i);
-  assert.match(notes[3], /80-120 (?:Spanish )?words/i);
-  assert.match(notes[3], /three independent spoken questions/i);
+  assert.match(notes[0], /four recorded personal questions/i);
+  assert.match(notes[0], /1 minute 30 seconds/i);
+  assert.match(notes[1], /choose ONE of two everyday-life photographs/i);
+  assert.match(notes[1], /1 minute 30 seconds/i);
+  assert.match(notes[2], /two simulated situations, one personal and one public/i);
+  assert.match(notes[2], /2-3 minutes/i);
+  assert.match(notes[3], /80-120 words/i);
+  assert.match(notes[3], /three spoken questions/i);
+  assert.match(notes[3], /2-3 minutes/i);
   assert.match(notes[4], /C1 expression/i);
   assert.match(notes[4], /structured 3-4 minute monologue/i);
   assert.match(notes[4], /two minutes to prepare/i);
@@ -2811,10 +2815,28 @@ test('SIELE matching formats, candidate selections and writing lengths follow th
 
   assert.equal(expectedTaskFormatForCertification('SIELE', 'listening', 5, 'C1'), 'matching');
   assert.equal(expectedMatchingBankSizeForCertification('SIELE', 'C1', 'listening', 5), 12);
-  assert.match(getOfficialTaskBlueprint('SIELE', 'B2', 'listening', 4).formatNoteEs, /six clearly separated consecutive audio fragments/i);
-  assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'listening', 5).formatNoteEs, /450-500 words/i);
+  const sieleReadingNotes = Array.from({ length: 5 }, (_, index) =>
+    getOfficialTaskBlueprint('SIELE', 'ALL', 'reading', index).formatNoteEs
+  );
+  assert.match(sieleReadingNotes[0], /40-80 words each/i);
+  assert.match(sieleReadingNotes[1], /250-300 words/i);
+  assert.match(sieleReadingNotes[2], /100-120 words/i);
+  assert.match(sieleReadingNotes[3], /230-280 words each/i);
+  assert.match(sieleReadingNotes[4], /375-425 words/i);
+  assert.match(sieleReadingNotes[4], /four grammar items, four vocabulary items and four cohesion items/i);
+
+  const sieleListeningNotes = Array.from({ length: 6 }, (_, index) =>
+    getOfficialTaskBlueprint('SIELE', 'ALL', 'listening', index).formatNoteEs
+  );
+  assert.match(sieleListeningNotes[0], /150-170 words/i);
+  assert.match(sieleListeningNotes[1], /250-300 words total/i);
+  assert.match(sieleListeningNotes[2], /50-70 words/i);
+  assert.match(sieleListeningNotes[3], /550-600 words/i);
+  assert.match(sieleListeningNotes[4], /two items are B2 and four are C1/i);
+  assert.match(sieleListeningNotes[5], /six main ideas/i);
+
   assert.match(getOfficialTaskBlueprint('SIELE', 'B1', 'writing', 0).formatNoteEs, /100-150 words/i);
-  assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'writing', 1).formatNoteEs, /250-300 words/i);
+  assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'writing', 1).formatNoteEs, /200-250 words/i);
 });
 
 test('DELE task formats and matching banks follow each official level blueprint', async () => {
