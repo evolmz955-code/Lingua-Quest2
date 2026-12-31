@@ -7,6 +7,7 @@ export interface CertificationSectionSpec {
   titleFa: string;
   titleEs: string;
   durationMinutes: number;
+  durationMinMinutes?: number;
   taskCount: number;
   itemCount: number;
   itemDistribution: number[];
@@ -61,12 +62,12 @@ const DELE: Record<Exclude<CertificationLevel, 'ALL' | 'C1'>, Omit<Certification
 };
 
 const SIELE: Omit<CertificationExamSpec, 'family' | 'level'> = {
-  totalMinutes: 180,
+  totalMinutes: 185,
   sections: [
     { key: 'reading', titleFa: 'درک مطلب', titleEs: 'Comprensión de lectura', durationMinutes: 60, taskCount: 5, itemCount: 38, itemDistribution: [5, 5, 8, 8, 12], scoreMax: 250 },
     { key: 'listening', titleFa: 'درک شنیداری', titleEs: 'Comprensión auditiva', durationMinutes: 55, taskCount: 6, itemCount: 38, itemDistribution: [5, 5, 8, 8, 6, 6], scoreMax: 250 },
     { key: 'writing', titleFa: 'بیان و تعامل نوشتاری', titleEs: 'Expresión e interacción escritas', durationMinutes: 50, taskCount: 2, itemCount: 2, itemDistribution: [1, 1], scoreMax: 250 },
-    { key: 'speaking', titleFa: 'بیان و تعامل شفاهی', titleEs: 'Expresión e interacción orales', durationMinutes: 15, taskCount: 5, itemCount: 5, itemDistribution: [1, 1, 1, 1, 1], scoreMax: 250 },
+    { key: 'speaking', titleFa: 'بیان و تعامل شفاهی', titleEs: 'Expresión e interacción orales', durationMinutes: 20, durationMinMinutes: 15, taskCount: 5, itemCount: 5, itemDistribution: [1, 1, 1, 1, 1], scoreMax: 250 },
   ],
 };
 
