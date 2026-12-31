@@ -2360,6 +2360,10 @@ test('verbs route to افعال پرکاربرد instead of food and unknown wor
       expected,
       `Expected ${es} (${fa}) -> ${expected}`
     );
+    const stored = INITIAL_VOCAB.find((item) => item.es.toLowerCase() === es);
+    if (stored) {
+      assert.equal(stored.category, expected, `Stored vocabulary category for ${es} must match its automatic category`);
+    }
   }
 
   // Unrecognized non-verb term with an unavailable fallback must never land in the first food category
