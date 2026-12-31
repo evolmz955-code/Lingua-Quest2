@@ -2673,7 +2673,7 @@ test('DELE task formats and matching banks follow each official level blueprint'
   const expectedMatching: Array<[string, 'reading' | 'listening', number, number]> = [
     ['A1', 'reading', 1, 9], ['A1', 'reading', 2, 9],
     ['A1', 'listening', 1, 8], ['A1', 'listening', 2, 11], ['A1', 'listening', 3, 8],
-    ['A2', 'reading', 2, 3], ['A2', 'listening', 2, 3], ['A2', 'listening', 3, 11],
+    ['A2', 'reading', 2, 3], ['A2', 'listening', 2, 3], ['A2', 'listening', 3, 10],
     ['B1', 'reading', 0, 9], ['B1', 'reading', 2, 3], ['B1', 'reading', 3, 8],
     ['B1', 'listening', 3, 9], ['B1', 'listening', 4, 3],
     ['B2', 'reading', 1, 4], ['B2', 'reading', 2, 8],
@@ -2850,18 +2850,21 @@ test('listening validator shuffles DELE MCQ answers away from index 0 and scramb
     './certificationExamValidation'
   );
 
+  const speakerAttributionBank = ['HOMBRE', 'MUJER', 'NINGUNO DE LOS DOS'];
   const deleListeningRaw = Array.from({ length: 4 }, (_, taskIdx) => ({
-    taskFormat: 'multiple-choice' as const,
-    optionBankEs: [],
+    taskFormat: taskIdx === 2 ? 'matching' as const : 'multiple-choice' as const,
+    optionBankEs: taskIdx === 2 ? speakerAttributionBank : [],
     items: Array.from({ length: 6 }, (__, idx) => ({
       promptFa: `سؤال شنیداری ${taskIdx + 1}-${idx + 1}`,
       promptEs: `Pregunta ${taskIdx + 1}-${idx + 1}`,
-      options: [
-        `Correcta ${taskIdx + 1}-${idx + 1}`,
-        `Distractor A ${idx + 1}`,
-        `Distractor B ${idx + 1}`,
-      ],
-      correctIndex: 0,
+      options: taskIdx === 2
+        ? []
+        : [
+            `Correcta ${taskIdx + 1}-${idx + 1}`,
+            `Distractor A ${idx + 1}`,
+            `Distractor B ${idx + 1}`,
+          ],
+      correctIndex: taskIdx === 2 ? idx % 3 : 0,
       explanationFa: 'توضیح کوتاه.',
     })),
   }));
@@ -2877,7 +2880,12 @@ test('listening validator shuffles DELE MCQ answers away from index 0 and scramb
   assert.ok(new Set(indices).size >= 2, 'DELE answers must spread across indices, not stay all 0');
   validatedDele.forEach((t, tIdx) => {
     t.items.forEach((it, iIdx) => {
-      assert.equal(it.options[it.correctIndex], `Correcta ${tIdx + 1}-${iIdx + 1}`);
+      if (tIdx === 2) {
+        assert.equal(t.optionBankEs[it.correctIndex], speakerAttributionBank[iIdx % 3]);
+        assert.deepEqual(it.options, []);
+      } else {
+        assert.equal(it.options[it.correctIndex], `Correcta ${tIdx + 1}-${iIdx + 1}`);
+      }
     });
   });
 
@@ -3091,16 +3099,18 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
     overrides: Partial<Record<number, { stimulusEs?: string; options?: string[] }>> = {}
   ) =>
     [6, 6, 6, 7].map((cnt, tIdx) => ({
-      taskFormat: 'multiple-choice' as const,
-      optionBankEs: [],
+      taskFormat: tIdx === 2 ? 'matching' as const : 'multiple-choice' as const,
+      optionBankEs: tIdx === 2 ? ['HOMBRE', 'MUJER', 'NINGUNO DE LOS DOS'] : [],
       stimulusEs:
         overrides[tIdx]?.stimulusEs ??
         (tIdx === 1 ? mkSpeakers(6) : tIdx === 3 ? mkSpeakers(7) : dialogueScript),
       items: Array.from({ length: cnt }, (__, i) => ({
         promptFa: `سؤال ${i + 1}`,
         promptEs: `Pregunta ${i + 1}`,
-        options: overrides[tIdx]?.options ? [...overrides[tIdx]!.options!] : ['Opción uno', 'Opción dos', 'Opción tres'],
-        correctIndex: 0,
+        options: tIdx === 2
+          ? []
+          : overrides[tIdx]?.options ? [...overrides[tIdx]!.options!] : ['Opción uno', 'Opción dos', 'Opción tres'],
+        correctIndex: tIdx === 2 ? i % 3 : 0,
         explanationFa: 'توضیح کوتاه.',
       })),
     }));
