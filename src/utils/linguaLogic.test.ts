@@ -2317,11 +2317,10 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
 test('irregular preterite forms of reír and sonreír follow standard accentuation', async () => {
   const { GRAMMAR_IRREGULAR_VERBS } = await import('../data/grammarIrregularVerbs');
   const source = JSON.stringify(GRAMMAR_IRREGULAR_VERBS);
-  assert.match(source, /reír \(rio\)/);
-  assert.match(source, /sonreír \(sonrió\)/);
+  assert.match(source, /reír.*rio.*sonreír.*sonrió.*freír.*frió/);
   assert.ok(!source.includes('reír (rió)'), 'preterite reír form must be rio, without a written accent');
-  assert.ok(source.includes('sonreír (sonrió)'), 'preterite sonreír form keeps its written accent');
-  assert.ok(source.includes('frió'), 'preterite freír form keeps its written accent');
+  assert.ok(source.includes('sonreír and freír') || source.includes('sonreír y freír'), 'the guide must distinguish the two accented third-person forms');
+  assert.ok(source.includes('sonrió') && source.includes('frió'), 'sonreír and freír keep the written accent in third-person singular');
 });
 
 
