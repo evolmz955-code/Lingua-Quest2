@@ -143,13 +143,63 @@ export const SIELE_SHARED_BANK_SIZES: Record<string, number> = {
 export function expectedTaskFormatForCertification(
   family: 'DELE' | 'SIELE',
   section: 'reading' | 'listening' | 'writing' | 'speaking',
-  taskIndex: number
+  taskIndex: number,
+  level = 'A2'
 ): CertificationTaskFormat {
-  if (family !== 'SIELE') return 'multiple-choice';
-  if (section === 'reading' && (taskIndex === 2 || taskIndex === 3)) return 'matching';
-  if (section === 'reading' && taskIndex === 4) return 'gap-fill';
-  if (section === 'listening' && (taskIndex === 0 || taskIndex === 2)) return 'matching';
+  if (family === 'SIELE') {
+    if (section === 'reading' && (taskIndex === 2 || taskIndex === 3)) return 'matching';
+    if (section === 'reading' && taskIndex === 4) return 'gap-fill';
+    if (section === 'listening' && (taskIndex === 0 || taskIndex === 2)) return 'matching';
+    return 'multiple-choice';
+  }
+
+  const normalizedLevel = String(level || 'A2').toUpperCase();
+  if (section === 'reading') {
+    if (normalizedLevel === 'A1' && (taskIndex === 1 || taskIndex === 2)) return 'matching';
+    if (normalizedLevel === 'A2' && taskIndex === 2) return 'matching';
+    if (normalizedLevel === 'B1' && [0, 2, 3].includes(taskIndex)) return 'matching';
+    if (normalizedLevel === 'B2' && (taskIndex === 1 || taskIndex === 2)) return 'matching';
+  }
+  if (section === 'listening') {
+    if (
+      (normalizedLevel === 'A1' && [1, 2, 3].includes(taskIndex)) ||
+      (normalizedLevel === 'A2' && [2, 3].includes(taskIndex)) ||
+      (normalizedLevel === 'B1' && [3, 4].includes(taskIndex)) ||
+      (normalizedLevel === 'B2' && [1, 3].includes(taskIndex))
+    ) return 'matching';
+  }
   return 'multiple-choice';
+}
+
+export function expectedMatchingBankSizeForCertification(
+  family: 'DELE' | 'SIELE',
+  level: string,
+  section: 'reading' | 'listening' | 'writing' | 'speaking',
+  taskIndex: number
+): number {
+  if (family === 'SIELE') {
+    return SIELE_SHARED_BANK_SIZES[section + '-' + (taskIndex + 1)] || 0;
+  }
+  const banks: Record<string, number> = {
+    'A1:reading-2': 9,
+    'A1:reading-3': 9,
+    'A1:listening-2': 8,
+    'A1:listening-3': 11,
+    'A1:listening-4': 8,
+    'A2:reading-3': 3,
+    'A2:listening-3': 3,
+    'A2:listening-4': 10,
+    'B1:reading-1': 9,
+    'B1:reading-3': 3,
+    'B1:reading-4': 8,
+    'B1:listening-4': 9,
+    'B1:listening-5': 3,
+    'B2:reading-2': 4,
+    'B2:reading-3': 8,
+    'B2:listening-2': 3,
+    'B2:listening-4': 9,
+  };
+  return banks[String(level || 'A2').toUpperCase() + ':' + section + '-' + (taskIndex + 1)] || 0;
 }
 
 export function countNumberedMonologueSpeakers(stimulusEs: string): number {
@@ -248,28 +298,28 @@ export function getOfficialTaskBlueprint(
   if (section === 'reading') {
     const byLevel: Record<'A1' | 'A2' | 'B1' | 'B2', string[]> = {
       A1: [
-        'Five short everyday messages, notes, or emails with 5 three-option questions.',
-        'Six short public signs, notices, or announcements with 6 three-option questions.',
-        'Three short personal profiles/notices (A, B, C) with 6 matching three-option questions.',
-        'One practical brochure, timetable, or form text with 8 straightforward factual three-option questions.',
+        'One short personal email, postcard, or message with five three-option questions.',
+        'Nine very short notes, signs, notices, or advertisements; match six statements to six of the nine texts.',
+        'Nine short illustrated advertisements or catalog items; match six personal statements to the six suitable texts.',
+        'One short practical or informational text with eight three-option questions.',
       ],
       A2: [
         'One everyday personal email, letter, or message with 5 three-option questions.',
         'Six to eight short public advertisements, listings, or offers with 8 factual three-option questions.',
-        'Three short personal texts sharing experiences or preferences with 6 comparison three-option questions.',
+        'Three short practical or descriptive texts; match six statements or questions to the relevant text (A, B, or C).',
         'One short narrative, biography, or practical informative article with 6 three-option questions.',
       ],
       B1: [
-        'Six short ads, reviews, or announcements matched to reader needs via 6 three-option questions.',
+        'Nine short advertisements, listings, personal messages, or notices; match six reader statements to the appropriate text.',
         'One informative or biographical article (~350-450 words) with 6 three-option questions.',
-        'Three short experience/opinion texts compared across 6 three-option questions.',
-        'One informative text containing 6 numbered sentence-gaps [1]..[6]; each item has 3 sentence-fragment options.',
+        'Three short narrative, descriptive, or informative texts; match six statements to the text that contains the information.',
+        'One incomplete text with six gaps [1]..[6]; choose six of eight sentence fragments to reconstruct its cohesion and sequence.',
         'One continuous text containing 6 numbered lexical/grammatical gaps [1]..[6]; each item has 3 vocabulary or grammar options.',
       ],
       B2: [
         'One complex public or professional article (~400-450 words) with 6 three-option questions.',
-        'Four short experiential/opinion texts (Texto A..D) with 10 three-option questions identifying which author states each point.',
-        'One journalistic/informative text with 6 numbered fragment-gaps [1]..[6]; each item has 3 fragment options.',
+        'Four short related opinion or experience texts (Texto A..D); match ten statements to the text that expresses each view.',
+        'One incomplete journalistic or informative text with six gaps [1]..[6]; select six of eight sentence fragments to reconstruct it.',
         'One continuous formal text with 14 numbered lexical/grammatical gaps [1]..[14]; each item has 3 language options.',
       ],
     };
@@ -285,15 +335,15 @@ export function getOfficialTaskBlueprint(
         },
         {
           kind: 'multi_monologue',
-          note: 'Five short everyday public notices or announcements ("ANUNCIO 1:" through "ANUNCIO 5:", 5 distinct voices), one 3-option question each.',
+          note: 'Five very short public or educational messages ("MENSAJE 1:" through "MENSAJE 5:"); match each message to one of eight possible images or descriptions.',
         },
         {
-          kind: 'dialogue',
-          note: 'One continuous 2-speaker conversation between friends or family planning activities/times (strictly HOMBRE: and MUJER: turns, NO numbered speakers); 8 factual 3-option questions.',
+          kind: 'single',
+          note: 'One continuous single-speaker monologue containing eight short everyday statements; match the eight sentence beginnings to eight of eleven possible continuations.',
         },
         {
           kind: 'multi_monologue',
-          note: 'Seven short personal statements ("HABLANTE 1:" through "HABLANTE 7:", 7 distinct voices) about daily life or hobbies, one 3-option question per speaker.',
+          note: 'One 2-speaker everyday conversation (strictly HOMBRE: and MUJER: turns, NO numbered speakers); complete seven short statements by matching them to seven of eight possible options.',
         },
       ],
       A2: [
@@ -307,11 +357,11 @@ export function getOfficialTaskBlueprint(
         },
         {
           kind: 'dialogue',
-          note: 'One continuous conversation between two friends or colleagues (strictly HOMBRE: and MUJER: turns, NO numbered speakers) with 6 three-option questions ("¿Quién lo dice?" / specific details across the dialogue).',
+          note: 'One continuous 2-speaker conversation (strictly HOMBRE: and MUJER: turns, NO numbered speakers); match six statements to HOMBRE, MUJER, or NINGUNO DE LOS DOS.',
         },
         {
           kind: 'multi_monologue',
-          note: 'Seven short voicemail messages or personal opinions ("MENSAJE 1:" through "MENSAJE 7:", 7 distinct voices), one 3-option question per speaker.',
+          note: 'Seven short messages ("MENSAJE 1:" through "MENSAJE 7:"); match each message to one of seven statements from a shared bank of ten (three distractors).',
         },
       ],
       B1: [
@@ -324,16 +374,16 @@ export function getOfficialTaskBlueprint(
           note: 'One continuous personal monologue / travel or life anecdote spoken by ONE single speaker (LOCUTORA: ..., 1 continuous paragraph/voice only, NEVER HABLANTE 1..6); 6 three-option comprehension questions.',
         },
         {
-          kind: 'dialogue',
-          note: 'Six short radio news bulletins read by two news anchors alternating cleanly (strictly LOCUTOR: and LOCUTORA: introducing "Noticia uno." .. "Noticia seis.", NO numbered speakers); one 3-option question per news brief.',
+          kind: 'single',
+          note: 'One continuous radio or television news programme with six brief news items, read by one single presenter (LOCUTOR: ...); six three-option questions.',
         },
         {
           kind: 'multi_monologue',
-          note: 'Six speakers expressing short opinions or experiences on a common theme ("HABLANTE 1:" through "HABLANTE 6:", 6 distinct voices), one 3-option question per speaker.',
+          note: 'Six short informal monologues or conversations ("HABLANTE 1:" through "HABLANTE 6:"); match each recording to one of nine possible statements (three distractors).',
         },
         {
           kind: 'dialogue',
-          note: 'One extended informal conversation between two friends or acquaintances (strictly HOMBRE: and MUJER: turns, NO numbered speakers); 6 three-option questions on attitudes and details.',
+          note: 'One extended 2-speaker informal conversation (strictly HOMBRE: and MUJER: turns, NO numbered speakers); match six statements to HOMBRE, MUJER, or NINGUNO DE LOS DOS.',
         },
       ],
       B2: [
@@ -343,7 +393,7 @@ export function getOfficialTaskBlueprint(
         },
         {
           kind: 'dialogue',
-          note: 'One extended conversation between two people discussing a topic ("¿Quién lo dice?", strictly HOMBRE: and MUJER: turns, NO numbered speakers); 6 three-option questions.',
+          note: 'One extended 2-speaker conversation (strictly HOMBRE: and MUJER: turns, NO numbered speakers); match six ideas to HOMBRE, MUJER, or NINGUNO DE LOS DOS.',
         },
         {
           kind: 'dialogue',
@@ -351,7 +401,7 @@ export function getOfficialTaskBlueprint(
         },
         {
           kind: 'multi_monologue',
-          note: 'Six short opinion testimonies on a social/cultural topic ("HABLANTE 1:" through "HABLANTE 6:", 6 distinct voices), one 3-option question per speaker.',
+          note: 'Six short monologues or conversations ("HABLANTE 1:" through "HABLANTE 6:"); match each speaker to one of nine possible statements (three distractors).',
         },
         {
           kind: 'single',
@@ -514,10 +564,12 @@ export function normalizeAndValidateCertificationTasks(
 
   const normalized: CertificationExamTaskLike[] = rawTasks.map((task, index) => {
     const expectedFormat = expectedTaskFormatForCertification(params.family, params.section, index);
-    const expectedBankSize =
-      params.family === 'SIELE'
-        ? SIELE_SHARED_BANK_SIZES[`${params.section}-${index + 1}`] || 0
-        : 0;
+    const expectedBankSize = expectedMatchingBankSizeForCertification(
+      params.family,
+      params.level || 'A2',
+      params.section,
+      index
+    );
 
     const rawBank = Array.isArray(task.optionBankEs)
       ? task.optionBankEs.map((value) => String(value).trim()).filter(Boolean)
@@ -527,7 +579,7 @@ export function normalizeAndValidateCertificationTasks(
     // Resolve taskFormat safely when SIELE objective tasks match their official bank/option shape
     let taskFormat: CertificationTaskFormat =
       params.family === 'DELE'
-        ? 'multiple-choice'
+        ? expectedFormat
         : task.taskFormat === 'matching' || task.taskFormat === 'gap-fill'
           ? task.taskFormat
           : 'multiple-choice';
@@ -547,7 +599,19 @@ export function normalizeAndValidateCertificationTasks(
       params.family === 'SIELE' && params.section === 'reading' && index === 3;
 
     let items: CertificationExamTaskLike['items'];
-    if (params.family === 'DELE' && (params.section === 'reading' || params.section === 'listening')) {
+    if (
+      params.family === 'DELE' &&
+      (params.section === 'reading' || params.section === 'listening') &&
+      taskFormat === 'matching'
+    ) {
+      items = rawItems.map((item) => ({
+        promptFa: String(item.promptFa || '').trim(),
+        promptEs: String(item.promptEs || '').trim(),
+        options: [],
+        correctIndex: Number(item.correctIndex),
+        explanationFa: String(item.explanationFa || '').trim(),
+      }));
+    } else if (params.family === 'DELE' && (params.section === 'reading' || params.section === 'listening')) {
       items = rawItems.map((item) => {
         const options = Array.isArray(item.options)
           ? item.options.map((value) => String(value).trim()).filter(Boolean)
@@ -638,12 +702,7 @@ export function normalizeAndValidateCertificationTasks(
       }));
     }
 
-    let optionBankEs =
-      params.family === 'DELE'
-        ? []
-        : taskFormat === 'matching'
-          ? rawBank
-          : [];
+    let optionBankEs = taskFormat === 'matching' ? rawBank : [];
 
     const expectedTaskItems = params.distribution[index] || 0;
     if (
@@ -666,7 +725,7 @@ export function normalizeAndValidateCertificationTasks(
           hashSeed(`${taskSeedBase}:${itemIdx}:${item.promptFa}:${item.promptEs}`)
         )
       );
-    } else if (taskFormat === 'matching' && optionBankEs.length >= 5) {
+    } else if (taskFormat === 'matching' && optionBankEs.length >= 4) {
       // Never shuffle Texto A / Texto B / Texto C labels (Reading Task 3)
       const isTextLabelsOnly =
         params.section === 'reading' && index === 2 && optionBankEs.length === 3;
@@ -747,11 +806,18 @@ export function normalizeAndValidateCertificationTasks(
         level: resolvedLevel,
         section: params.section,
         expectedItems: params.distribution[index],
-        expectedFormat: expectedTaskFormatForCertification(params.family, params.section, index),
-        expectedBankSize:
-          params.family === 'SIELE'
-            ? SIELE_SHARED_BANK_SIZES[`${params.section}-${index + 1}`] || 0
-            : 0,
+        expectedFormat: expectedTaskFormatForCertification(
+          params.family,
+          params.section,
+          index,
+          resolvedLevel
+        ),
+        expectedBankSize: expectedMatchingBankSizeForCertification(
+          params.family,
+          resolvedLevel,
+          params.section,
+          index
+        ),
         expectedAudioKind: blueprint?.listeningAudioKind,
       });
       if (reason) {
