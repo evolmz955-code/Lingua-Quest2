@@ -217,6 +217,20 @@ export function isGroupedMatchingBankForCertification(params: {
     params.optionBankSize === 10;
 }
 
+export function isMatchingOptionSelectedByAnotherItem(
+  answers: Record<string, number>,
+  taskNumber: number,
+  currentItemIndex: number,
+  optionIndex: number
+): boolean {
+  const currentKey = String(taskNumber) + '-' + String(currentItemIndex);
+  const taskPrefix = String(taskNumber) + '-';
+  return Object.entries(answers).some(
+    ([key, selectedIndex]) =>
+      key.startsWith(taskPrefix) && key !== currentKey && selectedIndex === optionIndex
+  );
+}
+
 export function countNumberedMonologueSpeakers(stimulusEs: string): number {
   const nums = new Set<number>();
   const text = String(stimulusEs || '');
@@ -296,15 +310,22 @@ export function getOfficialTaskBlueprint(
         },
         {
           kind: 'single',
-          note: 'One extended formal academic or professional talk/lecture by ONE single continuous speaker (PONENTE: ..., 1 voice only, NO numbered speakers), six 3-option questions.',
+          note: 'One 450-500-word formal academic or professional conference monologue by ONE continuous speaker (PONENTE: ...), divided into six clearly separated consecutive audio fragments. Each of the six items asks for the main idea of its corresponding fragment and has three options. The recording is heard twice; do not introduce other voices or numbered speakers.',
         },
         {
           kind: 'single',
-          note: 'One extended formal academic or professional conference monologue by ONE speaker (PONENTE: ..., no numbered speakers); match the six main ideas expressed to six of twelve Spanish descriptions in a shared option bank (six unused distractors).',
+          note: 'One C1 formal academic or professional conference monologue by ONE speaker (PONENTE: ...), 450-500 words and no more than four minutes. The recording is heard twice. Match six ideas stated or clearly inferable in the lecture to six true statements in a shared bank of twelve Spanish options; the other six are plausible but false distractors. No other voices or numbered speakers.',
         },
       ];
       const spec = specs[taskIndex] || specs[0];
       return { listeningAudioKind: spec.kind, formatNoteEs: spec.note };
+    }
+    if (section === 'writing') {
+      const writingNotes = [
+        'SIELE Writing Task 1 (A1-B1): respond to a short personal or public letter, email, forum or blog message. Produce a coherent written reply of 100-150 words, addressing all requested points.',
+        'SIELE Writing Task 2 (B2-C1): choose one of two newspaper-style headlines or prompts and write an original, structured opinion article or letter to the editor of about 250-300 words. Develop a position, reasons, examples and a clear conclusion.',
+      ];
+      return { formatNoteEs: writingNotes[taskIndex] || writingNotes[0] };
     }
     if (section === 'speaking') {
       const speakingNotes = [
