@@ -127,6 +127,7 @@ const FUTURE_STEMS: Record<string, string> = {
   caber: 'cabr',
   haber: 'habr',
   valer: 'valdr',
+  satisfacer: 'satisfar',
 };
 
 const FUTURE_ENDINGS = ['é', 'ás', 'á', 'emos', 'éis', 'án'];
