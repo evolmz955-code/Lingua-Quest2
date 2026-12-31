@@ -1123,7 +1123,7 @@ test('starter vocabulary and Spain-specific slang contain bilingual learning fie
 });
 
 test('all extended B1/B2 grammar lessons have complete rules, examples, quizzes and deep-dive practice', () => {
-  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 38);
+  assert.equal(EXTENDED_GRAMMAR_LESSONS.length, 43);
   assert.ok(EXTENDED_GRAMMAR_LESSONS.some((lesson) => lesson.id === 'gr-b2-subordinadas-lugar-modo'));
 
   for (const lesson of EXTENDED_GRAMMAR_LESSONS) {
@@ -2278,7 +2278,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
       `Story ${story.id} must not contain exact repeated paragraphs`,
     );
   }
-  assert.equal(allGrammar.length, 84);
+  assert.equal(allGrammar.length, 89);
 
   const grammarIds = new Set(allGrammar.map((g) => g.id));
   for (const key of Object.keys(GRAMMAR_IRREGULAR_VERBS)) {
@@ -2289,7 +2289,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
 
 test('complete grammar curriculum covers A1 through B2 with bilingual lessons and valid answer keys', () => {
   const allLessons = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS, ...FOUNDATION_GRAMMAR_LESSONS];
-  assert.equal(allLessons.length, 84);
+  assert.equal(allLessons.length, 89);
   assert.equal(new Set(allLessons.map((lesson) => lesson.id)).size, allLessons.length);
   assert.deepEqual(
     [...new Set(allLessons.map((lesson) => lesson.level))].sort(),
