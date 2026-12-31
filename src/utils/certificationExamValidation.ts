@@ -202,6 +202,20 @@ export function expectedMatchingBankSizeForCertification(
   return banks[String(level || 'A2').toUpperCase() + ':' + section + '-' + (taskIndex + 1)] || 0;
 }
 
+export function isGroupedMatchingBankForCertification(params: {
+  family: 'DELE' | 'SIELE';
+  section: 'reading' | 'listening' | 'writing' | 'speaking';
+  taskNumber: number;
+  taskFormat: CertificationTaskFormat;
+  optionBankSize: number;
+}): boolean {
+  return params.family === 'SIELE' &&
+    params.section === 'reading' &&
+    params.taskNumber === 4 &&
+    params.taskFormat === 'matching' &&
+    params.optionBankSize === 10;
+}
+
 export function countNumberedMonologueSpeakers(stimulusEs: string): number {
   const nums = new Set<number>();
   const text = String(stimulusEs || '');
