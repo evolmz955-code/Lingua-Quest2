@@ -10,6 +10,10 @@ import {
 import type { CefrLevel, NewMistakeInput, UiLanguage } from '../types';
 import { getFreshOpenverseImage, prefetchOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
 import { getApiBaseUrl } from '../utils/apiBase';
+import { playNaturalTts, stopActiveAudio } from '../utils/audioPlayer';
+import { playSfx } from '../utils/soundEffects';
+import { getPictureWordPronunciationOnAnswer } from '../utils/pictureWordLogic';
+import { SpeakButton } from './SpeakButton';
 import { renderA1A2PictureScene } from './PictureScenesA1A2';
 import picParaguasFantasy from '../assets/images/pic_paraguas_fantasy_1797921219767.jpg';
 import picBicicletaFantasy from '../assets/images/pic_bicicleta_fantasy_1797921219991.jpg';
@@ -164,9 +168,15 @@ interface PictureWordGameProps {
   uiLang: UiLanguage;
   onEarnXp: (xp: number) => void;
   onLogMistake?: (item: NewMistakeInput) => void;
+  onAudioError?: (msg: string) => void;
 }
 
-export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarnXp, onLogMistake }) => {
+export const PictureWordGame: React.FC<PictureWordGameProps> = ({
+  uiLang,
+  onEarnXp,
+  onLogMistake,
+  onAudioError,
+}) => {
   const [round, setRound] = useState<PicturePrompt[]>(() => createRound());
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -219,7 +229,14 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
   }, [current?.id, imageSearchTerm, imageRetry]);
 
 
+  useEffect(() => {
+    return () => {
+      stopActiveAudio();
+    };
+  }, []);
+
   const startNewRound = () => {
+    stopActiveAudio();
     let seen: string[] = [];
     try {
       seen = JSON.parse(window.localStorage.getItem('lq_picture_word_seen_v1') || '[]') as string[];
@@ -242,10 +259,27 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
   const answer = (choice: string) => {
     if (selected || !current) return;
     setSelected(choice);
-    if (choice === current.es) {
+    const speechPlan = getPictureWordPronunciationOnAnswer({
+      choice,
+      targetWordEs: current.es,
+    });
+    if (speechPlan.isCorrect) {
+      playSfx('correct');
       setCorrect((value) => value + 1);
       setScore((value) => value + 10);
+      if (speechPlan.shouldPronounce && speechPlan.textToPronounce) {
+        void playNaturalTts({
+          text: speechPlan.textToPronounce,
+          activeKey: speechPlan.activeKey || undefined,
+          onError: onAudioError,
+        }).then((result) => {
+          if (!result.ok && result.error) {
+            onAudioError?.(result.error);
+          }
+        });
+      }
     } else {
+      playSfx('wrong');
       setMistakes((value) => value + 1);
       onLogMistake?.({
         wrongText: choice,
@@ -260,6 +294,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
   };
 
   const next = () => {
+    stopActiveAudio();
     if (index + 1 >= round.length) {
       setFinished(true);
       onEarnXp(score);
@@ -451,8 +486,11 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({ uiLang, onEarn
             {selected === current.es ? labels.correct : labels.wrong + ' ' + current.es}
           </p>
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="text-xs text-slate-600 dark:text-purple-200">
-              {current.es} = {current.fa}
+            <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-purple-200">
+              <span>
+                {current.es} = {current.fa}
+              </span>
+              <SpeakButton text={current.es} compact onError={onAudioError} />
             </div>
             <button type="button" onClick={next} className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 inline-flex items-center gap-2 text-xs font-bold">
               {index + 1 === round.length ? labels.finish : labels.next}

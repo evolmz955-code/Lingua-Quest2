@@ -149,13 +149,23 @@ function emitStatus(patch: Partial<OfflineVoicePackStatus>): OfflineVoicePackSta
   return currentStatus;
 }
 
+const ALL_MALE_VOICE_NAMES = new Set([
+  'puck',
+  'charon',
+  'fenrir',
+  'orus',
+  'algenib',
+  'umbriel',
+  'schedar',
+  'iapetus',
+  OFFLINE_MALE_VOICE_ID,
+  'male',
+]);
+
 export function resolveVoiceGender(voiceName?: string): VoiceGender {
   const norm = (voiceName || '').trim().toLowerCase();
   if (
-    norm === 'puck' ||
-    norm === 'charon' ||
-    norm === OFFLINE_MALE_VOICE_ID ||
-    norm === 'male' ||
+    ALL_MALE_VOICE_NAMES.has(norm) ||
     norm.includes('offline-male') ||
     norm.includes('davefx') ||
     norm.includes('carlfm') ||
@@ -174,32 +184,36 @@ export function isExplicitOfflineVoice(voiceName?: string): boolean {
 
 export function pickGenderedSpeechVoice<T extends { name: string; lang: string }>(
   voices: T[],
-  gender: VoiceGender
+  gender: VoiceGender,
+  sameGenderRank = 0
 ): T | null {
-  const esEsVoices = voices.filter((v) => {
+  const pool = voices.filter((v) => {
     const norm = (v.lang || '').replace('_', '-').toLowerCase();
     return norm === 'es-es' || norm.startsWith('es-es-');
   });
-  if (esEsVoices.length === 0) return null;
+  if (pool.length === 0) return null;
 
   const malePattern =
     /\b(jorge|pablo|álvaro|alvaro|enrique|carlos|mateo|diego|antonio|pedro|javier|raúl|raul|miguel|manuel|sergio|francisco|dave|male|hombre|varón|david|hugo|álonso|alonso)\b/i;
   const femalePattern =
     /\b(mónica|monica|lucía|lucia|helena|elena|laura|marisol|conchita|sofía|sofia|sabina|paloma|paula|carmen|inés|ines|elvira|estrella|isabel|female|mujer|ana|marta)\b/i;
 
+  const pickAt = (candidates: T[]) =>
+    candidates.length > 0 ? candidates[Math.abs(sameGenderRank) % candidates.length] : null;
+
   if (gender === 'male') {
-    const matchedMale = esEsVoices.find((v) => malePattern.test(v.name));
-    if (matchedMale) return matchedMale;
-    const nonFemale = esEsVoices.find((v) => !femalePattern.test(v.name));
-    if (nonFemale) return nonFemale;
-    return esEsVoices.length > 1 ? esEsVoices[1] : esEsVoices[0];
+    const matchedMales = pool.filter((v) => malePattern.test(v.name));
+    if (matchedMales.length > 0) return pickAt(matchedMales);
+    const nonFemales = pool.filter((v) => !femalePattern.test(v.name));
+    if (nonFemales.length > 0) return pickAt(nonFemales);
+    return pool[(1 + Math.abs(sameGenderRank)) % pool.length];
   }
 
-  const matchedFemale = esEsVoices.find((v) => femalePattern.test(v.name));
-  if (matchedFemale) return matchedFemale;
-  const nonMale = esEsVoices.find((v) => !malePattern.test(v.name));
-  if (nonMale) return nonMale;
-  return esEsVoices[0];
+  const matchedFemales = pool.filter((v) => femalePattern.test(v.name));
+  if (matchedFemales.length > 0) return pickAt(matchedFemales);
+  const nonMales = pool.filter((v) => !malePattern.test(v.name));
+  if (nonMales.length > 0) return pickAt(nonMales);
+  return pickAt(pool);
 }
 
 function hasIndexedDb(): boolean {

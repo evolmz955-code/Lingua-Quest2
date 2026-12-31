@@ -23,6 +23,7 @@ import {
   generateDynamicExamQuestions,
   generateCertificationExamSection,
   generateCertificationSpeakingPhoto,
+  generateDeleSieleListeningChallenge,
   evaluateCertificationExamSection,
   generateDynamicQuestStory,
   generatePersianTts,
@@ -887,6 +888,30 @@ async function startServer() {
     }
   });
 
+  app.post('/api/listening-game/generate', async (req, res) => {
+    try {
+      const { formatFilter, levelFilter, excludeIds, excludeTopics, seed } = req.body ?? {};
+      const safeFormat =
+        formatFilter === 'DELE' || formatFilter === 'SIELE' ? formatFilter : 'MIXED';
+      const safeLevel = ['A1', 'A2', 'B1', 'B2'].includes(levelFilter) ? levelFilter : 'ALL';
+      const challenge = await generateDeleSieleListeningChallenge({
+        formatFilter: safeFormat,
+        levelFilter: safeLevel,
+        excludeIds: Array.isArray(excludeIds)
+          ? excludeIds.filter((s): s is string => typeof s === 'string').slice(-60)
+          : [],
+        excludeTopics: Array.isArray(excludeTopics)
+          ? excludeTopics.filter((s): s is string => typeof s === 'string').slice(-60)
+          : [],
+        seed: Number.isFinite(Number(seed)) ? Number(seed) : Date.now(),
+      });
+      res.json({ challenge });
+    } catch (err) {
+      const info = formatServerError(err, 'تولید چالش شنیداری جدید DELE/SIELE ناموفق بود.');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
   app.post('/api/certification-exam/photo', async (req, res) => {
     try {
       const { scenePrompt, titleEs, family, level } = req.body ?? {};
@@ -1608,14 +1633,14 @@ async function startServer() {
               sendJsonToClient({ type: 'turnComplete' });
             }
           },
-          onerror: (err) => {
+          onerror: (err: unknown) => {
             if (clientClosed || reconnectingUpstream || thisSessionId !== activeSessionId) return;
             const info = formatServerError(err, 'خطا در اتصال مکالمه زنده');
             if (info.status === 403 || resumptionAttempts >= 5) {
               sendJsonToClient({ type: 'error', message: info.error });
             }
           },
-          onclose: (closeEv) => {
+          onclose: (closeEv: unknown) => {
             if (
               clientClosed ||
               clientWs.readyState !== WebSocket.OPEN ||

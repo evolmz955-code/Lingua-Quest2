@@ -3711,8 +3711,426 @@ test('freeWebLibrary blocks blurb/catalog domains, filters listicles, and summar
   }
 });
 
+test('getPictureWordPronunciationOnAnswer pronounces target Spanish word only on correct answers', async () => {
+  const { getPictureWordPronunciationOnAnswer } = await import('./pictureWordLogic');
 
+  assert.deepEqual(
+    getPictureWordPronunciationOnAnswer({
+      choice: 'la manzana',
+      targetWordEs: 'la manzana',
+    }),
+    {
+      isCorrect: true,
+      shouldPronounce: true,
+      textToPronounce: 'la manzana',
+      activeKey: 'Kore::la manzana',
+    }
+  );
 
+  assert.deepEqual(
+    getPictureWordPronunciationOnAnswer({
+      choice: 'el coche',
+      targetWordEs: 'la manzana',
+    }),
+    {
+      isCorrect: false,
+      shouldPronounce: false,
+      textToPronounce: null,
+      activeKey: null,
+    }
+  );
+
+  assert.deepEqual(
+    getPictureWordPronunciationOnAnswer({
+      choice: '   ',
+      targetWordEs: '   ',
+    }),
+    {
+      isCorrect: false,
+      shouldPronounce: false,
+      textToPronounce: null,
+      activeKey: null,
+    }
+  );
+});
+
+test('splitSpanishSentences respects abbreviations, decimals, dialogue tags, and Spanish punctuation', async () => {
+  const { splitSpanishSentences } = await import('./storyParagraphs');
+
+  const sample =
+    'El Sr. Morales midió 3.5 litros en el laboratorio (p. ej. agua pura). ' +
+    '¿Cuántos viajes hizo a EE. UU. ese año? ' +
+    '«¡No lo creo!», exclamó Ana con sorpresa. ' +
+    'Después regresaron a casa —dijo Laura en voz baja— y cerraron la puerta.';
+
+  const sentences = splitSpanishSentences(sample);
+  assert.equal(sentences.length, 4, `Expected 4 sentences, got ${sentences.length}: ${JSON.stringify(sentences)}`);
+  assert.ok(sentences[0].includes('Sr. Morales') && sentences[0].includes('3.5') && sentences[0].includes('p. ej.'));
+  assert.ok(sentences[1].includes('EE. UU.'));
+  assert.ok(sentences[2].includes('«¡No lo creo!»'));
+  assert.ok(sentences[3].includes('—dijo Laura en voz baja—'));
+});
+
+test('splitSpanishExtractIntoParagraphs caps every paragraph at most 6 sentences cleanly', async () => {
+  const { splitSpanishExtractIntoParagraphs } = await import('../../server/freeWebLibrary');
+  const { splitSpanishSentences } = await import('./storyParagraphs');
+
+  const tenSentences = [
+    'Uno de los astrónomos miró el cielo despejado.',
+    'La noche era fría pero tranquila en la montaña.',
+    'Encendió la lámpara pequeña sobre el escritorio.',
+    'Anotó las coordenadas exactas en su cuaderno azul.',
+    'Más tarde escuchó pasos lentos fuera de la cabaña.',
+    'Su compañera Sofía llegó con dos tazas de té caliente.',
+    'Ambos observaron el paso luminoso del cometa.',
+    'El brillo verde cruzó el horizonte durante varios segundos.',
+    'Guardaron las fotografías digitales en la carpeta principal.',
+    'Al amanecer bajaron juntos hacia el pueblo cercano.',
+  ].join(' ');
+
+  const defaultSplit = splitSpanishExtractIntoParagraphs(tenSentences);
+  assert.ok(defaultSplit.length >= 2);
+  assert.ok(defaultSplit.every((p) => splitSpanishSentences(p).length <= 6));
+  assert.equal(defaultSplit.join(' '), tenSentences, 'No words should be dropped when splitting');
+
+  // Even when character budget is high, 6-sentence cap forces clean balanced split (5 + 5)
+  const charBypassSplit = splitSpanishExtractIntoParagraphs(tenSentences, 20, 2000);
+  assert.equal(charBypassSplit.length, 2, '10 sentences should split cleanly into 2 balanced paragraphs');
+  assert.equal(splitSpanishSentences(charBypassSplit[0]).length, 5);
+  assert.equal(splitSpanishSentences(charBypassSplit[1]).length, 5);
+  assert.ok(charBypassSplit.every((p) => splitSpanishSentences(p).length <= 6));
+  assert.equal(charBypassSplit.join(' '), tenSentences, 'No words should be dropped when splitting');
+});
+
+test('normalizeStoryParagraphs & buildStoryItemFromWebExtract enforce <= 6 sentences per paragraph with Persian translations', async () => {
+  const {
+    MAX_LIBRARY_PARAGRAPH_SENTENCES,
+    normalizeStoryParagraphs,
+    splitSpanishSentences,
+  } = await import('./storyParagraphs');
+  const { buildStoryItemFromWebExtract } = await import('./webLibraryLogic');
+
+  const eightEs = [
+    'Clara abrió la ventana de la biblioteca antigua.',
+    'La luz de la mañana iluminó los estantes de madera.',
+    'Sobre la mesa descansaba un mapa olvidado de Madrid.',
+    'Buscó su lupa dentro del bolsillo del abrigo.',
+    'Encontró una nota escrita con tinta violeta.',
+    'Decía que la llave estaba detrás del reloj grande.',
+    'Caminó despacio hasta la pared del fondo.',
+    'Al girar la manecilla descubrió una caja pequeña.',
+  ].join(' ');
+
+  const eightFa = [
+    'کلارا پنجره کتابخانه قدیمی را باز کرد.',
+    'نور صبح قفسه‌های چوبی را روشن نمود.',
+    'روی میز نقشه‌ای فراموش‌شده از مادرید قرار داشت.',
+    'ذره‌بینش را داخل جیب پالتویش جستجو کرد.',
+    'یادداشتی با جوهر بنفش پیدا کرد.',
+    'نوشته بود کلید پشت ساعت بزرگ قرار دارد.',
+    'آهسته به سمت دیوار انتهایی رفت.',
+    'با چرخاندن عقربه جعبه کوچکی کشف کرد.',
+  ].join(' ');
+
+  const normalized = normalizeStoryParagraphs([
+    { es: eightEs, fa: eightFa, speaker: 'narrator' },
+  ]);
+
+  assert.equal(normalized.length, 2);
+  assert.equal(splitSpanishSentences(normalized[0].es).length, 4);
+  assert.equal(splitSpanishSentences(normalized[1].es).length, 4);
+  assert.ok(normalized.every((p) => splitSpanishSentences(p.es).length <= MAX_LIBRARY_PARAGRAPH_SENTENCES));
+  assert.ok(normalized[0].fa.trim().length > 0 && normalized[1].fa.trim().length > 0);
+  assert.ok(normalized[0].fa.includes('کلارا') && normalized[1].fa.includes('جعبه کوچکی'));
+
+  const storyItem = buildStoryItemFromWebExtract({
+    extracted: {
+      titleEs: 'El mapa secreto',
+      titleFa: 'نقشه پنهان',
+      summaryFa: 'داستانی کوتاه درباره کشف یک نقشه.',
+      paragraphs: [{ es: eightEs, fa: eightFa, speaker: 'narrator' }],
+      glossary: [],
+      readingQuestions: [],
+    },
+    searchResult: {
+      id: 'ext-test-1',
+      titleEs: 'El mapa secreto',
+      titleFa: 'نقشه پنهان',
+      summaryFa: 'داستانی کوتاه',
+      excerptEs: eightEs,
+      level: 'B1',
+      kind: 'story',
+      genre: 'story',
+      disciplineFa: 'داستان کوتاه',
+      disciplineEs: 'Cuento',
+      sourceName: 'Test',
+      sourceUrl: 'https://example.com',
+      readingMinutes: 2,
+    },
+  });
+
+  assert.equal(storyItem.paragraphs.length, 2);
+  assert.ok(
+    storyItem.paragraphs.every((p) => splitSpanishSentences(p.es).length <= 6),
+    'Saved web story paragraphs must never exceed 6 sentences'
+  );
+});
+
+test('all built-in Library stories and scientific/literary texts enforce at most 6 sentences per paragraph', async () => {
+  const { normalizeStoryParagraphs, splitSpanishSentences } = await import('./storyParagraphs');
+  const { INITIAL_STORIES } = await import('../data/curriculum');
+  const { EXTENDED_STORIES } = await import('../data/extendedStories');
+  const { MORE_STORIES } = await import('../data/moreStories');
+  const { SCIENTIFIC_LITERARY_TEXTS } = await import('../data/scientificLiteraryTexts');
+
+  const allBuiltIn = [
+    ...INITIAL_STORIES,
+    ...EXTENDED_STORIES,
+    ...MORE_STORIES,
+    ...SCIENTIFIC_LITERARY_TEXTS,
+  ];
+
+  assert.ok(allBuiltIn.length >= 40, 'Expected full built-in Library catalog');
+  for (const item of allBuiltIn) {
+    const normalized = normalizeStoryParagraphs(item.paragraphs, 6);
+    assert.ok(normalized.length >= 1, `Story ${item.id} should have paragraphs`);
+    for (const para of item.paragraphs) {
+      assert.ok(
+        splitSpanishSentences(para.es).length <= 6,
+        `Built-in item ${item.id} has paragraph with > 6 sentences`
+      );
+    }
+    for (const para of normalized) {
+      assert.ok(splitSpanishSentences(para.es).length <= 6);
+    }
+  }
+});
+
+test('DELE and SIELE listening game bank covers all exam formats and A1-B2 levels cleanly', async () => {
+  const { LISTENING_GAME_BANK } = await import('../data/listeningGameBank');
+  const { parseExamListeningScript } = await import('./examAudioLogic');
+
+  assert.ok(LISTENING_GAME_BANK.length >= 24);
+  for (const examFormat of ['DELE', 'SIELE'] as const) {
+    for (const level of ['A1', 'A2', 'B1', 'B2'] as const) {
+      const subset = LISTENING_GAME_BANK.filter(
+        (item) => item.examFormat === examFormat && item.level === level
+      );
+      assert.ok(
+        subset.length >= 3,
+        `Expected at least 3 tracks for ${examFormat} ${level}, found ${subset.length}`
+      );
+    }
+  }
+
+  for (const item of LISTENING_GAME_BANK) {
+    assert.ok(item.id.trim() && item.topicKey.trim());
+    assert.ok(item.titleFa.trim() && item.titleEs.trim());
+    assert.ok(item.scriptEs.trim().length >= 50);
+    assert.ok(item.transcriptFa.trim().length >= 30);
+    const parsed = parseExamListeningScript(item.scriptEs, item.examFormat, item.taskNumber);
+    assert.ok(parsed.turns.length >= 1, `Track ${item.id} script should parse cleanly`);
+    if (item.audioFormat === 'dialogue' || item.audioFormat === 'interview') {
+      assert.equal(parsed.mode, 'dialogue', `Track ${item.id} (${item.audioFormat}) must parse in dialogue mode`);
+      assert.ok(parsed.speakerCount >= 2, `Track ${item.id} (${item.audioFormat}) must have >= 2 distinct speakers`);
+      assert.ok(parsed.turns.length >= 2, `Track ${item.id} (${item.audioFormat}) must have >= 2 speaker turns`);
+      const speakerVoices = new Set(parsed.speakers.map((s) => s.voice));
+      assert.equal(
+        speakerVoices.size,
+        parsed.speakers.length,
+        `Track ${item.id} must assign a unique voice per speaker`
+      );
+    }
+    assert.equal(item.questions.length, 4, `Track ${item.id} should have 4 questions`);
+    for (const q of item.questions) {
+      assert.ok(q.questionFa.trim() && q.questionEs.trim());
+      assert.equal(/[\u0600-\u06FF]/.test(q.questionEs), false, `Question ${item.id}/${q.id} questionEs must be Spanish`);
+      assert.ok(q.options.length >= 3 && q.options.length <= 4);
+      for (const opt of q.options) {
+        assert.equal(/[\u0600-\u06FF]/.test(opt), false, `Option "${opt}" in ${item.id}/${q.id} must be Spanish`);
+      }
+      assert.equal(new Set(q.options).size, q.options.length, `Duplicate options in ${item.id}/${q.id}`);
+      assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length);
+      assert.ok(q.explanationFa.trim());
+    }
+  }
+});
+
+test('listening game enforces 2-listen reveal gate, Spanish Q&A, and non-repeating unseen selection', async () => {
+  const { LISTENING_GAME_BANK } = await import('../data/listeningGameBank');
+  const {
+    REQUIRED_LISTENING_PLAYS,
+    buildListeningMistakesFromRound,
+    canRevealListeningQuestions,
+    normalizeAndValidateListeningChallenge,
+    recordListeningHistory,
+    selectNextUnseenListeningChallenge,
+  } = await import('./listeningGameLogic');
+
+  assert.equal(REQUIRED_LISTENING_PLAYS, 2);
+  assert.equal(canRevealListeningQuestions({ stage: 'setup', hasCompletedListening: false, playsUsed: 0 }), false);
+  assert.equal(canRevealListeningQuestions({ stage: 'loading', hasCompletedListening: false, playsUsed: 0 }), false);
+  assert.equal(canRevealListeningQuestions({ stage: 'listening', hasCompletedListening: false, playsUsed: 0 }), false);
+  assert.equal(canRevealListeningQuestions({ stage: 'listening', hasCompletedListening: false, playsUsed: 1 }), false);
+  assert.equal(canRevealListeningQuestions({ stage: 'listening', hasCompletedListening: true, playsUsed: 1 }), false);
+  assert.equal(canRevealListeningQuestions({ stage: 'listening', hasCompletedListening: true, playsUsed: 2 }), true);
+  assert.equal(canRevealListeningQuestions({ stage: 'answering', hasCompletedListening: true, playsUsed: 2 }), true);
+  assert.equal(canRevealListeningQuestions({ stage: 'summary', hasCompletedListening: true, playsUsed: 2 }), true);
+
+  let history = { seenIds: [] as string[], seenTopics: [] as string[] };
+  const pickedA2Ids: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const picked = selectNextUnseenListeningChallenge({
+      bank: LISTENING_GAME_BANK,
+      formatFilter: 'DELE',
+      levelFilter: 'A2',
+      history,
+      seed: 100 + i * 17,
+    });
+    assert.equal(picked.examFormat, 'DELE');
+    assert.equal(picked.level, 'A2');
+    assert.equal(pickedA2Ids.includes(picked.id), false, 'Consecutive DELE A2 tracks must not repeat');
+    pickedA2Ids.push(picked.id);
+    history = recordListeningHistory(history, picked);
+  }
+  // Even after exhausting all 3 DELE A2 tracks, next pick must never be the immediately previous one
+  const fourth = selectNextUnseenListeningChallenge({
+    bank: LISTENING_GAME_BANK,
+    formatFilter: 'DELE',
+    levelFilter: 'A2',
+    history,
+    seed: 999,
+  });
+  assert.notEqual(fourth.id, pickedA2Ids[pickedA2Ids.length - 1]);
+
+  const validated = normalizeAndValidateListeningChallenge(
+    {
+      examFormat: 'SIELE',
+      level: 'B1',
+      audioFormat: 'interview',
+      variety: 'es-MX',
+      topicKey: 'test-topic',
+      titleFa: 'گفت‌وگو درباره حمل‌ونقل شهری',
+      titleEs: 'Movilidad urbana',
+      scriptEs: '[Locutor]: ¿Cómo ha cambiado el metro este año? [Invitada]: Ahora pasa cada cuatro minutos y tiene paneles solares.',
+      transcriptFa: 'مجری می‌پرسد مترو چطور تغییر کرده و مهمان توضیح می‌دهد هر چهار دقیقه می‌آید.',
+      questions: [
+        { questionFa: 'س۱', questionEs: '¿Cada cuánto pasa el metro ahora?', options: ['Cada 4 minutos', 'Cada 10 minutos', 'Cada hora'], correctIndex: 0, explanationFa: 'در متن هر چهار دقیقه آمده است.' },
+        { questionFa: 'س۲', questionEs: '¿Qué tiene el metro este año?', options: ['Paneles solares', 'Más ruido', 'Menos trenes'], correctIndex: 0, explanationFa: 'پنل خورشیدی.' },
+        { questionFa: 'س۳', questionEs: '¿Cuándo cambió el servicio?', options: ['Este año', 'En 2010', 'Nunca'], correctIndex: 0, explanationFa: 'امسال.' },
+      ],
+    },
+    { sourceEngine: 'ai', seed: 42 }
+  );
+  assert.equal(validated.sourceEngine, 'ai');
+  assert.equal(validated.examFormat, 'SIELE');
+  assert.equal(validated.questions.length, 3);
+  for (const q of validated.questions) {
+    assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length);
+    assert.ok(q.questionEs.length > 0);
+  }
+
+  const wrongIdx = validated.questions[0].correctIndex === 0 ? 1 : 0;
+  const mistakes = buildListeningMistakesFromRound({
+    challenge: validated,
+    selectedAnswers: { [validated.questions[0].id]: wrongIdx },
+  });
+  assert.equal(mistakes.length, 1);
+  assert.equal(mistakes[0].wrongText, validated.questions[0].options[wrongIdx]);
+  assert.equal(mistakes[0].correctedText, validated.questions[0].options[validated.questions[0].correctIndex]);
+  assert.equal(mistakes[0].level, 'B1');
+});
+
+test('multi-speaker listening scripts assign distinct voices across formats and fallback tiers', async () => {
+  const { parseExamListeningScript, getSpeakerPlaybackProfile } = await import('./examAudioLogic');
+  const { pickGenderedSpeechVoice, resolveVoiceGender } = await import('./offlineVoices');
+
+  // 1) Bracketed turns without colon ([Speaker] ...) + genuine stage cues stripped cleanly
+  const bracketDialogue = parseExamListeningScript(
+    '[Dependienta] ¡Buenos días! [pausa] ¿En qué puedo ayudarle? [Cliente] Quiero un billete para Toledo, por favor. [Dependienta] Aquí tiene, sale del andén cuatro.',
+    'DELE',
+    2
+  );
+  assert.equal(bracketDialogue.mode, 'dialogue');
+  assert.equal(bracketDialogue.speakerCount, 2);
+  assert.equal(bracketDialogue.turns.length, 3);
+  assert.ok(!bracketDialogue.turns[0].text.toLowerCase().includes('pausa'));
+  assert.notEqual(bracketDialogue.speakers[0].voice, bracketDialogue.speakers[1].voice);
+  assert.notEqual(bracketDialogue.speakers[0].gender, bracketDialogue.speakers[1].gender);
+
+  // 2) Inline bracketed turns with colons ([Lucía]: ... [Carlos]: ...)
+  const colonDialogue = parseExamListeningScript(
+    '[Lucía]: ¿Reservaste la mesa para mañana? [Carlos]: Sí, a las nueve en el restaurante del centro.',
+    'SIELE',
+    3
+  );
+  assert.equal(colonDialogue.mode, 'dialogue');
+  assert.equal(colonDialogue.speakerCount, 2);
+  assert.notEqual(colonDialogue.speakers[0].voice, colonDialogue.speakers[1].voice);
+
+  // 3) Epicene role contrast (Huésped vs Recepcionista)
+  const hotelDialogue = parseExamListeningScript(
+    'Huésped: Buenas tardes, tengo una reserva.\nRecepcionista: Perfecto, aquí tiene la llave de la habitación 302.',
+    'DELE',
+    1
+  );
+  assert.equal(hotelDialogue.speakerCount, 2);
+  assert.notEqual(hotelDialogue.speakers[0].gender, hotelDialogue.speakers[1].gender);
+  assert.notEqual(hotelDialogue.speakers[0].voice, hotelDialogue.speakers[1].voice);
+
+  // 4) Same-gender two-speaker dialogue + 3+ speaker monologue set assign distinct voices for all speakers
+  const twoWomen = parseExamListeningScript(
+    'Ana: ¿Vas al cine hoy?\nLucía: Sí, a la sesión de las siete.',
+    'DELE',
+    2
+  );
+  assert.equal(twoWomen.speakerCount, 2);
+  assert.notEqual(twoWomen.speakers[0].voice, twoWomen.speakers[1].voice);
+
+  const multiMonologue = parseExamListeningScript(
+    'HABLANTE 1: Me encanta viajar en tren.\nHABLANTE 2: Yo prefiero la bicicleta para ir al trabajo.\nHABLANTE 3: A mí me resulta más cómodo caminar.',
+    'DELE',
+    4
+  );
+  assert.equal(multiMonologue.mode, 'multi_monologue');
+  assert.equal(multiMonologue.speakerCount, 3);
+  assert.equal(new Set(multiMonologue.speakers.map((s) => s.voice)).size, 3);
+
+  // 5) Fallback acoustic separation profile
+  const studioMale = getSpeakerPlaybackProfile({ engine: 'studio', gender: 'male', sameGenderRank: 0, speakerIndex: 0 });
+  assert.equal(studioMale.rateMultiplier, 1);
+  assert.equal(studioMale.preservePitch, true);
+
+  const mp3Male = getSpeakerPlaybackProfile({ engine: 'mp3', gender: 'male', sameGenderRank: 0, speakerIndex: 0 });
+  const mp3Female = getSpeakerPlaybackProfile({ engine: 'mp3', gender: 'female', sameGenderRank: 0, speakerIndex: 1 });
+  assert.equal(mp3Male.preservePitch, false);
+  assert.notEqual(mp3Male.rateMultiplier, mp3Female.rateMultiplier);
+
+  const onnxFemale0 = getSpeakerPlaybackProfile({ engine: 'onnx', gender: 'female', sameGenderRank: 0, speakerIndex: 0 });
+  const onnxFemale1 = getSpeakerPlaybackProfile({ engine: 'onnx', gender: 'female', sameGenderRank: 1, speakerIndex: 1 });
+  assert.equal(onnxFemale0.rateMultiplier, 1);
+  assert.notEqual(onnxFemale1.rateMultiplier, onnxFemale0.rateMultiplier);
+  assert.equal(onnxFemale1.preservePitch, false);
+
+  // 6) Offline voice gender detection covers all 8 male Gemini voices & voice rotation
+  for (const maleVoice of ['Puck', 'Charon', 'Fenrir', 'Orus', 'Algenib', 'Umbriel', 'Schedar', 'Iapetus']) {
+    assert.equal(resolveVoiceGender(maleVoice), 'male', `${maleVoice} must resolve to male`);
+  }
+  const fakeBrowserVoices = [
+    { name: 'Lucía', lang: 'es-ES' },
+    { name: 'Mónica', lang: 'es-ES' },
+    { name: 'Jorge', lang: 'es-ES' },
+    { name: 'Carlos', lang: 'es-ES' },
+  ];
+  assert.notEqual(
+    pickGenderedSpeechVoice(fakeBrowserVoices, 'female', 0)?.name,
+    pickGenderedSpeechVoice(fakeBrowserVoices, 'female', 1)?.name
+  );
+  assert.notEqual(
+    pickGenderedSpeechVoice(fakeBrowserVoices, 'male', 0)?.name,
+    pickGenderedSpeechVoice(fakeBrowserVoices, 'male', 1)?.name
+  );
+});
 
 
 

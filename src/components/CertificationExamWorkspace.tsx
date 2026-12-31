@@ -3,7 +3,7 @@ import { Award, BookOpen, Camera, CheckCircle2, Clock3, Headphones, Loader2, Mic
 import type { NewMistakeInput, UiLanguage } from '../types';
 import { apiFetch } from '../utils/apiBase';
 import { getCertificationExamSpec, getDeleQualification, type CertificationFamily, type CertificationLevel, type CertificationSection, type CertificationSectionSpec } from '../data/certificationExamSpecs';
-import { parseExamListeningScript } from '../utils/examAudioLogic';
+import { getSpeakerPlaybackProfile, parseExamListeningScript } from '../utils/examAudioLogic';
 import {
   buildCertificationExamMistakes,
   isSpeakingPhotoTask,
@@ -154,7 +154,9 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     segments?: Array<{
       speaker: 'male' | 'female';
       speakerLabel?: string;
+      speakerIndex?: number;
       voice?: string;
+      fallbackEngine?: 'mp3';
       audioBase64: string;
       mimeType: 'audio/wav' | 'audio/mpeg';
       blobUrl?: string;
@@ -551,9 +553,25 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     return listeningAudioRef.current;
   };
 
-  const playAudioUrlClip = async (src: string, stopToken: number): Promise<boolean> => {
+  const playAudioUrlClip = async (
+    src: string,
+    stopToken: number,
+    playbackOpts?: { rateMultiplier?: number; preservePitch?: boolean }
+  ): Promise<boolean> => {
     if (listeningStopTokenRef.current !== stopToken) return false;
     const audio = getSharedAudioElement();
+    const rate = playbackOpts?.rateMultiplier ?? 1;
+    const preservePitch = playbackOpts?.preservePitch ?? true;
+    const anyAudio = audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+    };
+    audio.defaultPlaybackRate = rate;
+    audio.playbackRate = rate;
+    if ('preservesPitch' in anyAudio) anyAudio.preservesPitch = preservePitch;
+    if ('webkitPreservesPitch' in anyAudio) anyAudio.webkitPreservesPitch = preservePitch;
+    if ('mozPreservesPitch' in anyAudio) anyAudio.mozPreservesPitch = preservePitch;
 
     return await new Promise<boolean>((resolve, reject) => {
       if (listeningStopTokenRef.current !== stopToken) {
@@ -651,12 +669,30 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         data.blobUrl = mainSrc;
         await playAudioUrlClip(mainSrc, stopToken);
       } else if (data.segments && data.segments.length > 0) {
+        const seenSpeakers = new Map<string, number>();
+        let maleCount = 0;
+        let femaleCount = 0;
         for (let idx = 0; idx < data.segments.length; idx++) {
           const seg = data.segments[idx];
           const segSrc =
             seg.blobUrl || makeAudioBlobUrl(seg.audioBase64, seg.mimeType === 'audio/mpeg' ? 'audio/mpeg' : 'audio/wav');
           seg.blobUrl = segSrc;
-          const ok = await playAudioUrlClip(segSrc, stopToken);
+          const gender = seg.speaker === 'male' ? 'male' : 'female';
+          const spKey = (seg.speakerLabel || seg.voice || `${gender}_${seg.speakerIndex ?? 0}`).toLowerCase();
+          if (!seenSpeakers.has(spKey)) {
+            seenSpeakers.set(spKey, gender === 'male' ? maleCount++ : femaleCount++);
+          }
+          const isMp3Fallback = seg.mimeType === 'audio/mpeg' || seg.fallbackEngine === 'mp3';
+          const profile = getSpeakerPlaybackProfile({
+            engine: isMp3Fallback ? 'mp3' : 'studio',
+            gender,
+            sameGenderRank: seenSpeakers.get(spKey) ?? 0,
+            speakerIndex: seg.speakerIndex ?? idx,
+          });
+          const ok = await playAudioUrlClip(segSrc, stopToken, {
+            rateMultiplier: profile.rateMultiplier,
+            preservePitch: profile.preservePitch,
+          });
           if (!ok || listeningStopTokenRef.current !== stopToken) break;
           if (idx + 1 < data.segments.length) {
             await new Promise((r) => window.setTimeout(r, 420));

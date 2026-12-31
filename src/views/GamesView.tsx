@@ -75,6 +75,7 @@ import { CreativeGamesPanel } from '../components/CreativeGamesPanel';
 import { SpeakButton } from '../components/SpeakButton';
 import { PictureWordGame } from '../components/PictureWordGame';
 import { CertificationExamWorkspace } from '../components/CertificationExamWorkspace';
+import { ListeningExamGame } from '../components/ListeningExamGame';
 import foxMascotImg from '../assets/images/character_explorer_fox_1797662853502.jpg';
 
 const ALL_GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDivePoolEntry> = {
@@ -118,7 +119,8 @@ type GameMode =
   | 'quest'
   | 'exam'
   | 'picture'
-  | 'certification';
+  | 'certification'
+  | 'dele_listening';
 
 const ACCENT_CHARS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
 
@@ -497,6 +499,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
     mode === 'exam' ||
     mode === 'picture' ||
     mode === 'certification' ||
+    mode === 'dele_listening' ||
     mode === 'sudoku' ||
     mode === 'crossword' ||
     mode === 'writing' ||
@@ -621,6 +624,11 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const currentScramble = scrambleDeck[quizIndex];
 
   const mascotFeedbackText = useMemo(() => {
+    if (mode === 'dele_listening') {
+      return uiLang === 'fa'
+        ? 'ابتدا با تمرکز ۲ بار کامل به فایل صوتی DELE / SIELE گوش بده؛ پس از پایان بار دوم، سؤالات و گزینه‌ها به اسپانیایی ظاهر می‌شوند.'
+        : 'Listen twice carefully — Spanish DELE/SIELE questions and options appear after the 2nd listen.';
+    }
     if (mode === 'writing') {
       return uiLang === 'fa'
         ? 'با توجه به سطح و واژگان و گرامرِ تیک‌خورده‌ات متن بنویس تا تمام خطاها را دقیق تصحیح کنم.'
@@ -748,6 +756,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
           exam: 'بخش امتحان',
           picture: 'حدس کلمه از تصویر',
           certification: 'آزمون DELE / SIELE',
+          dele_listening: 'بازی شنیداری DELE / SIELE',
         };
         onLogMistake({
           wrongText: currentQ.options[optIdx] || '',
@@ -1400,6 +1409,17 @@ const handleCrosswordCheck = () => {
       accentBg: 'bg-amber-100/90 dark:bg-amber-950/60',
     },
     {
+      id: 'dele_listening',
+      title: uiLang === 'fa' ? 'بازی شنیداری DELE / SIELE' : 'DELE / SIELE Listening Game',
+      subtitle:
+        uiLang === 'fa'
+          ? 'فایل‌های صوتی سطح‌بندی‌شده (A1 تا B2) با ساختار DELE و SIELE؛ سؤالات پس از پایان شنیدن ظاهر می‌شوند و هر بار فایل تازه می‌آید.'
+          : 'Leveled DELE & SIELE audio challenges with post-listening questions and fresh tracks every start.',
+      meta: uiLang === 'fa' ? 'A1–B2 · بدون تکرار' : 'A1–B2 · Non-repeating',
+      icon: <Headphones className="h-5 w-5 text-purple-700 dark:text-amber-300" />,
+      accentBg: 'bg-purple-100/90 dark:bg-purple-950/60',
+    },
+    {
       id: 'exam',
       title: t.tabs.games.exam,
       subtitle:
@@ -1531,11 +1551,11 @@ const handleCrosswordCheck = () => {
         {[Apple, House, Dog].map((Icon, index) => <span key={index} className="h-11 w-11 rounded-2xl bg-white/90 text-purple-800 flex items-center justify-center shadow-sm"><Icon className="h-6 w-6" /></span>)}
       </div>
     );
-    if (id === 'certification') return (
+    if (id === 'certification' || id === 'dele_listening') return (
       <div className="flex items-center gap-2">
         <div className="rounded-xl bg-white/90 text-purple-900 px-3 py-2 text-xs font-black">DELE</div>
         <div className="rounded-xl bg-white/20 text-white px-3 py-2 text-xs font-black border border-white/40">SIELE</div>
-        <div className="text-[10px] font-bold text-amber-100">4 SKILLS</div>
+        <div className="text-[10px] font-bold text-amber-100">{id === 'dele_listening' ? 'AUDIO' : '4 SKILLS'}</div>
       </div>
     );
     if (id === 'exam') return (
@@ -1785,6 +1805,7 @@ const handleCrosswordCheck = () => {
                 uiLang={uiLang}
                 onEarnXp={onEarnXp}
                 onLogMistake={onLogMistake}
+                onAudioError={onAudioError}
               />
             ) : mode === 'certification' ? (
               <CertificationExamWorkspace
@@ -1793,6 +1814,15 @@ const handleCrosswordCheck = () => {
                 onEarnXp={onEarnXp}
                 onLogMistake={onLogMistake}
                 onLogMistakes={onLogMistakes}
+              />
+            ) : mode === 'dele_listening' ? (
+              <ListeningExamGame
+                key={'dele-listening-' + roundSeed}
+                uiLang={uiLang}
+                onEarnXp={onEarnXp}
+                onLogMistakes={onLogMistakes}
+                onTapWord={onTapWord}
+                onAudioError={onAudioError}
               />
             ) : mode === 'detective' || mode === 'blitz' || mode === 'quest' ? (
               <CreativeGamesPanel

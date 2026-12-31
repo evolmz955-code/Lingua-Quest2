@@ -262,15 +262,15 @@ const KNOWN_MALE_NAMES = new Set([
   'ricardo', 'ruben', 'rubén', 'gonzalo', 'santiago', 'guillermo', 'arturo', 'emilio',
   'felipe', 'ramon', 'ramón', 'cesar', 'césar', 'rodrigo', 'jaime', 'ignacio', 'nacho',
   'locutor', 'presentador', 'profesor', 'medico', 'médico', 'doctor', 'cliente', 'vendedor',
-  'camarero', 'mesero', 'mozo', 'entrevistador', 'entrevistado', 'periodista', 'invitado',
-  'director', 'recepcionista', 'dependiente', 'amigo', 'alumno', 'estudiante', 'padre',
+  'camarero', 'mesero', 'mozo', 'entrevistador', 'entrevistado', 'invitado',
+  'director', 'dependiente', 'amigo', 'alumno', 'padre',
   'papa', 'papá', 'hijo', 'hermano', 'vecino', 'abuelo', 'jefe', 'compañero', 'companero',
-  'empleado', 'trabajador', 'conductor', 'taxista', 'guia', 'guía', 'turista', 'paciente',
+  'empleado', 'trabajador', 'conductor', 'huesped', 'huésped', 'inquilino', 'propietario',
   'usuario', 'pasajero', 'socio', 'juez', 'abogado', 'ingeniero', 'arquitecto', 'chef',
-  'cocinero', 'encargado', 'gerente', 'inspector', 'policia', 'policía', 'actor', 'escritor',
-  'autor', 'cantante', 'musico', 'músico', 'experto', 'especialista', 'investigador',
+  'cocinero', 'encargado', 'inspector', 'actor', 'escritor',
+  'autor', 'cantante', 'musico', 'músico', 'experto', 'investigador',
   'cientifico', 'científico', 'economista', 'psicologo', 'psicólogo', 'cronista', 'reportero',
-  'corresponsal', 'moderador', 'panelista', 'tertuliano', 'narrador',
+  'moderador', 'tertuliano', 'narrador',
 ]);
 
 const KNOWN_FEMALE_NAMES = new Set([
@@ -285,11 +285,11 @@ const KNOWN_FEMALE_NAMES = new Set([
   'vendedora', 'camarera', 'mesera', 'moza', 'entrevistadora', 'entrevistada', 'invitada',
   'directora', 'dependienta', 'amiga', 'alumna', 'madre', 'mama', 'mamá', 'hija', 'hermana',
   'vecina', 'abuela', 'jefa', 'compañera', 'companera', 'empleada', 'trabajadora', 'conductora',
-  'pasajera', 'socia', 'abogada', 'ingeniera', 'arquitecta', 'cocinera', 'encargada',
-  'inspectora', 'actriz', 'escritora', 'autora', 'experta', 'especialista', 'investigadora',
-  'cientifica', 'científica', 'psicologa', 'psicóloga', 'reportera', 'moderadora', 'narradora',
-  'azafata', 'secretaria', 'enfermera', 'farmaceutica', 'farmacéutica', 'bibliotecaria',
-  'panadera', 'peluquera', 'psiquiatra', 'periodista mujer',
+  'inquilina', 'propietaria', 'pasajera', 'socia', 'abogada', 'ingeniera', 'arquitecta',
+  'cocinera', 'encargada', 'inspectora', 'actriz', 'escritora', 'autora', 'experta',
+  'investigadora', 'cientifica', 'científica', 'psicologa', 'psicóloga', 'reportera',
+  'moderadora', 'narradora', 'azafata', 'secretaria', 'enfermera', 'farmaceutica',
+  'farmacéutica', 'bibliotecaria', 'panadera', 'peluquera', 'periodista mujer',
 ]);
 
 function normalizeLabelToken(raw: string): string {
@@ -302,11 +302,28 @@ function normalizeLabelToken(raw: string): string {
     .trim();
 }
 
+const STAGE_DIRECTION_TOKENS = new Set([
+  'pausa', 'silencio', 'rie', 'riendo', 'risa', 'risas', 'musica', 'aplauso', 'aplausos',
+  'suspiro', 'suspirando', 'tos', 'tose', 'timbre', 'telefono', 'ruido', 'voz en off',
+  'cortinilla', 'efecto', 'sonido', 'intro', 'fin', 'music', 'pause', 'silence', 'laughs',
+  'laughter', 'sigh', 'applause', 'cough',
+]);
+
+export function isBracketedStageDirection(rawInner: string): boolean {
+  const norm = normalizeLabelToken(rawInner);
+  if (!norm) return true;
+  if (STAGE_DIRECTION_TOKENS.has(norm)) return true;
+  if (/^(sonido|efecto|musica|ruido|voz en off|tono|pausa|silencio)\b/.test(norm)) return true;
+  return false;
+}
+
 export function cleanSpokenText(raw: string): string {
   return raw
     .replace(/\*\*/g, '')
     .replace(/[_`]/g, '')
-    .replace(/\[[^\]]{1,60}\]/g, ' ') // strip bracketed stage directions like [pausa], [ríe]
+    .replace(/\[([^\]]{1,60})\]/g, (full, inner: string) =>
+      isBracketedStageDirection(inner) ? ' ' : full
+    )
     .replace(/\((?:ríe|rie|riendo|pausa|suspiro|suspirando|silencio|música|musica|applause|aplausos|tos|tose|tono[^)]{0,30}|en\s+(?:el|la|un|una)\s+[^)]{0,35})\)/gi, ' ')
     .replace(/^[\-–—]\s*/, '')
     .replace(/\s+/g, ' ')
@@ -398,8 +415,39 @@ function buildStyleForVariety(
   return `${accentRule} ${voicePersona}${roleHint}. ${delivery} Read ONLY the spoken words; never read speaker labels or stage directions aloud.`;
 }
 
+const EPICENE_ROLE_LABELS = new Set([
+  'recepcionista', 'periodista', 'especialista', 'estudiante', 'turista', 'paciente',
+  'guia', 'policia', 'psiquiatra', 'interprete', 'agente', 'asistente', 'representante',
+  'gerente', 'responsable', 'artista', 'comercial', 'colega', 'taxista', 'corresponsal',
+  'panelista',
+]);
+
 function splitInlineSpeakerTurns(text: string): string[] {
-  // If the script put multiple labeled speakers on a single paragraph, split cleanly before each label
+  // First split inline bracketed speaker turns like "[Dependienta] Hola. [Cliente] Buenos días."
+  const bracketMatches: Array<{ index: number; label: string }> = [];
+  const bracketRegex = /(?:^|\s)(\*{0,2}\[([A-Za-zÁÉÍÓÚÑáéíóúñ0-9][A-Za-zÁÉÍÓÚÑáéíóúñ0-9\s._-]{0,28}?)\]\*{0,2}\s*:?\s*)/g;
+  let bm: RegExpExecArray | null;
+  while ((bm = bracketRegex.exec(text)) !== null) {
+    const leadingWs = /^\s/.test(bm[0]) ? 1 : 0;
+    const rawLabel = bm[2].trim();
+    const norm = normalizeLabelToken(rawLabel.replace(/\d+/g, ''));
+    if (!rawLabel || isBracketedStageDirection(rawLabel) || NON_SPEAKER_LABELS.has(norm) || /^\d+$/.test(rawLabel)) {
+      continue;
+    }
+    bracketMatches.push({ index: bm.index + leadingWs, label: rawLabel });
+  }
+  if (bracketMatches.length >= 2) {
+    const bracketSegs: string[] = [];
+    for (let i = 0; i < bracketMatches.length; i++) {
+      const start = bracketMatches[i].index;
+      const end = i + 1 < bracketMatches.length ? bracketMatches[i + 1].index : text.length;
+      const seg = text.slice(start, end).trim();
+      if (seg) bracketSegs.push(seg);
+    }
+    if (bracketSegs.length >= 2) return bracketSegs;
+  }
+
+  // Next, if the script put multiple colon-labeled speakers on a single paragraph, split cleanly before each label
   // Matches patterns like: "HOMBRE: Hola. MUJER: Buenos días." or "Cliente: ... Camarero: ..."
   const labelPattern =
     /(?:^|[\s.!?…"»)])(\*{0,2}(?:[A-ZÁÉÍÓÚÑ][A-Za-záéíóúñÁÉÍÓÚÑ0-9]+(?:\s+[A-Za-záéíóúñÁÉÍÓÚÑ0-9]{1,14})?)\*{0,2}\s*:)/g;
@@ -504,13 +552,33 @@ export function parseExamListeningScript(
   }
   const initialLines = rawLines;
 
-  // Step 2: Check for explicit "LABEL: speech" turns
+  // Step 2: Check for explicit "LABEL: speech", "[LABEL]: speech", or "[LABEL] speech" turns
+  const bracketedLineRegex = /^\*{0,2}\[([A-Za-zÁÉÍÓÚÑáéíóúñ0-9][A-Za-zÁÉÍÓÚÑáéíóúñ0-9\s._-]{0,30}?)\]\*{0,2}\s*:?\s*(.+)$/;
   const labeledRegex = /^\*{0,2}([A-Za-zÁÉÍÓÚÑáéíóúñ0-9][A-Za-zÁÉÍÓÚÑáéíóúñ0-9\s._-]{0,28}?)\*{0,2}\s*:\s*(.+)$/;
   const rawTurns: Array<{ label: string; text: string }> = [];
   let matchedLabeledLines = 0;
   let leadingUnlabeledLines: string[] = [];
 
   for (const line of expandedLines) {
+    const bm = line.match(bracketedLineRegex);
+    if (bm) {
+      const candidateLabel = bm[1].replace(/\*/g, '').trim();
+      const norm = normalizeLabelToken(candidateLabel.replace(/\d+/g, ''));
+      if (
+        candidateLabel &&
+        !isBracketedStageDirection(candidateLabel) &&
+        !NON_SPEAKER_LABELS.has(norm) &&
+        !/^\d+$/.test(candidateLabel)
+      ) {
+        const spoken = cleanSpokenText(bm[2]);
+        if (spoken) {
+          matchedLabeledLines++;
+          rawTurns.push({ label: candidateLabel, text: spoken });
+          continue;
+        }
+      }
+    }
+
     const m = line.match(labeledRegex);
     if (m) {
       const candidateLabel = m[1].replace(/\*/g, '').trim();
@@ -671,7 +739,10 @@ export function parseExamListeningScript(
       /^(hablante|persona|interlocutor|interlocutora|locutor|locutora|voz|speaker|audio|mensaje|texto|grabacion|anuncio|aviso|monologo|opinion|testimonio|participante|candidato|candidata|invitado|invitada|entrevistado|entrevistada|narrador|narradora|declaracion|a|b|c|d|e|f|g|h)\s*\d*$/i.test(
         normalizeLabelToken(trimmedLabel)
       ) || hasSlotIndex;
-    if (isGeneric && index > 0) {
+    const isEpiceneRole =
+      EPICENE_ROLE_LABELS.has(bareRoleToken) ||
+      EPICENE_ROLE_LABELS.has(bareRoleToken.split(' ')[0] || '');
+    if ((isGeneric || isEpiceneRole) && index > 0) {
       const prev = Array.from(speakerMap.values())[index - 1];
       gender = prev.gender === 'female' ? 'male' : 'female';
     }
@@ -861,4 +932,78 @@ export function selectExamTtsModels(
 
   return ordered.filter((model) => (cooldownMap.get(model) ?? 0) <= nowMs);
 }
+
+export interface SpeakerPlaybackProfile {
+  rateMultiplier: number;
+  preservePitch: boolean;
+  speechPitch: number;
+  speechRate: number;
+}
+
+/**
+ * Computes acoustic separation parameters for fallback multi-speaker segment players:
+ * - `'studio'` (Gemini multi-voice WAV): preserves native AI voices at 1.0x pitch/rate.
+ * - `'mp3'` (single-voice fallback MP3): shifts pitch (`preservePitch: false`) clearly by
+ *   speaker gender & same-gender rank so speakers never sound identical.
+ * - `'onnx'` (offline neural voices with 1 male + 1 female model): leaves the first speaker
+ *   of each gender natural and offsets subsequent same-gender speakers slightly so e.g. two
+ *   female or two male speakers remain audibly distinct.
+ */
+export function getSpeakerPlaybackProfile(params: {
+  engine: 'studio' | 'mp3' | 'onnx';
+  gender: 'male' | 'female';
+  sameGenderRank?: number;
+  speakerIndex?: number;
+}): SpeakerPlaybackProfile {
+  const rank = Math.max(0, params.sameGenderRank ?? 0);
+  const idx = Math.max(0, params.speakerIndex ?? rank);
+
+  if (params.engine === 'studio') {
+    return {
+      rateMultiplier: 1,
+      preservePitch: true,
+      speechPitch: params.gender === 'male' ? 0.85 : 1.08,
+      speechRate: 1,
+    };
+  }
+
+  if (params.engine === 'onnx') {
+    if (rank === 0) {
+      return {
+        rateMultiplier: 1,
+        preservePitch: true,
+        speechPitch: params.gender === 'male' ? 0.84 : 1.1,
+        speechRate: 1,
+      };
+    }
+    const maleOffsets = [1, 0.9, 1.07, 0.84];
+    const femaleOffsets = [1, 1.09, 0.92, 1.16];
+    const mult =
+      params.gender === 'male'
+        ? maleOffsets[rank % maleOffsets.length]
+        : femaleOffsets[rank % femaleOffsets.length];
+    return {
+      rateMultiplier: mult,
+      preservePitch: false,
+      speechPitch: params.gender === 'male' ? 0.76 + (rank % 2) * 0.14 : 1.18 - (rank % 2) * 0.18,
+      speechRate: rank % 2 === 1 ? 1.03 : 0.97,
+    };
+  }
+
+  // 'mp3' fallback (single underlying female es-ES voice): apply strong, clean gender + speaker separation
+  const maleRates = [0.84, 0.78, 0.89];
+  const femaleRates = [1.04, 1.13, 0.96];
+  const rateMultiplier =
+    params.gender === 'male'
+      ? maleRates[rank % maleRates.length]
+      : femaleRates[rank % femaleRates.length];
+
+  return {
+    rateMultiplier,
+    preservePitch: false,
+    speechPitch: params.gender === 'male' ? 0.8 + (idx % 2) * 0.1 : 1.12 - (idx % 2) * 0.14,
+    speechRate: idx % 2 === 1 ? 1.02 : 0.97,
+  };
+}
+
 

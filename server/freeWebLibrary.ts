@@ -11,6 +11,10 @@ import {
   type WebSearchCitation,
   type WebSummaryMode,
 } from '../src/utils/webLibraryLogic.ts';
+import {
+  MAX_LIBRARY_PARAGRAPH_SENTENCES,
+  splitTextBlockToMaxSentences,
+} from '../src/utils/storyParagraphs.ts';
 
 const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -362,11 +366,17 @@ export function splitSpanishExtractIntoParagraphs(
     if (out.length >= maxParagraphs) break;
     const clean = block.replace(/\s+/g, ' ').trim();
     if (clean.length >= 15 && !BOILERPLATE_LINE_RE.test(clean)) {
-      out.push(clean);
+      const sentenceCapped = splitTextBlockToMaxSentences(clean, MAX_LIBRARY_PARAGRAPH_SENTENCES);
+      for (const piece of sentenceCapped) {
+        if (out.length >= maxParagraphs) break;
+        if (piece.length >= 10) {
+          out.push(piece);
+        }
+      }
     }
   }
   if (out.length === 0 && normalized.length > 0) {
-    out.push(normalized.slice(0, 1500));
+    out.push(...splitTextBlockToMaxSentences(normalized.slice(0, 1500), MAX_LIBRARY_PARAGRAPH_SENTENCES));
   }
   return out.slice(0, maxParagraphs);
 }

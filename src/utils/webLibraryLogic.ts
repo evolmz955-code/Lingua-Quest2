@@ -10,6 +10,10 @@ import {
   ACADEMIC_COVER_CATEGORY_META,
   classifyAcademicCoverCategory,
 } from '../data/scientificLiteraryTexts';
+import {
+  MAX_LIBRARY_PARAGRAPH_SENTENCES,
+  normalizeStoryParagraphs,
+} from './storyParagraphs';
 
 export type WebLibrarySearchKind = 'story' | 'scientific' | 'literary';
 export type WebSummaryPercent = 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100;
@@ -264,7 +268,7 @@ export function buildStoryItemFromWebExtract(params: {
       : searchResult.summaryFa;
 
   const rawParagraphs = Array.isArray(extracted.paragraphs) ? extracted.paragraphs : [];
-  const paragraphs: StoryParagraph[] = rawParagraphs
+  const parsedParagraphs: StoryParagraph[] = rawParagraphs
     .filter(
       (p): p is { es: string; fa: string; speaker?: string } =>
         Boolean(
@@ -276,7 +280,6 @@ export function buildStoryItemFromWebExtract(params: {
             (p as { fa: string }).fa.trim()
         )
     )
-    .slice(0, 140)
     .map((p) => ({
       es: p.es.trim(),
       fa: p.fa.trim(),
@@ -285,6 +288,10 @@ export function buildStoryItemFromWebExtract(params: {
           ? p.speaker
           : 'narrator',
     }));
+  const paragraphs: StoryParagraph[] = normalizeStoryParagraphs(
+    parsedParagraphs,
+    MAX_LIBRARY_PARAGRAPH_SENTENCES
+  ).slice(0, 240);
 
   if (paragraphs.length === 0) {
     throw new Error('متن دوزبانه کامل از منبع وب استخراج نشد.');

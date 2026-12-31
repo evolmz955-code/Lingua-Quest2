@@ -92,6 +92,10 @@ import {
   type AcademicGenreFilter,
 } from '../data/scientificLiteraryTexts';
 import { isSafeHttpUrl, type WebLibrarySearchKind } from '../utils/webLibraryLogic';
+import {
+  MAX_LIBRARY_PARAGRAPH_SENTENCES,
+  normalizeStoryParagraphs,
+} from '../utils/storyParagraphs';
 
 import { getApiBaseUrl } from '../utils/apiBase';
 
@@ -462,11 +466,25 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     [academicTexts, academicGenre, levelFilter, searchQuery]
   );
 
-  const activeStory =
+  const rawActiveStory =
     allLibraryItems.find((story) => story.id === selectedStoryId) ||
     (librarySection === 'academic' ? filteredAcademicTexts[0] : filteredStories[0]) ||
     stories[0] ||
     academicTexts[0];
+
+  const activeStory = useMemo(
+    () =>
+      rawActiveStory
+        ? {
+            ...rawActiveStory,
+            paragraphs: normalizeStoryParagraphs(
+              rawActiveStory.paragraphs,
+              MAX_LIBRARY_PARAGRAPH_SENTENCES
+            ),
+          }
+        : undefined,
+    [rawActiveStory]
+  );
 
   const readingQuestions = useMemo(
     () => activeStory ? getReadingQuestionsForStory(activeStory) : [],
@@ -645,11 +663,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           : 'داستان افزوده‌شده توسط شما با معنی لمسی کلمات'),
       readingMinutes: Math.max(1, Math.ceil(esLines.join(' ').trim().split(/\s+/).filter(Boolean).length / 90)),
       coverImage,
-      paragraphs: esLines.map((es, idx) => ({
-        speaker: 'narrator',
-        es,
-        fa: faLines[idx] || 'برای ترجمهٔ دقیق روی کلمات ضربه بزن.',
-      })),
+      paragraphs: normalizeStoryParagraphs(
+        esLines.map((es, idx) => ({
+          speaker: 'narrator' as const,
+          es,
+          fa: faLines[idx] || 'برای ترجمهٔ دقیق روی کلمات ضربه بزن.',
+        })),
+        MAX_LIBRARY_PARAGRAPH_SENTENCES
+      ),
       glossary: [],
       isCustom: true,
     };
@@ -876,13 +897,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 ) {
                   throw new Error('متن استخراج‌شده کامل نیست و ذخیره نشد.');
                 }
-                const safeParagraphs = data.paragraphs.map((paragraph) => ({
-                  es: paragraph.es.trim(),
-                  fa: paragraph.fa.trim(),
-                  speaker: (['male', 'female', 'narrator'].includes(paragraph.speaker || '')
-                    ? paragraph.speaker
-                    : 'narrator') as 'male' | 'female' | 'narrator',
-                }));
+                const safeParagraphs = normalizeStoryParagraphs(
+                  data.paragraphs.map((paragraph) => ({
+                    es: paragraph.es.trim(),
+                    fa: paragraph.fa.trim(),
+                    speaker: (['male', 'female', 'narrator'].includes(paragraph.speaker || '')
+                      ? paragraph.speaker
+                      : 'narrator') as 'male' | 'female' | 'narrator',
+                  })),
+                  MAX_LIBRARY_PARAGRAPH_SENTENCES
+                );
                 const resolvedTitleFa = typeof data.titleFa === 'string' && data.titleFa.trim()
                   ? data.titleFa.trim()
                   : data.titleEs.trim();

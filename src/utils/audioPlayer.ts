@@ -12,6 +12,7 @@ import {
   synthesizeOfflinePersianWav,
   type VoiceGender,
 } from './offlineVoices';
+import { getSpeakerPlaybackProfile } from './examAudioLogic';
 
 export type AudioStatus = 'idle' | 'playing' | 'paused';
 
@@ -359,6 +360,9 @@ async function getAvailableVoicesAsync(): Promise<SpeechSynthesisVoice[]> {
 async function speakGenderedSpainBrowserAsync(params: {
   text: string;
   gender: VoiceGender;
+  sameGenderRank?: number;
+  speechPitch?: number;
+  speechRate?: number;
   activeKey?: string;
   notifyOnEnd?: boolean;
   stopPrevious?: boolean;
@@ -368,7 +372,7 @@ async function speakGenderedSpainBrowserAsync(params: {
 }): Promise<boolean> {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
   const voices = await getAvailableVoicesAsync();
-  const spainVoice = pickGenderedSpeechVoice(voices, params.gender);
+  const spainVoice = pickGenderedSpeechVoice(voices, params.gender, params.sameGenderRank ?? 0);
   if (!spainVoice) return false;
 
   return new Promise((resolve) => {
@@ -380,8 +384,8 @@ async function speakGenderedSpainBrowserAsync(params: {
       const utter = new SpeechSynthesisUtterance(params.text);
       utter.voice = spainVoice;
       utter.lang = 'es-ES';
-      utter.rate = globalPlaybackRate;
-      utter.pitch = params.gender === 'male' ? 0.86 : 1.08;
+      utter.rate = Math.min(1.5, Math.max(0.5, globalPlaybackRate * (params.speechRate ?? 1)));
+      utter.pitch = params.speechPitch ?? (params.gender === 'male' ? 0.86 : 1.08);
       if (params.notifyOnEnd !== false) {
         activeStopCallback = params.onEnded || null;
       }
@@ -1058,8 +1062,60 @@ export async function playPersianTts(params: {
   }
 }
 
+export interface DialogueLineInput {
+  speaker: 'male' | 'female';
+  text: string;
+  speakerName?: string;
+  speakerNumber?: number;
+  voice?: string;
+  style?: string;
+}
+
+function buildSpeakerRankLookup(
+  items: Array<{
+    gender: 'male' | 'female';
+    speakerKey?: string;
+    speakerName?: string;
+    speakerNumber?: number;
+    voice?: string;
+  }>
+): Map<string, { speakerIndex: number; sameGenderRank: number }> {
+  const map = new Map<string, { speakerIndex: number; sameGenderRank: number }>();
+  let totalSpeakers = 0;
+  let maleCount = 0;
+  let femaleCount = 0;
+
+  for (const item of items) {
+    const key =
+      item.speakerKey?.trim() ||
+      item.speakerName?.trim().toLowerCase() ||
+      (typeof item.speakerNumber === 'number' ? `spk_${item.speakerNumber}` : '') ||
+      item.voice?.trim().toLowerCase() ||
+      `${item.gender}_0`;
+    if (!map.has(key)) {
+      const sameGenderRank = item.gender === 'male' ? maleCount++ : femaleCount++;
+      map.set(key, { speakerIndex: totalSpeakers++, sameGenderRank });
+    }
+  }
+  return map;
+}
+
+function resolveLineSpeakerKey(line: {
+  speaker: 'male' | 'female';
+  speakerName?: string;
+  speakerNumber?: number;
+  voice?: string;
+}): string {
+  return (
+    line.speakerName?.trim().toLowerCase() ||
+    (typeof line.speakerNumber === 'number' ? `spk_${line.speakerNumber}` : '') ||
+    line.voice?.trim().toLowerCase() ||
+    `${line.speaker}_0`
+  );
+}
+
 async function playDialogueOfflineSequentially(params: {
-  lines: Array<{ speaker: 'male' | 'female'; text: string }>;
+  lines: DialogueLineInput[];
   activeKey?: string;
   allowFetchNeuralIfOnline?: boolean;
   onEnded?: () => void;
@@ -1099,6 +1155,15 @@ async function playDialogueOfflineSequentially(params: {
     }
   }
 
+  const speakerRanks = buildSpeakerRankLookup(
+    validLines.map((l) => ({
+      gender: l.speaker === 'male' ? 'male' : 'female',
+      speakerName: l.speakerName,
+      speakerNumber: l.speakerNumber,
+      voice: l.voice,
+    }))
+  );
+
   stopActiveAudio();
   sequenceCancelled = false;
   activeStopCallback = params.onEnded || null;
@@ -1108,6 +1173,16 @@ async function playDialogueOfflineSequentially(params: {
       if (sequenceCancelled) break;
       const cleanLine = line.text.trim();
       const gender: VoiceGender = line.speaker === 'male' ? 'male' : 'female';
+      const rankInfo = speakerRanks.get(resolveLineSpeakerKey(line)) || {
+        speakerIndex: 0,
+        sameGenderRank: 0,
+      };
+      const profile = getSpeakerPlaybackProfile({
+        engine: 'onnx',
+        gender,
+        sameGenderRank: rankInfo.sameGenderRank,
+        speakerIndex: rankInfo.speakerIndex,
+      });
       const lineCacheKey = `es-ES-offline::${gender}::${cleanLine}`;
 
       let audioEntry: CachedAudioEntryLike | null = ttsCache.get(lineCacheKey) || null;
@@ -1147,6 +1222,8 @@ async function playDialogueOfflineSequentially(params: {
         const played = await playSingleAudioInternal({
           base64: audioEntry.audioBase64,
           mimeType: audioEntry.mimeType || 'audio/wav',
+          rateMultiplier: profile.rateMultiplier,
+          preservePitch: profile.preservePitch,
           activeText: activeTextAll,
           activeKey,
           notifyOnEnd: false,
@@ -1155,6 +1232,9 @@ async function playDialogueOfflineSequentially(params: {
           await speakGenderedSpainBrowserAsync({
             text: cleanLine,
             gender,
+            sameGenderRank: rankInfo.sameGenderRank,
+            speechPitch: profile.speechPitch,
+            speechRate: profile.speechRate,
             activeKey,
             notifyOnEnd: false,
             stopPrevious: false,
@@ -1164,6 +1244,9 @@ async function playDialogueOfflineSequentially(params: {
         await speakGenderedSpainBrowserAsync({
           text: cleanLine,
           gender,
+          sameGenderRank: rankInfo.sameGenderRank,
+          speechPitch: profile.speechPitch,
+          speechRate: profile.speechRate,
           activeKey,
           notifyOnEnd: false,
           stopPrevious: false,
@@ -1184,7 +1267,7 @@ async function playDialogueOfflineSequentially(params: {
 type CachedAudioEntryLike = CachedClientAudio;
 
 export async function playDialogueTts(params: {
-  lines: Array<{ speaker: 'male' | 'female'; text: string }>;
+  lines: DialogueLineInput[];
   maleVoice?: string;
   femaleVoice?: string;
   activeKey?: string;
@@ -1215,7 +1298,16 @@ export async function playDialogueTts(params: {
     const data = await safeFetchJson<{
       audioBase64?: string;
       mimeType?: string;
-      segments?: Array<{ speaker: 'male' | 'female'; audioBase64: string; mimeType?: string }>;
+      segments?: Array<{
+        speaker: 'male' | 'female';
+        speakerKey?: string;
+        speakerLabel?: string;
+        speakerIndex?: number;
+        voice?: string;
+        fallbackEngine?: 'mp3';
+        audioBase64: string;
+        mimeType?: string;
+      }>;
       error?: string;
     }>(
       '/api/tts-dialogue',
@@ -1258,6 +1350,19 @@ export async function playDialogueTts(params: {
     }
 
     if (Array.isArray(data.segments) && data.segments.length > 0) {
+      const segRanks = buildSpeakerRankLookup(
+        data.segments.map((seg, idx) => {
+          const line = params.lines[idx];
+          return {
+            gender: seg.speaker === 'male' ? 'male' : 'female',
+            speakerKey: seg.speakerKey || seg.speakerLabel,
+            speakerName: line?.speakerName,
+            speakerNumber: line?.speakerNumber,
+            voice: seg.voice || line?.voice,
+          };
+        })
+      );
+
       stopActiveAudio();
       sequenceCancelled = false;
       activeStopCallback = params.onEnded || null;
@@ -1266,29 +1371,58 @@ export async function playDialogueTts(params: {
         for (let idx = 0; idx < data.segments!.length; idx++) {
           if (sequenceCancelled) break;
           const seg = data.segments![idx];
-          const sourceLine = params.lines[idx]?.text?.trim();
-          if (sourceLine) {
+          const sourceLineObj = params.lines[idx];
+          const sourceLine = sourceLineObj?.text?.trim();
+          const gender: VoiceGender = seg.speaker === 'male' ? 'male' : 'female';
+          const segKey =
+            seg.speakerKey?.trim() ||
+            seg.speakerLabel?.trim() ||
+            (sourceLineObj ? resolveLineSpeakerKey(sourceLineObj) : `${gender}_0`);
+          const rankInfo = segRanks.get(segKey) || {
+            speakerIndex: seg.speakerIndex ?? idx,
+            sameGenderRank: 0,
+          };
+          const mime = seg.mimeType || 'audio/mpeg';
+          const isStudioWav = mime === 'audio/wav' && seg.fallbackEngine !== 'mp3';
+          const profile = getSpeakerPlaybackProfile({
+            engine: isStudioWav ? 'studio' : 'mp3',
+            gender,
+            sameGenderRank: rankInfo.sameGenderRank,
+            speakerIndex: seg.speakerIndex ?? rankInfo.speakerIndex,
+          });
+
+          if (sourceLine && (isStudioWav || gender === 'female')) {
             void persistAudioClip({
-              cacheKey: `es-ES-offline::${seg.speaker}::${sourceLine}`,
+              cacheKey: `es-ES-offline::${gender}::${sourceLine}`,
               text: sourceLine,
-              gender: seg.speaker,
+              gender,
               audioBase64: seg.audioBase64,
-              mimeType: seg.mimeType || 'audio/mpeg',
+              mimeType: mime,
             });
           }
+
           const played = await playSingleAudioInternal({
             base64: seg.audioBase64,
-            mimeType: seg.mimeType || 'audio/mpeg',
-            rateMultiplier: seg.speaker === 'male' ? 0.93 : 1.0,
-            preservePitch: seg.speaker === 'male' ? false : true,
+            mimeType: mime,
+            rateMultiplier: profile.rateMultiplier,
+            preservePitch: profile.preservePitch,
             activeText: params.lines.map((l) => l.text).join(' '),
             activeKey: params.activeKey || 'dialogue',
             notifyOnEnd: false,
           });
           if (!played && sourceLine && !sequenceCancelled) {
+            const browserProfile = getSpeakerPlaybackProfile({
+              engine: 'onnx',
+              gender,
+              sameGenderRank: rankInfo.sameGenderRank,
+              speakerIndex: seg.speakerIndex ?? rankInfo.speakerIndex,
+            });
             await speakGenderedSpainBrowserAsync({
               text: sourceLine,
-              gender: seg.speaker,
+              gender,
+              sameGenderRank: rankInfo.sameGenderRank,
+              speechPitch: browserProfile.speechPitch,
+              speechRate: browserProfile.speechRate,
               activeKey: params.activeKey || 'dialogue',
               notifyOnEnd: false,
               stopPrevious: false,
