@@ -124,7 +124,12 @@ function mergeMistakeLists(primary: MistakeEntry[], secondary: MistakeEntry[]): 
 }
 
 function sanitizeStats(raw: unknown, fallbackStats: UserStats = DEFAULT_STATS): UserStats {
-  if (!raw || typeof raw !== 'object') return { ...fallbackStats };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      ...fallbackStats,
+      awardedGrammarIds: dedupeStrings(fallbackStats.awardedGrammarIds),
+    };
+  }
   const obj = raw as Record<string, unknown>;
   const validLevels: CefrLevel[] = ['A1', 'A2', 'B1', 'B2'];
   const level =
@@ -143,6 +148,7 @@ function sanitizeStats(raw: unknown, fallbackStats: UserStats = DEFAULT_STATS): 
         ? Math.max(0, obj.gamesCompleted)
         : fallbackStats.gamesCompleted,
     completedLessons: dedupeStrings(obj.completedLessons ?? fallbackStats.completedLessons),
+    awardedGrammarIds: dedupeStrings(obj.awardedGrammarIds ?? fallbackStats.awardedGrammarIds),
     currentLevel: level,
   };
 }
@@ -291,6 +297,10 @@ export function mergeAccountSnapshots(
         ...remote.stats.completedLessons,
         ...local.stats.completedLessons,
       ]),
+      awardedGrammarIds: dedupeStrings([
+        ...(remote.stats.awardedGrammarIds ?? []),
+        ...(local.stats.awardedGrammarIds ?? []),
+      ]),
       currentLevel: higherLevel,
     },
     theme: local.theme ?? remote.theme,
@@ -336,6 +346,7 @@ export function hasMeaningfulAccountData(
     snapshot.savedWritings.length > 0 ||
     snapshot.mistakes.length > 0 ||
     snapshot.stats.completedLessons.length > 0 ||
+    (snapshot.stats.awardedGrammarIds?.length ?? 0) > 0 ||
     snapshot.stats.xp > DEFAULT_STATS.xp ||
     snapshot.stats.streakDays > DEFAULT_STATS.streakDays ||
     snapshot.stats.gamesCompleted > DEFAULT_STATS.gamesCompleted
