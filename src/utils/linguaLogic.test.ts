@@ -3165,23 +3165,33 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
 
   // Rejects multi-speaker scripts on DELE B1 Task 2 (must be 1 continuous monologue)
   const mkDeleB1Tasks = (task2Stimulus: string) =>
-    [6, 6, 6, 6, 6].map((cnt, tIdx) => ({
-      taskFormat: 'multiple-choice' as const,
-      optionBankEs: [],
-      stimulusEs:
-        tIdx === 1
-          ? task2Stimulus
-          : tIdx === 0 || tIdx === 3
-            ? mkSpeakers(6)
-            : dialogueScript,
-      items: Array.from({ length: cnt }, (__, i) => ({
-        promptFa: `سؤال ${i + 1}`,
-        promptEs: `Pregunta ${i + 1}`,
-        options: ['Opción uno', 'Opción dos', 'Opción tres'],
-        correctIndex: 0,
-        explanationFa: 'توضیح کوتاه.',
-      })),
-    }));
+    [6, 6, 6, 6, 6].map((cnt, tIdx) => {
+      const isMessageMatching = tIdx === 3;
+      const isSpeakerMatching = tIdx === 4;
+      return {
+        taskFormat: isMessageMatching || isSpeakerMatching ? 'matching' as const : 'multiple-choice' as const,
+        optionBankEs: isMessageMatching
+          ? Array.from({ length: 9 }, (_, i) => `Descripción ${i + 1}`)
+          : isSpeakerMatching
+            ? ['HOMBRE', 'MUJER', 'NINGUNO DE LOS DOS']
+            : [],
+        stimulusEs:
+          tIdx === 1
+            ? task2Stimulus
+            : tIdx === 0 || tIdx === 3
+              ? mkSpeakers(6)
+              : tIdx === 2
+                ? 'LOCUTOR: En esta emisión escuchará seis noticias breves sobre la vida cotidiana.'
+                : dialogueScript,
+        items: Array.from({ length: cnt }, (__, i) => ({
+          promptFa: `سؤال ${i + 1}`,
+          promptEs: `Pregunta ${i + 1}`,
+          options: isMessageMatching || isSpeakerMatching ? [] : ['Opción uno', 'Opción dos', 'Opción tres'],
+          correctIndex: isSpeakerMatching ? i % 3 : isMessageMatching ? i : 0,
+          explanationFa: 'توضیح کوتاه.',
+        })),
+      };
+    });
 
   assert.throws(
     () =>
