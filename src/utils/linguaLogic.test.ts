@@ -2825,7 +2825,7 @@ test('DELE task formats and matching banks follow each official level blueprint'
     assert.equal(expectedTaskFormatForCertification('DELE', section, taskIndex, level), 'matching');
     assert.equal(expectedMatchingBankSizeForCertification('DELE', level, section, taskIndex), bankSize);
   }
-  assert.equal(expectedTaskFormatForCertification('DELE', 'reading', 3, 'A1'), 'gap-fill');
+  assert.equal(expectedTaskFormatForCertification('DELE', 'reading', 3, 'A1'), 'multiple-choice');
   assert.equal(expectedTaskFormatForCertification('DELE', 'listening', 4, 'B1'), 'multiple-choice');
   assert.equal(expectedMatchingBankSizeForCertification('DELE', 'B1', 'listening', 4), 0);
 
@@ -3326,6 +3326,7 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
   const mkDeleB1Tasks = (task2Stimulus: string) =>
     [6, 6, 6, 6, 6].map((cnt, tIdx) => {
       const isMessageMatching = tIdx === 3;
+      const isSpeakerAttribution = tIdx === 4;
       return {
         taskFormat: isMessageMatching ? 'matching' as const : 'multiple-choice' as const,
         optionBankEs: isMessageMatching
@@ -3342,8 +3343,12 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
         items: Array.from({ length: cnt }, (__, i) => ({
           promptFa: `سؤال ${i + 1}`,
           promptEs: `Pregunta ${i + 1}`,
-          options: isMessageMatching ? [] : ['Opción uno', 'Opción dos', 'Opción tres'],
-          correctIndex: isMessageMatching ? i : 0,
+          options: isMessageMatching
+            ? []
+            : isSpeakerAttribution
+              ? ['HOMBRE', 'MUJER', 'NINGUNO DE LOS DOS']
+              : ['Opción uno', 'Opción dos', 'Opción tres'],
+          correctIndex: isMessageMatching ? i : isSpeakerAttribution ? i % 3 : 0,
           explanationFa: 'توضیح کوتاه.',
         })),
       };
@@ -3375,6 +3380,11 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
     }
   );
   assert.equal(validB1.length, 5);
+  assert.equal(validB1[4].taskFormat, 'multiple-choice');
+  assert.equal(validB1[4].optionBankEs.length, 0);
+  assert.ok(validB1[4].items.every((item) =>
+    item.options.join('|') === 'HOMBRE|MUJER|NINGUNO DE LOS DOS'
+  ));
 
   // Rejects 1-option matching leakage without fabricating "No aparece en la grabación"
   assert.throws(
