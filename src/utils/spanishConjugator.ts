@@ -28,6 +28,8 @@ const PRESENT_IRREGULAR: Record<string, string[]> = {
   ver: ['veo', 'ves', 've', 'vemos', 'veis', 'ven'],
   dar: ['doy', 'das', 'da', 'damos', 'dais', 'dan'],
   haber: ['he', 'has', 'ha', 'hemos', 'habéis', 'han'],
+  caber: ['quepo', 'cabes', 'cabe', 'cabemos', 'cabéis', 'caben'],
+  valer: ['valgo', 'vales', 'vale', 'valemos', 'valéis', 'valen'],
   satisfacer: ['satisfago', 'satisfaces', 'satisface', 'satisfacemos', 'satisfacéis', 'satisfacen'],
   elegir: ['elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen'],
   seguir: ['sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen'],
@@ -107,6 +109,8 @@ const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
   traducir: ['traduzca', 'traduzcas', 'traduzca', 'traduzcamos', 'traduzcáis', 'traduzcan'],
   producir: ['produzca', 'produzcas', 'produzca', 'produzcamos', 'produzcáis', 'produzcan'],
   reducir: ['reduzca', 'reduzcas', 'reduzca', 'reduzcamos', 'reduzcáis', 'reduzcan'],
+  caber: ['quepa', 'quepas', 'quepa', 'quepamos', 'quepáis', 'quepan'],
+  valer: ['valga', 'valgas', 'valga', 'valgamos', 'valgáis', 'valgan'],
   satisfacer: ['satisfaga', 'satisfagas', 'satisfaga', 'satisfagamos', 'satisfagáis', 'satisfagan'],
 };
 
