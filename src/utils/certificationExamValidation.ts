@@ -322,7 +322,7 @@ export function getOfficialTaskBlueprint(
     if (section === 'writing') {
       const writingNotes = [
         'SIELE Writing Task 1 (A1-B1): respond to a short personal or public letter, email, forum or blog message. Produce a coherent written reply of 100-150 words, addressing all requested points.',
-        'SIELE Writing Task 2 (B2-C1): choose one of two newspaper-style headlines or prompts and write an original, structured opinion article or letter to the editor of about 200-250 words. Develop a position, reasons, examples and a clear conclusion.',
+        'SIELE Writing Task 2 (B2-C1): choose one of two newspaper-style headlines or prompts and write an original, structured opinion article or letter to the editor of about 250-300 words. Develop a position, reasons, examples and a clear conclusion.',
       ];
       return { formatNoteEs: writingNotes[taskIndex] || writingNotes[0] };
     }
