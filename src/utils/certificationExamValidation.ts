@@ -281,11 +281,11 @@ export function getOfficialTaskBlueprint(
   if (family === 'SIELE') {
     if (section === 'reading') {
       const notes = [
-        'Five short independent everyday texts (notices, messages, emails), one 3-option question per text.',
-        'One practical or personal text (~250 words) with five 3-option questions.',
-        'Three short related texts labeled "Texto A", "Texto B", "Texto C"; match eight statements to the exact three labels in optionBankEs.',
-        'Two incomplete texts, each with four numbered gaps [1]..[4]; optionBankEs holds 10 sentence fragments (first 5 for Text 1, next 5 for Text 2, with 1 distractor per text).',
-        'One long specialized text with 12 numbered lexical/grammatical gaps [1]..[12], each with 3 local options.',
+        'Five independent short messages, emails or adapted informational/promotional texts (notices, advertisements, invitations, short blog/forum posts), each 40-80 words; one 3-option question per text. Two items test the main idea and three locate explicit details. Use personal or public contexts.',
+        'One personal or public letter/email of 250-300 words, such as a request for information, booking, or clarification about deadlines, schedules or payment; five 3-option questions (two about the main idea and three about explicit details).',
+        'Three related descriptive, narrative or informative public texts labeled Texto A, Texto B and Texto C, each 100-120 words; match eight statements/questions to the exact three labels in optionBankEs.',
+        'Two incomplete public/educational/professional texts, each 230-280 words and each with four numbered gaps [1]..[4]; optionBankEs holds 10 sentence fragments (first five for Text 1 and next five for Text 2), with four correct fragments plus one distractor per text. Each group is independent.',
+        'One specialized educational/professional text of 375-425 words with 12 lexical/grammatical/cohesion gaps and three local options per gap. The 12 items comprise four grammar items, four vocabulary items and four cohesion items; two items (one grammar and one vocabulary) are B2 and the other ten are C1.',
       ];
       return { formatNoteEs: notes[taskIndex] || notes[0] };
     }
@@ -293,27 +293,27 @@ export function getOfficialTaskBlueprint(
       const specs: Array<{ kind: ListeningAudioKind; note: string }> = [
         {
           kind: 'dialogue',
-          note: 'One everyday 2-speaker conversation (~160 words, strictly HOMBRE: and MUJER: turns, NO numbered speakers); match 5 short gap statements to the 15-option bank.',
+          note: 'One everyday two-speaker conversation (150-170 words, max. two minutes; strictly HOMBRE: and MUJER: turns, no numbered speakers); complete five short statements using a shared 15-option bank. The recording is heard twice.',
         },
         {
           kind: 'multi_monologue',
-          note: 'Five short independent radio or public announcements ("ANUNCIO 1:" through "ANUNCIO 5:", 5 distinct speakers), one 3-option question per announcement.',
+          note: 'Five independent radio/news announcements about predictable everyday public topics ("ANUNCIO 1:" through "ANUNCIO 5:", five distinct speakers), 250-300 words total and no more than three minutes; five 3-option questions. Each recording is heard twice.',
         },
         {
           kind: 'multi_monologue',
-          note: 'Eight short informal monologues on one common theme ("HABLANTE 1:" through "HABLANTE 8:", 8 distinct speakers) matched 1-to-1 to the 11-option bank.',
+          note: 'Eight informal monologues or conversations on one common theme ("HABLANTE 1:" through "HABLANTE 8:", eight distinct recordings), each 50-70 words; match the eight recordings 1-to-1 to eight descriptions in the shared bank of eleven (three distractors). Each recording is heard twice.',
         },
         {
           kind: 'dialogue',
-          note: 'One extended 2-speaker radio or specialist interview (strictly ENTREVISTADOR: and INVITADO: turns, NO numbered speakers), eight 3-option questions.',
+          note: 'One formal two-speaker radio/TV interview (strictly ENTREVISTADOR: and INVITADO: turns, no numbered speakers), 550-600 words and no more than five minutes; eight 3-option questions testing detailed information and implications. The recording is heard twice.',
         },
         {
           kind: 'single',
-          note: 'One 450-500-word formal academic or professional conference monologue by ONE continuous speaker (PONENTE: ...), divided into six clearly separated consecutive audio fragments. Each of the six items asks for the main idea of its corresponding fragment and has three options. The recording is heard twice; do not introduce other voices or numbered speakers.',
+          note: 'One formal educational/professional conference monologue of 450-500 words (max. four minutes), by ONE continuous speaker (PONENTE: ...), divided into six consecutive audio fragments. Each of the six items asks for the main idea of its corresponding fragment and has three options; exactly two items are B2 and four are C1. The recording is heard twice; do not introduce other voices or numbered speakers.',
         },
         {
           kind: 'single',
-          note: 'One C1 formal academic or professional conference monologue by ONE speaker (PONENTE: ...), 450-500 words and no more than four minutes. The recording is heard twice. Match six ideas stated or clearly inferable in the lecture to six true statements in a shared bank of twelve Spanish options; the other six are plausible but false distractors. No other voices or numbered speakers.',
+          note: 'One C1 educational/professional conference monologue by ONE speaker (PONENTE: ...), 450-500 words and no more than four minutes. The recording is heard twice. Match six main ideas stated in the lecture, in audio order, to six options in a shared bank of twelve Spanish statements; the other six are plausible distractors not expressed in the lecture. No other voices or numbered speakers.',
         },
       ];
       const spec = specs[taskIndex] || specs[0];
@@ -321,18 +321,18 @@ export function getOfficialTaskBlueprint(
     }
     if (section === 'writing') {
       const writingNotes = [
-        'SIELE Writing Task 1 (A1-B1): respond to a short personal or public letter, email, forum or blog message. Produce a coherent written reply of 100-150 words, addressing all requested points.',
-        'SIELE Writing Task 2 (B2-C1): choose one of two newspaper-style headlines or prompts and write an original, structured opinion article or letter to the editor of about 250-300 words. Develop a position, reasons, examples and a clear conclusion.',
+        'SIELE Writing Task 1 (A1-B1): read and reply to a personal/public letter, email, forum or blog message. Produce a coherent written reply of 100-150 words, addressing all requested points and including an appropriate greeting and closing.',
+        'SIELE Writing Task 2 (B2-C1): choose one of two newspaper-style headlines (50-70 words each) and write an original, structured opinion article or letter to the editor of 200-250 words. Develop a position, reasons, examples and a clear conclusion.',
       ];
       return { formatNoteEs: writingNotes[taskIndex] || writingNotes[0] };
     }
     if (section === 'speaking') {
       const speakingNotes = [
-        'SIELE Oral Task 1 (A1/A2 interaction): four independent recorded personal questions. Questions 1-2 target A1 and allow up to 15 seconds each; Questions 3-4 target A2 and allow up to 30 seconds each. No preparation and no visual stimulus.',
-        'SIELE Oral Task 2 (A2 expression): describe ONE everyday-life photograph showing people, their relationship, clothing, actions, feelings, setting and surrounding objects. Officially the candidate chooses one of two photos, has 1 minute 30 seconds to prepare and speaks for 1-2 minutes.',
-        'SIELE Oral Task 3 (B1 expression): two separate simulated situations, one personal and one public. For each situation the candidate chooses one of two options and gives a 1 minute 30 second spoken response covering three practical communicative points. No preparation time.',
-        'SIELE Oral Task 4 (B2 interaction): present two topic choices, each with its own written Spanish stimulus of 80-120 words and three independent spoken questions. The candidate chooses one topic, reads only its text and answers its three questions, up to one minute each. Use public, educational or professional topics.',
-        'SIELE Oral Task 5 (C1 expression): for each of the two Task 4 topics, provide two argumentative statements (four statements total, clearly grouped by topic). The candidate chooses one statement from the same topic selected in Task 4, has two minutes to prepare and delivers a structured 3-4 minute monologue arguing for or against it, with a clear position, reasons, examples and conclusion.',
+        'SIELE Oral Task 1 (A1-A2 interaction): answer exactly four recorded personal questions (the first two A1 and the last two A2) about nationality, occupation, past experience and future plans. Total task time: 1 minute 30 seconds. No preparation and no visual stimulus.',
+        'SIELE Oral Task 2 (A2 expression): choose ONE of two everyday-life photographs and describe only the chosen scene, including people/relationships, appearance/clothing, actions/feelings, setting and objects/positions. Preparation: 1 minute 30 seconds. Speaking time: 1-2 minutes.',
+        'SIELE Oral Task 3 (B1 expression): respond in two simulated situations, one personal and one public. For each situation, choose one of two scenarios and fulfil the communicative instructions (e.g. apologise, invite, arrange a meeting, explain, give directions, make a proposal or provide information). Total task time: 2-3 minutes. No preparation time.',
+        'SIELE Oral Task 4 (B2 interaction): choose one of two topics, each with a separate written Spanish stimulus of 80-120 words and three spoken questions. The questions respectively elicit an opinion, information (often about the candidate’s country) and a hypothesis. Total task time: 2-3 minutes; no preparation.',
+        'SIELE Oral Task 5 (C1 expression): choose one of two argumentative statements linked to the topic chosen in Task 4, prepare for two minutes and deliver a structured 3-4-minute monologue with a clear position, arguments, examples and conclusion.',
       ];
       return { formatNoteEs: speakingNotes[taskIndex] || speakingNotes[0] };
     }
