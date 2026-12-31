@@ -2278,7 +2278,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
       `Story ${story.id} must not contain exact repeated paragraphs`,
     );
   }
-  assert.equal(allGrammar.length, 89);
+  assert.equal(allGrammar.length, 100);
 
   const grammarIds = new Set(allGrammar.map((g) => g.id));
   for (const key of Object.keys(GRAMMAR_IRREGULAR_VERBS)) {
@@ -2289,7 +2289,7 @@ test('full expanded curriculum, slang, verbs, and grammar data have unique IDs a
 
 test('complete grammar curriculum covers A1 through B2 with bilingual lessons and valid answer keys', () => {
   const allLessons = [...INITIAL_GRAMMAR_LESSONS, ...EXTENDED_GRAMMAR_LESSONS, ...FOUNDATION_GRAMMAR_LESSONS];
-  assert.equal(allLessons.length, 89);
+  assert.equal(allLessons.length, 100);
   assert.equal(new Set(allLessons.map((lesson) => lesson.id)).size, allLessons.length);
   assert.deepEqual(
     [...new Set(allLessons.map((lesson) => lesson.level))].sort(),
@@ -2343,11 +2343,22 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
   assert.equal(allLessons.find((lesson) => lesson.id === 'gr-b2-se-impersonal')?.level, 'B1');
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-verbos-de-cambio'));
   assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b2-se-accidental'));
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-el-tiempo'), 'Missing practical communication lesson: gr-a1-el-tiempo');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-pedir-ayuda'), 'Missing practical communication lesson: gr-a1-pedir-ayuda');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a1-pedir-aclaraciones'), 'Missing practical communication lesson: gr-a1-pedir-aclaraciones');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-pedir-direcciones'), 'Missing practical communication lesson: gr-a2-pedir-direcciones');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-salud-farmacia'), 'Missing practical communication lesson: gr-a2-salud-farmacia');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-compras-pedidos'), 'Missing practical communication lesson: gr-a2-compras-pedidos');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-invitaciones-planes'), 'Missing practical communication lesson: gr-a2-invitaciones-planes');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-a2-pedir-cita-por-telefono'), 'Missing practical communication lesson: gr-a2-pedir-cita-por-telefono');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b1-opiniones-acuerdo'), 'Missing practical communication lesson: gr-b1-opiniones-acuerdo');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b1-dar-consejos'), 'Missing practical communication lesson: gr-b1-dar-consejos');
+  assert.ok(allLessons.some((lesson) => lesson.id === 'gr-b1-reclamaciones'), 'Missing practical communication lesson: gr-b1-reclamaciones');
   const cefrLessonTally = Object.fromEntries(['A1', 'A2', 'B1', 'B2'].map((level) => [
     level,
     allLessons.filter((lesson) => lesson.level === level).length,
   ]));
-  assert.deepEqual(cefrLessonTally, { A1: 19, A2: 21, B1: 22, B2: 27 });
+  assert.deepEqual(cefrLessonTally, { A1: 22, A2: 26, B1: 25, B2: 27 });
 });
 
 
