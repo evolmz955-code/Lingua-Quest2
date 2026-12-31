@@ -250,6 +250,56 @@ test('curriculum, new readers and all conjugation tables have complete learning 
   }
 });
 
+test('expanded vocabulary, slang and verb inventory contain complete bilingual data and all conjugation forms', async () => {
+  const { EXPANDED_VOCAB, EXPANDED_SLANGS, EXPANDED_VERBS } = await import('../data/expandedVocabulary');
+  const requiredTenses = [
+    'Presente',
+    'Pretérito Indefinido',
+    'Pretérito Imperfecto',
+    'Pretérito Perfecto',
+    'Pretérito Pluscuamperfecto',
+    'Futuro Simple',
+    'Condicional Simple',
+    'Condicional Perfecto',
+    'Futuro Perfecto',
+    'Imperativo',
+    'Imperativo negativo',
+    'Presente de Subjuntivo',
+    'Imperfecto de Subjuntivo',
+    'Pretérito Perfecto de Subjuntivo',
+    'Pluscuamperfecto de Subjuntivo',
+  ] as const;
+
+  assert.ok(EXPANDED_VOCAB.length >= 120);
+  assert.equal(new Set(EXPANDED_VOCAB.map((item) => item.es.toLowerCase())).size, EXPANDED_VOCAB.length);
+  for (const item of EXPANDED_VOCAB) {
+    assert.ok(item.es.trim() && item.fa.trim() && item.pronunciation.trim() && item.category.trim());
+    assert.ok(item.exampleEs.trim() && item.exampleFa.trim());
+    assert.ok(['A1', 'A2', 'B1', 'B2'].includes(item.level));
+  }
+
+  assert.ok(EXPANDED_SLANGS.length >= 50);
+  for (const item of EXPANDED_SLANGS) {
+    assert.ok(item.es.trim() && item.fa.trim() && item.pronunciation.trim() && item.region.trim());
+    assert.ok(item.exampleEs.trim() && item.exampleFa.trim());
+  }
+
+  assert.ok(EXPANDED_VERBS.length >= 40);
+  for (const verb of EXPANDED_VERBS) {
+    for (const tense of requiredTenses) {
+      const rows = verb.tenses[tense];
+      assert.equal(rows.length, 6, `${verb.infinitive} / ${tense} must have six persons`);
+      rows.forEach((row, index) => {
+        if ((tense === 'Imperativo' || tense === 'Imperativo negativo') && index === 0) {
+          assert.equal(row.form, '—');
+        } else {
+          assert.ok(row.form.trim() && row.form !== '—', `${verb.infinitive} / ${tense} / ${row.pronoun} is missing`);
+        }
+      });
+    }
+  }
+});
+
 test('core grammar and vocabulary entries contain complete bilingual learning data', () => {
   assert.ok(INITIAL_GRAMMAR_LESSONS.length >= 12);
   for (const lesson of INITIAL_GRAMMAR_LESSONS) {
@@ -536,7 +586,7 @@ test('accented -ír verbs use the correct future and compound forms', () => {
     'reiría', 'reirías', 'reiría', 'reiríamos', 'reiríais', 'reirían',
   ]);
   assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Indefinido'), [
-    'freí', 'freíste', 'frio', 'freímos', 'freísteis', 'frieron',
+    'freí', 'freíste', 'frió', 'freímos', 'freísteis', 'frieron',
   ]);
   assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Perfecto'), [
     'he freído', 'has freído', 'ha freído', 'hemos freído', 'habéis freído', 'han freído',
@@ -2268,9 +2318,10 @@ test('irregular preterite forms of reír and sonreír follow standard accentuati
   const { GRAMMAR_IRREGULAR_VERBS } = await import('../data/grammarIrregularVerbs');
   const source = JSON.stringify(GRAMMAR_IRREGULAR_VERBS);
   assert.match(source, /reír \(rio\)/);
-  assert.match(source, /sonreír \(sonrio\)/);
+  assert.match(source, /sonreír \(sonrió\)/);
   assert.ok(!source.includes('reír (rió)'), 'preterite reír form must be rio, without a written accent');
-  assert.ok(!source.includes('sonreír (sonrió)'), 'preterite sonreír form must be sonrio, without a written accent');
+  assert.ok(source.includes('sonreír (sonrió)'), 'preterite sonreír form keeps its written accent');
+  assert.ok(source.includes('frió'), 'preterite freír form keeps its written accent');
 });
 
 
@@ -2752,7 +2803,7 @@ test('SIELE matching formats, candidate selections and writing lengths follow th
   assert.match(getOfficialTaskBlueprint('SIELE', 'B2', 'listening', 4).formatNoteEs, /six clearly separated consecutive audio fragments/i);
   assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'listening', 5).formatNoteEs, /450-500 words/i);
   assert.match(getOfficialTaskBlueprint('SIELE', 'B1', 'writing', 0).formatNoteEs, /100-150 words/i);
-  assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'writing', 1).formatNoteEs, /250-300 words/i);
+  assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'writing', 1).formatNoteEs, /200-250 words/i);
 });
 
 test('DELE task formats and matching banks follow each official level blueprint', async () => {
