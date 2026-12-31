@@ -921,6 +921,1407 @@ const TOPICS: FoundationTopic[] = [
       { question: 'جمله را با صفت پس از اسم بساز: «یک خانهٔ بزرگ».', answer: 'una casa grande', translation: 'یک خانهٔ بزرگ', explanation: 'جای خنثی و رایج صفت پس از اسم است.' }
     ]
   },
+  {
+    "id": "gr-a1-el-tiempo",
+    "level": "A1",
+    "titleFa": "آب‌وهوا و توصیف وضعیت هوا",
+    "titleEs": "El tiempo atmosférico: describir y preguntar",
+    "summaryFa": "پرسیدن وضعیت هوا و صحبت درباره آفتاب، باران، باد، دما، فصل‌ها و پیش‌بینی ساده.",
+    "explanationFa": "برای صحبت درباره آب‌وهوا در اسپانیایی از چند ساخت غیرشخصی استفاده می‌کنیم. Hace برای دما و برخی پدیده‌ها (hace frío، hace viento)، está برای وضعیت فعلی آسمان یا فرایند در جریان (está nublado، está lloviendo) و hay برای وجود پدیده‌ها (hay niebla، hay tormenta) به کار می‌رود. برای پرسیدن می‌گوییم ¿Qué tiempo hace? و برای پیش‌بینی می‌توان از ir a + infinitivo استفاده کرد.",
+    "rules": [
+      {
+        "label": "پرسیدن وضعیت هوا",
+        "formulaEs": "¿Qué tiempo hace hoy? · ¿Cómo está el tiempo?",
+        "meaningFa": "هر دو سؤال برای پرسیدن وضعیت فعلی هوا طبیعی‌اند."
+      },
+      {
+        "label": "ساخت hace",
+        "formulaEs": "hace sol · hace frío · hace calor · hace viento · hace buen/mal tiempo",
+        "meaningFa": "برای آفتاب، دما، باد و خوب یا بد بودن هوا از hace استفاده می‌شود."
+      },
+      {
+        "label": "ساخت está",
+        "formulaEs": "está nublado · está despejado · está lloviendo · está nevando",
+        "meaningFa": "برای وضعیت آسمان و بعضی کارهای در حال وقوع از estar استفاده می‌کنیم."
+      },
+      {
+        "label": "ساخت hay",
+        "formulaEs": "hay niebla · hay nubes · hay tormenta",
+        "meaningFa": "برای گفتن اینکه پدیده‌ای در محیط وجود دارد از hay استفاده می‌شود."
+      },
+      {
+        "label": "پیش‌بینی نزدیک",
+        "formulaEs": "Mañana va a llover. · ¿Qué tiempo va a hacer?",
+        "meaningFa": "ir a + مصدر برای پیش‌بینی نزدیک یا برنامه آینده کاربرد دارد."
+      }
+    ],
+    "examples": [
+      {
+        "es": "¿Qué tiempo hace hoy en Madrid?",
+        "fa": "امروز در مادرید هوا چطور است؟",
+        "noteFa": "سؤال رایج برای پرسیدن وضعیت هوا."
+      },
+      {
+        "es": "Hace bastante frío y está lloviendo.",
+        "fa": "هوا نسبتاً سرد است و باران می‌بارد.",
+        "noteFa": "برای سرما از hace و برای بارانِ در حال باریدن از está استفاده شده است."
+      },
+      {
+        "es": "Mañana va a hacer sol, pero por la tarde habrá tormenta.",
+        "fa": "فردا هوا آفتابی خواهد بود، اما بعدازظهر طوفان می‌شود.",
+        "noteFa": "پیش‌بینی آینده با va a hacer و habrá."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "برای گفتن «هوا سرد است» کدام عبارت طبیعی است؟",
+        "promptEs": "En invierno ___ frío.",
+        "options": [
+          "está",
+          "hace",
+          "hay"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "برای دمای هوا از hace frío استفاده می‌کنیم."
+      },
+      {
+        "questionFa": "جمله را با ساخت درست کامل کن.",
+        "promptEs": "Ahora ___ lloviendo.",
+        "options": [
+          "hay",
+          "hace",
+          "está"
+        ],
+        "correctIndex": 2,
+        "explanationFa": "برای عمل در حال وقوع از estar + gerundio استفاده می‌شود: está lloviendo."
+      },
+      {
+        "questionFa": "کدام سؤال برای پرسیدن وضعیت هوا درست است؟",
+        "promptEs": "___",
+        "options": [
+          "¿Qué tiempo hace?",
+          "¿Cuánto tiempo tienes?",
+          "¿Qué hora hace?"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "¿Qué tiempo hace? یعنی «هوا چطور است؟»؛ ¿Cuánto tiempo tienes? درباره زمانِ در اختیار است."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) سه ساخت اصلی را از هم جدا کن",
+        "body": "Hace frío، hace calor، hace viento و hace sol را به‌عنوان عبارت‌های ثابت یاد بگیر. برای آسمان می‌گویی está nublado یا está despejado. برای پدیده‌ای که وجود دارد می‌گویی hay niebla، hay nubes یا hay tormenta."
+      },
+      {
+        "title": "۲) درباره باران و برف صحبت کن",
+        "body": "برای وضعیت در جریان از estar + gerundio استفاده کن: Está lloviendo؛ Está nevando. برای پیش‌بینی می‌توانی بگویی Va a llover یا Va a nevar. دقت کن: está lloviendo یعنی الان باران می‌بارد؛ va a llover یعنی قرار است باران ببارد."
+      },
+      {
+        "title": "۳) سؤال‌های طبیعی درباره هوا",
+        "body": "¿Qué tiempo hace hoy?، ¿Qué tiempo va a hacer mañana?، ¿Hace mucho frío? و ¿Va a llover este fin de semana? از سؤال‌های روزمره‌اند. برای پاسخ می‌توانی از bastante، un poco، mucho و nada استفاده کنی."
+      },
+      {
+        "title": "۴) فصل و دما",
+        "body": "فصل‌ها: la primavera، el verano، el otoño، el invierno. برای گفتن اینکه در فصلی هوا معمولاً چگونه است: En verano hace calor؛ En otoño suele llover. برای دما: Hay 20 grados؛ Estamos a 20 grados."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "Está frío hoy.",
+        "correct": "Hace frío hoy.",
+        "why": "برای توصیف دمای هوا از hace frío استفاده می‌کنیم. اما El café está frío درست است، چون درباره دمای یک شیء مشخص حرف می‌زنیم."
+      },
+      {
+        "wrong": "Hace lloviendo.",
+        "correct": "Está lloviendo.",
+        "why": "برای عمل در حال وقوع از estar + gerundio استفاده می‌شود."
+      },
+      {
+        "wrong": "¿Cómo tiempo hace?",
+        "correct": "¿Qué tiempo hace?",
+        "why": "عبارت پرسشی ثابت و رایج ¿Qué tiempo hace? است."
+      }
+    ],
+    "practice": [
+      {
+        "question": "بگو «امروز هوا آفتابی است، اما فردا باران می‌بارد».",
+        "answer": "Hoy hace sol, pero mañana va a llover.",
+        "translation": "امروز هوا آفتابی است، اما فردا باران خواهد بارید.",
+        "explanation": "برای آفتابی بودن از hace sol و برای پیش‌بینی از va a + infinitivo استفاده می‌شود."
+      },
+      {
+        "question": "بپرس «آخر هفته هوا چطور خواهد بود؟».",
+        "answer": "¿Qué tiempo va a hacer este fin de semana?",
+        "translation": "آخر هفته هوا چطور خواهد بود؟",
+        "explanation": "برای پیش‌بینی آینده از va a hacer استفاده کن."
+      }
+    ]
+  },
+  {
+    "id": "gr-a1-pedir-ayuda",
+    "level": "A1",
+    "titleFa": "درخواست کمک و پیشنهاد کمک",
+    "titleEs": "Pedir y ofrecer ayuda",
+    "summaryFa": "درخواست مؤدبانه کمک، پیشنهاد کمک به دیگران و پاسخ مثبت یا منفی طبیعی.",
+    "explanationFa": "برای درخواست کمک می‌توانی از poder + infinitivo استفاده کنی: ¿Puedes ayudarme? یا ¿Me puedes ayudar? ضمیر مفعولی me پیش از فعل صرف‌شده می‌آید یا به مصدر می‌چسبد. برای خطاب رسمی از usted و صرف سوم‌شخص استفاده می‌شود: ¿Puede ayudarme? برای پیشنهاد کمک از ¿Te ayudo? و ¿Necesitas ayuda? استفاده کن.",
+    "rules": [
+      {
+        "label": "درخواست غیررسمی",
+        "formulaEs": "¿Me puedes ayudar? · ¿Puedes ayudarme?",
+        "meaningFa": "ضمیر me می‌تواند پیش از فعل صرف‌شده یا به مصدر متصل شود."
+      },
+      {
+        "label": "درخواست رسمی",
+        "formulaEs": "¿Puede ayudarme, por favor? · ¿Me puede ayudar?",
+        "meaningFa": "برای usted فعل در سوم‌شخص مفرد صرف می‌شود."
+      },
+      {
+        "label": "پیشنهاد کمک",
+        "formulaEs": "¿Te ayudo? · ¿Necesitas ayuda? · ¿Quieres que te ayude?",
+        "meaningFa": "دو عبارت اول ساده و مناسب A1 هستند؛ ساخت سوم یک نمونه پیشرفته‌تر با subjuntivo است."
+      },
+      {
+        "label": "پاسخ مؤدبانه",
+        "formulaEs": "Sí, gracias. · Muchas gracias. · Lo siento, ahora no puedo.",
+        "meaningFa": "تشکر یا رد مؤدبانه درخواست را طبیعی‌تر می‌کند."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Perdona, ¿me puedes ayudar con esta maleta?",
+        "fa": "ببخشید، می‌توانی برای این چمدان کمکم کنی؟",
+        "noteFa": "درخواست غیررسمی با poder و ضمیر me."
+      },
+      {
+        "es": "Disculpe, ¿puede decirme dónde está la estación?",
+        "fa": "ببخشید، ممکن است به من بگویید ایستگاه کجاست؟",
+        "noteFa": "خطاب رسمی usted با puede."
+      },
+      {
+        "es": "¿Necesitas ayuda? Puedo llevar esas cajas.",
+        "fa": "کمک لازم داری؟ می‌توانم آن جعبه‌ها را ببرم.",
+        "noteFa": "پیشنهاد کمک و توانایی با puedo."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "شکل طبیعی درخواست کمک را انتخاب کن.",
+        "promptEs": "¿___ ayudarme, por favor?",
+        "options": [
+          "Puedes",
+          "Puede de",
+          "Tienes"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "برای درخواست غیررسمی از ¿Puedes ayudarme? استفاده می‌کنیم."
+      },
+      {
+        "questionFa": "برای خطاب رسمی کدام گزینه درست است؟",
+        "promptEs": "Disculpe, ¿___ ayudarme?",
+        "options": [
+          "puedes",
+          "puede",
+          "podéis"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "در خطاب رسمی usted فعل به شکل سوم‌شخص مفرد می‌آید: puede."
+      },
+      {
+        "questionFa": "کدام عبارت پیشنهاد کمک می‌دهد؟",
+        "promptEs": "",
+        "options": [
+          "¿Te ayudo?",
+          "No lo sé.",
+          "¿Qué hora es?"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "¿Te ayudo? یعنی «کمکت کنم؟»"
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) دو جایگاه درست برای ضمیر",
+        "body": "هر دو جمله درست‌اند: ¿Me puedes ayudar? و ¿Puedes ayudarme? وقتی دو فعل داریم، ضمیر مفعولی می‌تواند پیش از فعل صرف‌شده بیاید یا به مصدر متصل شود. همین الگو را در Quiero ayudarte و Te quiero ayudar نیز می‌بینی."
+      },
+      {
+        "title": "۲) رسمی و غیررسمی را تشخیص بده",
+        "body": "با دوست یا فرد هم‌سن می‌توانی بگویی ¿Puedes ayudarme? در موقعیت رسمی یا هنگام صحبت با فرد ناآشنا، ¿Puede ayudarme, por favor? مناسب‌تر است. در اسپانیا، vosotros برای چند دوست و ustedes برای خطاب محترمانه جمع استفاده می‌شود."
+      },
+      {
+        "title": "۳) خودت هم کمک پیشنهاد بده",
+        "body": "¿Te ayudo? یعنی «کمکت کنم؟»؛ ¿Necesitas ayuda? یعنی «کمک لازم داری؟»؛ ¿Quieres que te ayude? یعنی «می‌خواهی کمکت کنم؟» در ساخت سوم، بعد از querer que از presente de subjuntivo یعنی ayude استفاده شده است."
+      },
+      {
+        "title": "۴) پاسخ را کامل و طبیعی کن",
+        "body": "پاسخ مثبت: Sí, por favor؛ Muchas gracias؛ Te lo agradezco. پاسخ منفی مؤدبانه: Gracias, pero puedo hacerlo solo/a؛ Lo siento, ahora no puedo. با por favor و gracias لحن درخواست را نرم‌تر کن."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "¿Puedes me ayudar?",
+        "correct": "¿Me puedes ayudar? / ¿Puedes ayudarme?",
+        "why": "ضمیر me پیش از فعل صرف‌شده می‌آید یا به مصدر متصل می‌شود؛ بین puedes و مصدر قرار نمی‌گیرد."
+      },
+      {
+        "wrong": "¿Puede ayudarme? (به دوست صمیمی)",
+        "correct": "¿Puedes ayudarme?",
+        "why": "برای tú از puedes و برای usted از puede استفاده می‌شود."
+      }
+    ],
+    "practice": [
+      {
+        "question": "به یک دوست بگو «می‌توانی کمکم کنی؟» و یک شکل دوم هم بساز.",
+        "answer": "¿Me puedes ayudar? / ¿Puedes ayudarme?",
+        "translation": "می‌توانی کمکم کنی؟",
+        "explanation": "هر دو جایگاه ضمیر مفعولی در این ساخت درست‌اند."
+      },
+      {
+        "question": "به یک فرد ناآشنا مؤدبانه بگو «ببخشید، ممکن است به من کمک کنید؟».",
+        "answer": "Disculpe, ¿puede ayudarme, por favor?",
+        "translation": "ببخشید، ممکن است لطفاً به من کمک کنید؟",
+        "explanation": "Disculpe و puede برای خطاب رسمی usted به کار می‌روند."
+      }
+    ]
+  },
+  {
+    "id": "gr-a1-pedir-aclaraciones",
+    "level": "A1",
+    "titleFa": "درخواست تکرار، توضیح و آهسته‌تر صحبت کردن",
+    "titleEs": "Pedir que repitan, aclaren o hablen más despacio",
+    "summaryFa": "عبارت‌ها و ساخت‌های پایه برای وقتی چیزی را نمی‌فهمی، می‌خواهی تکرار شود یا املای کلمه‌ای را بدانی.",
+    "explanationFa": "در مکالمه لازم نیست وانمود کنی همه‌چیز را فهمیده‌ای. با ¿Puedes repetirlo?، ¿Puede hablar más despacio? و No entiendo می‌توانی مکالمه را ادامه دهی. برای پرسیدن معنی، املا و تلفظ از qué significa، cómo se escribe و cómo se pronuncia استفاده می‌شود.",
+    "rules": [
+      {
+        "label": "درخواست تکرار",
+        "formulaEs": "¿Puedes repetirlo, por favor? · ¿Puede repetirlo?",
+        "meaningFa": "ضمیر lo به چیزی اشاره می‌کند که می‌خواهی تکرار شود."
+      },
+      {
+        "label": "درخواست آهسته‌تر صحبت کردن",
+        "formulaEs": "¿Puedes hablar más despacio? · Más despacio, por favor.",
+        "meaningFa": "despacio قید است و نحوه صحبت کردن را توصیف می‌کند."
+      },
+      {
+        "label": "بیان نفهمیدن",
+        "formulaEs": "No entiendo. · No lo entiendo. · No sé qué significa.",
+        "meaningFa": "برای بیان نفهمیدن از entender و برای اشاره به موضوع از lo استفاده می‌شود."
+      },
+      {
+        "label": "پرسیدن معنی، املا و تلفظ",
+        "formulaEs": "¿Qué significa...? · ¿Cómo se escribe...? · ¿Cómo se pronuncia...?",
+        "meaningFa": "این سؤال‌ها برای یادگیری واژه و روشن کردن اطلاعات کاربرد دارند."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Perdona, no entiendo. ¿Puedes repetirlo más despacio?",
+        "fa": "ببخشید، متوجه نمی‌شوم. می‌توانی آهسته‌تر تکرار کنی؟",
+        "noteFa": "درخواست تکرار همراه با قید más despacio."
+      },
+      {
+        "es": "¿Qué significa esta palabra y cómo se escribe?",
+        "fa": "این کلمه چه معنی می‌دهد و چطور نوشته می‌شود؟",
+        "noteFa": "برای پرسیدن معنی و املا."
+      },
+      {
+        "es": "No he entendido la última frase. ¿Puede repetirla?",
+        "fa": "جمله آخر را متوجه نشدم. ممکن است آن را تکرار کنید؟",
+        "noteFa": "No he entendido نمونه‌ای از pretérito perfecto و درخواست رسمی."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "برای درخواست «آهسته‌تر صحبت کن» کدام طبیعی است؟",
+        "promptEs": "¿Puedes hablar más ___?",
+        "options": [
+          "despacio",
+          "despaciado",
+          "lento de"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "más despacio عبارت رایج برای «آهسته‌تر» است."
+      },
+      {
+        "questionFa": "برای پرسیدن معنی یک کلمه چه می‌گویی؟",
+        "promptEs": "¿Qué ___ esta palabra?",
+        "options": [
+          "escribe",
+          "significa",
+          "pronuncia"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "¿Qué significa esta palabra? یعنی «این کلمه چه معنی می‌دهد؟»"
+      },
+      {
+        "questionFa": "کدام عبارت درخواست تکرار است؟",
+        "promptEs": "",
+        "options": [
+          "¿Puedes repetirlo?",
+          "¿Dónde vives?",
+          "Tengo sueño."
+        ],
+        "correctIndex": 0,
+        "explanationFa": "repetirlo یعنی «آن را تکرار کردن»."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) مکالمه را متوقف نکن؛ درخواست کن",
+        "body": "وقتی متوجه نمی‌شوی، بگو Perdona، No entiendo یا No he entendido. برای تکرار: ¿Puedes repetirlo? برای تکرار رسمی: ¿Puede repetirlo, por favor?"
+      },
+      {
+        "title": "۲) سرعت و وضوح را درخواست کن",
+        "body": "Más despacio, por favor یعنی آهسته‌تر، لطفاً. ¿Puedes hablar más despacio? کمی کامل‌تر و مؤدبانه‌تر است. También puedes decir: ¿Puedes hablar un poco más alto? یعنی می‌توانی کمی بلندتر صحبت کنی؟"
+      },
+      {
+        "title": "۳) واژه و عبارت را روشن کن",
+        "body": "¿Qué significa...? معنی را می‌پرسد؛ ¿Cómo se escribe...? املا را؛ ¿Cómo se pronuncia...? تلفظ را؛ ¿Puedes deletrearlo? یعنی می‌توانی آن را حرف‌به‌حرف هجی کنی؟"
+      },
+      {
+        "title": "۴) ضمیرها را فراموش نکن",
+        "body": "در ¿Puedes repetirlo? ضمیر lo به جمله یا عبارت اشاره می‌کند. در ¿Puedes explicármelo? دو ضمیر me و lo به انتهای مصدر متصل شده‌اند. شکل ساده‌تر و طبیعی‌تر برای سطح A1 معمولاً ¿Puedes repetirlo? است."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "¿Puedes repetir me?",
+        "correct": "¿Puedes repetirme eso? / ¿Puedes repetirlo?",
+        "why": "ضمیر به مصدر می‌چسبد یا پیش از فعل صرف‌شده قرار می‌گیرد؛ جدا نوشته نمی‌شود."
+      },
+      {
+        "wrong": "Habla más lento por favor.",
+        "correct": "Habla más despacio, por favor.",
+        "why": "برای درخواست رایجِ آهسته‌تر صحبت کردن، más despacio طبیعی‌تر است."
+      }
+    ],
+    "practice": [
+      {
+        "question": "بگو «ببخشید، متوجه نشدم. می‌شود تکرار کنید؟».",
+        "answer": "Perdona, no he entendido. ¿Puede repetirlo, por favor?",
+        "translation": "ببخشید، متوجه نشدم. ممکن است لطفاً تکرار کنید؟",
+        "explanation": "No he entendido تجربه‌ای تا زمان حال را بیان می‌کند و puede درخواست رسمی است."
+      },
+      {
+        "question": "بپرس «این کلمه چطور نوشته می‌شود؟».",
+        "answer": "¿Cómo se escribe esta palabra?",
+        "translation": "این کلمه چطور نوشته می‌شود؟",
+        "explanation": "برای پرسیدن املا از ¿Cómo se escribe...? استفاده کن."
+      }
+    ]
+  },
+  {
+    "id": "gr-a2-pedir-direcciones",
+    "level": "A2",
+    "titleFa": "مسیرپرسیدن و راهنمایی کردن",
+    "titleEs": "Pedir y dar indicaciones",
+    "summaryFa": "پرسیدن راه، توضیح مسیر و استفاده از امر، حروف اضافه مکان و عبارت‌های جهت.",
+    "explanationFa": "برای پرسیدن مسیر از ¿Cómo puedo llegar a...? و ¿Dónde está...? استفاده می‌کنیم. در پاسخ، فعل‌های امر مانند sigue، gira، cruza و toma و عبارت‌های مکانی مانند a la derecha، enfrente de و al lado de کاربرد دارند. در موقعیت رسمی، شکل usted مثل siga و gire به کار می‌رود.",
+    "rules": [
+      {
+        "label": "پرسیدن مسیر",
+        "formulaEs": "¿Cómo puedo llegar a la estación? · ¿Dónde está el museo?",
+        "meaningFa": "puedo + مصدر برای پرسیدن راه رسیدن و dónde está برای مکان مقصد مشخص."
+      },
+      {
+        "label": "امر غیررسمی برای راهنمایی",
+        "formulaEs": "sigue · gira · cruza · toma · baja",
+        "meaningFa": "این شکل‌ها برای راهنمایی یک نفر با tú به کار می‌روند."
+      },
+      {
+        "label": "امر رسمی",
+        "formulaEs": "siga · gire · cruce · tome · baje",
+        "meaningFa": "برای usted، شکل امر از presente de subjuntivo ساخته می‌شود."
+      },
+      {
+        "label": "عبارت‌های مکان",
+        "formulaEs": "a la derecha · a la izquierda · todo recto · enfrente de · al lado de · hasta",
+        "meaningFa": "این عبارت‌ها جهت، موقعیت و نقطه پایان مسیر را مشخص می‌کنند."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Perdona, ¿cómo puedo llegar a la estación de tren?",
+        "fa": "ببخشید، چطور می‌توانم به ایستگاه قطار برسم؟",
+        "noteFa": "پرسیدن مسیر با cómo puedo llegar a."
+      },
+      {
+        "es": "Sigue todo recto y gira a la derecha en el semáforo.",
+        "fa": "مستقیم برو و سر چراغ راهنمایی به راست بپیچ.",
+        "noteFa": "دو دستور غیررسمی با sigue و gira."
+      },
+      {
+        "es": "Disculpe, siga hasta la plaza y cruce la calle.",
+        "fa": "ببخشید، تا میدان ادامه دهید و از خیابان عبور کنید.",
+        "noteFa": "امر رسمی usted با siga و cruce."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "برای راهنمایی غیررسمی به یک دوست کدام شکل درست است؟",
+        "promptEs": "___ a la izquierda.",
+        "options": [
+          "Gira",
+          "Gire",
+          "Giras"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "امر tú از girar برابر gira است."
+      },
+      {
+        "questionFa": "برای پرسیدن «چطور به موزه برسم؟» کدام درست است؟",
+        "promptEs": "¿Cómo puedo ___ al museo?",
+        "options": [
+          "llego",
+          "llegar",
+          "llegas"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "بعد از puedo، مصدر می‌آید: puedo llegar."
+      },
+      {
+        "questionFa": "کدام عبارت به معنی «روبروی بانک» است؟",
+        "promptEs": "",
+        "options": [
+          "enfrente del banco",
+          "debajo al banco",
+          "al banco enfrente"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "enfrente de + اسم برای روبه‌روی چیزی بودن به کار می‌رود."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) اول مقصد را مشخص کن",
+        "body": "¿Dónde está la estación? وقتی مکان مقصد را می‌پرسی. ¿Cómo puedo llegar a la estación? وقتی مسیر رسیدن را می‌خواهی. همچنین می‌توانی بپرسی ¿Está lejos? یا ¿Se puede ir andando?"
+      },
+      {
+        "title": "۲) مسیر را با چند فعل ساده توضیح بده",
+        "body": "sigue todo recto یعنی مستقیم ادامه بده؛ gira a la derecha/izquierda یعنی به راست/چپ بپیچ؛ cruza la calle یعنی از خیابان عبور کن؛ toma la segunda calle یعنی خیابان دوم را بگیر؛ baja/sube por esta calle یعنی در این خیابان پایین/بالا برو."
+      },
+      {
+        "title": "۳) رسمی و غیررسمی",
+        "body": "برای دوست: sigue، gira، cruza، toma. برای یک فرد ناآشنا با usted: siga، gire، cruce، tome. در راهنمایی جمع دوستانه در اسپانیا: seguid، girad، cruzad، tomad."
+      },
+      {
+        "title": "۴) موقعیت را دقیق توصیف کن",
+        "body": "al lado de یعنی کنار؛ enfrente de یعنی روبه‌رو؛ detrás de یعنی پشت؛ delante de یعنی جلوی؛ entre A y B یعنی بین؛ cerca de و lejos de یعنی نزدیک و دور؛ hasta la plaza یعنی تا میدان."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "¿Cómo puedo llego al centro?",
+        "correct": "¿Cómo puedo llegar al centro?",
+        "why": "بعد از فعل صرف‌شده poder، فعل دوم به صورت مصدر می‌آید."
+      },
+      {
+        "wrong": "Gira a la derecho.",
+        "correct": "Gira a la derecha.",
+        "why": "عبارت ثابت جهت، a la derecha است و derecha مؤنث است."
+      }
+    ],
+    "practice": [
+      {
+        "question": "به یک دوست بگو «مستقیم برو و در خیابان بعدی به چپ بپیچ».",
+        "answer": "Sigue todo recto y gira a la izquierda en la próxima calle.",
+        "translation": "مستقیم برو و در خیابان بعدی به چپ بپیچ.",
+        "explanation": "برای دستور به tú از sigue و gira استفاده می‌شود."
+      },
+      {
+        "question": "به‌صورت رسمی بگو «از خیابان عبور کنید و تا میدان ادامه دهید».",
+        "answer": "Cruce la calle y siga hasta la plaza.",
+        "translation": "از خیابان عبور کنید و تا میدان ادامه دهید.",
+        "explanation": "برای usted از امر رسمی cruce و siga استفاده می‌شود."
+      }
+    ]
+  },
+  {
+    "id": "gr-a2-salud-farmacia",
+    "level": "A2",
+    "titleFa": "صحبت درباره سلامتی، علائم و داروخانه",
+    "titleEs": "Hablar de la salud, los síntomas y la farmacia",
+    "summaryFa": "شرح درد و علائم، مدت بیماری، درخواست توصیه و توضیح مشکل به پزشک یا داروساز.",
+    "explanationFa": "برای بیان درد معمولاً از ساخت me duele + اسم مفرد و me duelen + اسم جمع استفاده می‌کنیم. برای علائم دیگر از tener مثل tengo fiebre و tengo tos و از estar مثل estoy resfriado/a استفاده می‌شود. برای مدت زمان می‌توان گفت desde hace dos días و برای توصیه از ¿Qué me recomienda? یا debería + مصدر.",
+    "rules": [
+      {
+        "label": "بیان درد",
+        "formulaEs": "Me duele la cabeza. · Me duelen los pies.",
+        "meaningFa": "فعل doler با چیزی که درد می‌کند هماهنگ می‌شود: مفرد duele و جمع duelen."
+      },
+      {
+        "label": "بیان علائم",
+        "formulaEs": "Tengo fiebre/tos/mareo. · Estoy resfriado/a.",
+        "meaningFa": "برای تب، سرفه و سرگیجه معمولاً tener؛ برای سرماخورده بودن estar."
+      },
+      {
+        "label": "مدت زمان",
+        "formulaEs": "Desde hace dos días. · Llevo tres días con tos.",
+        "meaningFa": "desde hace و llevar + مدت برای بیان مدت ادامه یک وضعیت."
+      },
+      {
+        "label": "درخواست توصیه",
+        "formulaEs": "¿Qué me recomienda? · ¿Qué debería tomar?",
+        "meaningFa": "برای پرسیدن توصیه پزشکی یا دارویی از این ساخت‌ها استفاده می‌شود."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Me duele la garganta y tengo fiebre desde ayer.",
+        "fa": "گلویم درد می‌کند و از دیروز تب دارم.",
+        "noteFa": "doler برای درد و tener برای تب."
+      },
+      {
+        "es": "Me duelen las piernas después de caminar.",
+        "fa": "بعد از پیاده‌روی پاهایم درد می‌کنند.",
+        "noteFa": "فاعل دستوری جمع است: las piernas؛ پس duelen."
+      },
+      {
+        "es": "Buenos días, ¿qué me recomienda para la tos?",
+        "fa": "صبح بخیر، برای سرفه چه چیزی توصیه می‌کنید؟",
+        "noteFa": "درخواست توصیه از داروساز یا پزشک."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "شکل درست doler را انتخاب کن.",
+        "promptEs": "Me ___ la espalda.",
+        "options": [
+          "duelen",
+          "duele",
+          "duelo"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "la espalda مفرد است؛ پس me duele."
+      },
+      {
+        "questionFa": "جمله را با شکل درست کامل کن.",
+        "promptEs": "Me ___ los ojos.",
+        "options": [
+          "duele",
+          "duelen",
+          "dolor"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "los ojos جمع است؛ پس duelen."
+      },
+      {
+        "questionFa": "برای گفتن «دو روز است سرفه دارم» کدام درست است؟",
+        "promptEs": "",
+        "options": [
+          "Tengo tos desde hace dos días.",
+          "Soy tos para dos días.",
+          "Estoy tos desde dos días."
+        ],
+        "correctIndex": 0,
+        "explanationFa": "برای مدت زمانِ ادامه وضعیت از desde hace + مدت استفاده می‌کنیم."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) درد را با doler بیان کن",
+        "body": "در Me duele la cabeza، چیزی که درد می‌کند la cabeza است؛ me شخصی را نشان می‌دهد که درد را احساس می‌کند. اگر عضو جمع باشد، فعل جمع می‌شود: Me duelen los pies، Me duelen las muelas. این ساخت را با منطق gustar مقایسه کن."
+      },
+      {
+        "title": "۲) علائم را دسته‌بندی کن",
+        "body": "tengo fiebre، tengo tos، tengo náuseas، tengo mareo؛ estoy resfriado/a، estoy mareado/a؛ me encuentro mal یعنی حالم خوب نیست. برای شرح شدت از mucho، bastante، un poco و muy استفاده کن."
+      },
+      {
+        "title": "۳) زمان شروع و مدت",
+        "body": "Me duele la garganta desde ayer یعنی از دیروز گلویم درد می‌کند. Tengo tos desde hace tres días یعنی سه روز است سرفه دارم. Llevo dos días con fiebre هم همین معنی را می‌رساند."
+      },
+      {
+        "title": "۴) در داروخانه یا مطب سؤال کن",
+        "body": "¿Tiene algo para el dolor de cabeza?، ¿Necesito receta?، ¿Cuántas veces al día?، ¿Qué me recomienda? و ¿Debo tomarlo antes o después de comer? عبارت‌های مفیدی‌اند. این درس برای زبان روزمره است و جایگزین تشخیص پزشکی نیست."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "Me duele los pies.",
+        "correct": "Me duelen los pies.",
+        "why": "فاعل دستوری los pies جمع است؛ بنابراین فعل duelen می‌شود."
+      },
+      {
+        "wrong": "Estoy fiebre.",
+        "correct": "Tengo fiebre.",
+        "why": "در اسپانیایی برای داشتن تب از tener fiebre استفاده می‌شود."
+      }
+    ],
+    "practice": [
+      {
+        "question": "بگو «از سه روز پیش گوشم درد می‌کند».",
+        "answer": "Me duele el oído desde hace tres días.",
+        "translation": "از سه روز پیش گوشم درد می‌کند.",
+        "explanation": "el oído مفرد است، پس duele می‌آید؛ مدت با desde hace بیان می‌شود."
+      },
+      {
+        "question": "در داروخانه بپرس «برای گلودرد چه چیزی پیشنهاد می‌کنید؟».",
+        "answer": "¿Qué me recomienda para el dolor de garganta?",
+        "translation": "برای گلودرد چه چیزی پیشنهاد می‌کنید؟",
+        "explanation": "برای درخواست توصیه مؤدبانه از ¿Qué me recomienda? استفاده کن."
+      }
+    ]
+  },
+  {
+    "id": "gr-a2-compras-pedidos",
+    "level": "A2",
+    "titleFa": "خرید، سفارش غذا و تعویض کالا",
+    "titleEs": "Comprar, pedir y devolver productos",
+    "summaryFa": "سؤال درباره قیمت و اندازه، سفارش در کافه و رستوران، پرداخت و درخواست تعویض یا پس‌دادن کالا.",
+    "explanationFa": "در خرید و سفارش، عبارت‌های مؤدبانه‌ای مثل quisiera و me gustaría رایج‌اند. برای پرسیدن قیمت از ¿Cuánto cuesta? و برای اندازه و موجودی از ¿Lo tiene en otra talla? استفاده می‌شود. ضمیرهای مفعولی در پاسخ‌های طبیعی مثل me lo llevo یا quiero devolverlo کمک می‌کنند.",
+    "rules": [
+      {
+        "label": "درخواست مؤدبانه",
+        "formulaEs": "Quisiera un café. · Me gustaría probarme esta chaqueta.",
+        "meaningFa": "quisiera و me gustaría درخواست را نرم‌تر از دستور مستقیم می‌کنند."
+      },
+      {
+        "label": "قیمت و موجودی",
+        "formulaEs": "¿Cuánto cuesta? · ¿Lo tiene en otra talla? · ¿Hay otro color?",
+        "meaningFa": "برای پرسیدن قیمت، سایز یا رنگ."
+      },
+      {
+        "label": "سفارش در رستوران",
+        "formulaEs": "Para mí, una ensalada. · ¿Me pone un café, por favor?",
+        "meaningFa": "در اسپانیای اسپانیا me pone برای سفارش در کافه و رستوران رایج است."
+      },
+      {
+        "label": "ضمیر مفعولی",
+        "formulaEs": "Me lo llevo. · Quiero devolverlo. · ¿Puedo cambiarla?",
+        "meaningFa": "ضمیر با جنس اسم هماهنگ می‌شود: lo برای اسم مذکر و la برای مؤنث."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Buenas tardes, ¿tiene esta camisa en una talla más grande?",
+        "fa": "عصر بخیر، این پیراهن را در یک سایز بزرگ‌تر دارید؟",
+        "noteFa": "پرسیدن موجودی و اندازه."
+      },
+      {
+        "es": "Para mí, una tortilla y una botella de agua, por favor.",
+        "fa": "برای من یک املت اسپانیایی و یک بطری آب، لطفاً.",
+        "noteFa": "سفارش غذا با para mí."
+      },
+      {
+        "es": "No me queda bien. ¿Puedo devolverla?",
+        "fa": "اندازه‌ام نیست. می‌توانم آن را پس بدهم؟",
+        "noteFa": "la به camisa اشاره می‌کند و به اسم مؤنث برمی‌گردد."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "برای درخواست مؤدبانه یک قهوه کدام مناسب‌تر است؟",
+        "promptEs": "",
+        "options": [
+          "Quisiera un café, por favor.",
+          "Dame un café ahora.",
+          "Tengo un café."
+        ],
+        "correctIndex": 0,
+        "explanationFa": "quisiera یک درخواست مؤدبانه و طبیعی است."
+      },
+      {
+        "questionFa": "جای خالی را با ضمیر درست پر کن.",
+        "promptEs": "La chaqueta me gusta. ___ voy a comprar.",
+        "options": [
+          "Lo",
+          "La",
+          "Le"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "la به chaqueta مؤنث برمی‌گردد: la voy a comprar."
+      },
+      {
+        "questionFa": "برای پرسیدن قیمت کدام درست است؟",
+        "promptEs": "",
+        "options": [
+          "¿Cuánto cuesta?",
+          "¿Cuánto pesa usted?",
+          "¿Qué cuesta de hora?"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "¿Cuánto cuesta? یعنی «قیمتش چقدر است؟»"
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) با ادب درخواست کن",
+        "body": "Quisiera un café، Me gustaría probarme estos zapatos و ¿Me pone una botella de agua? عبارت‌های بسیار کاربردی‌اند. می‌توانی درخواست را با por favor تمام کنی و بعد از دریافت کالا بگویی Gracias."
+      },
+      {
+        "title": "۲) درباره کالا سؤال کن",
+        "body": "¿Cuánto cuesta? قیمت را می‌پرسد؛ ¿Lo tiene en otra talla? سایز دیگر را؛ ¿Hay otro color? رنگ دیگر را؛ ¿Puedo probármelo? اجازه پرو کردن را. برای لباس، el probador اتاق پرو است."
+      },
+      {
+        "title": "۳) ضمیر را به اسم درست وصل کن",
+        "body": "اگر درباره el abrigo حرف می‌زنی: Me lo llevo؛ اگر درباره la camisa حرف می‌زنی: Me la llevo. با مصدر می‌توانی بگویی Quiero devolverlo یا Quiero cambiarla. ضمیر را با جنس اسم مرجع هماهنگ کن."
+      },
+      {
+        "title": "۴) پرداخت و پس‌دادن",
+        "body": "La cuenta, por favor برای درخواست صورت‌حساب؛ ¿Se puede pagar con tarjeta? برای پرداخت با کارت؛ Quisiera devolver este producto برای پس‌دادن؛ ¿Podría cambiarlo por otro? برای تعویض مؤدبانه."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "La voy a comprarlo.",
+        "correct": "La voy a comprar. / Voy a comprarla.",
+        "why": "برای یک اسم مؤنث از la استفاده می‌شود؛ دو ضمیر مفعولی برای یک مرجع را بی‌دلیل تکرار نکن."
+      },
+      {
+        "wrong": "Quiero una café.",
+        "correct": "Quisiera un café, por favor.",
+        "why": "café مذکر است؛ برای درخواست مؤدبانه می‌توان از quisiera استفاده کرد."
+      }
+    ],
+    "practice": [
+      {
+        "question": "در کافه سفارش بده: «یک قهوه با شیر و یک آب، لطفاً».",
+        "answer": "Quisiera un café con leche y una botella de agua, por favor.",
+        "translation": "یک قهوه با شیر و یک بطری آب، لطفاً.",
+        "explanation": "quisiera درخواست مؤدبانه است و por favor آن را نرم‌تر می‌کند."
+      },
+      {
+        "question": "بگو «این کفش‌ها را دوست دارم؛ آن‌ها را می‌خرم».",
+        "answer": "Me gustan estos zapatos; me los llevo.",
+        "translation": "این کفش‌ها را دوست دارم؛ آن‌ها را می‌خرم.",
+        "explanation": "zapatos مذکر جمع است؛ پس ضمیر مفعولی los می‌آید."
+      }
+    ]
+  },
+  {
+    "id": "gr-a2-invitaciones-planes",
+    "level": "A2",
+    "titleFa": "دعوت کردن، پیشنهاد دادن و برنامه‌ریزی",
+    "titleEs": "Invitar, proponer planes y quedar",
+    "summaryFa": "دعوت دوستانه، پیشنهاد فعالیت، قبول یا رد دعوت و هماهنگ کردن روز، ساعت و مکان قرار.",
+    "explanationFa": "برای دعوت و پیشنهاد می‌توان از ¿Quieres + infinitivo?، ¿Te apetece + infinitivo?، ¿Vamos a + infinitivo? و ¿Qué te parece si + presente? استفاده کرد. برای هماهنگی قرار از quedar و عبارت‌هایی مثل ¿Te viene bien el sábado? استفاده می‌شود. پاسخ مثبت، منفی یا پیشنهاد زمان دیگر نیز بخش مهم مکالمه است.",
+    "rules": [
+      {
+        "label": "دعوت و پیشنهاد",
+        "formulaEs": "¿Quieres ir al cine? · ¿Te apetece tomar algo?",
+        "meaningFa": "پس از querer و apetecer در این ساخت، مصدر می‌آید."
+      },
+      {
+        "label": "پیشنهاد مشترک",
+        "formulaEs": "¿Vamos a cenar? · ¿Qué te parece si quedamos el viernes?",
+        "meaningFa": "برای پیشنهاد برنامه‌ای مشترک."
+      },
+      {
+        "label": "هماهنگ کردن قرار",
+        "formulaEs": "¿Te viene bien a las ocho? · Quedamos delante del museo.",
+        "meaningFa": "برای سنجیدن زمان مناسب و مشخص کردن محل قرار."
+      },
+      {
+        "label": "پاسخ و جایگزین",
+        "formulaEs": "¡Claro! · Me encantaría, pero no puedo. · ¿Y el domingo?",
+        "meaningFa": "دعوت را می‌توان پذیرفت، مؤدبانه رد کرد یا زمان دیگری پیشنهاد داد."
+      }
+    ],
+    "examples": [
+      {
+        "es": "¿Te apetece ir a una exposición este sábado?",
+        "fa": "دوست داری این شنبه به یک نمایشگاه برویم؟",
+        "noteFa": "دعوت با te apetece + مصدر."
+      },
+      {
+        "es": "¡Claro! ¿A qué hora quedamos?",
+        "fa": "حتماً! چه ساعتی قرار بگذاریم؟",
+        "noteFa": "پاسخ مثبت و پرسیدن ساعت قرار."
+      },
+      {
+        "es": "El sábado no puedo. ¿Qué te parece si quedamos el domingo?",
+        "fa": "شنبه نمی‌توانم. نظرت چیست یکشنبه قرار بگذاریم؟",
+        "noteFa": "رد مؤدبانه و پیشنهاد زمان جایگزین."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "کدام ساخت برای دعوت کردن درست است؟",
+        "promptEs": "¿Te apetece ___ un café?",
+        "options": [
+          "tomar",
+          "tomas",
+          "tomando"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "بعد از te apetece در این ساخت، مصدر می‌آید: tomar."
+      },
+      {
+        "questionFa": "برای پرسیدن زمان قرار کدام طبیعی است؟",
+        "promptEs": "",
+        "options": [
+          "¿A qué hora quedamos?",
+          "¿Qué hora tienes años?",
+          "¿Cuánto cuesta quedar?"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "¿A qué hora quedamos? یعنی «چه ساعتی قرار بگذاریم؟»"
+      },
+      {
+        "questionFa": "کدام گزینه پیشنهاد جایگزین می‌دهد؟",
+        "promptEs": "El viernes no puedo. ¿___ el sábado?",
+        "options": [
+          "Y si",
+          "Qué tal",
+          "Y qué"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "¿Qué tal el sábado? یک پیشنهاد طبیعی برای زمان جایگزین است."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) سه راه ساده برای دعوت",
+        "body": "¿Quieres venir conmigo?، ¿Te apetece salir? و ¿Vamos a tomar un café? سه ساخت طبیعی‌اند. بعد از querer و apetecer در این مثال‌ها مصدر می‌آید."
+      },
+      {
+        "title": "۲) نظر طرف مقابل را بپرس",
+        "body": "¿Qué te parece ir al cine? یعنی نظرت درباره رفتن به سینما چیست؟ ¿Qué te parece si quedamos el viernes? یعنی نظرت چیست جمعه قرار بگذاریم؟ در ساخت si + presente، فعل در حال ساده می‌آید."
+      },
+      {
+        "title": "۳) زمان و مکان را هماهنگ کن",
+        "body": "quedar یعنی قرار گذاشتن یا ملاقات کردن. ¿Dónde quedamos? کجا قرار بگذاریم؟ ¿A qué hora? چه ساعتی؟ ¿Te viene bien a las seis? ساعت شش برایت مناسب است؟ Quedamos delante de la estación یعنی جلوی ایستگاه قرار می‌گذاریم."
+      },
+      {
+        "title": "۴) طبیعی قبول یا رد کن",
+        "body": "قبول: Sí, claro؛ ¡Genial!؛ Me parece perfecto. رد مؤدبانه: Lo siento, no puedo؛ Me encantaría, pero trabajo. زمان دیگر: ¿Y el sábado?؛ ¿Te viene bien mañana? لازم نیست فقط بگویی no."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "¿Te apetece tomas un café?",
+        "correct": "¿Te apetece tomar un café?",
+        "why": "بعد از te apetece در این ساخت مصدر می‌آید."
+      },
+      {
+        "wrong": "Quedamos a el museo.",
+        "correct": "Quedamos en el museo. / Quedamos delante del museo.",
+        "why": "برای محل ملاقات از en یا delante de استفاده می‌شود؛ a مقصد حرکت را نشان می‌دهد."
+      }
+    ],
+    "practice": [
+      {
+        "question": "یک دوست را به سینما دعوت کن و ساعت را بپرس.",
+        "answer": "¿Te apetece ir al cine esta noche? ¿A qué hora quedamos?",
+        "translation": "دوست داری امشب به سینما برویم؟ چه ساعتی قرار بگذاریم؟",
+        "explanation": "دعوت با te apetece + مصدر و هماهنگی قرار با quedar."
+      },
+      {
+        "question": "دعوت جمعه را رد کن و شنبه را پیشنهاد بده.",
+        "answer": "Lo siento, el viernes no puedo. ¿Qué te parece si quedamos el sábado?",
+        "translation": "ببخشید، جمعه نمی‌توانم. نظرت چیست شنبه قرار بگذاریم؟",
+        "explanation": "رد مؤدبانه با پیشنهاد جایگزین."
+      }
+    ]
+  },
+  {
+    "id": "gr-a2-pedir-cita-por-telefono",
+    "level": "A2",
+    "titleFa": "تلفن زدن، وقت گرفتن و هماهنگ کردن قرار",
+    "titleEs": "Llamar por teléfono y pedir una cita",
+    "summaryFa": "شروع و پایان مکالمه تلفنی، درخواست وقت، پرسیدن زمان خالی و تأیید اطلاعات.",
+    "explanationFa": "در تماس تلفنی ابتدا خودت را معرفی کن و دلیل تماس را بگو: Llamo para pedir una cita. برای درخواست وقت می‌توانی بگویی Quería pedir cita یا ¿Tiene hora para el martes? برای پرسیدن اطلاعات از سؤال غیرمستقیم مثل ¿Puede decirme si hay citas disponibles? استفاده می‌شود.",
+    "rules": [
+      {
+        "label": "شروع مکالمه",
+        "formulaEs": "Buenos días, soy... · Llamo para...",
+        "meaningFa": "برای معرفی خود و بیان دلیل تماس."
+      },
+      {
+        "label": "درخواست وقت",
+        "formulaEs": "Quería pedir una cita. · ¿Tiene hora para el jueves?",
+        "meaningFa": "Quería در این کاربرد درخواست را نرم و مؤدبانه می‌کند."
+      },
+      {
+        "label": "پرسیدن زمان خالی",
+        "formulaEs": "¿Hay alguna cita disponible por la tarde? · ¿A qué hora?",
+        "meaningFa": "برای پرسیدن زمان‌های آزاد."
+      },
+      {
+        "label": "سؤال غیرمستقیم",
+        "formulaEs": "¿Puede decirme si hay citas disponibles?",
+        "meaningFa": "در سؤال غیرمستقیم، ترتیب جمله خبری حفظ می‌شود و si برای سؤال بله/خیر می‌آید."
+      },
+      {
+        "label": "تأیید و پایان تماس",
+        "formulaEs": "Entonces, el martes a las diez. · Muchas gracias. Hasta luego.",
+        "meaningFa": "زمان و تاریخ را تکرار کن تا مطمئن شوی درست شنیده‌ای."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Buenos días, llamo para pedir una cita con la doctora.",
+        "fa": "صبح بخیر، تماس می‌گیرم تا با پزشک وقت بگیرم.",
+        "noteFa": "بیان هدف تماس با llamar para + مصدر."
+      },
+      {
+        "es": "¿Tiene alguna cita disponible el jueves por la mañana?",
+        "fa": "پنجشنبه صبح وقت خالی دارید؟",
+        "noteFa": "پرسیدن زمان خالی به شکل مؤدبانه."
+      },
+      {
+        "es": "Entonces, quedamos el martes a las once. Muchas gracias.",
+        "fa": "پس سه‌شنبه ساعت یازده قرار داریم. خیلی ممنون.",
+        "noteFa": "تأیید تاریخ و ساعت پیش از پایان تماس."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "برای گفتن «تماس می‌گیرم تا وقت بگیرم» کدام درست است؟",
+        "promptEs": "Llamo para ___ una cita.",
+        "options": [
+          "pedir",
+          "pido",
+          "pidiendo"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "بعد از para در این ساخت مصدر می‌آید: pedir."
+      },
+      {
+        "questionFa": "سؤال غیرمستقیم درست را انتخاب کن.",
+        "promptEs": "¿Puede decirme ___ hay citas mañana?",
+        "options": [
+          "que",
+          "si",
+          "dónde de"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "برای سؤال غیرمستقیم بله/خیر از si استفاده می‌شود."
+      },
+      {
+        "questionFa": "کدام عبارت برای پرسیدن وقت خالی است؟",
+        "promptEs": "",
+        "options": [
+          "¿Tiene hora disponible?",
+          "¿Tiene años disponible?",
+          "¿Hace hora disponible?"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "¿Tiene hora disponible? یک عبارت رایج برای پرسیدن وقت خالی است."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) تماس را روشن و کوتاه شروع کن",
+        "body": "Buenos días، soy Zara و Llamo para pedir una cita از جمله‌های شروع تماس‌اند. اگر به نام فرد یا بخش خاصی نیاز داری، می‌توانی بپرسی ¿Podría hablar con la doctora, por favor?"
+      },
+      {
+        "title": "۲) وقت و زمان را دقیق بپرس",
+        "body": "¿Tiene alguna cita disponible?؛ ¿Hay algo por la tarde?؛ ¿Puede ser el miércoles?؛ ¿A qué hora le viene bien? این جمله‌ها برای هماهنگی وقت در مطب، اداره یا خدمات کاربرد دارند."
+      },
+      {
+        "title": "۳) سؤال غیرمستقیم بساز",
+        "body": "مستقیم: ¿Hay citas mañana? غیرمستقیم: ¿Puede decirme si hay citas mañana? در سؤال غیرمستقیم بله/خیر، si می‌آید و ترتیب جمله خبری می‌ماند: si hay، نه si hay...?"
+      },
+      {
+        "title": "۴) اطلاعات را تکرار و تأیید کن",
+        "body": "پس از گرفتن وقت بگو Entonces, el martes a las diez؛ ¿Correcto?؛ Perfecto, muchas gracias. اگر متوجه نشدی، ¿Puede repetir la hora, por favor? را بپرس."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "Llamo para pido una cita.",
+        "correct": "Llamo para pedir una cita.",
+        "why": "پس از para در این ساخت فعل به صورت مصدر می‌آید."
+      },
+      {
+        "wrong": "¿Puede decirme si hay mañana citas?",
+        "correct": "¿Puede decirme si hay citas mañana?",
+        "why": "در سؤال غیرمستقیم، ترتیب معمول جمله خبری حفظ می‌شود."
+      }
+    ],
+    "practice": [
+      {
+        "question": "برای گرفتن وقت دندان‌پزشکی تماس بگیر و صبح چهارشنبه را بپرس.",
+        "answer": "Buenos días, llamo para pedir una cita con el dentista. ¿Tiene alguna hora disponible el miércoles por la mañana?",
+        "translation": "صبح بخیر، برای گرفتن وقت دندان‌پزشکی تماس می‌گیرم. چهارشنبه صبح وقت خالی دارید؟",
+        "explanation": "هدف تماس با para + infinitivo و درخواست وقت با tiene hora disponible."
+      },
+      {
+        "question": "وقت را تأیید کن: جمعه ساعت ۱۲.",
+        "answer": "Perfecto, entonces el viernes a las doce. Muchas gracias.",
+        "translation": "عالی است، پس جمعه ساعت دوازده. خیلی ممنون.",
+        "explanation": "تکرار اطلاعات قرار جلوی اشتباه در زمان را می‌گیرد."
+      }
+    ]
+  },
+  {
+    "id": "gr-b1-opiniones-acuerdo",
+    "level": "B1",
+    "titleFa": "بیان نظر، موافقت و مخالفت",
+    "titleEs": "Expresar opiniones, acuerdo y desacuerdo",
+    "summaryFa": "بیان دیدگاه، تأیید یا رد نظر دیگران و انتخاب اخباری یا التزامی در جمله‌های وابسته.",
+    "explanationFa": "برای بیان نظر از creo que، pienso que، considero que و me parece que استفاده می‌کنیم. وقتی گوینده نظر را تأیید می‌کند، معمولاً indicativo می‌آید: Creo que es importante. در نفی باور یا تردید، subjuntivo رایج است: No creo que sea fácil. برای موافقت و مخالفت از estar de acuerdo، no estar de acuerdo و matizar استفاده می‌شود.",
+    "rules": [
+      {
+        "label": "نظر مثبت و اخباری",
+        "formulaEs": "Creo que es una buena idea. · Me parece que funciona.",
+        "meaningFa": "در تأیید نظر یا باور، معمولاً indicativo می‌آید."
+      },
+      {
+        "label": "نفی باور و التزامی",
+        "formulaEs": "No creo que sea fácil. · No me parece que tenga razón.",
+        "meaningFa": "پس از نفی باور، subjuntivo معمولاً مناسب است."
+      },
+      {
+        "label": "موافقت و مخالفت",
+        "formulaEs": "Estoy de acuerdo contigo. · No estoy de acuerdo con esa idea.",
+        "meaningFa": "de acuerdo con برای بیان موافقت با شخص یا نظر به کار می‌رود."
+      },
+      {
+        "label": "توضیح و تضاد",
+        "formulaEs": "porque · además · sin embargo · por un lado / por otro lado",
+        "meaningFa": "این اتصال‌دهنده‌ها دلیل، افزودن ایده و تضاد را منظم می‌کنند."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Estoy de acuerdo contigo porque el transporte público es importante.",
+        "fa": "با تو موافقم، چون حمل‌ونقل عمومی مهم است.",
+        "noteFa": "موافقت همراه با دلیل."
+      },
+      {
+        "es": "No creo que esta solución sea suficiente.",
+        "fa": "فکر نمی‌کنم این راه‌حل کافی باشد.",
+        "noteFa": "نفی باور با subjuntivo: sea."
+      },
+      {
+        "es": "Me parece que la idea es interesante; sin embargo, es bastante cara.",
+        "fa": "به نظرم ایده جالب است؛ با این حال نسبتاً گران است.",
+        "noteFa": "نظر مثبت همراه با تضاد."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "وجه درست بعد از no creo que را انتخاب کن.",
+        "promptEs": "No creo que la propuesta ___ buena.",
+        "options": [
+          "es",
+          "sea",
+          "será"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "پس از no creo que معمولاً presente de subjuntivo می‌آید: sea."
+      },
+      {
+        "questionFa": "کدام عبارت به معنی «با نظرت موافقم» است؟",
+        "promptEs": "",
+        "options": [
+          "Estoy de acuerdo con tu opinión.",
+          "Estoy acuerdo de tu opinión.",
+          "Tengo acuerdo tu opinión."
+        ],
+        "correctIndex": 0,
+        "explanationFa": "ساخت ثابت estar de acuerdo con است."
+      },
+      {
+        "questionFa": "برای افزودن تضاد کدام اتصال‌دهنده مناسب است؟",
+        "promptEs": "La idea es interesante; ___, cuesta mucho.",
+        "options": [
+          "además",
+          "sin embargo",
+          "porque"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "sin embargo تضاد میان دو گزاره را نشان می‌دهد."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) نظر خودت را معرفی کن",
+        "body": "Creo que...، Pienso que...، En mi opinión...، Desde mi punto de vista... و Me parece que... شروع‌های طبیعی برای بیان دیدگاه‌اند. اگر جمله را با باور مثبت معرفی کنی، معمولاً فعل بعد از que در indicativo می‌آید."
+      },
+      {
+        "title": "۲) نفی باور و subjuntivo",
+        "body": "مقایسه کن: Creo que es útil (باور را تأیید می‌کنم)؛ No creo que sea útil (باور را تأیید نمی‌کنم). همین‌طور: Me parece que funciona؛ No me parece que funcione. انتخاب وجه به معنای جمله بستگی دارد."
+      },
+      {
+        "title": "۳) موافقت را دقیق بیان کن",
+        "body": "Estoy de acuerdo contigo یعنی با تو موافقم؛ Estoy de acuerdo con esa propuesta یعنی با آن پیشنهاد موافقم؛ Estoy de acuerdo en que es necesario cambiarlo یعنی موافقم که تغییرش لازم است. برای مخالفت ملایم: No estoy del todo de acuerdo."
+      },
+      {
+        "title": "۴) مخالفت را با دلیل همراه کن",
+        "body": "به‌جای فقط نه گفتن، دلیل بیاور: No estoy de acuerdo porque...؛ Entiendo tu punto de vista, pero...؛ Por un lado...; por otro lado...؛ Sin embargo... . این ساخت‌ها پاسخ را منسجم‌تر و طبیعی‌تر می‌کنند."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "No creo que es una buena idea.",
+        "correct": "No creo que sea una buena idea.",
+        "why": "در نفی باور با no creo que معمولاً subjuntivo می‌آید."
+      },
+      {
+        "wrong": "Estoy de acuerdo a ti.",
+        "correct": "Estoy de acuerdo contigo.",
+        "why": "ترکیب درست estar de acuerdo con است؛ با ضمیر tú از contigo استفاده می‌شود."
+      }
+    ],
+    "practice": [
+      {
+        "question": "بگو «به نظرم این ایده خوب است، اما گران است».",
+        "answer": "Me parece que esta idea es buena, pero es cara.",
+        "translation": "به نظرم این ایده خوب است، اما گران است.",
+        "explanation": "me parece que برای بیان نظر مثبت با indicativo می‌آید."
+      },
+      {
+        "question": "بگو «فکر نمی‌کنم این راه‌حل کار کند».",
+        "answer": "No creo que esta solución funcione.",
+        "translation": "فکر نمی‌کنم این راه‌حل کار کند.",
+        "explanation": "no creo que معمولاً presente de subjuntivo می‌گیرد: funcione."
+      }
+    ]
+  },
+  {
+    "id": "gr-b1-dar-consejos",
+    "level": "B1",
+    "titleFa": "توصیه، پیشنهاد و بیان ضرورت",
+    "titleEs": "Dar consejos, hacer recomendaciones y expresar necesidad",
+    "summaryFa": "توصیه کردن، پیشنهاد راه‌حل و بیان اینکه چه کاری بهتر یا ضروری است.",
+    "explanationFa": "برای توصیه می‌توان از deberías + مصدر، podrías + مصدر و lo mejor sería + مصدر استفاده کرد. پس از عبارت‌هایی مثل te recomiendo que و es importante que، وقتی درباره کاری می‌گوییم که شخص باید انجام دهد، معمولاً presente de subjuntivo می‌آید. برای پیشنهاد ملایم‌تر می‌توان از ¿Por qué no...? و quizá convendría... استفاده کرد.",
+    "rules": [
+      {
+        "label": "توصیه مستقیم",
+        "formulaEs": "Deberías descansar. · Tendrías que hablar con ella.",
+        "meaningFa": "deberías و tendrías que با مصدر می‌آیند و توصیه یا ضرورت را می‌رسانند."
+      },
+      {
+        "label": "پیشنهاد ملایم",
+        "formulaEs": "Podrías probar otra opción. · ¿Por qué no llamas mañana?",
+        "meaningFa": "podrías و ¿por qué no...? پیشنهاد را ملایم‌تر می‌کنند."
+      },
+      {
+        "label": "توصیه همراه que",
+        "formulaEs": "Te recomiendo que descanses. · Es importante que practiques.",
+        "meaningFa": "پس از توصیه و ضرورت با que، subjuntivo رایج است."
+      },
+      {
+        "label": "الگوی فرضی",
+        "formulaEs": "Si yo fuera tú, hablaría con el profesor.",
+        "meaningFa": "برای توصیه فرضی: si + imperfecto de subjuntivo و سپس condicional."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Si yo fuera tú, pediría una cita con el médico.",
+        "fa": "اگر جای تو بودم، از پزشک وقت می‌گرفتم.",
+        "noteFa": "توصیه فرضی با fuera و pediría."
+      },
+      {
+        "es": "Te recomiendo que practiques un poco cada día.",
+        "fa": "توصیه می‌کنم هر روز کمی تمرین کنی.",
+        "noteFa": "recomendar que + presente de subjuntivo."
+      },
+      {
+        "es": "Podrías hablar con tu profesora antes del examen.",
+        "fa": "می‌توانی پیش از امتحان با استادت صحبت کنی.",
+        "noteFa": "podrías + مصدر برای پیشنهاد ملایم."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "وجه درست بعد از te recomiendo que کدام است؟",
+        "promptEs": "Te recomiendo que ___ más agua.",
+        "options": [
+          "bebes",
+          "bebas",
+          "beberás"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "پس از توصیه همراه que معمولاً subjuntivo می‌آید: bebas."
+      },
+      {
+        "questionFa": "کدام گزینه توصیه فرضی درست است؟",
+        "promptEs": "Si yo fuera tú, ___ con ella.",
+        "options": [
+          "hablo",
+          "hablaría",
+          "hablaré"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "در شرط فرضی، si + imperfecto de subjuntivo و سپس condicional simple می‌آید."
+      },
+      {
+        "questionFa": "برای پیشنهاد ملایم کدام طبیعی‌تر است؟",
+        "promptEs": "",
+        "options": [
+          "Podrías probar otra opción.",
+          "Debes probaste otra opción.",
+          "Puedes que pruebas otra opción."
+        ],
+        "correctIndex": 0,
+        "explanationFa": "podrías + مصدر یک پیشنهاد مؤدبانه و ملایم است."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) از شدت‌های مختلف توصیه استفاده کن",
+        "body": "Deberías descansar توصیه مستقیم؛ Podrías descansar پیشنهاد ملایم؛ Lo mejor sería descansar پیشنهادی با احتیاط؛ Tienes que descansar ضرورت قوی‌تر را بیان می‌کند. انتخاب آن‌ها به رابطه و موقعیت بستگی دارد."
+      },
+      {
+        "title": "۲) بعد از recomendar que، subjuntivo بیاور",
+        "body": "Te recomiendo que hables con Ana؛ El médico recomienda que descanses؛ Es importante que duermas bien. وقتی شخصی را به انجام کاری توصیه می‌کنی، بعد از que معمولاً subjuntivo می‌آید."
+      },
+      {
+        "title": "۳) توصیه فرضی را بساز",
+        "body": "Si yo fuera tú, lo hablaría con calma. اگر جای تو بودم، با آرامش درباره‌اش حرف می‌زدم. بعد از si در این شرط فرضی از imperfecto de subjuntivo و در نتیجه از condicional simple استفاده کن."
+      },
+      {
+        "title": "۴) دلیل و گزینه جایگزین بده",
+        "body": "توصیه خوب فقط دستور نیست: Yo descansaría porque estás cansado؛ Podrías pedir ayuda o cambiar de horario. با porque دلیل بده و با o انتخاب‌های جایگزین معرفی کن."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "Te recomiendo que practicas más.",
+        "correct": "Te recomiendo que practiques más.",
+        "why": "پس از recomendar que برای توصیه به عمل، subjuntivo می‌آید."
+      },
+      {
+        "wrong": "Si yo sería tú...",
+        "correct": "Si yo fuera tú...",
+        "why": "در شرط فرضی، پس از si از condicional استفاده نمی‌شود؛ imperfecto de subjuntivo می‌آید."
+      }
+    ],
+    "practice": [
+      {
+        "question": "به دوستت بگو «توصیه می‌کنم با مدیر صحبت کنی».",
+        "answer": "Te recomiendo que hables con el gerente.",
+        "translation": "توصیه می‌کنم با مدیر صحبت کنی.",
+        "explanation": "recomendar que + presente de subjuntivo."
+      },
+      {
+        "question": "بگو «اگر جای تو بودم، کمی استراحت می‌کردم».",
+        "answer": "Si yo fuera tú, descansaría un poco.",
+        "translation": "اگر جای تو بودم، کمی استراحت می‌کردم.",
+        "explanation": "شرط فرضی با fuera و نتیجه با descansaría."
+      }
+    ]
+  },
+  {
+    "id": "gr-b1-reclamaciones",
+    "level": "B1",
+    "titleFa": "بیان مشکل، شکایت مؤدبانه و درخواست راه‌حل",
+    "titleEs": "Expresar problemas, presentar quejas y pedir soluciones",
+    "summaryFa": "توضیح مشکل در فروشگاه، هتل، رستوران یا خدمات و درخواست اصلاح یا جبران به شکل مؤدبانه.",
+    "explanationFa": "برای بیان مشکل از hay un problema con...، no funciona، falta... و me han cobrado... استفاده می‌شود. برای درخواست راه‌حل می‌توان گفت quisiera poner una reclamación، ¿podrían solucionarlo? یا ¿sería posible cambiarlo? شرطی ساده به درخواست لحن مؤدبانه می‌دهد. بهتر است ابتدا واقعیت را توضیح دهی، سپس اثر مشکل را بگویی و در پایان راه‌حل مورد انتظار را مشخص کنی.",
+    "rules": [
+      {
+        "label": "شرح مشکل",
+        "formulaEs": "Hay un problema con... · No funciona. · Falta una pieza.",
+        "meaningFa": "برای توضیح روشن مشکل از جمله‌های مستقیم و مشخص استفاده کن."
+      },
+      {
+        "label": "بیان اتفاق رخ‌داده",
+        "formulaEs": "Me han cobrado dos veces. · La reserva no aparece.",
+        "meaningFa": "pretérito perfecto برای اتفاقی که اثرش اکنون مهم است."
+      },
+      {
+        "label": "درخواست مؤدبانه راه‌حل",
+        "formulaEs": "¿Podrían solucionarlo? · ¿Sería posible cambiarlo?",
+        "meaningFa": "condicional simple لحن درخواست را مؤدبانه‌تر می‌کند."
+      },
+      {
+        "label": "ثبت شکایت",
+        "formulaEs": "Quisiera poner una reclamación. · Me gustaría presentar una queja.",
+        "meaningFa": "برای ثبت رسمی شکایت از quisiera و me gustaría استفاده می‌شود."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Hay un problema con la habitación: la calefacción no funciona.",
+        "fa": "اتاق مشکلی دارد: سیستم گرمایش کار نمی‌کند.",
+        "noteFa": "شرح روشن مشکل با hay un problema و no funciona."
+      },
+      {
+        "es": "Me han cobrado dos veces por la misma compra.",
+        "fa": "برای یک خرید دو بار از من پول گرفته‌اند.",
+        "noteFa": "گذشته نقلی برای اتفاقی با اثر فعلی."
+      },
+      {
+        "es": "¿Sería posible cambiar el producto o devolver el dinero?",
+        "fa": "آیا امکان دارد کالا را عوض کنید یا پول را پس بدهید؟",
+        "noteFa": "درخواست مؤدبانه با condicional simple."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "کدام گزینه درخواست مؤدبانه‌تری برای راه‌حل است؟",
+        "promptEs": "",
+        "options": [
+          "¿Podrían solucionarlo, por favor?",
+          "Soluciónalo ahora.",
+          "Tú solucionas."
+        ],
+        "correctIndex": 0,
+        "explanationFa": "podrían یک درخواست رسمی و مؤدبانه است."
+      },
+      {
+        "questionFa": "جمله را با ساخت طبیعی کامل کن.",
+        "promptEs": "Me han ___ dos veces.",
+        "options": [
+          "cobrado",
+          "cobra",
+          "cobrando"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "pretérito perfecto از haber + participio ساخته می‌شود: han cobrado."
+      },
+      {
+        "questionFa": "برای گفتن «می‌خواهم شکایت رسمی ثبت کنم» کدام مناسب‌تر است؟",
+        "promptEs": "",
+        "options": [
+          "Quisiera poner una reclamación.",
+          "Quiero queja poner.",
+          "Estoy queja."
+        ],
+        "correctIndex": 0,
+        "explanationFa": "quisiera poner una reclamación عبارت مؤدبانه و طبیعی است."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) مشکل را دقیق توضیح بده",
+        "body": "به‌جای گفتن فقط No está bien، جزئیات بده: Hay un problema con la reserva؛ La habitación está sucia؛ El pedido está incompleto؛ El aparato no funciona. جمله کوتاه و دقیق، احتمال حل سریع‌تر مشکل را بالا می‌برد."
+      },
+      {
+        "title": "۲) اتفاق را به نتیجه اکنون وصل کن",
+        "body": "Me han cobrado dos veces یعنی دوبار از من پول گرفته‌اند و این موضوع اکنون مهم است. He perdido el recibo یعنی رسید را گم کرده‌ام و اکنون آن را ندارم. برای بازه بسته می‌توانی از indefinido هم استفاده کنی: Ayer pagué en efectivo."
+      },
+      {
+        "title": "۳) راه‌حل را مؤدبانه درخواست کن",
+        "body": "¿Podrían revisar la factura?؛ ¿Sería posible cambiar la habitación?؛ ¿Podría hablar con el encargado?؛ Quisiera poner una reclamación. شرطی simple مثل podrían، sería و podría درخواست را از دستور مستقیم مؤدبانه‌تر می‌کند."
+      },
+      {
+        "title": "۴) ترتیب شکایت مؤثر",
+        "body": "۱) سلام و معرفی موضوع؛ ۲) شرح واقعیت و زمان؛ ۳) بیان نتیجه یا ناراحتی؛ ۴) درخواست مشخص؛ ۵) تشکر و نگه داشتن لحن محترمانه. مثلاً: Buenas tardes. Hay un error en la factura. Me han cobrado dos veces. ¿Podrían revisarla, por favor? Gracias."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "¿Sería posible que me cambian la habitación?",
+        "correct": "¿Sería posible que me cambiaran la habitación? / ¿Sería posible cambiar la habitación?",
+        "why": "پس از درخواست فرضی با que، اگر فعل در گذشته/شرطی هماهنگ باشد imperfecto de subjuntivo طبیعی است؛ ساخت مصدر نیز ساده‌تر است."
+      },
+      {
+        "wrong": "Me han cobró dos veces.",
+        "correct": "Me han cobrado dos veces.",
+        "why": "pretérito perfecto با haber صرف‌شده و participio ساخته می‌شود؛ پس از han شکل cobrado می‌آید."
+      }
+    ],
+    "practice": [
+      {
+        "question": "در هتل بگو «سیستم گرمایش کار نمی‌کند. ممکن است اتاق را عوض کنید؟».",
+        "answer": "La calefacción no funciona. ¿Sería posible cambiar de habitación, por favor?",
+        "translation": "سیستم گرمایش کار نمی‌کند. ممکن است لطفاً اتاق را عوض کنید؟",
+        "explanation": "ابتدا مشکل را توضیح می‌دهیم و سپس با condicional درخواست راه‌حل می‌کنیم."
+      },
+      {
+        "question": "در فروشگاه بگو «برای این کالا دو بار از من پول گرفته‌اند؛ ممکن است فاکتور را بررسی کنید؟».",
+        "answer": "Me han cobrado dos veces por este producto. ¿Podrían revisar la factura, por favor?",
+        "translation": "برای این کالا دو بار از من پول گرفته‌اند. ممکن است لطفاً فاکتور را بررسی کنید؟",
+        "explanation": "اتفاق با pretérito perfecto و درخواست مؤدبانه با podrían بیان می‌شود."
+      }
+    ]
+  }
 ];
 
 export const FOUNDATION_GRAMMAR_LESSONS: GrammarLesson[] = TOPICS.map((topic) => ({
