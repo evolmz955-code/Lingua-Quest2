@@ -2942,7 +2942,7 @@ test('listening validator shuffles DELE MCQ answers away from index 0 and scramb
         explanationFa: 'توضیح کوتاه.',
       })),
     },
-    ...([8, 6, 6] as const).map((cnt, tIdx) => ({
+    ...([8, 6] as const).map((cnt, tIdx) => ({
       taskFormat: 'multiple-choice' as const,
       optionBankEs: [],
       items: Array.from({ length: cnt }, (_, i) => ({
@@ -2953,6 +2953,17 @@ test('listening validator shuffles DELE MCQ answers away from index 0 and scramb
         explanationFa: 'توضیح.',
       })),
     })),
+    {
+      taskFormat: 'matching' as const,
+      optionBankEs: Array.from({ length: 12 }, (_, i) => `Idea-${i}`),
+      items: Array.from({ length: 6 }, (_, i) => ({
+        promptFa: `ایدهٔ سخنرانی ${i + 1}`,
+        promptEs: `Idea ${i + 1}`,
+        options: [],
+        correctIndex: i,
+        explanationFa: 'ایده در سخنرانی بیان شده است.',
+      })),
+    },
   ];
 
   const validatedSiele = normalizeAndValidateCertificationTasks(sieleListeningRaw, {
@@ -2969,6 +2980,10 @@ test('listening validator shuffles DELE MCQ answers away from index 0 and scramb
   const t3Resolved = validatedSiele[2].items.map((it) => validatedSiele[2].optionBankEs[it.correctIndex]);
   assert.deepEqual(t3Resolved, ['Desc-0', 'Desc-1', 'Desc-2', 'Desc-3', 'Desc-4', 'Desc-5', 'Desc-6', 'Desc-7']);
   assert.notDeepEqual(validatedSiele[2].items.map((it) => it.correctIndex), [0, 1, 2, 3, 4, 5, 6, 7]);
+  const t6Resolved = validatedSiele[5].items.map((it) => validatedSiele[5].optionBankEs[it.correctIndex]);
+  assert.deepEqual(t6Resolved, ['Idea-0', 'Idea-1', 'Idea-2', 'Idea-3', 'Idea-4', 'Idea-5']);
+  assert.equal(new Set(validatedSiele[5].items.map((it) => it.correctIndex)).size, 6);
+  assert.equal(validatedSiele[5].optionBankEs.length, 12);
 
   // Official speaking photo task detection
   assert.equal(isSpeakingPhotoTask({ taskNumber: 2, titleEs: 'Descripción de una foto' }, 'DELE', 'A2', 'speaking'), true);
@@ -3112,6 +3127,7 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
   assert.equal(getOfficialTaskBlueprint('DELE', 'A2', 'listening', 2).listeningAudioKind, 'dialogue');
   assert.equal(getOfficialTaskBlueprint('DELE', 'A2', 'listening', 3).listeningAudioKind, 'multi_monologue');
   assert.equal(getOfficialTaskBlueprint('DELE', 'B1', 'listening', 1).listeningAudioKind, 'single');
+  assert.equal(getOfficialTaskBlueprint('SIELE', 'C1', 'listening', 5).listeningAudioKind, 'single');
 
   const mkDeleA2ListeningTasks = (
     overrides: Partial<Record<number, { stimulusEs?: string; options?: string[] }>> = {}
