@@ -568,8 +568,9 @@ function applyReflexivePronoun(
     }
     if (pronounIndex === 4 && form.endsWith('d')) {
       if (baseVerb.endsWith('ir')) {
-        // vestid + os -> vestíos (accent keeps the original stress and hiatus)
-        return attachImperativeClitic(form, 'os', 'd');
+        // For reflexive -ir verbs, vosotros keeps the stressed -íos ending:
+        // vestid + os -> vestíos; dormid + os -> dormíos.
+        return `${form.slice(0, -2)}íos`;
       }
       // levantad + os -> levantaos; comed + os -> comeos
       return attachImperativeClitic(form, 'os', 'd');
