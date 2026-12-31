@@ -2460,6 +2460,20 @@ test('picture-word image filtering rejects related but incorrect objects', () =>
 });
 
 
+test('SIELE speaking blueprints follow the five official interaction and expression tasks', async () => {
+  const { getOfficialTaskBlueprint } = await import('./certificationExamValidation');
+  const notes = Array.from({ length: 5 }, (_, index) =>
+    getOfficialTaskBlueprint('SIELE', 'ALL', 'speaking', index).formatNoteEs
+  );
+  assert.match(notes[0], /four independent recorded personal questions/i);
+  assert.match(notes[1], /photograph/i);
+  assert.match(notes[2], /two separate simulated situations/i);
+  assert.match(notes[3], /80-120 Spanish words/i);
+  assert.match(notes[3], /three independent spoken questions/i);
+  assert.match(notes[4], /C1 argumentative monologue/i);
+  assert.match(notes[4], /two minutes to prepare/i);
+});
+
 test('SIELE practice levels retain the official Global exam structure', () => {
   for (const level of ['A1', 'A2', 'B1', 'B2', 'C1'] as const) {
     const spec = getCertificationExamSpec('SIELE', level);
