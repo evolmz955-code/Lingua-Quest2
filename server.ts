@@ -41,6 +41,7 @@ import {
   translateDialogueBatch,
   translateText,
 } from './server/gemini.ts';
+import { getCertificationSpeakingExaminerProtocol } from './src/utils/certificationExamValidation.ts';
 import {
   AccountServiceError,
   SESSION_COOKIE_NAME,
@@ -1468,6 +1469,13 @@ async function startServer() {
     const isExamExaminer = modeParam === 'examiner';
     const examFamily = url.searchParams.get('examFamily') === 'SIELE' ? 'SIELE' : 'DELE';
     const taskTitle = (url.searchParams.get('taskTitle') || '').trim().slice(0, 200);
+    const parsedTaskNumber = Number.parseInt(url.searchParams.get('taskNumber') || '', 10);
+    const taskNumber = Number.isInteger(parsedTaskNumber) && parsedTaskNumber > 0
+      ? parsedTaskNumber
+      : Number.parseInt(taskTitle.match(/\((\d+)\)$/)?.[1] || '', 10);
+    const taskProtocol = isExamExaminer
+      ? getCertificationSpeakingExaminerProtocol(examFamily, level, taskNumber)
+      : '';
     const taskPrompt = (url.searchParams.get('taskPrompt') || '').trim().slice(0, 900);
     const followUpsRaw = (url.searchParams.get('followUps') || '').trim().slice(0, 900);
     const grammarFocus = (url.searchParams.get('grammarFocus') || '').trim().slice(0, 600);
@@ -1530,6 +1538,7 @@ async function startServer() {
         `This is a REAL spoken exam interview. Speak ONLY in Spanish during the exam. ` +
         (taskTitle ? `Task title: "${taskTitle}". ` : '') +
         (taskPrompt ? `Task prompt: "${taskPrompt}". ` : '') +
+        (taskProtocol ? 'Task-specific exam protocol: ' + taskProtocol + '. ' : '') +
         (followUpsRaw ? `Suggested follow-up questions to weave naturally into the conversation: ${followUpsRaw}. ` : '') +
         `Rules: (1) Greet briefly and immediately ask the first opening question related to the task. ` +
         `(2) Listen patiently when the candidate pauses to think — do not rush or interrupt them. ` +
