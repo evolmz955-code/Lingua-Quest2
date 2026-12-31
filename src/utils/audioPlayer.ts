@@ -819,12 +819,24 @@ export async function playNaturalTts(params: {
       activeStopCallback = null;
       notifyState({ status: 'idle' });
       params.onEnded?.();
-    }).catch((error) => {
+    }).catch(async (error) => {
       if (token !== nativePocketToken) return;
       nativePocketSpeechActive = false;
       activeStopCallback = null;
       notifyState({ status: 'idle' });
-      params.onError?.(normalizeClientErrorMessage(error, 'صدای آفلاین Lola پخش نشد.'));
+
+      // PocketTTS is optional. If its native model/plugin is unavailable, try the
+      // regular neural/browser/cloud path instead of leaving all speech playback broken.
+      const fallback = await playNaturalTts({
+        ...params,
+        bypassPocketTts: true,
+        onError: undefined,
+      });
+      if (!fallback.ok) {
+        params.onError?.(
+          fallback.error || normalizeClientErrorMessage(error, 'صدای آفلاین Lola پخش نشد.')
+        );
+      }
     });
     return { ok: true, offline: true };
   }
