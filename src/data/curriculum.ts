@@ -1370,9 +1370,9 @@ export const INITIAL_STORIES: StoryItem[] = [
       { speaker: 'narrator', es: "En el puesto de al lado encontró a una compañera de trabajo. Las dos hablaron unos minutos sobre sus vacaciones.", fa: "در غرفهٔ کناری همکارش را دید. آن دو چند دقیقه دربارهٔ تعطیلاتشان صحبت کردند." },
       { speaker: 'narrator', es: "Clara siguió mirando los puestos. Quería comprar un poco de pan y conocer mejor los productos de la región.", fa: "کلارا همچنان غرفه‌ها را نگاه کرد. می‌خواست کمی نان بخرد و محصولات منطقه را بهتر بشناسد." },
       { speaker: 'narrator', es: "En uno de los puestos encontró pan recién hecho y compró una barra pequeña para el desayuno. También preguntó por el aceite de oliva de la región.", fa: "در یکی از غرفه‌ها نان تازه پیدا کرد و یک نان کوچک برای صبحانه خرید. همچنین دربارهٔ روغن زیتون منطقه پرسید." },
-      { speaker: 'narrator', es: 'Al final, Clara llenó la bolsa, pagó en efectivo y dio las gracias a los vendedores.', fa: 'در پایان، کلارا کیفش را پر کرد، نقدی پرداخت کرد و از فروشنده‌ها تشکر کرد.' },
       { speaker: 'female', es: '¿Este aceite es de Cataluña? Me gustaría llevar una botella a casa.', fa: 'زن می‌پرسد: «این روغن مال کاتالونیاست؟ دوست دارم یک بطری به خانه ببرم.»' },
       { speaker: 'male', es: 'Sí, es de un pueblo cercano. Tiene un sabor suave y combina muy bien con el pan.', fa: 'مرد جواب می‌دهد: «بله، محصول روستایی نزدیک است. طعم ملایمی دارد و با نان خیلی خوب می‌شود.»' },
+      { speaker: 'narrator', es: 'Clara decidió comprar una botella de aceite. Al final, llenó la bolsa, pagó en efectivo y dio las gracias a los vendedores.', fa: 'کلارا تصمیم گرفت یک بطری روغن بخرد. در پایان، کیفش را پر کرد، نقدی پرداخت کرد و از فروشنده‌ها تشکر کرد.' },
       { speaker: 'narrator', es: 'Clara salió del mercado y caminó hacia el puerto. Se sentó cerca del agua, probó una naranja y disfrutó del sonido de las gaviotas mientras miraba los barcos.', fa: 'کلارا از بازار بیرون رفت و به‌سمت بندر قدم زد. نزدیک آب نشست، یک پرتقال خورد و در حالی که به قایق‌ها نگاه می‌کرد از صدای مرغان دریایی لذت برد.' },
     ],
     glossary: [
