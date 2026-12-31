@@ -786,6 +786,8 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
                 titleFa: task.titleFa,
                 instructionsFa: task.instructionsFa,
                 stimulusEs: task.stimulusEs,
+                imagePromptEs: task.imagePromptEs || '',
+                followUpsEs: task.followUpsEs || [],
                 response: responses[task.taskNumber] || '',
                 minWords: task.minWords,
                 maxWords: task.maxWords,
@@ -1207,7 +1209,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
               return <div key={section.key} className="rounded-xl bg-purple-50/70 dark:bg-[#21183A] p-3 space-y-1">
                 <Icon className="h-4 w-4 text-purple-700 dark:text-amber-300" />
                 <p className="text-[11px] font-bold text-purple-950 dark:text-white">{sectionLabel(section.key, uiLang)}</p>
-                <p className="text-[10px] text-slate-500 dark:text-purple-300 tabular-nums">{section.durationMinutes} min · {section.taskCount} {isPersian ? 'تکلیف' : 'tasks'}</p>
+                <p className="text-[10px] text-slate-500 dark:text-purple-300 tabular-nums">{section.durationMinMinutes ? section.durationMinMinutes + '–' : ''}{section.durationMinutes} min · {section.taskCount} {isPersian ? 'تکلیف' : 'tasks'}</p>
                 <p className="text-[10px] text-slate-500 dark:text-purple-300 tabular-nums">{section.itemCount} {isPersian ? 'سؤال/تکلیف' : 'items/tasks'}</p>
               </div>;
             })}
