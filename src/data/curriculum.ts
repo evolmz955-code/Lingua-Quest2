@@ -90,7 +90,7 @@ export const INITIAL_VOCAB: VocabItem[] = [
     fa: 'صبحانه خوردن',
     pronunciation: 'دِسایونار',
     level: 'A1',
-    category: 'خوراکی و کافه',
+    category: 'افعال پرکاربرد',
     exampleEs: 'Siempre desayuno tostadas con aceite de oliva.',
     exampleFa: 'همیشه نان تست با روغن زیتون برای صبحانه می‌خورم.',
   },
