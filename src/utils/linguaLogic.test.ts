@@ -3276,14 +3276,11 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
   const mkDeleB1Tasks = (task2Stimulus: string) =>
     [6, 6, 6, 6, 6].map((cnt, tIdx) => {
       const isMessageMatching = tIdx === 3;
-      const isSpeakerMatching = tIdx === 4;
       return {
-        taskFormat: isMessageMatching || isSpeakerMatching ? 'matching' as const : 'multiple-choice' as const,
+        taskFormat: isMessageMatching ? 'matching' as const : 'multiple-choice' as const,
         optionBankEs: isMessageMatching
           ? Array.from({ length: 9 }, (_, i) => `Descripción ${i + 1}`)
-          : isSpeakerMatching
-            ? ['HOMBRE', 'MUJER', 'NINGUNO DE LOS DOS']
-            : [],
+          : [],
         stimulusEs:
           tIdx === 1
             ? task2Stimulus
@@ -3295,8 +3292,8 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
         items: Array.from({ length: cnt }, (__, i) => ({
           promptFa: `سؤال ${i + 1}`,
           promptEs: `Pregunta ${i + 1}`,
-          options: isMessageMatching || isSpeakerMatching ? [] : ['Opción uno', 'Opción dos', 'Opción tres'],
-          correctIndex: isSpeakerMatching ? i % 3 : isMessageMatching ? i : 0,
+          options: isMessageMatching ? [] : ['Opción uno', 'Opción dos', 'Opción tres'],
+          correctIndex: isMessageMatching ? i : 0,
           explanationFa: 'توضیح کوتاه.',
         })),
       };
@@ -3315,7 +3312,7 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
     /تکلیف 2 باید یک تک‌گویی پیوسته با یک گوینده باشد/
   );
 
-  // Accepts DELE B1 when Task 2 is a 1-speaker personal monologue and Tasks 1/4 are 6-speaker monologues
+  // Accepts DELE B1 when Task 2 is a 1-speaker monologue, Task 4 has six matched voices, and Task 5 is a 2-speaker conversation with MCQs
   const validB1 = normalizeAndValidateCertificationTasks(
     mkDeleB1Tasks('LOCUTORA: El verano pasado viajé sola por el norte de España y conocí pueblos preciosos.'),
     {
