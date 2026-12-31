@@ -157,6 +157,7 @@ export function expectedTaskFormatForCertification(
   const normalizedLevel = String(level || 'A2').toUpperCase();
   if (section === 'reading') {
     if (normalizedLevel === 'A1' && (taskIndex === 1 || taskIndex === 2)) return 'matching';
+    if (normalizedLevel === 'A1' && taskIndex === 3) return 'gap-fill';
     if (normalizedLevel === 'A2' && taskIndex === 2) return 'matching';
     if (normalizedLevel === 'B1' && [0, 2, 3].includes(taskIndex)) return 'matching';
     if (normalizedLevel === 'B2' && (taskIndex === 1 || taskIndex === 2)) return 'matching';
@@ -165,7 +166,7 @@ export function expectedTaskFormatForCertification(
     if (
       (normalizedLevel === 'A1' && [1, 2, 3].includes(taskIndex)) ||
       (normalizedLevel === 'A2' && [2, 3].includes(taskIndex)) ||
-      (normalizedLevel === 'B1' && [3, 4].includes(taskIndex)) ||
+      (normalizedLevel === 'B1' && taskIndex === 3) ||
       (normalizedLevel === 'B2' && [1, 3].includes(taskIndex))
     ) return 'matching';
   }
@@ -194,7 +195,6 @@ export function expectedMatchingBankSizeForCertification(
     'B1:reading-3': 3,
     'B1:reading-4': 8,
     'B1:listening-4': 9,
-    'B1:listening-5': 3,
     'B2:reading-2': 4,
     'B2:reading-3': 8,
     'B2:listening-2': 3,
@@ -347,7 +347,7 @@ export function getOfficialTaskBlueprint(
         'One short personal email, postcard, or message with five three-option questions.',
         'Nine very short notes, signs, notices, or advertisements; match six statements to six of the nine texts.',
         'Nine short illustrated advertisements or catalog items; match six personal statements to the six suitable texts.',
-        'One short practical or informational text with eight three-option questions.',
+        'One short practical text, notice, timetable, menu or advertisement followed by eight incomplete sentences. Complete each sentence using information stated in the text; preserve the sentence-completion (gap-fill) task type.',
       ],
       A2: [
         'One everyday personal email, letter, or message with 5 three-option questions.',
@@ -429,7 +429,7 @@ export function getOfficialTaskBlueprint(
         },
         {
           kind: 'dialogue',
-          note: 'One extended 2-speaker informal conversation (strictly HOMBRE: and MUJER: turns, NO numbered speakers); match six statements to HOMBRE, MUJER, or NINGUNO DE LOS DOS.',
+          note: 'One extended 2-speaker informal conversation (strictly HOMBRE: and MUJER: turns, NO numbered speakers), with six three-option questions about specific information, opinions and details from the conversation.',
         },
       ],
       B2: [
