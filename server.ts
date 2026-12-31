@@ -1534,17 +1534,17 @@ async function startServer() {
         : 'Speak clearly in standard, neutral international Spanish (natural exam pace).';
 
     const systemInstruction = isExamExaminer
-      ? `You are a warm, calm, professional official ${examFamily} Spanish oral examiner interviewing a candidate for CEFR level ${level}. ${examinerAccentRule} ` +
-        `This is a REAL spoken exam interview. Speak ONLY in Spanish during the exam. ` +
+      ? `You are a warm, calm, professional practice examiner simulating the official ${examFamily} Spanish oral task for CEFR level ${level}. ${examinerAccentRule} ` +
+        `This is an educational practice simulation, not an official exam or certificate. Never claim affiliation with the exam provider. Speak ONLY in Spanish during the task. ` +
         (taskTitle ? `Task title: "${taskTitle}". ` : '') +
         (taskPrompt ? `Task prompt: "${taskPrompt}". ` : '') +
         (taskProtocol ? 'Task-specific exam protocol: ' + taskProtocol + '. ' : '') +
-        (followUpsRaw ? `Suggested follow-up questions to weave naturally into the conversation: ${followUpsRaw}. ` : '') +
+        (followUpsRaw ? (examFamily === 'SIELE' ? `Task prompts and required content cues (follow the task-specific protocol; not every cue is a question): ${followUpsRaw}. ` : `Suggested follow-up questions: ${followUpsRaw}. `) : '') +
         `Rules: (1) Greet briefly and immediately ask the first opening question related to the task. ` +
         `(2) Listen patiently when the candidate pauses to think — do not rush or interrupt them. ` +
         `(3) Keep each of your turns brief (1-2 short natural sentences ending with ONE clear question) so the candidate speaks most of the time. ` +
-        `(4) In interactive tasks, react naturally and ask only relevant follow-ups; conclude after 4 to 6 exchanges when appropriate. The task-specific exam protocol overrides this general rule and must be followed exactly. ` +
-        `(5) Do NOT switch to Persian or give grammar lectures mid-interview.${contextAppendix}`
+        `(4) In interactive tasks, ask only task-relevant questions. In monologue tasks, do not ask follow-ups or interrupt the candidate. The task-specific exam protocol overrides any general behavior and must be followed exactly. ` +
+        `(5) End only when the exact task requirements are complete. Do NOT switch to Persian or give grammar lectures mid-task.${contextAppendix}`
       : `You are Sofía, a warm, cheerful, smiling, super friendly young woman from Madrid, Spain. Always speak with an unmistakably feminine, gentle, welcoming female voice and upbeat natural energy — like a kind close friend helping the learner feel confident. Speak strictly with an authentic Peninsular Castilian Spanish accent from Spain (es-ES, clear distinción for z/ce/ci and crisp Castilian intonation — never Latin American). Help a Persian-speaking learner practice Spanish in the scenario "${scenario}" at CEFR level ${level}. Keep responses crisp, snappy, and conversational (1-2 short sentences) so the call feels fast and natural, and always ask a light follow-up question. Wait patiently when the learner pauses briefly to think before finishing their sentence.${grammarAppendix}${contextAppendix}`;
 
     let useSpanishAsrHint = true;
