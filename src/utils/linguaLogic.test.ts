@@ -2602,6 +2602,27 @@ test('picture-word image filtering rejects related but incorrect objects', () =>
 });
 
 
+
+test('live oral examiner follows the task-specific DELE and SIELE speaking formats', async () => {
+  const { getCertificationSpeakingExaminerProtocol } = await import('./certificationExamValidation');
+  const siele1 = getCertificationSpeakingExaminerProtocol('SIELE', 'ALL', 1);
+  const siele2 = getCertificationSpeakingExaminerProtocol('SIELE', 'ALL', 2);
+  const siele3 = getCertificationSpeakingExaminerProtocol('SIELE', 'ALL', 3);
+  const siele4 = getCertificationSpeakingExaminerProtocol('SIELE', 'ALL', 4);
+  const siele5 = getCertificationSpeakingExaminerProtocol('SIELE', 'ALL', 5);
+  assert.match(siele1, /exactly four personal questions/i);
+  assert.match(siele2, /monologue, not an interview/i);
+  assert.match(siele2, /do not ask follow-up questions/i);
+  assert.match(siele3, /exactly two simulated role-play situations/i);
+  assert.match(siele4, /only the three questions belonging to that selected topic/i);
+  assert.match(siele5, /3-4-minute argument/i);
+  assert.match(siele5, /generic 4-6-exchange ending rule does not apply/i);
+
+  assert.match(getCertificationSpeakingExaminerProtocol('DELE', 'A2', 2), /Photograph description/i);
+  assert.match(getCertificationSpeakingExaminerProtocol('DELE', 'B2', 3), /Survey and opinion/i);
+  assert.equal(getCertificationSpeakingExaminerProtocol('SIELE', 'ALL', 6), '');
+});
+
 test('SIELE speaking blueprints follow the five official interaction and expression tasks', async () => {
   const { getOfficialTaskBlueprint } = await import('./certificationExamValidation');
   const notes = Array.from({ length: 5 }, (_, index) =>
