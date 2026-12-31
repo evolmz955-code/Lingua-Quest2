@@ -1395,8 +1395,8 @@ const handleCrosswordCheck = () => {
     {
       id: 'picture',
       title: uiLang === 'fa' ? 'حدس کلمه از تصویر' : uiLang === 'es' ? 'Adivina por la imagen' : 'Picture Word Guess',
-      subtitle: uiLang === 'fa' ? 'تصویرسازی‌های برداریِ داخلی و واژه‌های تازه در هر دور؛ کاملاً آفلاین و بدون کلید API.' : 'Fresh illustrated word rounds, stored in the app and fully offline. No image API key.',
-      meta: uiLang === 'fa' ? 'تصویرسازی آفلاین' : 'Offline illustrations',
+      subtitle: uiLang === 'fa' ? 'واژه‌های تازه در هر دور.' : 'Fresh word rounds every time.',
+      meta: '',
       icon: <ImageIcon className="h-5 w-5 text-fuchsia-700 dark:text-amber-300" />,
       accentBg: 'bg-fuchsia-100/85 dark:bg-fuchsia-950/60',
     },
@@ -1413,8 +1413,8 @@ const handleCrosswordCheck = () => {
       title: uiLang === 'fa' ? 'بازی شنیداری DELE / SIELE' : 'DELE / SIELE Listening Game',
       subtitle:
         uiLang === 'fa'
-          ? 'فایل‌های صوتی سطح‌بندی‌شده (A1 تا B2) با ساختار DELE و SIELE؛ سؤالات پس از پایان شنیدن ظاهر می‌شوند و هر بار فایل تازه می‌آید.'
-          : 'Leveled DELE & SIELE audio challenges with post-listening questions and fresh tracks every start.',
+          ? 'فایل‌های صوتی سطح‌بندی‌شده (A1 تا B2) با ساختار DELE و SIELE.'
+          : 'Leveled DELE & SIELE audio challenges (A1–B2).',
       meta: uiLang === 'fa' ? 'A1–B2 · بدون تکرار' : 'A1–B2 · Non-repeating',
       icon: <Headphones className="h-5 w-5 text-purple-700 dark:text-amber-300" />,
       accentBg: 'bg-purple-100/90 dark:bg-purple-950/60',

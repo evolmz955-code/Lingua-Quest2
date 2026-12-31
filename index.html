@@ -21,14 +21,38 @@
     <meta name="twitter:card" content="summary_large_image" />
     <script>
       (function () {
+        var lightBg = {
+          royal: '#EBE0FB',
+          azulejo: '#E3EEF9',
+          rosa: '#F6E5EE',
+          sevilla: '#F3E5E9',
+          lavanda: '#E5E7F8',
+          sol: '#F6EDE0',
+        };
+        var darkBg = {
+          royal: '#0B0718',
+          azulejo: '#071321',
+          rosa: '#180A12',
+          sevilla: '#170A0F',
+          lavanda: '#0A0C1E',
+          sol: '#171108',
+        };
         try {
           var savedTheme = window.localStorage.getItem('lq_theme');
           var isDark = savedTheme === '"dark"' || savedTheme === 'dark';
+          var rawPalette = window.localStorage.getItem('lq_app_theme_v1') || '';
+          var palette = rawPalette.replace(/^"+|"+$/g, '').trim().toLowerCase();
+          if (!lightBg[palette]) palette = 'royal';
+          if (palette !== 'royal') {
+            document.documentElement.setAttribute('data-app-theme', palette);
+          } else {
+            document.documentElement.removeAttribute('data-app-theme');
+          }
           if (isDark) {
             document.documentElement.classList.add('dark');
-            document.documentElement.style.backgroundColor = '#0B0718';
+            document.documentElement.style.backgroundColor = darkBg[palette];
           } else {
-            document.documentElement.style.backgroundColor = '#EBE0FB';
+            document.documentElement.style.backgroundColor = lightBg[palette];
           }
         } catch (e) {
           document.documentElement.style.backgroundColor = '#EBE0FB';
@@ -49,19 +73,11 @@
     </noscript>
   </head>
   <body
-    style="background-color: #ebe0fb; color: #1b1230"
-    class="bg-[#F6F3FC] text-[#1E1633] dark:bg-[#0E0A1D] dark:text-[#F3EFFD] antialiased selection:bg-purple-600/20 selection:text-purple-800 dark:selection:text-purple-200"
+    class="antialiased selection:bg-purple-600/20 selection:text-purple-800 dark:selection:text-purple-200"
   >
     <div id="root"></div>
     <script>
       (function () {
-        try {
-          if (document.documentElement.classList.contains('dark')) {
-            document.body.style.backgroundColor = '#0B0718';
-            document.body.style.color = '#F6F3FF';
-          }
-        } catch (e) {}
-
         var shown = false;
         function showBootFallback(detail) {
           if (shown || window.__lqBooted) return;

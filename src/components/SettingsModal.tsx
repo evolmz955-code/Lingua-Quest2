@@ -21,6 +21,7 @@ import {
   type WidgetDeckSource,
   type WidgetThemeId,
 } from '../utils/flashcardWidget';
+import { APP_THEMES, type AppThemeId } from '../utils/appThemes';
 import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
 import { FantasyCartoonWidget } from './FantasyCartoonWidget';
@@ -32,6 +33,7 @@ interface SettingsModalProps {
   isOpen: boolean;
   uiLang: UiLanguage;
   theme: 'light' | 'dark';
+  appTheme: AppThemeId;
   sfxOn: boolean;
   userLevel: CefrLevel;
   vocab: VocabItem[];
@@ -45,6 +47,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onChangeUiLang: (lang: UiLanguage) => void;
   onToggleTheme: () => void;
+  onSelectAppTheme: (themeId: AppThemeId) => void;
   onToggleSfx: () => void;
   onChangeUserLevel: (level: CefrLevel) => void;
   onSelectWidgetTheme: (theme: WidgetThemeId) => void;
@@ -101,6 +104,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   uiLang,
   theme,
+  appTheme,
   sfxOn,
   userLevel,
   vocab,
@@ -114,6 +118,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onChangeUiLang,
   onToggleTheme,
+  onSelectAppTheme,
   onToggleSfx,
   onChangeUserLevel,
   onSelectWidgetTheme,
@@ -143,10 +148,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       aria-modal="true"
       aria-label={t.controls.settingsLabel}
       dir={t.dir}
-      className="fixed inset-0 z-[75] flex flex-col bg-[#FBF9FF] dark:bg-[#090517] overflow-y-auto"
+      data-theme-shell="settings-overlay"
+      className="fixed inset-0 z-[75] flex flex-col overflow-y-auto"
     >
       {/* Dedicated Full-Screen Settings Top Bar */}
-      <header className="sticky top-0 z-20 pt-safe px-safe bg-[#E5D8FA]/95 dark:bg-[#0D0820]/95 backdrop-blur-md border-b border-purple-300/80 dark:border-purple-800/70 shrink-0">
+      <header
+        data-theme-shell="settings-header"
+        className="sticky top-0 z-20 pt-safe px-safe backdrop-blur-md border-b border-purple-300/80 dark:border-purple-800/70 shrink-0"
+      >
         <div className="h-14 px-3 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <button
@@ -298,6 +307,117 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {theme === 'dark' ? (isFa ? 'شب فعال' : 'Dark') : isFa ? 'روز فعال' : 'Light'}
                 </span>
               </button>
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-3 border-t border-purple-200/70 dark:border-purple-800/60">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="text-xs font-bold text-purple-950 dark:text-amber-200 flex items-center gap-1.5">
+                <Palette className="h-3.5 w-3.5" />
+                <span>
+                  {isFa
+                    ? 'تم و پالت رنگ برنامه:'
+                    : uiLang === 'es'
+                      ? 'Paleta y tema de la app:'
+                      : 'App Color Theme:'}
+                </span>
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-purple-300/80">
+                {isFa
+                  ? 'برای همهٔ صفحات در حالت روز و شب'
+                  : uiLang === 'es'
+                    ? 'Compatible con modo claro y oscuro'
+                    : 'Applies to light & dark modes'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {APP_THEMES.map((item) => {
+                const selected = appTheme === item.id;
+                const isDarkMode = theme === 'dark';
+                const canvasHex = isDarkMode ? item.preview.canvasDark : item.preview.canvasLight;
+                const cardHex = isDarkMode ? item.preview.cardDark : item.preview.cardLight;
+                const title = isFa ? item.nameFa : uiLang === 'es' ? item.nameEs : item.nameEn;
+                const desc = isFa ? item.descFa : uiLang === 'es' ? item.descEs : item.descEn;
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      playSfx('pop');
+                      onSelectAppTheme(item.id);
+                    }}
+                    aria-pressed={selected}
+                    className={`group rounded-2xl border p-2.5 text-start transition-all flex flex-col gap-2 ${
+                      selected
+                        ? 'border-purple-700 dark:border-amber-400 bg-purple-50/90 dark:bg-[#1E1638] ring-2 ring-purple-500/30 dark:ring-amber-400/30 shadow-sm'
+                        : 'border-purple-200/80 dark:border-purple-800/80 bg-white/80 dark:bg-[#1E1638]/60 hover:border-purple-500 dark:hover:border-amber-300/70'
+                    }`}
+                  >
+                    {/* Live Mini-UI Preview */}
+                    <div
+                      className="relative w-full h-14 rounded-xl border border-black/8 dark:border-white/10 p-1.5 flex flex-col justify-between overflow-hidden"
+                      style={{ backgroundColor: canvasHex }}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className="h-2.5 w-10 rounded-full"
+                          style={{
+                            background: `linear-gradient(90deg, ${item.preview.primary} 0%, ${item.preview.secondary} 100%)`,
+                          }}
+                        />
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: item.preview.accent }}
+                        />
+                      </div>
+                      <div
+                        className="w-full h-6 rounded-lg border border-black/5 dark:border-white/10 px-1.5 flex items-center justify-between gap-1"
+                        style={{ backgroundColor: cardHex }}
+                      >
+                        <span
+                          className="h-1.5 w-12 rounded-full opacity-80"
+                          style={{ backgroundColor: item.preview.primary }}
+                        />
+                        <span
+                          className="h-3 w-5 rounded-md"
+                          style={{ backgroundColor: item.preview.accent }}
+                        />
+                      </div>
+                      {selected && (
+                        <span
+                          className="absolute top-1.5 left-1.5 h-5 w-5 rounded-full text-white inline-flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-[#1E1638]"
+                          style={{ backgroundColor: item.preview.primary }}
+                        >
+                          <Check className="h-3 w-3 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-0.5 px-0.5">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-extrabold text-purple-950 dark:text-white truncate">
+                          {title}
+                        </span>
+                        <span className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: item.preview.primary }}
+                          />
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: item.preview.accent }}
+                          />
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] leading-snug text-slate-600 dark:text-purple-200/80 line-clamp-1">
+                        {desc}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>

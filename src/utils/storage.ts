@@ -102,6 +102,7 @@ export function saveStorage<T>(key: string, value: T): void {
 
 export const STORAGE_KEYS = {
   theme: 'lq_theme',
+  appTheme: 'lq_app_theme_v1',
   uiLanguage: 'lq_ui_lang_v1',
   sfxEnabled: 'lq_sfx_enabled_v1',
   mascot: 'lq_mascot_v1',

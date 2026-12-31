@@ -4132,5 +4132,219 @@ test('multi-speaker listening scripts assign distinct voices across formats and 
   );
 });
 
+test('appThemes exposes 6 unique palettes with valid hex swatches and safe normalization', async () => {
+  const {
+    APP_THEMES,
+    DEFAULT_APP_THEME_ID,
+    getAppThemeMeta,
+    normalizeAppThemeId,
+  } = await import('./appThemes');
 
+  assert.equal(DEFAULT_APP_THEME_ID, 'royal');
+  assert.equal(APP_THEMES.length, 6);
 
+  const ids = new Set(APP_THEMES.map((item) => item.id));
+  assert.equal(ids.size, APP_THEMES.length);
+
+  for (const item of APP_THEMES) {
+    assert.ok(item.nameFa.trim().length > 0);
+    assert.ok(item.nameEn.trim().length > 0);
+    assert.ok(item.nameEs.trim().length > 0);
+    assert.equal(getAppThemeMeta(item.id).id, item.id);
+    assert.equal(normalizeAppThemeId(`  ${item.id.toUpperCase()}  `), item.id);
+    for (const hex of [
+      item.canvasLight,
+      item.canvasDark,
+      item.themeColorLight,
+      item.themeColorDark,
+      item.preview.canvasLight,
+      item.preview.cardLight,
+      item.preview.canvasDark,
+      item.preview.cardDark,
+      item.preview.primary,
+      item.preview.secondary,
+      item.preview.accent,
+      ...item.navGradient,
+    ]) {
+      assert.match(hex, /^#[0-9a-fA-F]{6}$/);
+    }
+  }
+
+  assert.equal(normalizeAppThemeId('rosa'), 'rosa');
+  assert.equal(normalizeAppThemeId('lavanda'), 'lavanda');
+  assert.equal(normalizeAppThemeId('sol'), 'sol');
+  assert.equal(normalizeAppThemeId('alhambra'), 'royal');
+  assert.equal(normalizeAppThemeId('atlantico'), 'royal');
+  assert.equal(normalizeAppThemeId('madrid'), 'royal');
+  assert.equal(normalizeAppThemeId('unknown-theme'), 'royal');
+  assert.equal(normalizeAppThemeId(null), 'royal');
+  assert.equal(normalizeAppThemeId(123), 'royal');
+});
+
+test('saved listening tracks helpers manage bookmarks, scores, filenames, and WAV merging cleanly', async () => {
+  const {
+    buildListeningDownloadFilename,
+    concatPcmWavBuffers,
+    isListeningTrackSaved,
+    toggleSavedListeningTrack,
+    updateSavedListeningMeta,
+  } = await import('./listeningGameLogic');
+
+  const sampleChallenge = {
+    id: 'dele-a2-cafeteria-1',
+    examFormat: 'DELE' as const,
+    level: 'A2' as const,
+    taskNumber: 1,
+    audioFormat: 'dialogue' as const,
+    variety: 'es-ES' as const,
+    topicKey: 'cafeteria',
+    titleFa: 'گفت‌وگو در کافه مادرید',
+    titleEs: 'Charla en el café de Madrid',
+    taskLabelFa: 'DELE A2',
+    contextFa: 'متن زمینه',
+    scriptEs: 'HOMBRE: Hola.\nMUJER: Buenos días.',
+    transcriptFa: 'سلام.',
+    estimatedDurationSec: 18,
+    questions: [
+      {
+        id: 'q1',
+        questionFa: 'سؤال',
+        questionEs: '¿Dónde están?',
+        options: ['Café', 'Museo', 'Parque'],
+        correctIndex: 0,
+        explanationFa: 'در کافه هستند.',
+      },
+    ],
+    sourceEngine: 'curated' as const,
+  };
+
+  const added = toggleSavedListeningTrack([], sampleChallenge, { now: 12345, hasOfflineAudio: true });
+  assert.equal(added.saved, true);
+  assert.equal(added.entries.length, 1);
+  assert.equal(isListeningTrackSaved(added.entries, sampleChallenge.id), true);
+  assert.equal(added.entries[0].hasOfflineAudio, true);
+
+  const scored = updateSavedListeningMeta(added.entries, sampleChallenge.id, {
+    lastScore: { correct: 1, total: 1 },
+  });
+  assert.deepEqual(scored[0].lastScore, { correct: 1, total: 1 });
+
+  const removed = toggleSavedListeningTrack(scored, sampleChallenge);
+  assert.equal(removed.saved, false);
+  assert.equal(removed.entries.length, 0);
+  assert.equal(isListeningTrackSaved(removed.entries, sampleChallenge.id), false);
+
+  assert.equal(
+    buildListeningDownloadFilename(sampleChallenge, 'wav'),
+    'dele-a2-charla-en-el-cafe-de-madrid.wav'
+  );
+
+  // Build two tiny 24kHz mono 16-bit PCM WAV buffers and verify valid merged header/size
+  const makeWav = (sampleCount: number, fillValue: number) => {
+    const sampleRate = 24000;
+    const dataBytes = sampleCount * 2;
+    const buf = new ArrayBuffer(44 + dataBytes);
+    const v = new DataView(buf);
+    const write = (o: number, s: string) => {
+      for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
+    };
+    write(0, 'RIFF');
+    v.setUint32(4, 36 + dataBytes, true);
+    write(8, 'WAVE');
+    write(12, 'fmt ');
+    v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true);
+    v.setUint32(24, sampleRate, true);
+    v.setUint32(28, sampleRate * 2, true);
+    v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true);
+    write(36, 'data');
+    v.setUint32(40, dataBytes, true);
+    for (let i = 0; i < sampleCount; i++) v.setInt16(44 + i * 2, fillValue, true);
+    return buf;
+  };
+
+  const merged = concatPcmWavBuffers([makeWav(100, 500), makeWav(120, -500)]);
+  assert.ok(merged);
+  const mergedView = new DataView(merged.buffer, merged.byteOffset, merged.byteLength);
+  // Expect 100 + 120 samples + 0.35s silence (8400 samples) = 8620 samples * 2 bytes
+  assert.equal(mergedView.getUint32(40, true), (100 + 120 + 8400) * 2);
+  assert.equal(merged.byteLength, 44 + (100 + 120 + 8400) * 2);
+  assert.equal(mergedView.getInt16(44, true), 500);
+});
+
+test('listening history tracks titles, normalizes topic suffixes, and never repeats exhausted offline tracks', async () => {
+  const {
+    normalizeListeningTopicBase,
+    pickUnseenOfflineListeningChallenge,
+    recordListeningHistory,
+  } = await import('./listeningGameLogic');
+
+  assert.equal(
+    normalizeListeningTopicBase('ai-neighborhood-library-club-5024'),
+    'ai-neighborhood-library-club'
+  );
+  assert.equal(normalizeListeningTopicBase('cafeteria-madrid'), 'cafeteria-madrid');
+
+  const mkTrack = (id: string, topicKey: string, titleEs: string) => ({
+    id,
+    examFormat: 'DELE' as const,
+    level: 'A2' as const,
+    taskNumber: 1,
+    audioFormat: 'dialogue' as const,
+    variety: 'es-ES' as const,
+    topicKey,
+    titleFa: id,
+    titleEs,
+    taskLabelFa: 'DELE A2',
+    contextFa: 'context',
+    scriptEs: 'HOMBRE: Hola, ¿qué tal?\nMUJER: Muy bien, gracias.',
+    transcriptFa: 'سلام',
+    estimatedDurationSec: 12,
+    questions: [
+      {
+        id: `${id}-q1`,
+        questionFa: 'سؤال',
+        questionEs: '¿Cómo está?',
+        options: ['Bien', 'Mal', 'Cansada'],
+        correctIndex: 0,
+        explanationFa: 'توضیح',
+      },
+    ],
+    sourceEngine: 'curated' as const,
+  });
+
+  const bank = [
+    mkTrack('t1', 'museum-tour', 'Visita al museo'),
+    mkTrack('t2', 'train-delay', 'Retraso en la estación'),
+  ];
+
+  let hist = recordListeningHistory(
+    { seenIds: [], seenTopics: [], seenTitles: [] },
+    { id: 'ai-1', topicKey: 'museum-tour-4912', titleEs: 'Visita al museo' }
+  );
+  assert.deepEqual(hist.seenTitles, ['Visita al museo']);
+
+  // Topic base matches museum-tour-4912 -> prefers t2
+  const firstPick = pickUnseenOfflineListeningChallenge({
+    bank,
+    formatFilter: 'DELE',
+    levelFilter: 'A2',
+    history: hist,
+    seed: 7,
+  });
+  assert.equal(firstPick?.id, 't2');
+
+  // Exhaust both IDs -> strictly returns null instead of repeating
+  hist = recordListeningHistory(hist, bank[0]);
+  hist = recordListeningHistory(hist, bank[1]);
+  const exhausted = pickUnseenOfflineListeningChallenge({
+    bank,
+    formatFilter: 'DELE',
+    levelFilter: 'A2',
+    history: hist,
+    seed: 99,
+  });
+  assert.equal(exhausted, null);
+});

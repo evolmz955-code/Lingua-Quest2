@@ -39,12 +39,20 @@ export interface ListeningGameChallenge {
 export interface ListeningHistoryState {
   seenIds: string[];
   seenTopics: string[];
+  seenTitles?: string[];
 }
 
 export type ListeningGameStage = 'setup' | 'loading' | 'listening' | 'answering' | 'summary' | 'error';
 
 export const LISTENING_HISTORY_STORAGE_KEY = 'lq_dele_siele_listening_history_v1';
 const MAX_HISTORY_ENTRIES = 120;
+
+export function normalizeListeningTopicBase(topicKey: string): string {
+  return String(topicKey || '')
+    .trim()
+    .toLowerCase()
+    .replace(/-\d{3,}$/, '');
+}
 
 export function getListeningFormatLabelFa(format: ListeningAudioFormat): string {
   switch (format) {
@@ -96,10 +104,10 @@ export function canRevealListeningQuestions(params: {
 }
 
 export function loadListeningHistory(): ListeningHistoryState {
-  if (typeof window === 'undefined') return { seenIds: [], seenTopics: [] };
+  if (typeof window === 'undefined') return { seenIds: [], seenTopics: [], seenTitles: [] };
   try {
     const raw = window.localStorage.getItem(LISTENING_HISTORY_STORAGE_KEY);
-    if (!raw) return { seenIds: [], seenTopics: [] };
+    if (!raw) return { seenIds: [], seenTopics: [], seenTitles: [] };
     const parsed = JSON.parse(raw) as Partial<ListeningHistoryState>;
     return {
       seenIds: Array.isArray(parsed.seenIds)
@@ -108,9 +116,12 @@ export function loadListeningHistory(): ListeningHistoryState {
       seenTopics: Array.isArray(parsed.seenTopics)
         ? parsed.seenTopics.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).slice(-MAX_HISTORY_ENTRIES)
         : [],
+      seenTitles: Array.isArray(parsed.seenTitles)
+        ? parsed.seenTitles.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).slice(-MAX_HISTORY_ENTRIES)
+        : [],
     };
   } catch {
-    return { seenIds: [], seenTopics: [] };
+    return { seenIds: [], seenTopics: [], seenTitles: [] };
   }
 }
 
@@ -122,6 +133,7 @@ export function saveListeningHistory(history: ListeningHistoryState): void {
       JSON.stringify({
         seenIds: history.seenIds.slice(-MAX_HISTORY_ENTRIES),
         seenTopics: history.seenTopics.slice(-MAX_HISTORY_ENTRIES),
+        seenTitles: (history.seenTitles || []).slice(-MAX_HISTORY_ENTRIES),
       })
     );
   } catch {
@@ -131,16 +143,22 @@ export function saveListeningHistory(history: ListeningHistoryState): void {
 
 export function recordListeningHistory(
   history: ListeningHistoryState,
-  challenge: Pick<ListeningGameChallenge, 'id' | 'topicKey'>
+  challenge: Pick<ListeningGameChallenge, 'id' | 'topicKey'> & Partial<Pick<ListeningGameChallenge, 'titleEs'>>
 ): ListeningHistoryState {
   const nextIds = [...history.seenIds.filter((id) => id !== challenge.id), challenge.id].slice(-MAX_HISTORY_ENTRIES);
   const cleanTopic = challenge.topicKey.trim().toLowerCase();
   const nextTopics = cleanTopic
     ? [...history.seenTopics.filter((t) => t !== cleanTopic), cleanTopic].slice(-MAX_HISTORY_ENTRIES)
     : history.seenTopics;
+  const cleanTitle = typeof challenge.titleEs === 'string' ? challenge.titleEs.trim() : '';
+  const prevTitles = history.seenTitles || [];
+  const nextTitles = cleanTitle
+    ? [...prevTitles.filter((t) => t.toLowerCase() !== cleanTitle.toLowerCase()), cleanTitle].slice(-MAX_HISTORY_ENTRIES)
+    : prevTitles;
   return {
     seenIds: nextIds,
     seenTopics: nextTopics,
+    seenTitles: nextTitles,
   };
 }
 
@@ -299,6 +317,37 @@ export function normalizeAndValidateListeningChallenge(
   };
 }
 
+export function pickUnseenOfflineListeningChallenge(params: {
+  bank: ListeningGameChallenge[];
+  formatFilter: ListeningFormatFilter;
+  levelFilter: ListeningLevelFilter;
+  history: ListeningHistoryState;
+  seed?: number;
+}): ListeningGameChallenge | null {
+  const { bank, formatFilter, levelFilter, history } = params;
+  const seed = Number.isFinite(params.seed) ? Number(params.seed) : Date.now();
+  const matching = bank.filter((item) => {
+    const matchesFormat = formatFilter === 'MIXED' || item.examFormat === formatFilter;
+    const matchesLevel = levelFilter === 'ALL' || item.level === levelFilter;
+    return matchesFormat && matchesLevel;
+  });
+  if (matching.length === 0) return null;
+
+  const seenIdSet = new Set(history.seenIds);
+  const seenTopicSet = new Set(history.seenTopics.map((t) => normalizeListeningTopicBase(t)));
+  const unseenStrict = matching.filter(
+    (item) => !seenIdSet.has(item.id) && !seenTopicSet.has(normalizeListeningTopicBase(item.topicKey))
+  );
+  const unseenById = unseenStrict.length > 0 ? unseenStrict : matching.filter((item) => !seenIdSet.has(item.id));
+  if (unseenById.length === 0) return null;
+
+  const picked = seededShuffle(unseenById, seed)[0];
+  return {
+    ...picked,
+    questions: picked.questions.map((q, idx) => shuffleQuestionOptions(q, seed + idx * 19 + 7)),
+  };
+}
+
 export function selectNextUnseenListeningChallenge(params: {
   bank: ListeningGameChallenge[];
   formatFilter: ListeningFormatFilter;
@@ -377,3 +426,204 @@ export function buildListeningMistakesFromRound(params: {
   }
   return mistakes;
 }
+
+export interface SavedListeningEntry {
+  challenge: ListeningGameChallenge;
+  savedAt: number;
+  hasOfflineAudio?: boolean;
+  lastScore?: { correct: number; total: number };
+}
+
+export const SAVED_LISTENING_STORAGE_KEY = 'lq_saved_listening_tracks_v1';
+const MAX_SAVED_LISTENING_ENTRIES = 60;
+
+export function loadSavedListeningTracks(): SavedListeningEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_LISTENING_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (entry): entry is SavedListeningEntry =>
+          Boolean(
+            entry &&
+              typeof entry === 'object' &&
+              entry.challenge &&
+              typeof entry.challenge.id === 'string' &&
+              entry.challenge.id.trim().length > 0 &&
+              typeof entry.challenge.scriptEs === 'string' &&
+              Array.isArray(entry.challenge.questions)
+          )
+      )
+      .sort((a, b) => (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0))
+      .slice(0, MAX_SAVED_LISTENING_ENTRIES);
+  } catch {
+    return [];
+  }
+}
+
+export function saveSavedListeningTracks(entries: SavedListeningEntry[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      SAVED_LISTENING_STORAGE_KEY,
+      JSON.stringify(entries.slice(0, MAX_SAVED_LISTENING_ENTRIES))
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function isListeningTrackSaved(entries: SavedListeningEntry[], trackId: string): boolean {
+  return entries.some((entry) => entry.challenge.id === trackId);
+}
+
+export function toggleSavedListeningTrack(
+  entries: SavedListeningEntry[],
+  challenge: ListeningGameChallenge,
+  options: { now?: number; hasOfflineAudio?: boolean } = {}
+): { entries: SavedListeningEntry[]; saved: boolean } {
+  const exists = entries.some((entry) => entry.challenge.id === challenge.id);
+  if (exists) {
+    return {
+      entries: entries.filter((entry) => entry.challenge.id !== challenge.id),
+      saved: false,
+    };
+  }
+  const nextEntry: SavedListeningEntry = {
+    challenge,
+    savedAt: options.now ?? Date.now(),
+    hasOfflineAudio: Boolean(options.hasOfflineAudio),
+  };
+  return {
+    entries: [nextEntry, ...entries].slice(0, MAX_SAVED_LISTENING_ENTRIES),
+    saved: true,
+  };
+}
+
+export function updateSavedListeningMeta(
+  entries: SavedListeningEntry[],
+  trackId: string,
+  patch: Partial<Pick<SavedListeningEntry, 'hasOfflineAudio' | 'lastScore'>>
+): SavedListeningEntry[] {
+  return entries.map((entry) =>
+    entry.challenge.id === trackId ? { ...entry, ...patch } : entry
+  );
+}
+
+export function buildListeningDownloadFilename(
+  challenge: Pick<ListeningGameChallenge, 'examFormat' | 'level' | 'titleEs' | 'id'>,
+  ext: 'wav' | 'mp3'
+): string {
+  const safeSlug = (challenge.titleEs || challenge.id || 'audio')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'listening';
+  return `${challenge.examFormat.toLowerCase()}-${challenge.level.toLowerCase()}-${safeSlug}.${ext}`;
+}
+
+function readAscii(view: DataView, offset: number, length: number): string {
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    out += String.fromCharCode(view.getUint8(offset + i));
+  }
+  return out;
+}
+
+function writeAscii(view: DataView, offset: number, text: string): void {
+  for (let i = 0; i < text.length; i++) {
+    view.setUint8(offset + i, text.charCodeAt(i));
+  }
+}
+
+export function concatPcmWavBuffers(buffers: ArrayBuffer[]): Uint8Array | null {
+  if (buffers.length === 0) return null;
+  if (buffers.length === 1) return new Uint8Array(buffers[0]);
+
+  let sampleRate = 24000;
+  let numChannels = 1;
+  let bitsPerSample = 16;
+  const pcmChunks: Uint8Array[] = [];
+
+  for (let idx = 0; idx < buffers.length; idx++) {
+    const buf = buffers[idx];
+    if (buf.byteLength < 44) continue;
+    const view = new DataView(buf);
+    if (readAscii(view, 0, 4) !== 'RIFF' || readAscii(view, 8, 4) !== 'WAVE') {
+      continue;
+    }
+
+    let offset = 12;
+    let dataOffset = -1;
+    let dataSize = 0;
+    while (offset + 8 <= buf.byteLength) {
+      const chunkId = readAscii(view, offset, 4);
+      const chunkSize = view.getUint32(offset + 4, true);
+      const bodyStart = offset + 8;
+      if (chunkId === 'fmt ' && chunkSize >= 16 && bodyStart + 16 <= buf.byteLength) {
+        const channels = view.getUint16(bodyStart + 2, true);
+        const rate = view.getUint32(bodyStart + 4, true);
+        const bits = view.getUint16(bodyStart + 14, true);
+        if (idx === 0) {
+          numChannels = channels || 1;
+          sampleRate = rate || 24000;
+          bitsPerSample = bits || 16;
+        } else if (channels !== numChannels || rate !== sampleRate || bits !== bitsPerSample) {
+          return null;
+        }
+      } else if (chunkId === 'data') {
+        dataOffset = bodyStart;
+        dataSize = Math.min(chunkSize, buf.byteLength - bodyStart);
+        break;
+      }
+      offset = bodyStart + chunkSize + (chunkSize % 2);
+    }
+
+    if (dataOffset >= 0 && dataSize > 0) {
+      pcmChunks.push(new Uint8Array(buf, dataOffset, dataSize));
+    }
+  }
+
+  if (pcmChunks.length === 0) return null;
+
+  const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+  const blockAlign = numChannels * (bitsPerSample / 8);
+  // 0.35s natural silence gap between speaker turns
+  const silenceBytes = Math.max(0, Math.round(sampleRate * 0.35)) * blockAlign;
+  const totalPcmBytes =
+    pcmChunks.reduce((sum, chunk) => sum + chunk.byteLength, 0) +
+    silenceBytes * Math.max(0, pcmChunks.length - 1);
+
+  const out = new Uint8Array(44 + totalPcmBytes);
+  const outView = new DataView(out.buffer);
+  writeAscii(outView, 0, 'RIFF');
+  outView.setUint32(4, 36 + totalPcmBytes, true);
+  writeAscii(outView, 8, 'WAVE');
+  writeAscii(outView, 12, 'fmt ');
+  outView.setUint32(16, 16, true);
+  outView.setUint16(20, 1, true); // PCM
+  outView.setUint16(22, numChannels, true);
+  outView.setUint32(24, sampleRate, true);
+  outView.setUint32(28, byteRate, true);
+  outView.setUint16(32, blockAlign, true);
+  outView.setUint16(34, bitsPerSample, true);
+  writeAscii(outView, 36, 'data');
+  outView.setUint32(40, totalPcmBytes, true);
+
+  let writePos = 44;
+  pcmChunks.forEach((chunk, i) => {
+    out.set(chunk, writePos);
+    writePos += chunk.byteLength;
+    if (i < pcmChunks.length - 1) {
+      writePos += silenceBytes; // Uint8Array is zero-initialized
+    }
+  });
+
+  return out;
+}
+

@@ -11,7 +11,6 @@ import {
   RotateCcw,
   Search,
   Sparkles,
-  Tag,
   Trash2,
   Wand2,
   X,
@@ -1046,20 +1045,66 @@ export const VocabView: React.FC<VocabViewProps> = ({
           {/* Vocabulary Categories Filter Row (ONLY visible in Words sub-tab, right below CEFR levels) */}
           <div
             data-testid="vocab-category-filter-bar"
-            className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white/80 dark:bg-[#17112E]/85 p-2.5 space-y-2"
+            className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white/80 dark:bg-[#17112E]/85 p-1.5 space-y-1.5"
           >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-purple-900 dark:text-amber-300">
-                <Tag className="h-3.5 w-3.5" />
-                <span>{uiLang === 'fa' ? 'دسته‌بندی واژگان:' : 'Word Categories:'}</span>
+            <div className="flex items-center gap-1.5">
+              <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('pop');
+                    setCategoryFilter('ALL');
+                  }}
+                  className={`min-h-[26px] shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+                    categoryFilter === 'ALL'
+                      ? 'bg-purple-700 text-white border-purple-700 shadow-2xs'
+                      : 'bg-purple-50/70 dark:bg-[#221942] text-purple-900 dark:text-purple-200 border-purple-200/80 dark:border-purple-700/70 hover:bg-purple-100'
+                  }`}
+                >
+                  {uiLang === 'fa' ? 'همه دسته‌ها' : 'All Categories'}
+                </button>
+
+                {allCategories.map((cat) => {
+                  const count = categoryCounts[cat] || 0;
+                  const active = categoryFilter === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        playSfx('pop');
+                        setCategoryFilter(cat);
+                      }}
+                      className={`min-h-[26px] shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+                        active
+                          ? 'bg-purple-700 text-white border-purple-700 shadow-2xs'
+                          : 'bg-purple-50/70 dark:bg-[#221942] text-purple-900 dark:text-purple-200 border-purple-200/80 dark:border-purple-700/70 hover:bg-purple-100'
+                      }`}
+                    >
+                      <span>{cat}</span>
+                      {count > 0 && (
+                        <span
+                          className={`text-[10px] tabular-nums px-1 rounded ${
+                            active
+                              ? 'bg-white/20 text-white'
+                              : 'bg-purple-200/70 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
+
               <button
                 type="button"
                 onClick={() => {
                   playSfx('pop');
                   setShowNewCatInput((s) => !s);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-purple-300/80 dark:border-purple-700 bg-purple-50 dark:bg-[#221942] px-2.5 py-1 text-[11px] font-semibold text-purple-800 dark:text-purple-200 hover:bg-purple-100"
+                className="min-h-[26px] shrink-0 inline-flex items-center gap-1 rounded-lg border border-purple-300/80 dark:border-purple-700 bg-purple-50 dark:bg-[#221942] px-2 py-0.5 text-[11px] font-semibold text-purple-800 dark:text-purple-200 hover:bg-purple-100 whitespace-nowrap"
               >
                 <FolderPlus className="h-3.5 w-3.5" />
                 <span>{uiLang === 'fa' ? 'دسته جدید' : 'New Category'}</span>
@@ -1073,66 +1118,16 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   value={newCategoryName}
                   onChange={(e) => setNewCategoryName(e.target.value)}
                   placeholder={uiLang === 'fa' ? 'نام دسته‌بندی جدید (مثلاً: سفر و فرودگاه)...' : 'New category name...'}
-                  className="flex-1 min-h-[34px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] px-3 text-xs text-slate-900 dark:text-white"
+                  className="flex-1 min-h-[32px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1638] px-3 text-xs text-slate-900 dark:text-white"
                 />
                 <button
                   type="submit"
-                  className="min-h-[34px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-3 text-xs font-semibold whitespace-nowrap"
+                  className="min-h-[32px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-3 text-xs font-semibold whitespace-nowrap"
                 >
                   {uiLang === 'fa' ? 'افزودن دسته' : 'Add'}
                 </button>
               </form>
             )}
-
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('pop');
-                  setCategoryFilter('ALL');
-                }}
-                className={`min-h-[30px] shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition-colors whitespace-nowrap ${
-                  categoryFilter === 'ALL'
-                    ? 'bg-purple-700 text-white border-purple-700 shadow-2xs'
-                    : 'bg-purple-50/70 dark:bg-[#221942] text-purple-900 dark:text-purple-200 border-purple-200/80 dark:border-purple-700/70 hover:bg-purple-100'
-                }`}
-              >
-                {uiLang === 'fa' ? 'همه دسته‌ها' : 'All Categories'}
-              </button>
-
-              {allCategories.map((cat) => {
-                const count = categoryCounts[cat] || 0;
-                const active = categoryFilter === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => {
-                      playSfx('pop');
-                      setCategoryFilter(cat);
-                    }}
-                    className={`min-h-[30px] shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-purple-700 text-white border-purple-700 shadow-2xs'
-                        : 'bg-purple-50/70 dark:bg-[#221942] text-purple-900 dark:text-purple-200 border-purple-200/80 dark:border-purple-700/70 hover:bg-purple-100'
-                    }`}
-                  >
-                    <span>{cat}</span>
-                    {count > 0 && (
-                      <span
-                        className={`text-[10px] tabular-nums px-1.5 py-0.2 rounded-md ${
-                          active
-                            ? 'bg-white/20 text-white'
-                            : 'bg-purple-200/70 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200'
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

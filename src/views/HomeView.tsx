@@ -137,7 +137,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Learning Path Hero Box with integrated animated Owl Mascot */}
-      <section className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 bg-gradient-to-br from-[#FDFBFF] via-[#F7F0FF] to-[#FFF7E8] dark:from-[#16102D] dark:via-[#1E143D] dark:to-[#291746] p-5 sm:p-6 shadow-sm">
+      <section
+        data-theme-shell="hero"
+        className="rounded-3xl border border-purple-300/80 dark:border-purple-700/60 p-5 sm:p-6 shadow-sm"
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-3 max-w-2xl">
             <div className="flex items-center gap-3.5">
@@ -226,7 +229,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Daily Word of the Day Card (Matched to User's Active Level) */}
       <section
         aria-labelledby="daily-word-heading"
-        className="rounded-3xl border border-amber-300/80 dark:border-amber-500/45 bg-gradient-to-br from-[#FFFDF7] via-[#FDF7FF] to-[#FFF4DF] dark:from-[#17112E] dark:via-[#1F153E] dark:to-[#281A33] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs"
+        data-theme-shell="daily"
+        className="rounded-3xl border border-amber-300/80 dark:border-amber-500/45 p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs"
       >
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-500 to-purple-700 text-white flex items-center justify-center shrink-0 shadow-xs">

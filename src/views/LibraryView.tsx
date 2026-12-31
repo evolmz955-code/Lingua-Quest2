@@ -795,18 +795,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </button>
 
             <div className="space-y-1 min-w-0 flex-1">
-              <h1 className="text-base sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug [text-wrap:balance]">
+              <h1 className="text-[13.5px] sm:text-lg font-extrabold text-purple-950 dark:text-white leading-snug tracking-tight whitespace-nowrap truncate">
                 {librarySection === 'academic'
                   ? (uiLang === 'fa' ? 'متن‌های علمی و ادبی سطح‌بندی‌شده' : uiLang === 'es' ? 'Textos Científicos y Literarios' : 'Scientific & Literary Library')
                   : t.sections.libraryTitle}
-                <span className="ms-1.5 text-xs sm:text-sm font-extrabold text-purple-700 dark:text-amber-300 tabular-nums whitespace-nowrap">
-                  ({librarySection === 'academic' ? academicTexts.length : stories.length})
-                </span>
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
                 {librarySection === 'academic'
                   ? (uiLang === 'fa'
-                    ? 'متون برگزیده علمی و ادبی از سطح A1 تا B2 همراه با ترجمه فارسی، تلفظ اسپانیایی و آزمون درک مطلب.'
+                    ? 'متون برگزیده علمی و ادبی از سطح A1 تا B2 همراه با ترجمه فارسی.'
                     : uiLang === 'es'
                       ? 'Lecturas científicas y literarias graduadas de A1 a B2 con glosario y comprensión.'
                       : 'Graded scientific and literary readings from A1 to B2 with audio and comprehension tests.')
@@ -822,7 +819,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 playSfx('pop');
                 setWebSearchOpen(true);
               }}
-              className="col-span-2 lg:col-span-1 min-h-[40px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-300 dark:border-amber-400/50 bg-white/95 dark:bg-[#1E1638] hover:border-purple-500 dark:hover:border-amber-300 text-purple-900 dark:text-amber-300 px-3 sm:px-4 py-2 text-xs font-bold shadow-2xs whitespace-nowrap transition-colors"
+              className="col-span-2 lg:col-span-1 min-h-[34px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-300 dark:border-amber-400/50 bg-white/95 dark:bg-[#1E1638] hover:border-purple-500 dark:hover:border-amber-300 text-purple-900 dark:text-amber-300 px-3 sm:px-4 py-1 text-xs font-bold shadow-2xs whitespace-nowrap transition-colors"
             >
               <Globe className="h-3.5 w-3.5 shrink-0" />
               <span>
@@ -1068,7 +1065,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       <div
         role="tablist"
         aria-label={uiLang === 'fa' ? 'بخش‌های کتابخانه' : 'Library sections'}
-        className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl border border-purple-200/80 dark:border-purple-800/70 bg-purple-100/70 dark:bg-[#221942]"
+        className="grid grid-cols-2 gap-1 p-0.5 rounded-xl border border-purple-200/80 dark:border-purple-800/70 bg-purple-100/70 dark:bg-[#221942]"
       >
         <button
           type="button"
@@ -1078,13 +1075,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             playSfx('pop');
             setLibrarySection('stories');
           }}
-          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-2 whitespace-nowrap ${
+          className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
             librarySection === 'stories'
               ? 'bg-white dark:bg-[#17112E] text-purple-900 dark:text-amber-300 shadow-xs'
               : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-950 dark:hover:text-white'
           }`}
         >
-          <BookOpen className="h-4 w-4 shrink-0" />
+          <BookOpen className="h-3.5 w-3.5 shrink-0" />
           <span>{uiLang === 'fa' ? 'داستان‌ها' : uiLang === 'es' ? 'Cuentos' : 'Stories'}</span>
           <span className="text-[11px] opacity-75 tabular-nums">({stories.length})</span>
         </button>
@@ -1096,13 +1093,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             playSfx('pop');
             setLibrarySection('academic');
           }}
-          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-2 whitespace-nowrap ${
+          className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
             librarySection === 'academic'
               ? 'bg-white dark:bg-[#17112E] text-purple-900 dark:text-amber-300 shadow-xs'
               : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-950 dark:hover:text-white'
           }`}
         >
-          <FlaskConical className="h-4 w-4 shrink-0" />
+          <FlaskConical className="h-3.5 w-3.5 shrink-0" />
           <span>{uiLang === 'fa' ? 'متن‌های علمی و ادبی' : uiLang === 'es' ? 'Científicos y Literarios' : 'Scientific & Literary'}</span>
           <span className="text-[11px] opacity-75 tabular-nums">({academicTexts.length})</span>
         </button>
@@ -1132,7 +1129,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
 
         {librarySection === 'academic' && (
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#1D1538] border border-purple-200/70 dark:border-purple-800/60">
+          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-slate-100/90 dark:bg-[#1D1538] border border-purple-200/70 dark:border-purple-800/60">
             {([
               { key: 'ALL', fa: 'همه متون', es: 'Todos', en: 'All Texts', count: academicTexts.length },
               { key: 'scientific', fa: 'متون علمی', es: 'Científicos', en: 'Scientific', count: academicTexts.filter((i) => i.genre === 'scientific').length },
@@ -1145,7 +1142,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   playSfx('pop');
                   setAcademicGenre(tab.key);
                 }}
-                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                className={`min-h-[28px] px-2 py-0.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1 whitespace-nowrap ${
                   academicGenre === tab.key
                     ? 'bg-white dark:bg-[#130D26] text-purple-900 dark:text-amber-300 shadow-xs'
                     : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-950 dark:hover:text-white'

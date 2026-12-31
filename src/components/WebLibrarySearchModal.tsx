@@ -401,10 +401,10 @@ export const WebLibrarySearchModal: React.FC<WebLibrarySearchModalProps> = ({
         ? 'Revisa el texto completo y la traducción antes de guardarlo en tu biblioteca.'
         : 'Review the full text and Persian translation before saving it to your library.'
     : uiLang === 'fa'
-      ? 'جستجوی آزاد در کل وب اسپانیایی (مجلات علمی، رسانه‌ها، سایت‌های ادبی، گوتنبرگ و آرشیوهای باز) — روی هر نتیجه بزن تا متن کامل با ترجمه را پیش از ذخیره ببینی.'
+      ? 'روی هر نتیجه بزن تا متن کامل با ترجمه را پیش از ذخیره ببینی.'
       : uiLang === 'es'
-        ? 'Busca en toda la web en español y pulsa en cualquier resultado para ver el texto traducido antes de guardarlo.'
-        : 'Search across the open Spanish web and click any result to preview the translated text before saving.';
+        ? 'Pulsa en cualquier resultado para ver el texto traducido antes de guardarlo.'
+        : 'Click any result to preview the translated text before saving.';
 
   const previewIsAlreadySaved = Boolean(previewResult?.sourceUrl && savedSourceUrls.has(previewResult.sourceUrl));
   const previewCoverCategory = previewResult?.coverCategory;
@@ -752,7 +752,7 @@ export const WebLibrarySearchModal: React.FC<WebLibrarySearchModalProps> = ({
                 <div
                   role="tablist"
                   aria-label={uiLang === 'fa' ? 'نوع متن' : 'Content type'}
-                  className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#231942]"
+                  className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#231942]"
                 >
                   {([
                     { key: 'story', fa: 'داستان', es: 'Cuento', en: 'Story', Icon: BookOpen },
@@ -768,7 +768,7 @@ export const WebLibrarySearchModal: React.FC<WebLibrarySearchModalProps> = ({
                         playSfx('pop');
                         setKind(key);
                       }}
-                      className={`min-h-[36px] px-2 rounded-lg text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                      className={`min-h-[30px] py-1 px-2 rounded-lg text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
                         kind === key
                           ? 'bg-white dark:bg-[#16102B] text-purple-900 dark:text-amber-300 shadow-xs'
                           : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-950 dark:hover:text-white'
@@ -783,7 +783,7 @@ export const WebLibrarySearchModal: React.FC<WebLibrarySearchModalProps> = ({
                 <div
                   role="group"
                   aria-label={uiLang === 'fa' ? 'سطح زبان' : 'CEFR level'}
-                  className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#231942] sm:min-w-[200px]"
+                  className="grid grid-cols-4 gap-1 p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#231942] sm:min-w-[200px]"
                 >
                   {LEVELS.map((lvl) => (
                     <button
@@ -794,7 +794,7 @@ export const WebLibrarySearchModal: React.FC<WebLibrarySearchModalProps> = ({
                         playSfx('pop');
                         setLevel(lvl);
                       }}
-                      className={`min-h-[36px] px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                      className={`min-h-[30px] py-1 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
                         level === lvl
                           ? 'bg-white dark:bg-[#16102B] text-purple-900 dark:text-amber-300 shadow-xs'
                           : 'text-slate-600 dark:text-purple-200/80 hover:text-purple-950 dark:hover:text-white'
@@ -831,7 +831,7 @@ export const WebLibrarySearchModal: React.FC<WebLibrarySearchModalProps> = ({
                           ? (uiLang === 'fa' ? 'مثلاً: فدریکو گارسیا لورکا، سروانتس، شعر اسپانیایی...' : 'e.g. Lorca, Cervantes, Spanish poetry...')
                           : (uiLang === 'fa' ? 'مثلاً: داستان کوتاه سفر، معمای مادرید، افسانه...' : 'e.g. train trip, mystery in Madrid, fable...')
                     }
-                    className={`w-full min-h-[42px] rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#16102B] text-sm text-slate-900 dark:text-white ${
+                    className={`appearance-none w-full h-[36px] min-h-[36px] py-1 leading-normal rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#16102B] text-sm text-slate-900 dark:text-white ${
                       isRtl ? 'pr-10 pl-3.5' : 'pl-10 pr-3.5'
                     }`}
                   />

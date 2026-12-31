@@ -890,7 +890,7 @@ async function startServer() {
 
   app.post('/api/listening-game/generate', async (req, res) => {
     try {
-      const { formatFilter, levelFilter, excludeIds, excludeTopics, seed } = req.body ?? {};
+      const { formatFilter, levelFilter, excludeIds, excludeTopics, excludeTitles, seed } = req.body ?? {};
       const safeFormat =
         formatFilter === 'DELE' || formatFilter === 'SIELE' ? formatFilter : 'MIXED';
       const safeLevel = ['A1', 'A2', 'B1', 'B2'].includes(levelFilter) ? levelFilter : 'ALL';
@@ -902,6 +902,9 @@ async function startServer() {
           : [],
         excludeTopics: Array.isArray(excludeTopics)
           ? excludeTopics.filter((s): s is string => typeof s === 'string').slice(-60)
+          : [],
+        excludeTitles: Array.isArray(excludeTitles)
+          ? excludeTitles.filter((s): s is string => typeof s === 'string').slice(-60)
           : [],
         seed: Number.isFinite(Number(seed)) ? Number(seed) : Date.now(),
       });

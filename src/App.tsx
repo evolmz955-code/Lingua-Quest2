@@ -21,8 +21,10 @@ import {
   Library,
   MessageSquare,
   Mic,
+  Palette,
   Settings,
   Sparkles,
+  Check,
   UserRound,
   LoaderCircle,
   X,
@@ -47,7 +49,6 @@ import type {
   WordLookupResult,
 } from './types';
 import {
-  DEFAULT_VOCAB_CATEGORIES,
   INITIAL_DIALOGUES,
   INITIAL_GRAMMAR_LESSONS,
   INITIAL_SLANGS,
@@ -81,6 +82,13 @@ import { resolveUserLevel } from './utils/linguaLogic';
 import { upsertMistake, upsertMistakesBatch } from './utils/mistakeLog';
 import { normalizeVerbEntry } from './utils/spanishConjugator';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
+import {
+  APP_THEMES,
+  DEFAULT_APP_THEME_ID,
+  getAppThemeMeta,
+  normalizeAppThemeId,
+  type AppThemeId,
+} from './utils/appThemes';
 import { loadStatsStorage, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
 import { SettingsModal } from './components/SettingsModal';
 import { WordLookupModal } from './components/WordLookupModal';
@@ -119,6 +127,11 @@ export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     loadStorage<'light' | 'dark'>(STORAGE_KEYS.theme, 'light')
   );
+  const [appTheme, setAppTheme] = useState<AppThemeId>(() =>
+    normalizeAppThemeId(loadStorage<string>(STORAGE_KEYS.appTheme, DEFAULT_APP_THEME_ID))
+  );
+  const [themePopoverOpen, setThemePopoverOpen] = useState(false);
+  const themePopoverRef = useRef<HTMLDivElement | null>(null);
   const [uiLang, setUiLang] = useState<UiLanguage>(() =>
     loadStorage<UiLanguage>(STORAGE_KEYS.uiLanguage, 'fa')
   );
@@ -505,14 +518,49 @@ export default function App() {
   }, [speedPopoverOpen]);
 
   useEffect(() => {
+    if (!themePopoverOpen) return;
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      if (themePopoverRef.current && !themePopoverRef.current.contains(e.target as Node)) {
+        setThemePopoverOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setThemePopoverOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [themePopoverOpen]);
+
+  const activeThemeMeta = getAppThemeMeta(appTheme);
+
+  useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
     saveStorage(STORAGE_KEYS.theme, theme);
 
+    if (appTheme === DEFAULT_APP_THEME_ID) {
+      root.removeAttribute('data-app-theme');
+    } else {
+      root.setAttribute('data-app-theme', appTheme);
+    }
+    saveStorage(STORAGE_KEYS.appTheme, appTheme);
+
+    const meta = getAppThemeMeta(appTheme);
+    root.style.backgroundColor = theme === 'dark' ? meta.canvasDark : meta.canvasLight;
+
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      themeMeta.setAttribute('content', theme === 'dark' ? '#090517' : '#E5D8FA');
+      themeMeta.setAttribute(
+        'content',
+        theme === 'dark' ? meta.themeColorDark : meta.themeColorLight
+      );
     }
 
     try {
@@ -524,7 +572,7 @@ export default function App() {
     } catch {
       // Ignore SystemBars native call errors on unsupported WebViews
     }
-  }, [theme]);
+  }, [theme, appTheme]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -640,9 +688,6 @@ export default function App() {
     vocabCategoryOverrides[item.id]
       ? { ...item, category: vocabCategoryOverrides[item.id] }
       : item
-  );
-  const availableVocabCategories = Array.from(
-    new Set([...DEFAULT_VOCAB_CATEGORIES, ...customVocabCategories])
   );
   const allSlangs = [
     ...customSlangs,
@@ -1287,15 +1332,18 @@ export default function App() {
             x2="22"
             y2="2"
           >
-            <stop offset="0%" stopColor="#6D28D9" />
-            <stop offset="55%" stopColor="#C026D3" />
-            <stop offset="100%" stopColor="#F59E0B" />
+            <stop offset="0%" stopColor={activeThemeMeta.navGradient[0]} />
+            <stop offset="55%" stopColor={activeThemeMeta.navGradient[1]} />
+            <stop offset="100%" stopColor={activeThemeMeta.navGradient[2]} />
           </linearGradient>
         </defs>
       </svg>
 
       {/* Compact Sticky Fantasy Top Bar */}
-      <header className="sticky top-0 z-30 pt-safe px-safe bg-[#EBE0FB]/90 dark:bg-[#0D091E]/92 backdrop-blur-md border-b border-purple-300/75 dark:border-amber-300/18 dark:shadow-[0_4px_24px_-8px_rgba(4,2,14,0.75)]">
+      <header
+        data-theme-shell="header"
+        className="sticky top-0 z-30 pt-safe px-safe backdrop-blur-md border-b dark:shadow-[0_4px_24px_-8px_rgba(4,2,14,0.75)]"
+      >
         <div className="max-w-7xl mx-auto h-14 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
@@ -1419,6 +1467,112 @@ export default function App() {
               )}
             </div>
 
+            <div ref={themePopoverRef} className="relative hidden sm:block">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setThemePopoverOpen((o) => !o);
+                }}
+                aria-label={
+                  uiLang === 'fa'
+                    ? 'انتخاب تم برنامه'
+                    : uiLang === 'es'
+                      ? 'Elegir tema'
+                      : 'Choose theme'
+                }
+                title={
+                  uiLang === 'fa'
+                    ? `تم: ${activeThemeMeta.nameFa}`
+                    : `Theme: ${activeThemeMeta.nameEn}`
+                }
+                aria-expanded={themePopoverOpen}
+                className="min-h-[40px] min-w-[40px] px-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-300/80 dark:border-purple-700/80 bg-white/95 dark:bg-[#17112E] text-purple-900 dark:text-amber-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 shadow-2xs transition-colors shrink-0"
+              >
+                <span
+                  className="h-3.5 w-3.5 rounded-full border border-white/90 shadow-2xs shrink-0"
+                  style={{
+                    background: `linear-gradient(135deg, ${activeThemeMeta.preview.primary} 0%, ${activeThemeMeta.preview.accent} 100%)`,
+                  }}
+                />
+                <Palette className="h-4 w-4 shrink-0" />
+              </button>
+
+              {themePopoverOpen && (
+                <div
+                  dir={t.dir}
+                  className={`absolute top-12 ${
+                    t.dir === 'rtl' ? 'left-0' : 'right-0'
+                  } z-50 w-72 rounded-2xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#17112E] shadow-xl p-3 space-y-2`}
+                >
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-purple-100 dark:border-purple-800/70">
+                    <span className="text-xs font-extrabold text-purple-950 dark:text-white">
+                      {uiLang === 'fa'
+                        ? 'تم برنامه'
+                        : uiLang === 'es'
+                          ? 'Tema visual'
+                          : 'App theme'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSfx('pop');
+                        setTheme((curr) => (curr === 'dark' ? 'light' : 'dark'));
+                      }}
+                      className="text-[11px] font-bold text-purple-700 dark:text-amber-300 hover:underline"
+                    >
+                      {theme === 'dark'
+                        ? uiLang === 'fa'
+                          ? 'حالت روز'
+                          : 'Light'
+                        : uiLang === 'fa'
+                          ? 'حالت شب'
+                          : 'Dark'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {APP_THEMES.map((item) => {
+                      const active = appTheme === item.id;
+                      const label =
+                        uiLang === 'fa'
+                          ? item.nameFa
+                          : uiLang === 'es'
+                            ? item.nameEs
+                            : item.nameEn;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            playSfx('pop');
+                            setAppTheme(item.id);
+                          }}
+                          aria-pressed={active}
+                          className={`rounded-xl border px-2 py-2 flex items-center gap-2 text-start transition-colors ${
+                            active
+                              ? 'border-purple-600 dark:border-amber-400 bg-purple-50 dark:bg-[#1E1638] text-purple-950 dark:text-white'
+                              : 'border-purple-200/70 dark:border-purple-800/70 hover:border-purple-400 text-slate-700 dark:text-purple-200'
+                          }`}
+                        >
+                          <span
+                            className="h-5 w-5 rounded-lg shrink-0 flex items-center justify-center shadow-2xs"
+                            style={{
+                              background: `linear-gradient(135deg, ${item.preview.primary} 0%, ${item.preview.secondary} 62%, ${item.preview.accent} 100%)`,
+                            }}
+                          >
+                            {active && <Check className="h-3 w-3 text-white stroke-[3]" />}
+                          </span>
+                          <span className="text-[11px] font-bold leading-tight truncate">
+                            {label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => {
@@ -1490,21 +1644,10 @@ export default function App() {
             learnedSlangIds={learnedSlangIds}
             learnedVerbInfinitives={learnedVerbInfinitives}
             completedLessons={stats.completedLessons}
-            availableVocabCategories={availableVocabCategories}
             mascot={mascot}
             onEarnXp={handleEarnXp}
             onLogMistake={handleLogMistake}
             onLogMistakes={handleLogMistakes}
-            onAddVocabItem={(item) => {
-              const key = item.es.trim().toLowerCase();
-              if (!key) return;
-              if (!allVocab.some((v) => v.es.trim().toLowerCase() === key)) {
-                playSfx('save');
-                setCustomVocab((prev) =>
-                  prev.some((v) => v.es.trim().toLowerCase() === key) ? prev : [item, ...prev]
-                );
-              }
-            }}
             onTapWord={handleTapWord}
             onAudioError={setToastError}
           />
@@ -1688,6 +1831,7 @@ export default function App() {
         isOpen={settingsOpen}
         uiLang={uiLang}
         theme={theme}
+        appTheme={appTheme}
         sfxOn={sfxOn}
         userLevel={userLevel}
         vocab={allVocab}
@@ -1701,6 +1845,7 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         onChangeUiLang={setUiLang}
         onToggleTheme={() => setTheme((curr) => (curr === 'dark' ? 'light' : 'dark'))}
+        onSelectAppTheme={setAppTheme}
         onToggleSfx={() => {
           const next = !sfxOn;
           setSfxEnabled(next);
@@ -1774,7 +1919,8 @@ export default function App() {
               ? 'Navegación móvil'
               : 'Mobile navigation'
         }
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-l from-[#EFE7FC]/95 via-[#F8F5FE]/95 to-[#FBF3E4]/95 dark:from-[#1B1433]/96 dark:via-[#17112B]/96 dark:to-[#221A2C]/96 backdrop-blur-md border-t border-purple-200/70 dark:border-amber-200/16 shadow-[0_-4px_22px_-6px_rgba(109,40,217,0.09)] dark:shadow-[0_-8px_28px_-8px_rgba(4,2,12,0.75)] pb-safe"
+        data-theme-shell="nav"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md border-t pb-safe"
       >
         <div className="grid grid-cols-8 h-[64px]">
           {navItems.map((item) => {
@@ -1783,25 +1929,25 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
+                data-theme-shell="nav-item"
+                data-active={active ? 'true' : 'false'}
                 onClick={() => handleSelectTab(item.id)}
                 aria-label={item.label}
                 className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
-                  active
-                    ? 'text-[#7C3AED] dark:text-[#C084FC] font-extrabold'
-                    : 'text-[#6D28D9]/80 dark:text-[#C4B5FD] hover:text-[#7C3AED] dark:hover:text-white font-semibold'
+                  active ? 'font-extrabold' : 'font-semibold'
                 }`}
               >
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 inset-x-3 h-[2.5px] rounded-b-full bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#D97706] dark:from-[#A855F7] dark:to-[#FBBF24]"
+                    data-theme-shell="nav-bar"
+                    className="absolute top-0 inset-x-3 h-[2.5px] rounded-b-full"
                   />
                 )}
                 <span
+                  data-theme-shell={active ? 'nav-icon-active' : undefined}
                   className={`relative h-7 w-7 rounded-xl inline-flex items-center justify-center transition-all ${
-                    active
-                      ? 'bg-gradient-to-tr from-[#7C3AED] to-[#9333EA] text-white shadow-[0_4px_12px_-3px_rgba(124,58,237,0.55)] ring-1 ring-purple-500/40 dark:from-[#8B5CF6] dark:to-[#A855F7] dark:text-white dark:ring-purple-400/50'
-                      : 'text-[#6D28D9]/85 dark:text-[#C4B5FD]'
+                    active ? 'text-white ring-1 ring-white/30' : ''
                   }`}
                 >
                   {item.icon}
