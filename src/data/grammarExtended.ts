@@ -1445,6 +1445,805 @@ const TOPICS: Topic[] = [
       { question: 'بگو «این کار را همان‌طور که به تو نشان دادم انجام بده».', answer: 'Hazlo tal y como te enseñé.', translation: 'این کار را همان‌طور که به تو نشان دادم انجام بده.', explanation: 'روش مشخص و واقعی با indicativo.' }
     ]
   },
+  {
+    "id": "gr-a2-preterito-indefinido",
+    "level": "A2",
+    "titleFa": "گذشتهٔ ساده برای رویدادهای تمام‌شده",
+    "titleEs": "Pretérito Indefinido",
+    "summaryFa": "ساخت و کاربرد گذشتهٔ ساده، فعل‌های باقاعده و بی‌قاعده، و تفاوت آن با گذشتهٔ استمراری.",
+    "explanationFa": "از Pretérito Indefinido برای رویدادهایی استفاده می‌کنیم که در گذشته آغاز و تمام شده‌اند و آن‌ها را به‌عنوان رخدادهای کامل‌شده روایت می‌کنیم. قیدهایی مانند ayer، anoche، la semana pasada و en 2022 اغلب با این زمان می‌آیند. در برابر آن، imperfecto معمولاً پس‌زمینه، وضعیت یا عادت گذشته را توصیف می‌کند.",
+    "rules": [
+      {
+        "label": "پایان فعل‌های -ar",
+        "formulaEs": "-é · -aste · -ó · -amos · -asteis · -aron",
+        "meaningFa": "برای نمونه: hablé، hablaste، habló، hablamos، hablasteis، hablaron."
+      },
+      {
+        "label": "پایان فعل‌های -er و -ir",
+        "formulaEs": "-í · -iste · -ió · -imos · -isteis · -ieron",
+        "meaningFa": "برای نمونه: comí، comiste، comió؛ viví، viviste، vivió."
+      },
+      {
+        "label": "ریشه‌های بی‌قاعدهٔ پرتکرار",
+        "formulaEs": "tener → tuv- · estar → estuv- · hacer → hic-/hiz- · ir/ser → fu-",
+        "meaningFa": "این فعل‌ها الگوی ویژه دارند؛ شکل‌های آن‌ها را همراه با مثال یاد بگیر."
+      },
+      {
+        "label": "تغییر املایی در اول‌شخص مفرد",
+        "formulaEs": "buscar → busqué · llegar → llegué · empezar → empecé",
+        "meaningFa": "برای حفظ تلفظ، در شکل yo تغییرهای املایی رخ می‌دهد."
+      },
+      {
+        "label": "قیدهای زمانی",
+        "formulaEs": "ayer · anoche · el lunes pasado · en 2020",
+        "meaningFa": "این عبارت‌ها بازه‌ای تمام‌شده در گذشته را مشخص می‌کنند."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Ayer hablé con mi profesora después de clase.",
+        "fa": "دیروز بعد از کلاس با معلمم صحبت کردم.",
+        "noteFa": "رویداد مشخص و تمام‌شده با ayer."
+      },
+      {
+        "es": "El tren salió a las ocho y llegó a tiempo.",
+        "fa": "قطار ساعت هشت حرکت کرد و به‌موقع رسید.",
+        "noteFa": "دو رویداد کامل‌شده در توالی زمانی."
+      },
+      {
+        "es": "La semana pasada fuimos a Toledo.",
+        "fa": "هفتهٔ گذشته به تولدو رفتیم.",
+        "noteFa": "ir در گذشتهٔ ساده شکل بی‌قاعدهٔ fuimos دارد."
+      },
+      {
+        "es": "Cuando era pequeña, vivía cerca del mar, pero en 2018 me mudé a Madrid.",
+        "fa": "وقتی کوچک بودم نزدیک دریا زندگی می‌کردم، اما در سال ۲۰۱۸ به مادرید نقل مکان کردم.",
+        "noteFa": "vivía پس‌زمینهٔ گذشته را می‌سازد و me mudé رویداد کامل‌شده را بیان می‌کند."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "فعل hablar را برای yo در گذشتهٔ ساده صرف کن.",
+        "promptEs": "Ayer yo ___ con Ana.",
+        "options": [
+          "hablaba",
+          "hablé",
+          "he hablado",
+          "hablaré"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "با ayer یک زمان گذشتهٔ تمام‌شده داریم؛ شکل yo از hablar برابر hablé است."
+      },
+      {
+        "questionFa": "شکل درست فعل tener را انتخاب کن.",
+        "promptEs": "El año pasado Marta ___ mucho trabajo.",
+        "options": [
+          "tenía",
+          "tuvo",
+          "tiene",
+          "ha tenido"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "گذشتهٔ سادهٔ tener برای سوم‌شخص مفرد tuvo است."
+      },
+      {
+        "questionFa": "شکل اول‌شخص مفرد فعل buscar را انتخاب کن.",
+        "promptEs": "Ayer ___ mis llaves durante una hora.",
+        "options": [
+          "buscé",
+          "busqué",
+          "buscó",
+          "buscaba"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "برای حفظ صدای /ک/ پیش از e، در شکل yo حرف c به qu تبدیل می‌شود: busqué."
+      },
+      {
+        "questionFa": "کدام جمله رویداد کامل‌شده را بیان می‌کند؟",
+        "promptEs": "Anoche ___ una película.",
+        "options": [
+          "veía",
+          "vi",
+          "veo",
+          "veré"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "anoche بازهٔ زمانی بسته است؛ برای دیدن فیلم به‌عنوان رویداد تمام‌شده vi می‌آید."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) چه وقت از Indefinido استفاده می‌کنیم؟",
+        "body": "وقتی می‌خواهیم بگوییم چه اتفاقی افتاد، چه زمانی انجام شد و تمام شد، از این زمان استفاده می‌کنیم: Ayer compré un libro. El tren llegó a las diez. El año pasado viajamos a Sevilla."
+      },
+      {
+        "title": "۲) الگوی باقاعده را از حفظ کن",
+        "body": "برای -ar از é, aste, ó, amos, asteis, aron استفاده کن. برای -er و -ir پایان‌ها í, iste, ió, imos, isteis, ieron هستند. دقت کن که nosotros در فعل‌های -ar و -ir گاهی از نظر نوشتاری با حال یکسان است؛ قید زمانی و بافت جمله معنا را روشن می‌کند."
+      },
+      {
+        "title": "۳) بی‌قاعده‌ها را گروه‌بندی کن",
+        "body": "ser و ir هر دو شکل‌های fui, fuiste, fue, fuimos, fuisteis, fueron دارند. tener به tuv-، estar به estuv-، poder به pud-، poner به pus-، venir به vin- و querer به quis- تبدیل می‌شود. در hacer شکل سوم‌شخص مفرد hizo است."
+      },
+      {
+        "title": "۴) Indefinido یا Imperfecto؟",
+        "body": "Indefinido رویداد را به‌عنوان اتفاقی کامل‌شده جلو می‌برد: Ayer llovió. Imperfecto وضعیت یا پس‌زمینه را توصیف می‌کند: Antes llovía mucho. در روایت می‌توان هر دو را کنار هم داشت: Caminaba por el parque cuando empezó a llover."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "Ayer he ido al médico.",
+        "correct": "Ayer fui al médico.",
+        "why": "در کاربرد معیار اسپانیای اسپانیا، ayer یک بازهٔ زمانی تمام‌شده است و معمولاً با Indefinido می‌آید."
+      },
+      {
+        "wrong": "Ayer yo hablaba con Ana y terminé la conversación.",
+        "correct": "Ayer hablé con Ana y terminé la conversación.",
+        "why": "اگر منظور یک مکالمهٔ مشخص و تمام‌شده باشد، Indefinido طبیعی است؛ hablaba بیشتر حالت یا روند را نشان می‌دهد."
+      },
+      {
+        "wrong": "Ayer busqué mis llaves y las buscé otra vez.",
+        "correct": "Ayer busqué mis llaves y las busqué otra vez.",
+        "why": "در اول‌شخص مفرد فعل‌های -car، تغییر c به qu لازم است."
+      }
+    ],
+    "practice": [
+      {
+        "question": "بگو «دیروز یک کتاب خریدم و آن را در خانه خواندم».",
+        "answer": "Ayer compré un libro y lo leí en casa.",
+        "translation": "دیروز یک کتاب خریدم و آن را در خانه خواندم.",
+        "explanation": "دو عمل کامل‌شده در بازهٔ بستهٔ ayer با Indefinido می‌آیند."
+      },
+      {
+        "question": "با ser یا ir یک جمله دربارهٔ آخر هفتهٔ گذشته بساز.",
+        "answer": "El fin de semana pasado fui al museo.",
+        "translation": "آخر هفتهٔ گذشته به موزه رفتم.",
+        "explanation": "گذشتهٔ سادهٔ ir و ser هر دو از ریشهٔ fu- ساخته می‌شوند."
+      }
+    ]
+  },
+  {
+    "id": "gr-a2-preterito-perfecto-indicativo",
+    "level": "A2",
+    "titleFa": "گذشتهٔ نقلی اخباری و ارتباط آن با زمان حال",
+    "titleEs": "Pretérito Perfecto de Indicativo",
+    "summaryFa": "ساخت he/has/ha + participio و تشخیص تفاوت آن با گذشتهٔ ساده در اسپانیای اسپانیا.",
+    "explanationFa": "Pretérito Perfecto از فعل haber در زمان حال و اسم مفعول ساخته می‌شود. در اسپانیای اسپانیا این زمان برای تجربه‌های تا اکنون و رویدادهای واقع‌شده در بازه‌هایی که هنوز باز هستند، مانند hoy و esta semana، بسیار رایج است. برای بازه‌های بسته‌ای مانند ayer یا el año pasado معمولاً Indefinido به کار می‌رود. در دیگر گونه‌های اسپانیایی، به‌ویژه در بخش‌هایی از آمریکای لاتین، توزیع این دو زمان می‌تواند متفاوت باشد.",
+    "rules": [
+      {
+        "label": "صرف haber در زمان حال",
+        "formulaEs": "he · has · ha · hemos · habéis · han",
+        "meaningFa": "فعل کمکی haber بر اساس فاعل صرف می‌شود."
+      },
+      {
+        "label": "اسم مفعول باقاعده",
+        "formulaEs": "-ar → -ado · -er/-ir → -ido",
+        "meaningFa": "hablar → hablado؛ comer → comido؛ vivir → vivido."
+      },
+      {
+        "label": "اسم مفعول‌های بی‌قاعده",
+        "formulaEs": "hacer → hecho · ver → visto · escribir → escrito · volver → vuelto · abrir → abierto",
+        "meaningFa": "برخی فعل‌های پرکاربرد اسم مفعول ویژه دارند."
+      },
+      {
+        "label": "بازهٔ زمانی هنوز باز",
+        "formulaEs": "hoy · esta semana · este mes · este año",
+        "meaningFa": "در اسپانیای اسپانیا معمولاً برای بازه‌های هنوز تمام‌نشده از Pretérito Perfecto استفاده می‌شود."
+      },
+      {
+        "label": "جایگاه ضمیر بازتابی",
+        "formulaEs": "Me he levantado. · Nos hemos vestido.",
+        "meaningFa": "ضمیر پیش از haber می‌آید؛ اسم مفعول با فاعل تطبیق داده نمی‌شود."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Hoy he estudiado dos horas.",
+        "fa": "امروز دو ساعت درس خوانده‌ام.",
+        "noteFa": "امروز هنوز بازهٔ زمانی جاری است."
+      },
+      {
+        "es": "Esta semana hemos visto dos películas.",
+        "fa": "این هفته دو فیلم دیده‌ایم.",
+        "noteFa": "تجربه در بازهٔ esta semana که هنوز تمام نشده است."
+      },
+      {
+        "es": "¿Has estado alguna vez en Granada?",
+        "fa": "تا به حال در گرانادا بوده‌ای؟",
+        "noteFa": "پرسش دربارهٔ تجربه تا زمان حال."
+      },
+      {
+        "es": "Todavía no he terminado el informe.",
+        "fa": "هنوز گزارش را تمام نکرده‌ام.",
+        "noteFa": "todavía no برای کاری که تا این لحظه انجام نشده است."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "haber را برای yo انتخاب کن.",
+        "promptEs": "Hoy ___ preparado la cena.",
+        "options": [
+          "he",
+          "ha",
+          "había",
+          "hube"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "برای yo در زمان حالِ haber از he استفاده می‌کنیم: he preparado."
+      },
+      {
+        "questionFa": "اسم مفعول درست فعل hacer کدام است؟",
+        "promptEs": "Esta mañana he ___ los ejercicios.",
+        "options": [
+          "hacido",
+          "hecho",
+          "hació",
+          "hacer"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "اسم مفعول hacer بی‌قاعده است: hecho."
+      },
+      {
+        "questionFa": "در اسپانیای اسپانیا کدام زمان با بازهٔ بستهٔ ayer طبیعی‌تر است؟",
+        "promptEs": "Ayer ___ al centro.",
+        "options": [
+          "he ido",
+          "fui",
+          "iba",
+          "iré"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "ayer بازهٔ تمام‌شده است؛ معمولاً Indefinido می‌آید."
+      },
+      {
+        "questionFa": "کدام گزینه دربارهٔ تجربه تا اکنون درست است؟",
+        "promptEs": "Nunca ___ comida japonesa.",
+        "options": [
+          "probé",
+          "he probado",
+          "probaba",
+          "probaré"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "برای تجربهٔ زندگی تا زمان حال، nunca he probado طبیعی است."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) فرمول را مرحله‌به‌مرحله بساز",
+        "body": "ابتدا haber را در زمان حال صرف کن و سپس participio ثابت فعل اصلی را بیاور: he hablado، has comido، ha vivido، hemos salido. اسم مفعول در این زمان با جنس و شمار فاعل تغییر نمی‌کند: María ha llegado؛ María y Ana han llegado."
+      },
+      {
+        "title": "۲) تفاوت بازهٔ باز و بسته",
+        "body": "در اسپانیای اسپانیا: Hoy he hablado con Ana، اما Ayer hablé con Ana. همچنین esta semana he trabajado و la semana pasada trabajé. این راهنما الگوی رایج است، نه قانون یکسان در تمام کشورهای اسپانیایی‌زبان."
+      },
+      {
+        "title": "۳) تجربه و نتیجهٔ مرتبط با اکنون",
+        "body": "برای تجربه تا این لحظه می‌گوییم ¿Has visitado Valencia alguna vez? و برای کاری که اثرش اکنون مهم است: He perdido las llaves (الان کلیدها را ندارم). با ya، todavía no، nunca و alguna vez بسیار رایج است."
+      },
+      {
+        "title": "۴) اسم مفعول‌های بی‌قاعده و ضمیرها",
+        "body": "شکل‌های hecho، dicho، visto، escrito، puesto، vuelto، abierto، muerto و roto را جداگانه یاد بگیر. در فعل بازتابی ضمیر پیش از haber قرار می‌گیرد: Me he despertado. با haber اسم مفعول ثابت می‌ماند."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "Ayer he visto a Marta.",
+        "correct": "Ayer vi a Marta.",
+        "why": "در اسپانیای اسپانیا برای ayer که بازه‌ای بسته است معمولاً Indefinido به کار می‌رود."
+      },
+      {
+        "wrong": "He hacido los deberes.",
+        "correct": "He hecho los deberes.",
+        "why": "اسم مفعول hacer، یعنی hecho، بی‌قاعده است."
+      },
+      {
+        "wrong": "Me he levantada temprano.",
+        "correct": "Me he levantado temprano.",
+        "why": "اسم مفعول در زمان مرکب با haber از نظر جنس و شمار تغییر نمی‌کند."
+      }
+    ],
+    "practice": [
+      {
+        "question": "بگو «امروز تا حالا سه ایمیل نوشته‌ام».",
+        "answer": "Hoy he escrito tres correos.",
+        "translation": "امروز تا حالا سه ایمیل نوشته‌ام.",
+        "explanation": "hoy بازهٔ هنوز باز است و escribir اسم مفعول بی‌قاعدهٔ escrito دارد."
+      },
+      {
+        "question": "تفاوت این دو زمان را با یک جفت جمله نشان بده: امروز / دیروز.",
+        "answer": "Hoy he ido al mercado. / Ayer fui al mercado.",
+        "translation": "امروز به بازار رفته‌ام. / دیروز به بازار رفتم.",
+        "explanation": "زمان اول بازهٔ جاری و زمان دوم بازهٔ بسته را بیان می‌کند."
+      }
+    ]
+  },
+  {
+    "id": "gr-b1-presente-subjuntivo",
+    "level": "B1",
+    "titleFa": "حال التزامی: ساخت، بی‌قاعدگی و کاربرد",
+    "titleEs": "Presente de Subjuntivo",
+    "summaryFa": "ساخت شش شخص، ریشهٔ yo، فعل‌های بی‌قاعده و کاربرد subjuntivo در خواسته، احساس، تردید و بندهای زمانی.",
+    "explanationFa": "Subjuntivo یک وجه دستوری است، نه صرفاً یک زمان. Presente de Subjuntivo در بند وابسته برای بیان خواسته، احساس، ارزیابی، تردید، نفی باور و برخی رویدادهای آینده به کار می‌رود. برای انتخاب آن، معنای جمله و رابطهٔ بند اصلی و وابسته را بررسی کن؛ صرفاً دیدن que به‌تنهایی کافی نیست.",
+    "rules": [
+      {
+        "label": "ساخت از yo در حال اخباری",
+        "formulaEs": "hablo → hable · como → coma · vivo → viva",
+        "meaningFa": "پایان -o را بردار و پایان‌های وجه مخالف را اضافه کن."
+      },
+      {
+        "label": "پایان فعل‌های -ar",
+        "formulaEs": "-e · -es · -e · -emos · -éis · -en",
+        "meaningFa": "برای نمونه: hable، hables، hable، hablemos، habléis، hablen."
+      },
+      {
+        "label": "پایان فعل‌های -er و -ir",
+        "formulaEs": "-a · -as · -a · -amos · -áis · -an",
+        "meaningFa": "برای نمونه: coma و viva."
+      },
+      {
+        "label": "بی‌قاعده‌های اصلی",
+        "formulaEs": "ser → sea · estar → esté · ir → vaya · haber → haya · saber → sepa · dar → dé",
+        "meaningFa": "این فعل‌ها صورت‌های ویژه دارند و باید تمرین شوند."
+      },
+      {
+        "label": "تغییرات املایی",
+        "formulaEs": "buscar → busque · llegar → llegue · empezar → empiece",
+        "meaningFa": "تغییر املایی برای حفظ صدای فعل انجام می‌شود."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Quiero que vengas a la exposición.",
+        "fa": "می‌خواهم به نمایشگاه بیایی.",
+        "noteFa": "خواستن با دو فاعل متفاوت، بند وابسته را به subjuntivo می‌برد."
+      },
+      {
+        "es": "Me alegra que estés aquí.",
+        "fa": "خوشحالم که اینجا هستی.",
+        "noteFa": "احساس و واکنش عاطفی + que + subjuntivo."
+      },
+      {
+        "es": "No creo que Marta tenga razón.",
+        "fa": "فکر نمی‌کنم مارتا حق داشته باشد.",
+        "noteFa": "نفی باور با no creo que معمولاً subjuntivo می‌گیرد."
+      },
+      {
+        "es": "Te llamaré cuando llegue a casa.",
+        "fa": "وقتی به خانه برسم با تو تماس می‌گیرم.",
+        "noteFa": "در بند زمانی دربارهٔ رویداد آینده، subjuntivo می‌آید."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "فعل decir را در حال التزامی برای tú صرف کن.",
+        "promptEs": "Quiero que tú ___ la verdad.",
+        "options": [
+          "dices",
+          "digas",
+          "dijiste",
+          "dirás"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "خواستن با دو فاعل متفاوت + que + presente de subjuntivo: digas."
+      },
+      {
+        "questionFa": "شکل فعل ir برای nosotros کدام است؟",
+        "promptEs": "Espero que nosotros ___ juntos.",
+        "options": [
+          "vamos",
+          "vayamos",
+          "iremos",
+          "fuimos"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "ir در presente de subjuntivo برای nosotros برابر vayamos است."
+      },
+      {
+        "questionFa": "برای رویداد آینده در بند زمانی، شکل درست را انتخاب کن.",
+        "promptEs": "Cuando ___, empezaremos.",
+        "options": [
+          "llegas",
+          "llegues",
+          "llegarás",
+          "llegaste"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "وقتی llegada هنوز در آینده رخ نداده، پس از cuando از subjuntivo استفاده می‌شود."
+      },
+      {
+        "questionFa": "کدام جمله برای بیان یک واقعیت قطعی مناسب‌تر است؟",
+        "promptEs": "Sé que Marta ___ en Madrid.",
+        "options": [
+          "vive",
+          "viva",
+          "viviera",
+          "viviese"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "sé que واقعیت را تأیید می‌کند؛ بنابراین indicativo vive می‌آید."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) ساخت را از شکل yo پیدا کن",
+        "body": "در بیشتر فعل‌ها شکل yo در حال اخباری را بگیر، o پایانی را بردار و پایان‌های مخالف را اضافه کن: tengo → tenga، conozco → conozca، hago → haga. این روش بسیاری از بی‌قاعدگی‌ها را هم منتقل می‌کند."
+      },
+      {
+        "title": "۲) پایان‌های شش شخص",
+        "body": "برای -ar از e, es, e, emos, éis, en استفاده می‌شود. برای -er و -ir از a, as, a, amos, áis, an استفاده می‌شود. مثال: hable، comas، vivamos، escribáis."
+      },
+      {
+        "title": "۳) چه وقت به subjuntivo نیاز داریم؟",
+        "body": "پس از خواسته و توصیه (quiero que vengas)، احساس (me alegra que estés)، ارزیابی (es importante que practiques)، تردید یا نفی باور (no creo que sea) اغلب subjuntivo می‌آید. در جملهٔ تأییدی sé que viene، indicativo را حفظ می‌کنیم."
+      },
+      {
+        "title": "۴) آینده در بند وابسته",
+        "body": "پس از cuando، en cuanto، hasta que و antes de que وقتی به عملی انجام‌نشده در آینده اشاره می‌کنیم، subjuntivo می‌آید: Te avisaré cuando termine. برای عادت یا واقعیت تکراری، indicativo ممکن است: Siempre te aviso cuando termino."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "Quiero que vienes mañana.",
+        "correct": "Quiero que vengas mañana.",
+        "why": "خواستن با دو فاعل متفاوت، بند وابسته را با presente de subjuntivo می‌آورد."
+      },
+      {
+        "wrong": "No creo que tiene razón.",
+        "correct": "No creo que tenga razón.",
+        "why": "با no creo que گوینده باور را تأیید نمی‌کند؛ subjuntivo مناسب است."
+      },
+      {
+        "wrong": "Te llamaré cuando llegarás.",
+        "correct": "Te llamaré cuando llegues.",
+        "why": "در بند زمانی با رویداد آینده، به‌جای آیندهٔ اخباری از presente de subjuntivo استفاده می‌شود."
+      }
+    ],
+    "practice": [
+      {
+        "question": "بگو «امیدوارم بتوانیم فردا بیاییم».",
+        "answer": "Espero que podamos venir mañana.",
+        "translation": "امیدوارم بتوانیم فردا بیاییم.",
+        "explanation": "poder برای nosotros در subjuntivo برابر podamos است."
+      },
+      {
+        "question": "بگو «شک دارم که آن‌ها حقیقت را بدانند».",
+        "answer": "Dudo que sepan la verdad.",
+        "translation": "شک دارم که آن‌ها حقیقت را بدانند.",
+        "explanation": "dudar que معمولاً presente de subjuntivo می‌گیرد و saber به sepan تبدیل می‌شود."
+      }
+    ]
+  },
+  {
+    "id": "gr-b1-condicional-simple",
+    "level": "B1",
+    "titleFa": "شرطی ساده: احتمال، فرض و درخواست مؤدبانه",
+    "titleEs": "Condicional Simple",
+    "summaryFa": "ساخت شرطی از مصدر کامل، ریشه‌های بی‌قاعده، و کاربرد در فرض‌های حال و درخواست‌های مؤدبانه.",
+    "explanationFa": "Condicional Simple با افزودن پایان‌ها به مصدر کامل ساخته می‌شود. برای بیان موقعیت فرضی، خواسته یا ترجیح، درخواست مؤدبانه و گاهی احتمال یا حدس دربارهٔ گذشته به کار می‌رود. در شرطی فرضیِ حال، پس از si معمولاً imperfecto de subjuntivo و در نتیجه condicional simple می‌آید.",
+    "rules": [
+      {
+        "label": "پایان‌های شرطی",
+        "formulaEs": "-ía · -ías · -ía · -íamos · -íais · -ían",
+        "meaningFa": "این پایان‌ها به مصدر کامل اضافه می‌شوند و برای هر سه گروه یکسان‌اند."
+      },
+      {
+        "label": "نمونهٔ باقاعده",
+        "formulaEs": "hablar → hablaría · comer → comería · vivir → viviría",
+        "meaningFa": "مصدر حذف نمی‌شود؛ پایان شرطی به انتهای آن افزوده می‌شود."
+      },
+      {
+        "label": "ریشه‌های بی‌قاعده",
+        "formulaEs": "tener → tendr- · hacer → har- · poder → podr- · salir → saldr- · venir → vendr-",
+        "meaningFa": "ریشه‌های بی‌قاعده همان ریشه‌هایی هستند که در futuro simple نیز استفاده می‌شوند."
+      },
+      {
+        "label": "شرط فرضی",
+        "formulaEs": "si + imperfecto de subjuntivo → condicional simple",
+        "meaningFa": "Si tuviera tiempo, viajaría más."
+      },
+      {
+        "label": "درخواست مؤدبانه",
+        "formulaEs": "¿Podrías ayudarme? · Me gustaría un café.",
+        "meaningFa": "شرطی لحن درخواست یا خواسته را نرم‌تر و مؤدبانه‌تر می‌کند."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Si viviera en España, hablaría español todos los días.",
+        "fa": "اگر در اسپانیا زندگی می‌کردم، هر روز اسپانیایی صحبت می‌کردم.",
+        "noteFa": "شرط فرضی: viviera در بند si و hablaría در نتیجه."
+      },
+      {
+        "es": "¿Podrías explicármelo otra vez, por favor?",
+        "fa": "ممکن است لطفاً یک بار دیگر آن را برایم توضیح بدهی؟",
+        "noteFa": "درخواست مؤدبانه با podrías."
+      },
+      {
+        "es": "Me gustaría estudiar diseño en Madrid.",
+        "fa": "دوست داشتم در مادرید طراحی بخوانم.",
+        "noteFa": "بیان خواسته یا ترجیح با me gustaría."
+      },
+      {
+        "es": "Serían las diez cuando terminó la reunión.",
+        "fa": "وقتی جلسه تمام شد، احتمالاً ساعت ده بود.",
+        "noteFa": "شرطی می‌تواند برای حدس یا تخمین دربارهٔ گذشته به کار رود."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "فعل hablar را برای yo در شرطی صرف کن.",
+        "promptEs": "Yo ___ contigo si tuviera tiempo.",
+        "options": [
+          "hablaré",
+          "hablaba",
+          "hablaría",
+          "habría hablado"
+        ],
+        "correctIndex": 2,
+        "explanationFa": "مصدر hablar + پایان شرطی برای yo = hablaría."
+      },
+      {
+        "questionFa": "شکل بی‌قاعدهٔ فعل poder کدام است؟",
+        "promptEs": "¿___ ayudarme un momento?",
+        "options": [
+          "Poderías",
+          "Podrías",
+          "Puedrías",
+          "Podías"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "ریشهٔ شرطی poder برابر podr- است؛ بنابراین podrías."
+      },
+      {
+        "questionFa": "پس از si در شرط فرضی چه وجهی می‌آید؟",
+        "promptEs": "Si ___ más dinero, compraría una casa.",
+        "options": [
+          "tendría",
+          "tengo",
+          "tuviera",
+          "tendré"
+        ],
+        "correctIndex": 2,
+        "explanationFa": "پس از si در شرط فرضیِ حال، imperfecto de subjuntivo می‌آید؛ نتیجه با condicional simple ساخته می‌شود."
+      },
+      {
+        "questionFa": "درخواست مؤدبانه را انتخاب کن.",
+        "promptEs": "___ cerrar la ventana, por favor?",
+        "options": [
+          "Puedes",
+          "Podrías",
+          "Pudiste",
+          "Podrás"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "podrías درخواست را مؤدبانه‌تر از puedes بیان می‌کند."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) مصدر کامل را نگه دار",
+        "body": "برخلاف futuro simple که به ریشه و پایان‌های آینده نیاز دارد، در شرطی باقاعده مصدر کامل حفظ می‌شود: hablaría، comerías، viviríamos. پایان‌های شرطی برای -ar، -er و -ir یکسان‌اند."
+      },
+      {
+        "title": "۲) ریشه‌های بی‌قاعده",
+        "body": "ریشه‌های مهم را کنار آینده یاد بگیر: decir → dir-، hacer → har-، poder → podr-، poner → pondr-، querer → querr-، saber → sabr-، salir → saldr-، tener → tendr-، venir → vendr-، haber → habr-، caber → cabr- و valer → valdr-."
+      },
+      {
+        "title": "۳) جملهٔ شرطی فرضی",
+        "body": "برای تصور وضعیت غیرواقعی یا بعید در حال و آینده: Si tuviera más tiempo, aprendería italiano. پس از si، condicional نگذار؛ شکل شرطی در بند نتیجه می‌آید."
+      },
+      {
+        "title": "۴) درخواست و احتمال",
+        "body": "¿Podrías repetirlo? و Me gustaría hablar contigo نمونه‌های مؤدبانه‌اند. همچنین ¿Dónde estaría Ana? می‌تواند حدسی دربارهٔ مکان آنا در گذشته یا زمان مرجع باشد."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "Si tendría tiempo, viajaría.",
+        "correct": "Si tuviera tiempo, viajaría.",
+        "why": "در شرطی فرضی نوع دوم، پس از si از imperfecto de subjuntivo استفاده می‌شود."
+      },
+      {
+        "wrong": "Yo podería ayudarte.",
+        "correct": "Yo podría ayudarte.",
+        "why": "poder ریشهٔ بی‌قاعدهٔ podr- دارد."
+      },
+      {
+        "wrong": "Me gustaría que vienes.",
+        "correct": "Me gustaría que vinieras.",
+        "why": "پس از خواسته در شرطی، بند وابسته معمولاً imperfecto de subjuntivo می‌گیرد."
+      }
+    ],
+    "practice": [
+      {
+        "question": "به شکل مؤدبانه بپرس «ممکن است آهسته‌تر صحبت کنید؟».",
+        "answer": "¿Podría hablar más despacio?",
+        "translation": "ممکن است آهسته‌تر صحبت کنید؟",
+        "explanation": "podría برای درخواست محترمانه از usted مناسب است."
+      },
+      {
+        "question": "یک جملهٔ شرطی فرضی دربارهٔ سفر بساز.",
+        "answer": "Si tuviera vacaciones, viajaría por España.",
+        "translation": "اگر تعطیلات داشتم، در اسپانیا سفر می‌کردم.",
+        "explanation": "si + imperfecto de subjuntivo و سپس condicional simple."
+      }
+    ]
+  },
+  {
+    "id": "gr-a2-imperativo-afirmativo",
+    "level": "A2",
+    "titleFa": "امر مثبت: دستور، درخواست و جایگاه ضمیرها",
+    "titleEs": "Imperativo Afirmativo",
+    "summaryFa": "ساخت امر برای tú، vosotros، usted، ustedes و nosotros، فعل‌های بی‌قاعده و چسباندن ضمیرها.",
+    "explanationFa": "امر مثبت برای دستور، درخواست، راهنمایی و پیشنهاد استفاده می‌شود. در tú بسیاری از فعل‌ها از شکل سوم‌شخص مفرد حال اخباری استفاده می‌کنند؛ اما چند فعل بسیار پرکاربرد بی‌قاعده‌اند. شکل‌های رسمی usted و ustedes، و نیز nosotros از presente de subjuntivo می‌آیند. در اسپانیای اسپانیا vosotros برای خطاب دوستانهٔ جمع رایج است.",
+    "rules": [
+      {
+        "label": "امر tú در فعل‌های باقاعده",
+        "formulaEs": "hablar → habla · comer → come · vivir → vive",
+        "meaningFa": "برای بیشتر فعل‌های باقاعده، شکل سوم‌شخص مفرد حال اخباری استفاده می‌شود."
+      },
+      {
+        "label": "هفت بی‌قاعدهٔ مهم tú",
+        "formulaEs": "di · haz · ve · pon · sal · sé · ten · ven",
+        "meaningFa": "به ترتیب از decir، hacer، ir، poner، salir، ser، tener و venir ساخته شده‌اند."
+      },
+      {
+        "label": "امر vosotros",
+        "formulaEs": "مصدر بدون r + d: hablad · comed · vivid",
+        "meaningFa": "الگوی رایج امر مثبت جمع دوستانه در اسپانیا."
+      },
+      {
+        "label": "امر رسمی و پیشنهاد",
+        "formulaEs": "hable (usted) · hablen (ustedes) · hablemos (nosotros)",
+        "meaningFa": "این شکل‌ها از presente de subjuntivo گرفته می‌شوند."
+      },
+      {
+        "label": "ضمیرها به انتهای امر می‌چسبند",
+        "formulaEs": "dime · explícamelo · levántate · sentémonos",
+        "meaningFa": "در امر مثبت ضمیر به فعل می‌چسبد و گاهی برای حفظ تکیه آکسان لازم است."
+      },
+      {
+        "label": "امر منفی",
+        "formulaEs": "no + presente de subjuntivo: no hables · no comáis",
+        "meaningFa": "در امر منفی ضمیر پیش از فعل می‌آید: no me lo digas."
+      }
+    ],
+    "examples": [
+      {
+        "es": "Habla más despacio, por favor.",
+        "fa": "لطفاً آهسته‌تر صحبت کن.",
+        "noteFa": "امر مثبت tú از habla ساخته شده است."
+      },
+      {
+        "es": "Haced los ejercicios antes de salir.",
+        "fa": "پیش از بیرون رفتن تمرین‌ها را انجام دهید.",
+        "noteFa": "در اسپانیای اسپانیا، vosotros از مصدر بدون r و با d ساخته می‌شود."
+      },
+      {
+        "es": "Dígame su nombre, por favor.",
+        "fa": "لطفاً نامتان را به من بگویید.",
+        "noteFa": "امر رسمی usted از presente de subjuntivo می‌آید و ضمیر به آن می‌چسبد."
+      },
+      {
+        "es": "Sentémonos aquí y hablemos un momento.",
+        "fa": "بیایید اینجا بنشینیم و کمی صحبت کنیم.",
+        "noteFa": "امر پیشنهادی nosotros برای دعوت به انجام کاری با هم."
+      },
+      {
+        "es": "Levantaos temprano, pero no os acostéis tarde.",
+        "fa": "زود بیدار شوید، اما دیر نخوابید.",
+        "noteFa": "در امر مثبت vosotros ضمیر به فعل می‌چسبد؛ در منفی پیش از فعل قرار می‌گیرد."
+      }
+    ],
+    "quiz": [
+      {
+        "questionFa": "امر مثبت tú فعل hacer کدام است؟",
+        "promptEs": "___ los deberes antes de cenar.",
+        "options": [
+          "Haces",
+          "Haz",
+          "Hace",
+          "Haga"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "hacer از بی‌قاعده‌های امر tú است: haz."
+      },
+      {
+        "questionFa": "امر vosotros فعل comer را انتخاب کن.",
+        "promptEs": "___ aquí, por favor.",
+        "options": [
+          "Comed",
+          "Coméis",
+          "Coman",
+          "Come"
+        ],
+        "correctIndex": 0,
+        "explanationFa": "برای vosotros، مصدر comer بدون r و با d می‌شود comed."
+      },
+      {
+        "questionFa": "جای درست ضمیر را انتخاب کن.",
+        "promptEs": "___ la verdad, por favor. (decir + me)",
+        "options": [
+          "Me di",
+          "Dime",
+          "Di me",
+          "Me dices"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "در امر مثبت ضمیر به انتهای فعل می‌چسبد: dime."
+      },
+      {
+        "questionFa": "برای پیشنهاد «بیایید شروع کنیم» کدام درست است؟",
+        "promptEs": "___ ahora.",
+        "options": [
+          "Empezamos",
+          "Empecemos",
+          "Empezad",
+          "Empieza"
+        ],
+        "correctIndex": 1,
+        "explanationFa": "امر پیشنهادی nosotros از presente de subjuntivo می‌آید: empecemos."
+      }
+    ],
+    "sections": [
+      {
+        "title": "۱) شکل tú را بساز",
+        "body": "در فعل‌های باقاعده، شکل سوم‌شخص مفرد حال را به کار ببر: habla، come، vive. هشت فعل بی‌قاعدهٔ مهم را حفظ کن: di، haz، ve، pon، sal، sé، ten، ven."
+      },
+      {
+        "title": "۲) vosotros و شکل‌های رسمی",
+        "body": "برای vosotros حرف r مصدر را به d تبدیل کن: hablad، comed، vivid. برای usted، ustedes و nosotros از subjuntivo حال استفاده می‌شود: hable، hablen، hablemos. این تفاوت در اسپانیای اسپانیا مهم است."
+      },
+      {
+        "title": "۳) ضمیر در امر مثبت",
+        "body": "ضمیرهای مفعولی و بازتابی به انتهای فعل می‌چسبند: dímelo، cómpralo، levántate. وقتی ضمیر به فعل افزوده می‌شود، تکیهٔ اصلی را حفظ کن؛ به همین دلیل در برخی شکل‌ها آکسان نوشتاری لازم می‌شود."
+      },
+      {
+        "title": "۴) تفاوت مثبت و منفی",
+        "body": "مثبت: Levántate. منفی: No te levantes. مثبت: Dímelo. منفی: No me lo digas. در امر مثبت ضمیرها به انتهای فعل می‌چسبند؛ در منفی پیش از فعل صرف‌شده قرار می‌گیرند."
+      },
+      {
+        "title": "۵) امر بازتابی vosotros",
+        "body": "در بسیاری از فعل‌های بازتابی vosotros، d پایانی حذف می‌شود: levantad + os → levantaos؛ comed + os → comeos؛ vestid + os → vestíos. فعل irse شکل ویژهٔ idos دارد."
+      }
+    ],
+    "commonMistakes": [
+      {
+        "wrong": "Haces los deberes ahora.",
+        "correct": "Haz los deberes ahora.",
+        "why": "برای دستور مستقیم به tú، شکل امر بی‌قاعدهٔ hacer برابر haz است."
+      },
+      {
+        "wrong": "Me di la verdad.",
+        "correct": "Dime la verdad.",
+        "why": "در امر مثبت، ضمیر مفعولی به انتهای فعل می‌چسبد."
+      },
+      {
+        "wrong": "No levántate todavía.",
+        "correct": "No te levantes todavía.",
+        "why": "در امر منفی، ضمیر پیش از فعل و فعل در presente de subjuntivo می‌آید."
+      },
+      {
+        "wrong": "Vestid + os → vestos.",
+        "correct": "Vestid + os → vestíos.",
+        "why": "در امر بازتابی vosotros برای فعل‌های -ir، شکل درست با حفظ تکیه vestíos است."
+      }
+    ],
+    "practice": [
+      {
+        "question": "به یک دوست بگو «آن را برایم توضیح بده».",
+        "answer": "Explícamelo.",
+        "translation": "آن را برایم توضیح بده.",
+        "explanation": "در امر مثبت ضمیرهای me و lo به انتهای فعل می‌چسبند."
+      },
+      {
+        "question": "به چند دوست در اسپانیا بگو «زود بیدار شوید».",
+        "answer": "Levantaos temprano.",
+        "translation": "زود بیدار شوید.",
+        "explanation": "امر مثبت بازتابی vosotros: levantad + os → levantaos."
+      }
+    ]
+  }
 ];
 
 export const EXTENDED_GRAMMAR_LESSONS: GrammarLesson[] = TOPICS.map((topic) => ({
