@@ -712,7 +712,12 @@ export function normalizeVerbEntry(entry: VerbEntry): VerbEntry {
           ? row.form === '—'
           : row.form.trim().length > 0 && row.form !== '—';
       });
-    if (hasUsableForms) {
+    // These entries previously had incorrect offline irregular forms. Regenerate
+    // them on upgrade so older saved conjugation tables cannot retain the mistakes.
+    const normalizedBaseVerb = getReflexiveBaseVerb(entry.infinitive).verb;
+    const mustRefreshCorrectedIrregular =
+      ['haber', 'caber', 'valer', 'satisfacer'].includes(normalizedBaseVerb);
+    if (hasUsableForms && !mustRefreshCorrectedIrregular) {
       tenses[key] = rows as ConjugationForm[];
     }
   }
