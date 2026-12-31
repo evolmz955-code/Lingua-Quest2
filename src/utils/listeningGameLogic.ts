@@ -166,12 +166,24 @@ export function shuffleQuestionOptions(
   question: ListeningGameQuestion,
   seed: number
 ): ListeningGameQuestion {
-  const validOptions = question.options.map((o) => String(o || '').trim()).filter(Boolean);
-  if (validOptions.length < 2) return question;
-  const safeCorrectIdx =
-    question.correctIndex >= 0 && question.correctIndex < validOptions.length
-      ? question.correctIndex
-      : 0;
+  const rawOptions = Array.isArray(question.options) ? question.options : [];
+  const originalCorrectOption =
+    Number.isInteger(question.correctIndex) && question.correctIndex >= 0
+      ? rawOptions[question.correctIndex]
+      : undefined;
+  const correctText =
+    typeof originalCorrectOption === 'string' ? originalCorrectOption.trim() : '';
+  const validOptions = Array.from(
+    new Set(
+      rawOptions
+        .filter((option): option is string => typeof option === 'string')
+        .map((option) => option.trim())
+        .filter(Boolean)
+    )
+  );
+  const safeCorrectIdx = correctText ? validOptions.indexOf(correctText) : -1;
+  // Never silently turn a malformed question into one whose first option is marked correct.
+  if (validOptions.length < 2 || safeCorrectIdx < 0) return question;
 
   const indexed = validOptions.map((text, idx) => ({
     text,
@@ -225,6 +237,11 @@ export function normalizeAndValidateListeningChallenge(
     const questionEs = typeof q.questionEs === 'string' ? q.questionEs.trim() : '';
     const explanationFa = typeof q.explanationFa === 'string' ? q.explanationFa.trim() : '';
     const rawOpts = Array.isArray(q.options) ? q.options : [];
+    const rawCorrect = Number.isInteger(q.correctIndex) ? Number(q.correctIndex) : -1;
+    const originalCorrectOption =
+      rawCorrect >= 0 && typeof rawOpts[rawCorrect] === 'string'
+        ? String(rawOpts[rawCorrect]).trim()
+        : '';
     const options = Array.from(
       new Set(
         rawOpts
@@ -233,10 +250,10 @@ export function normalizeAndValidateListeningChallenge(
           .filter((o) => o.length > 0)
       )
     ).slice(0, 4);
+    const safeCorrectIndex = originalCorrectOption ? options.indexOf(originalCorrectOption) : -1;
 
-    if ((!questionFa && !questionEs) || options.length < 3) return;
-    const rawCorrect = Number.isInteger(q.correctIndex) ? Number(q.correctIndex) : 0;
-    const safeCorrectIndex = rawCorrect >= 0 && rawCorrect < options.length ? rawCorrect : 0;
+    // Drop malformed questions rather than assigning a potentially incorrect answer.
+    if ((!questionFa && !questionEs) || options.length < 3 || safeCorrectIndex < 0) return;
 
     const prepared = shuffleQuestionOptions(
       {
