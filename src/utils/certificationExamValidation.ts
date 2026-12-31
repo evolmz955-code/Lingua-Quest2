@@ -346,7 +346,7 @@ export function getOfficialTaskBlueprint(
         'One short personal email, postcard, or message with five three-option questions.',
         'Nine very short notes, signs, notices, or advertisements; match six statements to six of the nine texts.',
         'Nine short illustrated advertisements or catalog items; match six personal statements to the six suitable texts.',
-        'One short practical text, notice, timetable, menu or advertisement followed by eight incomplete sentences. Complete each sentence using information stated in the text; preserve the sentence-completion (gap-fill) task type.',
+        'One short informative or practical public text (such as an announcement, timetable, menu, ticket or advertisement) with eight three-option factual questions. The candidate reads the text and selects A, B or C for each item.',
       ],
       A2: [
         'One everyday personal email, letter, or message with 5 three-option questions.',
@@ -428,7 +428,7 @@ export function getOfficialTaskBlueprint(
         },
         {
           kind: 'dialogue',
-          note: 'One extended 2-speaker informal conversation (strictly HOMBRE: and MUJER: turns, NO numbered speakers), with six three-option questions about specific information, opinions and details from the conversation.',
+          note: 'One extended 2-speaker informal conversation (strictly HOMBRE: and MUJER: turns, NO numbered speakers), with six speaker-attribution questions. For EVERY item, the only three options must be exactly HOMBRE, MUJER, and NINGUNO DE LOS DOS; ask which person expressed the statement, or whether neither did.',
         },
       ],
       B2: [
