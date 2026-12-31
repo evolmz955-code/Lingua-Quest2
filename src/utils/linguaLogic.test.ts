@@ -1928,6 +1928,25 @@ test('account data service and mergeAccountSnapshots preserve saved words and pr
   }
 });
 
+test('account snapshots preserve awarded grammar lesson IDs through sanitation and merging', async () => {
+  const { createEmptyAccountSnapshot, mergeAccountSnapshots, sanitizeAccountSnapshot } = await import('./accountSync');
+
+  const local = createEmptyAccountSnapshot();
+  local.stats.awardedGrammarIds = ['gr-a1-el-tiempo', 'gr-a1-el-tiempo', '', 'gr-a2-ayuda'];
+  const remote = createEmptyAccountSnapshot();
+  remote.stats.awardedGrammarIds = ['gr-a2-ayuda', 'gr-b1-opiniones'];
+
+  const sanitized = sanitizeAccountSnapshot(local);
+  assert.deepEqual(sanitized.stats.awardedGrammarIds, ['gr-a1-el-tiempo', 'gr-a2-ayuda']);
+
+  const merged = mergeAccountSnapshots(local, remote);
+  assert.deepEqual(merged.stats.awardedGrammarIds, [
+    'gr-a2-ayuda',
+    'gr-b1-opiniones',
+    'gr-a1-el-tiempo',
+  ]);
+});
+
 test('suggestVocabularyCategory assigns tapped lookup words to semantic curriculum categories cleanly', () => {
   assert.equal(
     inferVocabularyCategory('tostada', DEFAULT_VOCAB_CATEGORIES, 'نان تست'),
@@ -4449,6 +4468,68 @@ test('listening game enforces 2-listen reveal gate, Spanish Q&A, and non-repeati
   assert.equal(mistakes[0].wrongText, validated.questions[0].options[wrongIdx]);
   assert.equal(mistakes[0].correctedText, validated.questions[0].options[validated.questions[0].correctIndex]);
   assert.equal(mistakes[0].level, 'B1');
+});
+
+test('listening option cleanup keeps the semantically correct answer after blanks and duplicates', async () => {
+  const { normalizeAndValidateListeningChallenge, shuffleQuestionOptions } = await import('./listeningGameLogic');
+
+  const challenge = normalizeAndValidateListeningChallenge(
+    {
+      examFormat: 'DELE',
+      level: 'A2',
+      titleEs: 'Una visita al mercado',
+      scriptEs: 'Esta mañana he visitado el mercado y he comprado fruta fresca para preparar la comida.',
+      questions: [
+        {
+          id: 'duplicate-before-correct',
+          questionFa: 'کدام گزینه درست است؟',
+          questionEs: '¿Qué opción es correcta?',
+          options: ['Incorrecta', 'Incorrecta', 'Respuesta correcta', 'Otra opción'],
+          correctIndex: 2,
+          explanationFa: 'پاسخ در متن آمده است.',
+        },
+        {
+          id: 'blank-before-correct',
+          questionFa: 'کدام گزینه درست است؟',
+          questionEs: '¿Qué opción es correcta?',
+          options: ['', 'Opción equivocada', 'Respuesta correcta', 'Otra opción'],
+          correctIndex: 2,
+          explanationFa: 'پاسخ در متن آمده است.',
+        },
+        {
+          id: 'invalid-entry-before-correct',
+          questionFa: 'کدام گزینه درست است؟',
+          questionEs: '¿Qué opción es correcta?',
+          options: ['Incorrecta', null, 'Respuesta correcta', 'Otra opción'],
+          correctIndex: 2,
+          explanationFa: 'پاسخ در متن آمده است.',
+        },
+      ],
+    },
+    { sourceEngine: 'ai', seed: 531 }
+  );
+
+  assert.equal(challenge.questions.length, 3);
+  for (const question of challenge.questions) {
+    assert.equal(
+      question.options[question.correctIndex],
+      'Respuesta correcta',
+      'Question ' + question.id + ' must keep its original correct answer'
+    );
+  }
+
+  const shuffled = shuffleQuestionOptions(
+    {
+      id: 'direct-cleanup',
+      questionFa: 'سؤال',
+      questionEs: '¿Qué opción es correcta?',
+      options: ['', 'Incorrecta', 'Correcta', 'Incorrecta'],
+      correctIndex: 2,
+      explanationFa: 'پاسخ درست.',
+    },
+    19
+  );
+  assert.equal(shuffled.options[shuffled.correctIndex], 'Correcta');
 });
 
 test('multi-speaker listening scripts assign distinct voices across formats and fallback tiers', async () => {
