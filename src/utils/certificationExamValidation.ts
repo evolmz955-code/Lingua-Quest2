@@ -138,6 +138,7 @@ export const SIELE_SHARED_BANK_SIZES: Record<string, number> = {
   'reading-4': 10,
   'listening-1': 15,
   'listening-3': 11,
+  'listening-6': 12,
 };
 
 export function expectedTaskFormatForCertification(
@@ -149,7 +150,7 @@ export function expectedTaskFormatForCertification(
   if (family === 'SIELE') {
     if (section === 'reading' && (taskIndex === 2 || taskIndex === 3)) return 'matching';
     if (section === 'reading' && taskIndex === 4) return 'gap-fill';
-    if (section === 'listening' && (taskIndex === 0 || taskIndex === 2)) return 'matching';
+    if (section === 'listening' && (taskIndex === 0 || taskIndex === 2 || taskIndex === 5)) return 'matching';
     return 'multiple-choice';
   }
 
@@ -298,8 +299,8 @@ export function getOfficialTaskBlueprint(
           note: 'One extended formal academic or professional talk/lecture by ONE single continuous speaker (PONENTE: ..., 1 voice only, NO numbered speakers), six 3-option questions.',
         },
         {
-          kind: 'dialogue',
-          note: 'One complex formal 2-speaker panel discussion or specialist debate (strictly MODERADORA: and ESPECIALISTA: turns, NO numbered speakers), six 3-option questions.',
+          kind: 'single',
+          note: 'One extended formal academic or professional conference monologue by ONE speaker (PONENTE: ..., no numbered speakers); match the six main ideas expressed to six of twelve Spanish descriptions in a shared option bank (six unused distractors).',
         },
       ];
       const spec = specs[taskIndex] || specs[0];
@@ -476,7 +477,7 @@ function validateObjectiveTask(
   if (
     params.family === 'SIELE' &&
     params.section === 'listening' &&
-    (index === 0 || index === 2) &&
+    (index === 0 || index === 2 || index === 5) &&
     new Set(task.items.map((item) => item.correctIndex)).size !== task.items.length
   ) {
     return `پاسخ‌های صحیح در تکلیف ${index + 1} تکراری هستند.`;
