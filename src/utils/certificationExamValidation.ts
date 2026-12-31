@@ -563,7 +563,12 @@ export function normalizeAndValidateCertificationTasks(
   }
 
   const normalized: CertificationExamTaskLike[] = rawTasks.map((task, index) => {
-    const expectedFormat = expectedTaskFormatForCertification(params.family, params.section, index);
+    const expectedFormat = expectedTaskFormatForCertification(
+      params.family,
+      params.section,
+      index,
+      params.level || 'A2'
+    );
     const expectedBankSize = expectedMatchingBankSizeForCertification(
       params.family,
       params.level || 'A2',
