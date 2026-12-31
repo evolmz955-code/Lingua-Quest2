@@ -878,9 +878,9 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     const requireUniqueBankSelection =
       family === 'SIELE' &&
       currentSection === 'listening' &&
-      task.taskNumber === 6 &&
+      [1, 3, 6].includes(task.taskNumber) &&
       task.taskFormat === 'matching' &&
-      task.optionBankEs?.length === 12;
+      [15, 11, 12].includes(task.optionBankEs?.length || 0);
     return (
       <div key={key} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#18122E] p-3.5 space-y-3">
         <p className="text-sm font-semibold text-purple-950 dark:text-white">
