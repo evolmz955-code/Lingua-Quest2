@@ -2580,7 +2580,7 @@ test('SIELE speaking blueprints follow the five official interaction and express
   assert.match(notes[3], /three spoken questions/i);
   assert.match(notes[3], /2-3 minutes/i);
   assert.match(notes[4], /C1 expression/i);
-  assert.match(notes[4], /structured 3-4 minute monologue/i);
+  assert.match(notes[4], /structured 3-4-minute monologue/i);
   assert.match(notes[4], /two minutes to prepare/i);
 });
 
@@ -2818,7 +2818,7 @@ test('SIELE matching formats, candidate selections and writing lengths follow th
   const sieleReadingNotes = Array.from({ length: 5 }, (_, index) =>
     getOfficialTaskBlueprint('SIELE', 'ALL', 'reading', index).formatNoteEs
   );
-  assert.match(sieleReadingNotes[0], /40-80 words each/i);
+  assert.match(sieleReadingNotes[0], /each 40-80 words/i);
   assert.match(sieleReadingNotes[1], /250-300 words/i);
   assert.match(sieleReadingNotes[2], /100-120 words/i);
   assert.match(sieleReadingNotes[3], /230-280 words each/i);
