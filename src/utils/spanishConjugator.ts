@@ -28,6 +28,7 @@ const PRESENT_IRREGULAR: Record<string, string[]> = {
   ver: ['veo', 'ves', 've', 'vemos', 'veis', 'ven'],
   dar: ['doy', 'das', 'da', 'damos', 'dais', 'dan'],
   haber: ['he', 'has', 'ha', 'hemos', 'habéis', 'han'],
+  satisfacer: ['satisfago', 'satisfaces', 'satisface', 'satisfacemos', 'satisfacéis', 'satisfacen'],
   elegir: ['elijo', 'eliges', 'elige', 'elegimos', 'elegís', 'eligen'],
   seguir: ['sigo', 'sigues', 'sigue', 'seguimos', 'seguís', 'siguen'],
   conseguir: ['consigo', 'consigues', 'consigue', 'conseguimos', 'conseguís', 'consiguen'],
@@ -61,6 +62,8 @@ const PRETERITE_IRREGULAR: Record<string, string[]> = {
   traer: ['traje', 'trajiste', 'trajo', 'trajimos', 'trajisteis', 'trajeron'],
   dar: ['di', 'diste', 'dio', 'dimos', 'disteis', 'dieron'],
   ver: ['vi', 'viste', 'vio', 'vimos', 'visteis', 'vieron'],
+  haber: ['hube', 'hubiste', 'hubo', 'hubimos', 'hubisteis', 'hubieron'],
+  satisfacer: ['satisfice', 'satisficiste', 'satisfizo', 'satisficimos', 'satisficisteis', 'satisficieron'],
   andar: ['anduve', 'anduviste', 'anduvo', 'anduvimos', 'anduvisteis', 'anduvieron'],
   caber: ['cupe', 'cupiste', 'cupo', 'cupimos', 'cupisteis', 'cupieron'],
   conducir: ['conduje', 'condujiste', 'condujo', 'condujimos', 'condujisteis', 'condujeron'],
@@ -104,6 +107,7 @@ const SUBJUNCTIVE_IRREGULAR: Record<string, string[]> = {
   traducir: ['traduzca', 'traduzcas', 'traduzca', 'traduzcamos', 'traduzcáis', 'traduzcan'],
   producir: ['produzca', 'produzcas', 'produzca', 'produzcamos', 'produzcáis', 'produzcan'],
   reducir: ['reduzca', 'reduzcas', 'reduzca', 'reduzcamos', 'reduzcáis', 'reduzcan'],
+  satisfacer: ['satisfaga', 'satisfagas', 'satisfaga', 'satisfagamos', 'satisfagáis', 'satisfagan'],
 };
 
 const FUTURE_STEMS: Record<string, string> = {
@@ -118,6 +122,7 @@ const FUTURE_STEMS: Record<string, string> = {
   decir: 'dir',
   caber: 'cabr',
   haber: 'habr',
+  valer: 'valdr',
 };
 
 const FUTURE_ENDINGS = ['é', 'ás', 'á', 'emos', 'éis', 'án'];
@@ -678,10 +683,9 @@ export function normalizeVerbEntry(entry: VerbEntry): VerbEntry {
     entry.tenses && typeof entry.tenses === 'object'
       ? (entry.tenses as Partial<Record<VerbTenseKey, ConjugationForm[]>>)
       : {};
-  const tenses: Record<VerbTenseKey, ConjugationForm[]> = {
-    ...generated.tenses,
-    ...savedTenses,
-  };
+  // Start from the current supported tense set. This intentionally drops obsolete
+  // keys that may still exist in snapshots saved by older app versions.
+  const tenses: Record<VerbTenseKey, ConjugationForm[]> = { ...generated.tenses };
 
   for (const key of Object.keys(generated.tenses) as VerbTenseKey[]) {
     const rows = savedTenses[key];
@@ -693,8 +697,16 @@ export function normalizeVerbEntry(entry: VerbEntry): VerbEntry {
       Array.isArray(rows) &&
       rows.length === expectedPronouns.length &&
       rows.every((row, index) => row?.pronoun === expectedPronouns[index]);
-    if (!hasExpectedPronouns) {
-      tenses[key] = generated.tenses[key];
+    const hasUsableForms =
+      hasExpectedPronouns &&
+      rows.every((row, index) =>
+        typeof row?.form === 'string' &&
+        (key === 'Imperativo' || key === 'Imperativo negativo') && index === 0
+          ? row.form === '—'
+          : row.form.trim().length > 0 && row.form !== '—'
+      );
+    if (hasUsableForms) {
+      tenses[key] = rows as ConjugationForm[];
     }
   }
 
