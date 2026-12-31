@@ -645,8 +645,9 @@ export function buildExamDeck(params: {
         grammar: sameLevelGrammar.length > 0 ? sameLevelGrammar : params.grammar,
         verbs: params.verbs,
         mode: 'grammar',
-        limit: count * 2,
+        limit: Math.max(count * 3, 24),
         seed,
+        excludeIds: params.excludeIds,
       });
       for (const item of extraGrammar) {
         if (pool.length >= count * 2) break;
@@ -675,6 +676,7 @@ export function buildExamDeck(params: {
     const levelGrammar = filteredGrammar.length > 0 ? filteredGrammar : params.grammar;
     const formatSalt = params.scopeType === 'dele' ? 101 : params.scopeType === 'siele' ? 211 : 0;
 
+    const drawLimit = Math.max(count * 3, 24);
     let rawForLevel: GameQuizItem[] = [];
     if (difficulty === 'easy') {
       // Easy: prioritize straightforward vocab recognition & direct grammar quiz
@@ -683,16 +685,18 @@ export function buildExamDeck(params: {
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'vocab',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + lvlIdx * 17,
+        excludeIds: params.excludeIds,
       });
       const gItems = buildGameDeck({
         vocab: levelVocab,
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'grammar',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + lvlIdx * 23,
+        excludeIds: params.excludeIds,
       });
       rawForLevel = vItems.flatMap((v, idx) => (gItems[idx] ? [v, gItems[idx]] : [v]));
     } else if (difficulty === 'very_hard') {
@@ -702,24 +706,27 @@ export function buildExamDeck(params: {
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'cloze',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + lvlIdx * 31,
+        excludeIds: params.excludeIds,
       });
       const gItems = buildGameDeck({
         vocab: levelVocab,
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'grammar',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + lvlIdx * 37,
+        excludeIds: params.excludeIds,
       });
       const vbItems = buildGameDeck({
         vocab: levelVocab,
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'verb',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + lvlIdx * 41,
+        excludeIds: params.excludeIds,
       });
       rawForLevel = gItems.flatMap((g, idx) =>
         [g, vbItems[idx], clzItems[idx]].filter((x): x is GameQuizItem => Boolean(x))
@@ -731,16 +738,18 @@ export function buildExamDeck(params: {
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'grammar',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + formatSalt + lvlIdx * 19,
+        excludeIds: params.excludeIds,
       });
       const clzItems = buildGameDeck({
         vocab: levelVocab,
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'cloze',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + formatSalt + lvlIdx * 29,
+        excludeIds: params.excludeIds,
       });
       rawForLevel = gItems.flatMap((g, idx) => (clzItems[idx] ? [g, clzItems[idx]] : [g]));
     } else if (params.scopeType === 'siele') {
@@ -750,24 +759,27 @@ export function buildExamDeck(params: {
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'vocab',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + formatSalt + lvlIdx * 23,
+        excludeIds: params.excludeIds,
       });
       const vbItems = buildGameDeck({
         vocab: levelVocab,
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'verb',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + formatSalt + lvlIdx * 31,
+        excludeIds: params.excludeIds,
       });
       const gItems = buildGameDeck({
         vocab: levelVocab,
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'grammar',
-        limit: Math.max(count, 10),
+        limit: drawLimit,
         seed: seed + formatSalt + lvlIdx * 37,
+        excludeIds: params.excludeIds,
       });
       rawForLevel = vItems.flatMap((v, idx) =>
         [vbItems[idx], v, gItems[idx]].filter((x): x is GameQuizItem => Boolean(x))
@@ -778,8 +790,9 @@ export function buildExamDeck(params: {
         grammar: levelGrammar,
         verbs: params.verbs,
         mode: 'mixed',
-        limit: Math.max(count * 2, 16),
+        limit: drawLimit,
         seed: seed + lvlIdx * 19,
+        excludeIds: params.excludeIds,
       });
     }
 

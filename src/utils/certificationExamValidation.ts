@@ -1,6 +1,57 @@
 import type { CefrLevel, MistakeCategory, NewMistakeInput } from '../types';
 import { parseExamListeningScript } from './examAudioLogic';
 
+export function normalizeLoadedExamTasks(rawTasks: unknown): CertificationExamTaskLike[] {
+  if (!Array.isArray(rawTasks)) return [];
+  return rawTasks.map((raw, index) => {
+    const task = (raw && typeof raw === 'object' ? raw : {}) as Partial<CertificationExamTaskLike>;
+    const taskFormat: CertificationTaskFormat =
+      task.taskFormat === 'matching' || task.taskFormat === 'gap-fill' ? task.taskFormat : 'multiple-choice';
+    const rawItems = Array.isArray(task.items) ? task.items : [];
+    const items = rawItems.map((rawItem) => {
+      const item = (rawItem && typeof rawItem === 'object' ? rawItem : {}) as Partial<
+        CertificationExamTaskLike['items'][number]
+      >;
+      return {
+        promptFa: String(item.promptFa || '').trim(),
+        promptEs: String(item.promptEs || '').trim(),
+        options: Array.isArray(item.options) ? item.options.map((opt) => String(opt || '').trim()) : [],
+        correctIndex: Number.isFinite(Number(item.correctIndex)) ? Number(item.correctIndex) : 0,
+        explanationFa: String(item.explanationFa || '').trim(),
+        ...(item.optionGroup === 1 || item.optionGroup === 2 ? { optionGroup: item.optionGroup } : {}),
+      };
+    });
+    const optionBankEs = Array.isArray(task.optionBankEs)
+      ? task.optionBankEs.map((opt) => String(opt || '').trim()).filter(Boolean)
+      : [];
+    const followUpsEs = Array.isArray(task.followUpsEs)
+      ? task.followUpsEs.map((f) => String(f || '').trim()).filter(Boolean)
+      : [];
+    const imagePromptEs =
+      typeof task.imagePromptEs === 'string' && task.imagePromptEs.trim()
+        ? task.imagePromptEs.trim()
+        : undefined;
+
+    return {
+      taskNumber:
+        Number.isInteger(Number(task.taskNumber)) && Number(task.taskNumber) > 0
+          ? Number(task.taskNumber)
+          : index + 1,
+      titleFa: String(task.titleFa || 'تکلیف ' + (index + 1)).trim(),
+      titleEs: String(task.titleEs || 'Tarea ' + (index + 1)).trim(),
+      instructionsFa: String(task.instructionsFa || '').trim(),
+      stimulusEs: String(task.stimulusEs || '').trim(),
+      taskFormat,
+      optionBankEs,
+      items,
+      minWords: Math.max(0, Number(task.minWords) || 0),
+      maxWords: Math.max(0, Number(task.maxWords) || 0),
+      followUpsEs,
+      preparationSeconds: Math.max(0, Number(task.preparationSeconds) || 0),
+      ...(imagePromptEs ? { imagePromptEs } : {}),
+    };
+  });
+}
 export type CertificationTaskFormat = 'multiple-choice' | 'matching' | 'gap-fill';
 
 export interface CertificationExamTaskLike {
@@ -41,6 +92,47 @@ export function isSpeakingPhotoTask(
   return /\b(foto|fotograf[ií]a|imagen|retrato|ilustraci[oó]n)\b|توصیف تصویر|توصیف عکس|عکس زیر|تصویر زیر/i.test(
     combined
   );
+}
+
+export function isChartOrDataPhotoPrompt(text: string): boolean {
+  const normalized = String(text || '').replace(/\u200c/g, ' ');
+  return /\b(gr[aá]fic[oa]|diagrama|infograf[ií]a|encuesta|estad[ií]stica|barras|porcentaje|tabla de datos|datos num[eé]ricos)\b|نمودار|اینفوگرافیک|آمار|درصد|جدول زیر|جدول مقابل|جدول بالا/i.test(
+    normalized
+  );
+}
+
+export function isPosterOrNoticePhotoPrompt(text: string): boolean {
+  const normalized = String(text || '').replace(/\u200c/g, ' ');
+  if (isChartOrDataPhotoPrompt(normalized)) return false;
+  return /\b(cartel|p[oó]ster|folleto|anuncio|horario|programa de actividades|aviso|invitaci[oó]n impresa)\b|پوستر|بروشور|آگهی|اطلاعیه|برنامه زمان‌بندی|برنامه زمانی/i.test(
+    normalized
+  );
+}
+
+export function isExamPhotoTask(
+  task: Pick<
+    Partial<CertificationExamTaskLike>,
+    'taskNumber' | 'titleFa' | 'titleEs' | 'instructionsFa' | 'stimulusEs' | 'imagePromptEs' | 'followUpsEs'
+  >,
+  family: 'DELE' | 'SIELE',
+  level: string,
+  section: 'reading' | 'listening' | 'writing' | 'speaking'
+): boolean {
+  if (section === 'speaking') {
+    return isSpeakingPhotoTask(task, family, level, 'speaking');
+  }
+  if (section === 'writing') {
+    if (task.imagePromptEs && task.imagePromptEs.trim().length > 8) return true;
+    const followUps = Array.isArray(task.followUpsEs) ? task.followUpsEs.join(' ') : '';
+    const combined = `${task.titleEs || ''} ${task.titleFa || ''} ${task.instructionsFa || ''} ${task.stimulusEs || ''} ${followUps}`.replace(
+      /\u200c/g,
+      ' '
+    );
+    return /\b(foto|fotograf[ií]a|imagen|im[aá]genes|retrato|ilustraci[oó]n|vi[ñn]eta|dibujo|gr[aá]fic[oa]|diagrama|infograf[ií]a|tabla|mapa|plano|cartel|p[oó]ster|folleto|c[oó]mic|observa la escena|mira la escena)\b|با توجه به تصویر|با نگاه به تصویر|با دیدن تصویر|با مشاهده تصویر|بر اساس تصویر|از روی تصویر|مطابق تصویر|توصیف تصویر|توضیح تصویر|تصویر زیر|تصویر مقابل|تصویر روبرو|تصویر بالا|این تصویر|یک تصویر|در تصویر|به تصویر|روی تصویر|از تصویر|تصویری که|تصاویر|با توجه به عکس|با نگاه به عکس|با دیدن عکس|با مشاهده عکس|بر اساس عکس|از روی عکس|مطابق عکس|توصیف عکس|توضیح عکس|عکس زیر|عکس مقابل|عکس روبرو|عکس بالا|این عکس|یک عکس|در عکس|به عکس|روی عکس|از عکس|عکسی که|عکس ها|عکسها|نمودار|اینفوگرافیک|پوستر|جدول زیر|جدول مقابل|نقشه زیر/i.test(
+      combined
+    );
+  }
+  return false;
 }
 
 
@@ -1008,8 +1100,8 @@ export function buildCertificationExamMistakes(params: {
     const category: MistakeCategory =
       params.section === 'reading' ? 'reading' : 'other';
 
-    for (const task of params.tasks) {
-      task.items.forEach((item, itemIdx) => {
+    for (const task of params.tasks || []) {
+      (task?.items || []).forEach((item, itemIdx) => {
         const key = `${task.taskNumber}-${itemIdx}`;
         const selected = answers[key];
         if (selected === undefined || selected === item.correctIndex) return;
@@ -1095,4 +1187,114 @@ export function buildCertificationExamMistakes(params: {
 
   return out;
 }
+
+export interface CertificationExamHistoryEntry {
+  topics: string[];
+  attempts: number;
+}
+
+const CERT_EXAM_HISTORY_STORAGE_KEY = 'lq_cert_exam_history_v1';
+const MAX_CERT_HISTORY_TOPICS = 24;
+
+export function buildCertificationExamScopeKey(
+  family: 'DELE' | 'SIELE',
+  level: string,
+  section: 'reading' | 'listening' | 'writing' | 'speaking'
+): string {
+  const normLevel = family === 'SIELE' ? 'GLOBAL' : String(level || 'A2').trim().toUpperCase();
+  return `${family}:${normLevel}:${section}`;
+}
+
+export function extractTopicSignaturesFromTasks(
+  tasks: Array<Pick<Partial<CertificationExamTaskLike>, 'titleEs' | 'stimulusEs'>>
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const task of tasks) {
+    const title = String(task?.titleEs || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 72);
+    const snippet = String(task?.stimulusEs || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .slice(0, 9)
+      .join(' ')
+      .slice(0, 72);
+    const sig = [title, snippet].filter(Boolean).join(' — ');
+    const norm = sig.toLowerCase();
+    if (!sig || seen.has(norm)) continue;
+    seen.add(norm);
+    out.push(sig);
+  }
+  return out;
+}
+
+function getSafeExamStorage(customStorage?: Pick<Storage, 'getItem' | 'setItem'>): Pick<Storage, 'getItem' | 'setItem'> | null {
+  if (customStorage) return customStorage;
+  try {
+    return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadCertificationExamHistory(
+  scopeKey: string,
+  customStorage?: Pick<Storage, 'getItem' | 'setItem'>
+): CertificationExamHistoryEntry {
+  const store = getSafeExamStorage(customStorage);
+  if (!store) return { topics: [], attempts: 0 };
+  try {
+    const raw = store.getItem(CERT_EXAM_HISTORY_STORAGE_KEY);
+    if (!raw) return { topics: [], attempts: 0 };
+    const parsed = JSON.parse(raw) as Record<string, CertificationExamHistoryEntry>;
+    const entry = parsed?.[scopeKey];
+    return {
+      topics: Array.isArray(entry?.topics)
+        ? entry.topics.filter((t): t is string => typeof t === 'string').slice(-MAX_CERT_HISTORY_TOPICS)
+        : [],
+      attempts: Number.isFinite(Number(entry?.attempts)) ? Math.max(0, Number(entry.attempts)) : 0,
+    };
+  } catch {
+    return { topics: [], attempts: 0 };
+  }
+}
+
+export function recordCertificationExamHistory(
+  scopeKey: string,
+  tasks: Array<Pick<Partial<CertificationExamTaskLike>, 'titleEs' | 'stimulusEs'>>,
+  customStorage?: Pick<Storage, 'getItem' | 'setItem'>
+): CertificationExamHistoryEntry {
+  const store = getSafeExamStorage(customStorage);
+  const prev = loadCertificationExamHistory(scopeKey, store || undefined);
+  const incoming = extractTopicSignaturesFromTasks(tasks);
+  const seenLower = new Set(prev.topics.map((t) => t.toLowerCase()));
+  const merged = [...prev.topics];
+  for (const sig of incoming) {
+    if (!seenLower.has(sig.toLowerCase())) {
+      seenLower.add(sig.toLowerCase());
+      merged.push(sig);
+    }
+  }
+  const next: CertificationExamHistoryEntry = {
+    topics: merged.slice(-MAX_CERT_HISTORY_TOPICS),
+    attempts: prev.attempts + 1,
+  };
+  if (store) {
+    try {
+      const raw = store.getItem(CERT_EXAM_HISTORY_STORAGE_KEY);
+      const all = raw ? (JSON.parse(raw) as Record<string, CertificationExamHistoryEntry>) : {};
+      store.setItem(
+        CERT_EXAM_HISTORY_STORAGE_KEY,
+        JSON.stringify({ ...all, [scopeKey]: next })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
 

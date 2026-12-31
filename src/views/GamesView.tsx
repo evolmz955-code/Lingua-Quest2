@@ -471,7 +471,14 @@ export const GamesView: React.FC<GamesViewProps> = ({
   const [examDeck, setExamDeck] = useState<GameQuizItem[]>([]);
   const seenExamHistoryRef = useRef<
     Record<string, { ids: string[]; prompts: string[]; attempts: number }>
-  >({});
+  >((() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('lq_section_exam_history_v1') : null;
+      return raw ? (JSON.parse(raw) as Record<string, { ids: string[]; prompts: string[]; attempts: number }>) : {};
+    } catch {
+      return {};
+    }
+  })());
 
   const typingDeck = useMemo(() => {
     if (effectiveVocab.length === 0) return [];
@@ -893,7 +900,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
 
     try {
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 5500);
+      const timeoutId = window.setTimeout(() => controller.abort(), 20000);
       try {
         const res = await apiFetch('/api/exam/generate', {
           method: 'POST',
@@ -908,7 +915,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
             grammarSummary: targetLesson?.summaryFa || targetLesson?.explanationFa,
             questionCount: examQuestionCount,
             attemptIndex: nextAttempt,
-            excludePrompts: prevHistory.prompts.slice(-24),
+            excludePrompts: prevHistory.prompts.slice(-36),
           }),
         });
         if (res.ok) {
@@ -975,13 +982,18 @@ export const GamesView: React.FC<GamesViewProps> = ({
       return;
     }
 
-    const updatedIds = [...prevHistory.ids, ...finalDeck.map((q) => q.id)];
-    const updatedPrompts = [...prevHistory.prompts, ...finalDeck.map((q) => q.promptEs)];
+    const updatedIds = Array.from(new Set([...prevHistory.ids, ...finalDeck.map((q) => q.id)]));
+    const updatedPrompts = Array.from(new Set([...prevHistory.prompts, ...finalDeck.map((q) => q.promptEs)]));
     seenExamHistoryRef.current[scopeKey] = {
-      ids: updatedIds.slice(-36),
-      prompts: updatedPrompts.slice(-36),
+      ids: updatedIds.slice(-120),
+      prompts: updatedPrompts.slice(-120),
       attempts: nextAttempt,
     };
+    try {
+      window.localStorage.setItem('lq_section_exam_history_v1', JSON.stringify(seenExamHistoryRef.current));
+    } catch {
+      // Ignore storage quota errors
+    }
 
     playSfx('pop');
     setRoundSeed((s) => s + 1);
@@ -1773,7 +1785,7 @@ const handleCrosswordCheck = () => {
                 <button
                   type="button"
                   onClick={closeGameScreen}
-                  aria-label={t.controls.closeError}
+                  aria-label={uiLang === 'fa' ? 'بستن' : 'Close'}
                   className="hidden sm:inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1638] text-slate-600 dark:text-purple-200 hover:text-red-600"
                 >
                   <X className="h-4 w-4" />

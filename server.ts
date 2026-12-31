@@ -854,10 +854,16 @@ async function startServer() {
 
   app.post('/api/certification-exam/generate', async (req, res) => {
     try {
-      const { family, level, section, attemptIndex } = req.body ?? {};
+      const { family, level, section, attemptIndex, excludeTopics } = req.body ?? {};
       const safeFamily = family === 'SIELE' ? 'SIELE' : family === 'DELE' ? 'DELE' : null;
       const safeSection = ['reading', 'listening', 'writing', 'speaking'].includes(section) ? section : null;
       const safeLevel = ['A1', 'A2', 'B1', 'B2', 'C1', 'ALL'].includes(level) ? level : 'A2';
+      const safeExcludeTopics = Array.isArray(excludeTopics)
+        ? excludeTopics
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .map((item) => item.trim().slice(0, 140))
+            .slice(-24)
+        : [];
       if (!safeFamily || !safeSection || (safeFamily === 'DELE' && (safeLevel === 'ALL' || safeLevel === 'C1'))) {
         res.status(400).json({ error: 'نوع آزمون، سطح یا مهارت معتبر نیست.' });
         return;
@@ -873,6 +879,7 @@ async function startServer() {
             level: safeLevel as 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'ALL',
             section: safeSection,
             attemptIndex: (typeof attemptIndex === 'number' ? attemptIndex : 0) + retry,
+            excludeTopics: safeExcludeTopics,
           });
           break;
         } catch (generationError) {
@@ -918,23 +925,27 @@ async function startServer() {
 
   app.post('/api/certification-exam/photo', async (req, res) => {
     try {
-      const { scenePrompt, titleEs, family, level } = req.body ?? {};
+      const { scenePrompt, titleEs, stimulusEs, family, level, section } = req.body ?? {};
       const safeFamily = family === 'SIELE' ? 'SIELE' : 'DELE';
+      const safeSection = section === 'writing' ? 'writing' : 'speaking';
       const safeScene = typeof scenePrompt === 'string' ? scenePrompt.trim() : '';
       const safeTitle = typeof titleEs === 'string' ? titleEs.trim() : '';
+      const safeStimulus = typeof stimulusEs === 'string' ? stimulusEs.trim().slice(0, 1200) : '';
       if (!safeScene && !safeTitle) {
-        res.status(400).json({ error: 'توضیح صحنه برای ساخت تصویر بخش شفاهی ارسال نشده است.' });
+        res.status(400).json({ error: 'توضیح صحنه برای ساخت تصویر آزمون ارسال نشده است.' });
         return;
       }
       const result = await generateCertificationSpeakingPhoto({
         scenePrompt: safeScene || safeTitle,
         titleEs: safeTitle,
+        stimulusEs: safeStimulus,
         family: safeFamily,
         level: typeof level === 'string' ? level : undefined,
+        section: safeSection,
       });
       res.json(result);
     } catch (err) {
-      const info = formatServerError(err, 'ساخت تصویر بخش شفاهی ناموفق بود.');
+      const info = formatServerError(err, 'ساخت تصویر آزمون ناموفق بود.');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });

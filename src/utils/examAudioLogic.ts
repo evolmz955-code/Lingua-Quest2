@@ -1006,4 +1006,29 @@ export function getSpeakerPlaybackProfile(params: {
   };
 }
 
+export function splitTextIntoSpeechChunks(input: string, maxChars = 160): string[] {
+  const normalized = input.trim().replace(/\s+/g, ' ');
+  if (!normalized) return [];
+  const sentences = normalized.match(/[^.!?؟؛;]+[.!?؟؛;]*/gu) || [normalized];
+  const chunks: string[] = [];
+  let current = '';
+
+  for (const sentence of sentences) {
+    for (const word of sentence.trim().split(/\s+/).filter(Boolean)) {
+      if (current && current.length + word.length + 1 > maxChars) {
+        chunks.push(current);
+        current = '';
+      }
+      current = current ? current + ' ' + word : word;
+    }
+    if (current && /[.!?؟؛;]$/.test(sentence.trim())) {
+      chunks.push(current);
+      current = '';
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.filter(Boolean);
+}
+
+
 

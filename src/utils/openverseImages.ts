@@ -1,3 +1,5 @@
+import { apiFetch } from './apiBase';
+
 export interface OpenverseImage {
   id: string;
   title: string;
@@ -431,7 +433,7 @@ async function fetchPage(query: string, page: number): Promise<{ images: Openver
     const timeout = window.setTimeout(() => controller.abort(), 5500);
     try {
       const params = new URLSearchParams({ q: query, page: String(page) });
-      const response = await fetch(`/api/image-search?${params.toString()}`, {
+      const response = await apiFetch(`/api/image-search?${params.toString()}`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: controller.signal,

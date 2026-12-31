@@ -35,7 +35,8 @@ import {
 } from './wordPuzzleLogic';
 import { buildDynamicDetectivePool } from '../components/CreativeGamesPanel';
 import { buildCommonsSearchUrl, buildOpenverseSearchUrl, chooseUnseenOpenverseImage, normalizeCommonsImages, normalizeOpenverseImages } from './openverseImages';
-import { cleanSpokenText, detectExamSpanishVariety, parseExamListeningScript } from './examAudioLogic';
+import { cleanSpokenText, detectExamSpanishVariety, parseExamListeningScript, splitTextIntoSpeechChunks } from './examAudioLogic';
+import { buildCertificationExamMistakes, normalizeLoadedExamTasks } from './certificationExamValidation';
 
 
 test('saved custom verbs gain newly added tense tables without losing existing forms', () => {
@@ -1435,8 +1436,50 @@ test('buildExamDeck rotates questions on repeated imperative grammar exams and c
   );
 });
 
+test('splitTextIntoSpeechChunks breaks long Spanish dialogue turns within offline TTS bounds while keeping every word', () => {
+  const longTurn =
+    'Buenos días, disculpa la demora pero había muchísimo tráfico en el centro de Madrid. ' +
+    'Primero fuimos a recoger los billetes de tren en la estación de Atocha y después pasamos por la farmacia para comprar unas pastillas. ' +
+    '¿Todavía tenemos tiempo para tomar un café rápido antes de que empiece la reunión con el director?';
 
+  assert.ok(longTurn.length > 200);
+  const chunks = splitTextIntoSpeechChunks(longTurn, 160);
+  assert.ok(chunks.length >= 2);
+  for (const chunk of chunks) {
+    assert.ok(chunk.length <= 160, `Expected chunk <= 160 chars, got ${chunk.length}`);
+  }
+  assert.equal(chunks.join(' '), longTurn);
+  assert.deepEqual(splitTextIntoSpeechChunks('   '), []);
+});
 
+test('normalizeLoadedExamTasks and buildCertificationExamMistakes tolerate missing nested arrays safely', () => {
+  assert.deepEqual(normalizeLoadedExamTasks(null), []);
+  const normalized = normalizeLoadedExamTasks([
+    {
+      taskNumber: 1,
+      titleFa: 'نگارش نامه',
+      stimulusEs: 'Escribe un correo.',
+      items: [{ promptFa: 'سؤال', options: undefined as unknown as string[], correctIndex: 0 }] as never,
+      optionBankEs: undefined as unknown as string[],
+      followUpsEs: undefined as unknown as string[],
+    },
+  ]);
+
+  assert.equal(normalized.length, 1);
+  assert.deepEqual(normalized[0].optionBankEs, []);
+  assert.deepEqual(normalized[0].followUpsEs, []);
+  assert.deepEqual(normalized[0].items[0].options, []);
+
+  // Verify mapping does not throw even when reading/listening task.items was unexpectedly absent
+  const mistakes = buildCertificationExamMistakes({
+    family: 'DELE',
+    level: 'A2',
+    section: 'reading',
+    tasks: [{ ...normalized[0], items: undefined as unknown as typeof normalized[0]['items'] }],
+    answers: {},
+  });
+  assert.deepEqual(mistakes, []);
+});
 
 
 test('expanded Spanish vocabulary, slang and verb collections preserve the three separate modules', () => {
@@ -3250,6 +3293,78 @@ test('listening validator shuffles DELE MCQ answers away from index 0 and scramb
   assert.equal(isSpeakingPhotoTask({ taskNumber: 2, titleEs: 'Audio' }, 'SIELE', 'B1', 'listening'), false);
 });
 
+test('isExamPhotoTask detects image-based writing and speaking tasks without affecting reading or listening', async () => {
+  const { isExamPhotoTask } = await import('./certificationExamValidation');
+
+  assert.equal(
+    isExamPhotoTask(
+      { taskNumber: 1, titleEs: 'Redacción', imagePromptEs: 'Una familia cenando en una terraza al atardecer.' },
+      'DELE',
+      'B1',
+      'writing'
+    ),
+    true
+  );
+  assert.equal(
+    isExamPhotoTask(
+      { taskNumber: 2, titleEs: 'Tarea 2', instructionsFa: 'با توجه به تصویر زیر یک متن بنویسید.' },
+      'DELE',
+      'A2',
+      'writing'
+    ),
+    true
+  );
+  assert.equal(
+    isExamPhotoTask(
+      { taskNumber: 2, titleEs: 'Descripción de una fotografía', instructionsFa: 'متنی کوتاه بنویسید.' },
+      'SIELE',
+      'B2',
+      'writing'
+    ),
+    true
+  );
+  assert.equal(
+    isExamPhotoTask(
+      { taskNumber: 1, titleEs: 'Anuncio', stimulusEs: 'Observa el cartel y responde al correo.' },
+      'DELE',
+      'A2',
+      'writing'
+    ),
+    true
+  );
+  assert.equal(
+    isExamPhotoTask(
+      { taskNumber: 1, titleEs: 'Correo electrónico', instructionsFa: 'به ایمیل دوستتان پاسخ دهید.' },
+      'DELE',
+      'A2',
+      'writing'
+    ),
+    false
+  );
+  assert.equal(
+    isExamPhotoTask({ taskNumber: 2, titleEs: 'Descripción de una foto' }, 'DELE', 'A2', 'speaking'),
+    true
+  );
+  assert.equal(
+    isExamPhotoTask(
+      { taskNumber: 1, titleEs: 'Audio', imagePromptEs: 'Una escena en una estación de tren.' },
+      'SIELE',
+      'B1',
+      'listening'
+    ),
+    false
+  );
+  assert.equal(
+    isExamPhotoTask(
+      { taskNumber: 1, titleEs: 'Lectura', instructionsFa: 'با توجه به تصویر زیر پاسخ دهید.' },
+      'DELE',
+      'A2',
+      'reading'
+    ),
+    false
+  );
+});
+
 test('certification exam mistake builder extracts wrong answers, correct answers, and explanations for Mistakes tab', async () => {
   const { buildCertificationExamMistakes } = await import('./certificationExamValidation');
   const { upsertMistakesBatch } = await import('./mistakeLog');
@@ -4839,3 +4954,330 @@ test('listening history tracks titles, normalizes topic suffixes, and never repe
   });
   assert.equal(exhausted, null);
 });
+
+test('DELE/SIELE writing photo detection handles ZWNJ, charts, and followUpsEs; chart SVG fallback renders safely', async () => {
+  const { isExamPhotoTask, isChartOrDataPhotoPrompt } = await import('./certificationExamValidation');
+  const {
+    buildFallbackChartSvg,
+    buildFallbackSceneQueryFromSpanish,
+    extractChartDataFromText,
+  } = await import('../../server/examPhotoFallback');
+
+  // Detects Persian ZWNJ & chart wording even when imagePromptEs is empty
+  assert.equal(
+    isExamPhotoTask(
+      {
+        taskNumber: 2,
+        titleFa: 'نوشتن متن استدلالی',
+        titleEs: 'Artículo de opinión',
+        instructionsFa: 'با توجه به نمودار و اطلاعات ارائه\u200cشده متنی بنویسید.',
+        stimulusEs: 'Según la encuesta reciente...',
+        imagePromptEs: '',
+      },
+      'DELE',
+      'B2',
+      'writing'
+    ),
+    true
+  );
+
+  // Detects photo cues placed in followUpsEs
+  assert.equal(
+    isExamPhotoTask(
+      {
+        taskNumber: 2,
+        titleFa: 'توصیف',
+        titleEs: 'Tarea 2',
+        instructionsFa: 'یک متن بنویسید.',
+        stimulusEs: 'Escribe un texto.',
+        followUpsEs: ['Observa la escena de la imagen y explica qué sucede.'],
+        imagePromptEs: '',
+      },
+      'DELE',
+      'A2',
+      'writing'
+    ),
+    true
+  );
+
+  // Does NOT falsely flag plain email writing tasks
+  assert.equal(
+    isExamPhotoTask(
+      {
+        taskNumber: 1,
+        titleFa: 'پاسخ به ایمیل',
+        titleEs: 'Tarea 1: Correo electrónico',
+        instructionsFa: 'به ایمیل دوستت پاسخ بده.',
+        stimulusEs: 'Hola, ¿qué tal estás?',
+        imagePromptEs: '',
+      },
+      'DELE',
+      'A2',
+      'writing'
+    ),
+    false
+  );
+
+  assert.equal(isChartOrDataPhotoPrompt('Un gráfico de barras sobre teletrabajo'), true);
+  assert.equal(isChartOrDataPhotoPrompt('Una familia en un supermercado'), false);
+
+  // Extracts labeled percentages from stimulusEs and escapes XML safely
+  const extracted = extractChartDataFromText(
+    'Gráfico de barras',
+    'Híbrido: 60%, Teletrabajo: 25%, Presencial: 15%.'
+  );
+  assert.equal(extracted.length, 3);
+  assert.equal(extracted[0].value, 60);
+
+  const svg = buildFallbackChartSvg(
+    'Gráfico de barras',
+    'Híbrido: 60%, Teletrabajo: 25%, Presencial: 15%.',
+    'Preferencias <laborales> & futuras'
+  );
+  assert.equal(svg.mimeType, 'image/svg+xml');
+  const decoded = Buffer.from(svg.imageBase64, 'base64').toString('utf8');
+  assert.ok(decoded.includes('<svg'));
+  assert.ok(decoded.includes('60%'));
+  assert.ok(decoded.includes('&lt;laborales&gt; &amp; futuras'));
+  assert.equal(decoded.includes('<laborales>'), false);
+
+  assert.equal(
+    buildFallbackSceneQueryFromSpanish('Una familia joven en un supermercado'),
+    'supermarket grocery aisle'
+  );
+  assert.equal(
+    buildFallbackSceneQueryFromSpanish('Dos personas con café en la cafetería'),
+    'coffee shop friends'
+  );
+});
+
+test('examPhotoFallback filters non-Latin/storefront/archival candidates, infers categories, and renders Spanish posters safely', async () => {
+  const { isPosterOrNoticePhotoPrompt } = await import('./certificationExamValidation');
+  const {
+    VERIFIED_SCENE_PHOTOS,
+    buildFallbackPosterSvg,
+    inferSceneCategory,
+    isCleanDocumentaryCandidateMeta,
+  } = await import('../../server/examPhotoFallback');
+
+  // Rejects Chinese/Japanese/Korean signage, storefronts, historical archival photos, small images, and non-CC licenses
+  assert.equal(
+    isCleanDocumentaryCandidateMeta({
+      title: 'File:Restaurante chino 餐厅 Madrid.jpg',
+      description: 'Chinese restaurant storefront sign in Madrid',
+      mime: 'image/jpeg',
+      width: 1200,
+      height: 800,
+      license: 'CC BY-SA 4.0',
+    }),
+    false
+  );
+  assert.equal(
+    isCleanDocumentaryCandidateMeta({
+      title: 'File:Taipei bus station.jpg',
+      description: 'Bus with 台北市 signs',
+      mime: 'image/jpeg',
+      width: 1200,
+      height: 800,
+      license: 'CC BY 2.0',
+    }),
+    false
+  );
+  assert.equal(
+    isCleanDocumentaryCandidateMeta({
+      title: 'File:Madrid_Retiro_1914.jpg',
+      description: 'Historical NARA archival photograph from 1914',
+      mime: 'image/jpeg',
+      width: 1200,
+      height: 800,
+      license: 'Public domain',
+    }),
+    false
+  );
+  assert.equal(
+    isCleanDocumentaryCandidateMeta({
+      title: 'File:Morrisons_signage.jpg',
+      description: 'Exterior supermarket storefront logo',
+      mime: 'image/jpeg',
+      width: 1200,
+      height: 800,
+      license: 'CC BY-SA 4.0',
+    }),
+    false
+  );
+  assert.equal(
+    isCleanDocumentaryCandidateMeta({
+      title: 'File:Tiny_thumbnail.jpg',
+      description: 'People in park',
+      mime: 'image/jpeg',
+      width: 400,
+      height: 260,
+      license: 'CC0',
+    }),
+    false
+  );
+
+  // Accepts clean modern documentary scene photos
+  assert.equal(
+    isCleanDocumentaryCandidateMeta({
+      title: 'File:Friends_talking_Madrid_cafe.jpg',
+      description: 'Two friends talking over coffee in a sunny Madrid terrace',
+      categories: 'Cafes in Madrid',
+      mime: 'image/jpeg',
+      width: 1600,
+      height: 1066,
+      license: 'CC BY-SA 4.0',
+    }),
+    true
+  );
+
+  // Infers scene categories across common DELE/SIELE prompts
+  assert.equal(inferSceneCategory('Una mujer comprando en el supermercado con un carrito'), 'supermarket');
+  assert.equal(inferSceneCategory('Pasajeros esperando el tren en el andén'), 'train_station');
+  assert.equal(inferSceneCategory('Estudiantes leyendo libros en la biblioteca'), 'library_study');
+  assert.equal(inferSceneCategory('Reunión de trabajo en la oficina con ordenador'), 'office');
+  assert.equal(inferSceneCategory('Personas paseando bajo los árboles en el parque'), 'park');
+  assert.equal(inferSceneCategory('Una familia cenando juntos en casa'), 'family_home');
+
+  // Curated catalog covers all 14 categories with HTTPS URLs
+  for (const [cat, entries] of Object.entries(VERIFIED_SCENE_PHOTOS)) {
+    assert.ok(entries.length >= 1, `category ${cat} should have at least one curated photo`);
+    for (const entry of entries) {
+      assert.match(entry.url, /^https:\/\//);
+    }
+  }
+
+  // Poster detection matches notices/posters/brochures while excluding statistical charts
+  assert.equal(isPosterOrNoticePhotoPrompt('Responde al cartel de cursos de verano en Madrid'), true);
+  assert.equal(isPosterOrNoticePhotoPrompt('با توجه به آگهی و بروشور رویداد ایمیل بنویسید'), true);
+  assert.equal(isPosterOrNoticePhotoPrompt('Gráfico de encuesta sobre el uso del transporte'), false);
+
+  // Poster SVG generation escapes XML safely
+  const poster = buildFallbackPosterSvg(
+    'Cartel informativo',
+    'Curso intensivo de español <nivel B1> & cultura urbana. Inscripción abierta.',
+    'Anuncio <Oficial> & Horario'
+  );
+  assert.equal(poster.mimeType, 'image/svg+xml');
+  const decodedPoster = Buffer.from(poster.imageBase64, 'base64').toString('utf8');
+  assert.ok(decodedPoster.includes('<svg'));
+  assert.ok(decodedPoster.includes('Anuncio &lt;Oficial&gt; &amp; Horario'));
+  assert.ok(decodedPoster.includes('&lt;nivel B1&gt; &amp; cultura urbana'));
+  assert.equal(decodedPoster.includes('<nivel B1>'), false);
+});
+
+test('certification exam anti-repeat history accumulates unique signatures across runs and caps at 24', async () => {
+  const {
+    buildCertificationExamScopeKey,
+    extractTopicSignaturesFromTasks,
+    loadCertificationExamHistory,
+    recordCertificationExamHistory,
+  } = await import('./certificationExamValidation');
+
+  assert.equal(buildCertificationExamScopeKey('DELE', 'b1', 'reading'), 'DELE:B1:reading');
+  assert.equal(buildCertificationExamScopeKey('SIELE', 'ALL', 'writing'), 'SIELE:GLOBAL:writing');
+
+  const sigs = extractTopicSignaturesFromTasks([
+    { titleEs: 'Carta sobre vacaciones', stimulusEs: 'Hola Ana, te escribo desde Valencia para contarte...' },
+    { titleEs: '  Carta   sobre   vacaciones ', stimulusEs: 'Hola Ana, te escribo desde Valencia para contarte...' },
+    { titleEs: '', stimulusEs: '' },
+  ]);
+  assert.equal(sigs.length, 1);
+  assert.ok(sigs[0].includes('Carta sobre vacaciones'));
+
+  const mem = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      mem.set(k, v);
+    },
+  };
+
+  const scopeKey = buildCertificationExamScopeKey('DELE', 'A2', 'reading');
+  assert.deepEqual(loadCertificationExamHistory(scopeKey, mockStorage), { topics: [], attempts: 0 });
+
+  for (let round = 1; round <= 14; round++) {
+    recordCertificationExamHistory(
+      scopeKey,
+      [
+        { titleEs: `Tema A ${round}`, stimulusEs: `Texto breve de prueba número ${round} en Madrid` },
+        { titleEs: `Tema B ${round}`, stimulusEs: `Artículo informativo distinto número ${round} en Sevilla` },
+      ],
+      mockStorage
+    );
+  }
+
+  const loaded = loadCertificationExamHistory(scopeKey, mockStorage);
+  assert.equal(loaded.attempts, 14);
+  assert.equal(loaded.topics.length, 24);
+  assert.equal(new Set(loaded.topics).size, 24);
+  assert.ok(loaded.topics.some((t) => t.startsWith('Tema B 14')));
+  assert.equal(loaded.topics.some((t) => t.startsWith('Tema A 1 —')), false);
+});
+
+test('buildExamDeck avoids repeating questions across 3 consecutive runs when excludeIds and excludePrompts are tracked', () => {
+  const allVocab = [...INITIAL_VOCAB, ...EXPANDED_VOCAB];
+  const allGrammar = [
+    ...INITIAL_GRAMMAR_LESSONS,
+    ...FOUNDATION_GRAMMAR_LESSONS,
+    ...EXTENDED_GRAMMAR_LESSONS,
+  ];
+  const allVerbs = [...INITIAL_VERBS, ...EXPANDED_VERBS];
+
+  const seenIds: string[] = [];
+  const seenPrompts: string[] = [];
+
+  for (let round = 1; round <= 3; round++) {
+    const deck = buildExamDeck({
+      vocab: allVocab,
+      grammar: allGrammar,
+      verbs: allVerbs,
+      scopeType: 'level',
+      level: 'ALL',
+      difficulty: 'hard',
+      questionCount: 8,
+      seed: round * 17,
+      excludeIds: seenIds,
+      excludePrompts: seenPrompts,
+    });
+    assert.equal(deck.length, 8);
+    for (const q of deck) {
+      assert.equal(seenIds.includes(q.id), false, `Round ${round} repeated question id ${q.id}`);
+      const normPrompt = q.promptEs.trim().toLowerCase();
+      assert.equal(
+        seenPrompts.includes(normPrompt),
+        false,
+        `Round ${round} repeated promptEs "${q.promptEs}"`
+      );
+      seenIds.push(q.id);
+      seenPrompts.push(normPrompt);
+    }
+  }
+
+  // Grammar-lesson scope also produces non-repeating questions across consecutive runs
+  const grammarIds: string[] = [];
+  const grammarPrompts: string[] = [];
+  const targetLesson = INITIAL_GRAMMAR_LESSONS[0];
+  for (let round = 1; round <= 2; round++) {
+    const deck = buildExamDeck({
+      vocab: allVocab,
+      grammar: allGrammar,
+      verbs: allVerbs,
+      scopeType: 'grammar',
+      grammarLessonId: targetLesson.id,
+      questionCount: 6,
+      seed: round * 31,
+      excludeIds: grammarIds,
+      excludePrompts: grammarPrompts,
+    });
+    assert.equal(deck.length, 6);
+    for (const q of deck) {
+      assert.equal(grammarIds.includes(q.id), false, `Grammar round ${round} repeated id ${q.id}`);
+      grammarIds.push(q.id);
+      grammarPrompts.push(q.promptEs.trim().toLowerCase());
+    }
+  }
+});
+
+
+

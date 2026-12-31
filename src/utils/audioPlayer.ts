@@ -12,7 +12,8 @@ import {
   synthesizeOfflinePersianWav,
   type VoiceGender,
 } from './offlineVoices';
-import { getSpeakerPlaybackProfile } from './examAudioLogic';
+import { getSpeakerPlaybackProfile, splitTextIntoSpeechChunks } from './examAudioLogic';
+export { splitTextIntoSpeechChunks };
 
 export type AudioStatus = 'idle' | 'playing' | 'paused';
 
@@ -579,30 +580,6 @@ export function downloadAudioBase64(
 
 export function downloadWavBase64(base64: string, filename: string): void {
   downloadAudioBase64(base64, filename, 'audio/wav');
-}
-
-function splitTextIntoSpeechChunks(input: string, maxChars = 160): string[] {
-  const normalized = input.trim().replace(/\s+/g, ' ');
-  if (!normalized) return [];
-  const sentences = normalized.match(/[^.!?؟؛;]+[.!?؟؛;]*/gu) || [normalized];
-  const chunks: string[] = [];
-  let current = '';
-
-  for (const sentence of sentences) {
-    for (const word of sentence.trim().split(/\s+/).filter(Boolean)) {
-      if (current && current.length + word.length + 1 > maxChars) {
-        chunks.push(current);
-        current = '';
-      }
-      current = current ? current + ' ' + word : word;
-    }
-    if (current && /[.!?؟؛;]$/.test(sentence.trim())) {
-      chunks.push(current);
-      current = '';
-    }
-  }
-  if (current) chunks.push(current);
-  return chunks.filter(Boolean);
 }
 
 async function tryPlayOfflineSingle(params: {
@@ -1195,54 +1172,75 @@ async function playDialogueOfflineSequentially(params: {
         sameGenderRank: rankInfo.sameGenderRank,
         speakerIndex: rankInfo.speakerIndex,
       });
-      const lineCacheKey = `es-ES-offline::${gender}::${cleanLine}`;
+      const chunks = splitTextIntoSpeechChunks(cleanLine, 160);
+      const lineChunks = chunks.length > 0 ? chunks : [cleanLine];
 
-      let audioEntry: CachedAudioEntryLike | null = ttsCache.get(lineCacheKey) || null;
-      if (!audioEntry) {
-        const persisted = await getPersistedAudioClip(lineCacheKey, cleanLine, gender);
-        if (persisted?.audioBase64) {
-          audioEntry = {
-            audioBase64: persisted.audioBase64,
-            mimeType: persisted.mimeType || 'audio/wav',
-          };
-          setCachedTts(lineCacheKey, audioEntry);
+      for (let idx = 0; idx < lineChunks.length; idx++) {
+        if (sequenceCancelled) break;
+        const chunk = lineChunks[idx];
+        const chunkCacheKey =
+          lineChunks.length === 1
+            ? `es-ES-offline::${gender}::${chunk}`
+            : `es-ES-offline::${gender}::chunk:${idx}::${chunk}`;
+
+        let audioEntry: CachedAudioEntryLike | null = ttsCache.get(chunkCacheKey) || null;
+        if (!audioEntry) {
+          const persisted = await getPersistedAudioClip(chunkCacheKey, chunk, gender);
+          if (persisted?.audioBase64) {
+            audioEntry = {
+              audioBase64: persisted.audioBase64,
+              mimeType: persisted.mimeType || 'audio/wav',
+            };
+            setCachedTts(chunkCacheKey, audioEntry);
+          }
         }
-      }
 
-      if (!audioEntry && ((gender === 'male' ? maleNeural : femaleNeural) || params.allowFetchNeuralIfOnline)) {
-        try {
-          const synth = await synthesizeOfflineNeuralWav(cleanLine, gender, {
-            allowFetchIfOnline: Boolean(params.allowFetchNeuralIfOnline),
-          });
-          audioEntry = synth;
-          setCachedTts(lineCacheKey, audioEntry);
-          void persistAudioClip({
-            cacheKey: lineCacheKey,
-            text: cleanLine,
-            gender,
-            audioBase64: synth.audioBase64,
-            mimeType: synth.mimeType,
-          });
-        } catch {
-          audioEntry = null;
+        if (!audioEntry && ((gender === 'male' ? maleNeural : femaleNeural) || params.allowFetchNeuralIfOnline)) {
+          try {
+            const synth = await synthesizeOfflineNeuralWav(chunk, gender, {
+              allowFetchIfOnline: Boolean(params.allowFetchNeuralIfOnline),
+            });
+            audioEntry = synth;
+            setCachedTts(chunkCacheKey, audioEntry);
+            void persistAudioClip({
+              cacheKey: chunkCacheKey,
+              text: chunk,
+              gender,
+              audioBase64: synth.audioBase64,
+              mimeType: synth.mimeType,
+            });
+          } catch {
+            audioEntry = null;
+          }
         }
-      }
 
-      if (sequenceCancelled) break;
+        if (sequenceCancelled) break;
 
-      if (audioEntry) {
-        const played = await playSingleAudioInternal({
-          base64: audioEntry.audioBase64,
-          mimeType: audioEntry.mimeType || 'audio/wav',
-          rateMultiplier: profile.rateMultiplier,
-          preservePitch: profile.preservePitch,
-          activeText: activeTextAll,
-          activeKey,
-          notifyOnEnd: false,
-        });
-        if (!played && !sequenceCancelled) {
+        if (audioEntry) {
+          const played = await playSingleAudioInternal({
+            base64: audioEntry.audioBase64,
+            mimeType: audioEntry.mimeType || 'audio/wav',
+            rateMultiplier: profile.rateMultiplier,
+            preservePitch: profile.preservePitch,
+            activeText: activeTextAll,
+            activeKey,
+            notifyOnEnd: false,
+          });
+          if (!played && !sequenceCancelled) {
+            await speakGenderedSpainBrowserAsync({
+              text: chunk,
+              gender,
+              sameGenderRank: rankInfo.sameGenderRank,
+              speechPitch: profile.speechPitch,
+              speechRate: profile.speechRate,
+              activeKey,
+              notifyOnEnd: false,
+              stopPrevious: false,
+            });
+          }
+        } else {
           await speakGenderedSpainBrowserAsync({
-            text: cleanLine,
+            text: chunk,
             gender,
             sameGenderRank: rankInfo.sameGenderRank,
             speechPitch: profile.speechPitch,
@@ -1252,17 +1250,6 @@ async function playDialogueOfflineSequentially(params: {
             stopPrevious: false,
           });
         }
-      } else {
-        await speakGenderedSpainBrowserAsync({
-          text: cleanLine,
-          gender,
-          sameGenderRank: rankInfo.sameGenderRank,
-          speechPitch: profile.speechPitch,
-          speechRate: profile.speechRate,
-          activeKey,
-          notifyOnEnd: false,
-          stopPrevious: false,
-        });
       }
     }
 

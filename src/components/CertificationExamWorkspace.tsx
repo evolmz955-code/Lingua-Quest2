@@ -6,9 +6,15 @@ import { getCertificationExamSpec, getDeleQualification, type CertificationFamil
 import { getSpeakerPlaybackProfile, parseExamListeningScript } from '../utils/examAudioLogic';
 import {
   buildCertificationExamMistakes,
-  isSpeakingPhotoTask,
+  buildCertificationExamScopeKey,
+  isChartOrDataPhotoPrompt,
+  isExamPhotoTask,
   isGroupedMatchingBankForCertification,
   isMatchingOptionSelectedByAnotherItem,
+  isPosterOrNoticePhotoPrompt,
+  loadCertificationExamHistory,
+  normalizeLoadedExamTasks,
+  recordCertificationExamHistory,
   type CertificationEvalMistake,
 } from '../utils/certificationExamValidation';
 import { ExamLiveSpeakingPanel } from './ExamLiveSpeakingPanel';
@@ -135,7 +141,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
   const [recordingTask, setRecordingTask] = useState<number | null>(null);
   const [speechError, setSpeechError] = useState('');
   const [speakingPhotos, setSpeakingPhotos] = useState<
-    Record<number, { dataUrl?: string; loading?: boolean; error?: string }>
+    Record<string, { dataUrl?: string; loading?: boolean; error?: string; isChart?: boolean; isSvg?: boolean }>
   >({});
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const attemptRef = useRef(0);
@@ -172,7 +178,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
   const overallPoints = results.reduce((sum, item) => sum + item.points, 0);
   const overallMax = results.reduce((sum, item) => sum + item.maxPoints, 0);
   const deleQualification = family === 'DELE' ? getDeleQualification(results) : null;
-  const totalItems = content?.tasks.reduce((sum, task) => sum + task.items.length, 0) || 0;
+  const totalItems = (content?.tasks || []).reduce((sum, task) => sum + (task.items?.length || 0), 0);
   const answeredItems = Object.keys(answers).length;
 
   useEffect(() => {
@@ -373,14 +379,22 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     return request;
   };
 
-  const fetchSpeakingPhoto = async (task: ExamTask, epoch = speakingPhotoEpochRef.current) => {
+  const fetchSpeakingPhoto = async (
+    task: ExamTask,
+    epoch = speakingPhotoEpochRef.current,
+    sectionKind: 'writing' | 'speaking' = currentSection === 'writing' ? 'writing' : 'speaking',
+    attempt = 0
+  ) => {
     const taskNumber = task.taskNumber;
+    const photoKey = `${sectionKind}-${taskNumber}`;
     const scenePrompt = (task.imagePromptEs || task.stimulusEs || task.titleEs || '').trim();
     if (!scenePrompt) return;
+    const combinedMeta = `${task.imagePromptEs || ''} ${task.titleEs || ''} ${task.titleFa || ''} ${task.instructionsFa || ''} ${task.stimulusEs || ''}`;
+    const isChart = sectionKind === 'writing' && isChartOrDataPhotoPrompt(combinedMeta);
 
     setSpeakingPhotos((prev) => ({
       ...prev,
-      [taskNumber]: { loading: true },
+      [photoKey]: { loading: true, isChart },
     }));
 
     const controller = new AbortController();
@@ -394,30 +408,57 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         body: JSON.stringify({
           scenePrompt,
           titleEs: task.titleEs,
+          stimulusEs: task.stimulusEs || '',
           family,
           level,
+          section: sectionKind,
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.imageBase64) {
-        throw new Error(json?.error || (isPersian ? 'ساخت تصویر توصیف شفاهی ناموفق بود.' : 'Failed to generate speaking photo.'));
+        throw new Error(
+          json?.error ||
+            (sectionKind === 'writing'
+              ? isPersian
+                ? 'ساخت تصویر بخش نوشتاری ناموفق بود.'
+                : 'Failed to generate writing task photo.'
+              : isPersian
+                ? 'ساخت تصویر توصیف شفاهی ناموفق بود.'
+                : 'Failed to generate speaking photo.')
+        );
       }
       if (speakingPhotoEpochRef.current !== epoch) return;
       const mime = typeof json.mimeType === 'string' && json.mimeType.startsWith('image/') ? json.mimeType : 'image/jpeg';
       setSpeakingPhotos((prev) => ({
         ...prev,
-        [taskNumber]: {
+        [photoKey]: {
           dataUrl: `data:${mime};base64,${json.imageBase64}`,
           loading: false,
+          isChart,
+          isSvg: mime === 'image/svg+xml',
         },
       }));
     } catch (err) {
       if (speakingPhotoEpochRef.current !== epoch || (err instanceof Error && err.name === 'AbortError')) return;
+      if (attempt < 1) {
+        await new Promise((r) => window.setTimeout(r, 700));
+        if (speakingPhotoEpochRef.current === epoch) {
+          await fetchSpeakingPhoto(task, epoch, sectionKind, attempt + 1);
+        }
+        return;
+      }
       setSpeakingPhotos((prev) => ({
         ...prev,
-        [taskNumber]: {
+        [photoKey]: {
           loading: false,
-          error: formatNetworkError(err, 'بارگذاری تصویر بخش شفاهی ناموفق بود.', 'Could not load speaking photo.'),
+          isChart,
+          error: formatNetworkError(
+            err,
+            sectionKind === 'writing'
+              ? 'بارگذاری تصویر بخش نوشتاری ناموفق بود.'
+              : 'بارگذاری تصویر بخش شفاهی ناموفق بود.',
+            sectionKind === 'writing' ? 'Could not load writing task photo.' : 'Could not load speaking photo.'
+          ),
         },
       }));
     } finally {
@@ -457,13 +498,17 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
   }, [stage, currentSection, content, family]);
 
   useEffect(() => {
-    if (stage !== 'running' || currentSection !== 'speaking' || !content?.tasks?.length) {
+    if (
+      stage !== 'running' ||
+      (currentSection !== 'speaking' && currentSection !== 'writing') ||
+      !content?.tasks?.length
+    ) {
       return;
     }
     const epoch = ++speakingPhotoEpochRef.current;
     for (const task of content.tasks) {
-      if (isSpeakingPhotoTask(task, family, level, 'speaking')) {
-        void fetchSpeakingPhoto(task, epoch);
+      if (isExamPhotoTask(task, family, level, currentSection)) {
+        void fetchSpeakingPhoto(task, epoch, currentSection);
       }
     }
     return () => {
@@ -500,6 +545,10 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     setResponses({});
     setAudioCounts({});
     setSectionFeedback('');
+    const scopeKey = buildCertificationExamScopeKey(family, level, nextSpec.key);
+    const prevCertHistory = loadCertificationExamHistory(scopeKey);
+    const nextAttemptIndex = Math.max(attemptRef.current + 1, prevCertHistory.attempts + 1);
+    attemptRef.current = nextAttemptIndex;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 65000);
     try {
@@ -511,12 +560,13 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           family,
           level,
           section: nextSpec.key,
-          attemptIndex: ++attemptRef.current,
+          attemptIndex: nextAttemptIndex,
+          excludeTopics: prevCertHistory.topics.slice(-20),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'ساخت محتوای آزمون ناموفق بود.');
-      const tasks = Array.isArray(data?.tasks) ? data.tasks as ExamTask[] : [];
+      const tasks = normalizeLoadedExamTasks(data?.tasks) as ExamTask[];
       if (tasks.length !== nextSpec.taskCount) {
         throw new Error('تعداد تکلیف‌های تولیدشده با ساختار رسمی این آزمون مطابقت ندارد. دوباره تلاش کن.');
       }
@@ -526,6 +576,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           throw new Error('تعداد سؤال‌های تولیدشده کامل نیست. دوباره تلاش کن تا مجموعهٔ کامل ساخته شود.');
         }
       }
+      recordCertificationExamHistory(scopeKey, tasks);
       setContent({ tasks });
       setSectionIndex(nextIndex);
       setTimeLeft(nextSpec.durationMinutes * 60);
@@ -543,7 +594,6 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
   const startExam = async () => {
     setResults([]);
     setSectionIndex(0);
-    attemptRef.current = Math.floor(Date.now() / 1000);
     await loadSection(0);
   };
 
@@ -764,7 +814,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
       if (currentSection === 'reading' || currentSection === 'listening') {
         let correct = 0;
         let total = 0;
-        content.tasks.forEach((task) => task.items.forEach((item, index) => {
+        (content.tasks || []).forEach((task) => (task.items || []).forEach((item, index) => {
           total += 1;
           if (answers[task.taskNumber + '-' + index] === item.correctIndex) correct += 1;
         }));
@@ -772,7 +822,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         feedbackFa = 'پاسخ درست: ' + correct + ' از ' + total + '. پاسخ‌های غلط نمرهٔ منفی ندارند.';
       } else {
         const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 25000);
+        const timeoutId = window.setTimeout(() => controller.abort(), 45000);
         try {
           const res = await apiFetch('/api/certification-exam/evaluate', {
             method: 'POST',
@@ -782,7 +832,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
               family,
               level,
               section: currentSection,
-              tasks: content.tasks.map((task) => ({
+              tasks: (content.tasks || []).map((task) => ({
                 titleFa: task.titleFa,
                 instructionsFa: task.instructionsFa,
                 stimulusEs: task.stimulusEs,
@@ -866,23 +916,24 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
 
   const answerItem = (task: ExamTask, item: ExamItem, itemIndex: number) => {
     const key = task.taskNumber + '-' + itemIndex;
+    const optionBank = Array.isArray(task.optionBankEs) ? task.optionBankEs : [];
     const useGroupedBank = isGroupedMatchingBankForCertification({
       family,
       section: currentSection,
       taskNumber: task.taskNumber,
       taskFormat: task.taskFormat,
-      optionBankSize: task.optionBankEs?.length || 0,
+      optionBankSize: optionBank.length,
     }) && (item.optionGroup === 1 || item.optionGroup === 2);
   const options = useGroupedBank
-    ? task.optionBankEs.slice((Number(item.optionGroup) - 1) * 5, Number(item.optionGroup) * 5)
-    : task.taskFormat === 'matching' && task.optionBankEs?.length ? task.optionBankEs : item.options;
+    ? optionBank.slice((Number(item.optionGroup) - 1) * 5, Number(item.optionGroup) * 5)
+    : task.taskFormat === 'matching' && optionBank.length ? optionBank : (Array.isArray(item.options) ? item.options : []);
     const selected = answers[key];
     const requireUniqueBankSelection =
       family === 'SIELE' &&
       currentSection === 'listening' &&
       [1, 3, 6].includes(task.taskNumber) &&
       task.taskFormat === 'matching' &&
-      [15, 11, 12].includes(task.optionBankEs?.length || 0);
+      [15, 11, 12].includes(optionBank.length);
     return (
       <div key={key} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#18122E] p-3.5 space-y-3">
         <p className="text-sm font-semibold text-purple-950 dark:text-white">
@@ -921,7 +972,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
         <span className="text-[10px] font-semibold text-slate-500 dark:text-purple-300" dir="ltr">{task.titleEs}</span>
       </div>
       <p className="text-xs leading-relaxed text-slate-600 dark:text-purple-200">{task.instructionsFa}</p>
-      {task.taskFormat === 'matching' && task.optionBankEs?.length > 0 && (
+      {task.taskFormat === 'matching' && Array.isArray(task.optionBankEs) && task.optionBankEs.length > 0 && (
         <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/25 p-3 space-y-2">
           <p className="text-[11px] font-bold text-indigo-900 dark:text-indigo-100">{isPersian ? 'بانک گزینه‌ها؛ ممکن است بعضی گزینه‌ها استفاده نشوند.' : 'Option bank; some options may remain unused.'}</p>
           {isGroupedMatchingBankForCertification({
@@ -936,14 +987,14 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
                 <div key={group} className="space-y-1.5">
                   <p className="text-[10px] font-bold text-indigo-800 dark:text-indigo-200">{isPersian ? 'متن ' + (group + 1) : 'Text ' + (group + 1)}</p>
                   <div className="grid grid-cols-1 gap-1.5">
-                    {task.optionBankEs.slice(group * 5, group * 5 + 5).map((option, index) => <div key={index} className="rounded-lg bg-white/80 dark:bg-[#21183A] px-2.5 py-2 text-xs font-medium text-indigo-950 dark:text-indigo-100"><span className="font-bold me-1">{String.fromCharCode(65 + index)}.</span>{option}</div>)}
+                    {(task.optionBankEs || []).slice(group * 5, group * 5 + 5).map((option, index) => <div key={index} className="rounded-lg bg-white/80 dark:bg-[#21183A] px-2.5 py-2 text-xs font-medium text-indigo-950 dark:text-indigo-100"><span className="font-bold me-1">{String.fromCharCode(65 + index)}.</span>{option}</div>)}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5" dir="ltr">
-              {task.optionBankEs.map((option, index) => <div key={index} className="rounded-lg bg-white/80 dark:bg-[#21183A] px-2.5 py-2 text-xs font-medium text-indigo-950 dark:text-indigo-100"><span className="font-bold me-1">{String.fromCharCode(65 + index)}.</span>{option}</div>)}
+              {(task.optionBankEs || []).map((option, index) => <div key={index} className="rounded-lg bg-white/80 dark:bg-[#21183A] px-2.5 py-2 text-xs font-medium text-indigo-950 dark:text-indigo-100"><span className="font-bold me-1">{String.fromCharCode(65 + index)}.</span>{option}</div>)}
             </div>
           )}
         </div>
@@ -1039,14 +1090,119 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     </div>
   );
 
+  const renderTaskPhotoCard = (task: ExamTask, sectionKind: 'writing' | 'speaking') => {
+    const photoKey = `${sectionKind}-${task.taskNumber}`;
+    const photoState = speakingPhotos[photoKey];
+    const combinedMeta = `${task.imagePromptEs || ''} ${task.titleEs || ''} ${task.titleFa || ''} ${task.instructionsFa || ''} ${task.stimulusEs || ''}`;
+    const isChart =
+      Boolean(photoState?.isChart) ||
+      (sectionKind === 'writing' && isChartOrDataPhotoPrompt(combinedMeta));
+    const isPoster =
+      !isChart &&
+      sectionKind === 'writing' &&
+      (isPosterOrNoticePhotoPrompt(combinedMeta) || Boolean(photoState?.isSvg));
+    const isContainSvg = isChart || isPoster || Boolean(photoState?.isSvg);
+    const isDiptych = sectionKind === 'speaking' && family === 'SIELE' && task.taskNumber === 2;
+    return (
+      <div
+        data-testid={`exam-photo-card-${sectionKind}-${task.taskNumber}`}
+        className="rounded-2xl overflow-hidden border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#120D24]"
+      >
+        <div className="px-3.5 py-2 border-b border-purple-200/80 dark:border-purple-800/80 flex items-center justify-between gap-2 text-xs font-bold text-purple-900 dark:text-purple-100">
+          <span className="inline-flex items-center gap-1.5">
+            <Camera className="h-3.5 w-3.5 text-purple-600 dark:text-amber-300" />
+            {sectionKind === 'writing'
+              ? isChart
+                ? isPersian
+                  ? 'نمودار مرجع تکلیف نوشتاری'
+                  : 'Writing task reference chart'
+                : isPoster
+                  ? isPersian
+                    ? 'اطلاعیه / پوستر مرجع تکلیف نوشتاری'
+                    : 'Writing task reference notice'
+                  : isPersian
+                    ? 'تصویر مرجع تکلیف نوشتاری'
+                    : 'Writing task reference photo'
+              : isPersian
+                ? 'تصویر رسمی توصیف شفاهی'
+                : 'Official speaking photo'}
+          </span>
+          {photoState?.error && (
+            <button
+              type="button"
+              onClick={() => void fetchSpeakingPhoto(task, speakingPhotoEpochRef.current, sectionKind)}
+              className="text-[11px] font-bold text-purple-700 dark:text-amber-300 hover:underline inline-flex items-center gap-1"
+            >
+              <RotateCcw className="h-3 w-3" />
+              {isPersian ? 'تلاش دوباره' : 'Retry'}
+            </button>
+          )}
+        </div>
+        <div
+          className={
+            'relative aspect-video w-full flex items-center justify-center ' +
+            (isContainSvg ? 'bg-white' : 'bg-purple-100/70 dark:bg-[#1A1333]')
+          }
+        >
+          {photoState?.dataUrl ? (
+            <img
+              src={photoState.dataUrl}
+              alt={task.titleEs || task.titleFa}
+              referrerPolicy="no-referrer"
+              className={'w-full h-full ' + (isContainSvg || isDiptych ? 'object-contain' : 'object-cover')}
+              onError={() => {
+                setSpeakingPhotos((prev) => ({
+                  ...prev,
+                  [photoKey]: {
+                    loading: false,
+                    isChart,
+                    error: isPersian
+                      ? 'نمایش تصویر با خطا مواجه شد؛ روی «تلاش دوباره» بزن.'
+                      : 'Failed to display image. Please retry.',
+                  },
+                }));
+              }}
+            />
+          ) : photoState?.error ? (
+            <div className="px-4 text-center space-y-2">
+              <p className="text-xs text-red-600 dark:text-red-300">{photoState.error}</p>
+            </div>
+          ) : (
+            <div className="px-4 text-center inline-flex items-center gap-2 text-xs font-semibold text-purple-800 dark:text-purple-200">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>
+                {sectionKind === 'writing'
+                  ? isPersian
+                    ? isChart
+                      ? 'در حال آماده‌سازی نمودار مرجع...'
+                      : isPoster
+                        ? 'در حال آماده‌سازی اطلاعیه مرجع...'
+                        : 'در حال ساخت تصویر مرجع برای پاسخ نوشتاری...'
+                    : isChart
+                      ? 'Preparing reference chart...'
+                      : isPoster
+                        ? 'Preparing reference notice...'
+                        : 'Generating reference photo for writing...'
+                  : isPersian
+                    ? 'در حال ساخت تصویر صحنه برای توصیف شفاهی...'
+                    : 'Generating scene photo for description...'}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const showTaskContent = (task: ExamTask) => (
     <article key={task.taskNumber} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#1D1635] p-4 space-y-4">
       {taskHeading(task)}
       {currentSection === 'reading' || currentSection === 'listening'
-        ? <div className="space-y-3">{task.items.map((item, itemIndex) => answerItem(task, item, itemIndex))}</div>
+        ? <div className="space-y-3">{(task.items || []).map((item, itemIndex) => answerItem(task, item, itemIndex))}</div>
         : currentSection === 'writing'
           ? (
-            <div className="space-y-2">
+            <div className="space-y-3">
+              {isExamPhotoTask(task, family, level, 'writing') && renderTaskPhotoCard(task, 'writing')}
               <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-purple-300">
                 <span>{isPersian ? 'تعداد کلمات پیشنهادی' : 'Suggested word count'}</span>
                 <span className="tabular-nums">{wordCount(responses[task.taskNumber] || '')} / {task.maxWords || 0}</span>
@@ -1063,8 +1219,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
             </div>
           )
           : (() => {
-            const isPhotoTask = isSpeakingPhotoTask(task, family, level, 'speaking');
-            const photoState = speakingPhotos[task.taskNumber];
+            const isPhotoTask = isExamPhotoTask(task, family, level, 'speaking');
             const promptForExaminer = [
               task.stimulusEs || task.instructionsFa,
               isPhotoTask && task.imagePromptEs
@@ -1075,46 +1230,8 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
               .join('\n\n');
             return (
               <div className="space-y-3">
-                {isPhotoTask && (
-                  <div className="rounded-2xl overflow-hidden border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#120D24]">
-                    <div className="px-3.5 py-2 border-b border-purple-200/80 dark:border-purple-800/80 flex items-center justify-between gap-2 text-xs font-bold text-purple-900 dark:text-purple-100">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Camera className="h-3.5 w-3.5 text-purple-600 dark:text-amber-300" />
-                        {isPersian ? 'تصویر رسمی توصیف شفاهی' : 'Official speaking photo'}
-                      </span>
-                      {photoState?.error && (
-                        <button
-                          type="button"
-                          onClick={() => void fetchSpeakingPhoto(task)}
-                          className="text-[11px] font-bold text-purple-700 dark:text-amber-300 hover:underline inline-flex items-center gap-1"
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                          {isPersian ? 'تلاش دوباره' : 'Retry'}
-                        </button>
-                      )}
-                    </div>
-                    <div className="relative aspect-video w-full bg-purple-100/70 dark:bg-[#1A1333] flex items-center justify-center">
-                      {photoState?.dataUrl ? (
-                        <img
-                          src={photoState.dataUrl}
-                          alt={task.titleEs || task.titleFa}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : photoState?.error ? (
-                        <div className="px-4 text-center space-y-2">
-                          <p className="text-xs text-red-600 dark:text-red-300">{photoState.error}</p>
-                        </div>
-                      ) : (
-                        <div className="px-4 text-center inline-flex items-center gap-2 text-xs font-semibold text-purple-800 dark:text-purple-200">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>{isPersian ? 'در حال ساخت تصویر صحنه برای توصیف شفاهی...' : 'Generating scene photo for description...'}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {task.followUpsEs?.length > 0 && (
+                {isPhotoTask && renderTaskPhotoCard(task, 'speaking')}
+                {Array.isArray(task.followUpsEs) && task.followUpsEs.length > 0 && (
                   <ul className="list-disc ps-5 space-y-1 text-sm font-es text-purple-900 dark:text-purple-100" dir="ltr">
                     {task.followUpsEs.map((prompt, index) => <li key={index}>{prompt}</li>)}
                   </ul>
@@ -1209,7 +1326,10 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
               return <div key={section.key} className="rounded-xl bg-purple-50/70 dark:bg-[#21183A] p-3 space-y-1">
                 <Icon className="h-4 w-4 text-purple-700 dark:text-amber-300" />
                 <p className="text-[11px] font-bold text-purple-950 dark:text-white">{sectionLabel(section.key, uiLang)}</p>
-                <p className="text-[10px] text-slate-500 dark:text-purple-300 tabular-nums">{section.durationMinMinutes ? section.durationMinMinutes + '–' : ''}{section.durationMinutes} min · {section.taskCount} {isPersian ? 'تکلیف' : 'tasks'}</p>
+                <p className="text-[10px] text-slate-500 dark:text-purple-300 tabular-nums">
+                  <span dir="ltr">{section.durationMinMinutes ? section.durationMinMinutes + '–' : ''}{section.durationMinutes}</span>{' '}
+                  {isPersian ? 'دقیقه' : 'min'} · {section.taskCount} {isPersian ? 'تکلیف' : 'tasks'}
+                </p>
                 <p className="text-[10px] text-slate-500 dark:text-purple-300 tabular-nums">{section.itemCount} {isPersian ? 'سؤال/تکلیف' : 'items/tasks'}</p>
               </div>;
             })}
@@ -1249,7 +1369,7 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
           {error && <p className="rounded-xl bg-red-50 dark:bg-red-950/30 p-3 text-xs text-red-700 dark:text-red-200">{error}</p>}
           {audioError && <p className="text-xs text-amber-700 dark:text-amber-200">{audioError}</p>}
           {speechError && <p className="text-xs text-amber-700 dark:text-amber-200">{speechError}</p>}
-          <div className="space-y-4">{content.tasks.map(showTaskContent)}</div>
+          <div className="space-y-4">{(content.tasks || []).map(showTaskContent)}</div>
           {error && <p className="rounded-xl bg-red-50 dark:bg-red-950/30 p-2.5 text-xs text-red-700 dark:text-red-200">{error}</p>}
           <div className="flex items-center justify-between gap-3 flex-wrap border-t border-purple-100 dark:border-purple-900/60 pt-4">
             <span className="text-[11px] text-slate-500 dark:text-purple-300 tabular-nums">{isPersian ? 'پاسخ‌های ثبت‌شده' : 'Answered'}: {openSections ? Object.values(responses).filter((value) => value.trim()).length + ' / ' + currentSectionSpec.taskCount : answeredItems + ' / ' + totalItems}</span>
