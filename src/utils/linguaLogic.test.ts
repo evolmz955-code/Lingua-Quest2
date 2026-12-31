@@ -72,6 +72,42 @@ test('saved custom verbs gain newly added tense tables without losing existing f
   ]);
 });
 
+test('additional irregular verbs cover modern future, preterite and subjunctive forms', () => {
+  assert.deepEqual(conjugateSpanishOffline('valer', 'Futuro Simple'), [
+    'valdré', 'valdrás', 'valdrá', 'valdremos', 'valdréis', 'valdrán',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('valer', 'Condicional Simple'), [
+    'valdría', 'valdrías', 'valdría', 'valdríamos', 'valdríais', 'valdrían',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('haber', 'Pretérito Indefinido'), [
+    'hube', 'hubiste', 'hubo', 'hubimos', 'hubisteis', 'hubieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('satisfacer', 'Presente'), [
+    'satisfago', 'satisfaces', 'satisface', 'satisfacemos', 'satisfacéis', 'satisfacen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('satisfacer', 'Pretérito Indefinido'), [
+    'satisfice', 'satisficiste', 'satisfizo', 'satisficimos', 'satisficisteis', 'satisficieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('satisfacer', 'Presente de Subjuntivo'), [
+    'satisfaga', 'satisfagas', 'satisfaga', 'satisfagamos', 'satisfagáis', 'satisfagan',
+  ]);
+});
+
+test('verb normalization removes obsolete tense keys and regenerates corrupted saved rows', () => {
+  const complete = buildOfflineVerbEntry('hablar', 'صحبت کردن');
+  const corrupt = {
+    ...complete,
+    tenses: {
+      ...complete.tenses,
+      'Futuro de Subjuntivo': complete.tenses.Presente,
+      Presente: [null, ...complete.tenses.Presente.slice(1)],
+    },
+  } as unknown as typeof complete;
+  const normalized = normalizeVerbEntry(corrupt);
+  assert.equal(Object.prototype.hasOwnProperty.call(normalized.tenses, 'Futuro de Subjuntivo'), false);
+  assert.deepEqual(normalized.tenses.Presente, complete.tenses.Presente);
+});
+
 test('common -zco verbs have correct present and present-subjunctive forms', () => {
   const cases = [
     {
@@ -2625,6 +2661,73 @@ test('exam audio assigns 8 unique voices even for all-male or all-female casts, 
   assert.ok(chunks.length >= 3);
   assert.ok(chunks.every((c) => c.length <= 220));
   assert.equal(chunks.join(' '), longSiele);
+});
+
+test('DELE task formats and matching banks follow each official level blueprint', async () => {
+  const {
+    expectedTaskFormatForCertification,
+    expectedMatchingBankSizeForCertification,
+    normalizeAndValidateCertificationTasks,
+  } = await import('./certificationExamValidation');
+
+  const expectedMatching: Array<[string, 'reading' | 'listening', number, number]> = [
+    ['A1', 'reading', 1, 9], ['A1', 'reading', 2, 9],
+    ['A1', 'listening', 1, 8], ['A1', 'listening', 2, 11], ['A1', 'listening', 3, 8],
+    ['A2', 'reading', 2, 3], ['A2', 'listening', 2, 3], ['A2', 'listening', 3, 10],
+    ['B1', 'reading', 0, 9], ['B1', 'reading', 2, 3], ['B1', 'reading', 3, 8],
+    ['B1', 'listening', 3, 9], ['B1', 'listening', 4, 3],
+    ['B2', 'reading', 1, 4], ['B2', 'reading', 2, 8],
+    ['B2', 'listening', 1, 3], ['B2', 'listening', 3, 9],
+  ];
+  for (const [level, section, taskIndex, bankSize] of expectedMatching) {
+    assert.equal(expectedTaskFormatForCertification('DELE', section, taskIndex, level), 'matching');
+    assert.equal(expectedMatchingBankSizeForCertification('DELE', level, section, taskIndex), bankSize);
+  }
+
+  const makeMcqTask = (count: number, number: number) => ({
+    taskNumber: number,
+    taskFormat: 'multiple-choice' as const,
+    optionBankEs: [],
+    stimulusEs: 'Texto de prueba suficientemente claro.',
+    items: Array.from({ length: count }, (_, index) => ({
+      promptFa: `سؤال ${number}-${index + 1}`,
+      promptEs: `Pregunta ${number}-${index + 1}`,
+      options: ['una respuesta', 'otra respuesta', 'una tercera respuesta'],
+      correctIndex: 0,
+      explanationFa: 'توضیح پاسخ.',
+    })),
+  });
+  const a2ReadingTasks = [
+    makeMcqTask(5, 1),
+    makeMcqTask(8, 2),
+    {
+      taskNumber: 3,
+      taskFormat: 'matching' as const,
+      optionBankEs: ['Texto A', 'Texto B', 'Texto C'],
+      stimulusEs: 'Tres textos breves de prueba.',
+      items: Array.from({ length: 6 }, (_, index) => ({
+        promptFa: `عبارت تطبیقی ${index + 1}`,
+        promptEs: `Enunciado ${index + 1}`,
+        options: [],
+        correctIndex: index % 3,
+        explanationFa: 'این گزاره با متن مربوط تطبیق دارد.',
+      })),
+    },
+    makeMcqTask(6, 4),
+  ];
+  const validated = normalizeAndValidateCertificationTasks(a2ReadingTasks, {
+    family: 'DELE',
+    level: 'A2',
+    section: 'reading',
+    taskCount: 4,
+    distribution: [5, 8, 6, 6],
+    itemCount: 25,
+  });
+  assert.deepEqual(validated.map((task) => task.taskFormat), [
+    'multiple-choice', 'multiple-choice', 'matching', 'multiple-choice',
+  ]);
+  assert.equal(validated[2].optionBankEs.length, 3);
+  assert.ok(validated[2].items.every((item) => item.options.length === 0));
 });
 
 test('certification exam validator normalizes SIELE Task 4 omitted optionGroup, global indices, and reports exact failing task', async () => {
