@@ -2350,12 +2350,12 @@ test('DELE mock exam specifications follow the four official level-based structu
 test('SIELE Global uses its multilevel 5/6 receptive tasks and four 250-point skills', () => {
   const spec = getCertificationExamSpec('SIELE', 'ALL');
   assert.equal(spec.level, 'ALL');
-  assert.equal(spec.totalMinutes, 180);
-  assert.deepEqual(spec.sections.map((section) => [section.key, section.durationMinutes, section.taskCount, section.itemCount, section.scoreMax]), [
-    ['reading', 60, 5, 38, 250],
-    ['listening', 55, 6, 38, 250],
-    ['writing', 50, 2, 2, 250],
-    ['speaking', 15, 5, 5, 250],
+  assert.equal(spec.totalMinutes, 185);
+  assert.deepEqual(spec.sections.map((section) => [section.key, section.durationMinMinutes ?? section.durationMinutes, section.durationMinutes, section.taskCount, section.itemCount, section.scoreMax]), [
+    ['reading', 60, 60, 5, 38, 250],
+    ['listening', 55, 55, 6, 38, 250],
+    ['writing', 50, 50, 2, 2, 250],
+    ['speaking', 15, 20, 5, 5, 250],
   ]);
   assert.equal(getCertificationTaskTotal('SIELE', 'ALL', 'reading'), 38);
   assert.equal(getCertificationTaskTotal('SIELE', 'ALL', 'listening'), 38);
