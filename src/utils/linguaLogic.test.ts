@@ -2347,7 +2347,7 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
     level,
     allLessons.filter((lesson) => lesson.level === level).length,
   ]));
-  assert.deepEqual(cefrLessonTally, { A1: 19, A2: 18, B1: 20, B2: 27 });
+  assert.deepEqual(cefrLessonTally, { A1: 19, A2: 21, B1: 22, B2: 27 });
 });
 
 
