@@ -2865,20 +2865,21 @@ test('listening validator shuffles DELE MCQ answers away from index 0 and scramb
   );
 
   const speakerAttributionBank = ['HOMBRE', 'MUJER', 'NINGUNO DE LOS DOS'];
+  const a2MessageBank = Array.from({ length: 10 }, (_, index) => `Enunciado ${index + 1}`);
   const deleListeningRaw = Array.from({ length: 4 }, (_, taskIdx) => ({
-    taskFormat: taskIdx === 2 ? 'matching' as const : 'multiple-choice' as const,
-    optionBankEs: taskIdx === 2 ? speakerAttributionBank : [],
+    taskFormat: taskIdx === 2 || taskIdx === 3 ? 'matching' as const : 'multiple-choice' as const,
+    optionBankEs: taskIdx === 2 ? speakerAttributionBank : taskIdx === 3 ? a2MessageBank : [],
     items: Array.from({ length: 6 }, (__, idx) => ({
       promptFa: `سؤال شنیداری ${taskIdx + 1}-${idx + 1}`,
       promptEs: `Pregunta ${taskIdx + 1}-${idx + 1}`,
-      options: taskIdx === 2
+      options: taskIdx === 2 || taskIdx === 3
         ? []
         : [
             `Correcta ${taskIdx + 1}-${idx + 1}`,
             `Distractor A ${idx + 1}`,
             `Distractor B ${idx + 1}`,
           ],
-      correctIndex: taskIdx === 2 ? idx % 3 : 0,
+      correctIndex: taskIdx === 2 ? idx % 3 : taskIdx === 3 ? idx : 0,
       explanationFa: 'توضیح کوتاه.',
     })),
   }));
@@ -2896,6 +2897,9 @@ test('listening validator shuffles DELE MCQ answers away from index 0 and scramb
     t.items.forEach((it, iIdx) => {
       if (tIdx === 2) {
         assert.equal(t.optionBankEs[it.correctIndex], speakerAttributionBank[iIdx % 3]);
+        assert.deepEqual(it.options, []);
+      } else if (tIdx === 3) {
+        assert.equal(t.optionBankEs[it.correctIndex], a2MessageBank[iIdx]);
         assert.deepEqual(it.options, []);
       } else {
         assert.equal(it.options[it.correctIndex], `Correcta ${tIdx + 1}-${iIdx + 1}`);
@@ -3112,22 +3116,30 @@ test('listening validator enforces official task audio kinds (dialogue, single, 
   const mkDeleA2ListeningTasks = (
     overrides: Partial<Record<number, { stimulusEs?: string; options?: string[] }>> = {}
   ) =>
-    [6, 6, 6, 7].map((cnt, tIdx) => ({
-      taskFormat: tIdx === 2 ? 'matching' as const : 'multiple-choice' as const,
-      optionBankEs: tIdx === 2 ? ['HOMBRE', 'MUJER', 'NINGUNO DE LOS DOS'] : [],
-      stimulusEs:
-        overrides[tIdx]?.stimulusEs ??
-        (tIdx === 1 ? mkSpeakers(6) : tIdx === 3 ? mkSpeakers(7) : dialogueScript),
-      items: Array.from({ length: cnt }, (__, i) => ({
-        promptFa: `سؤال ${i + 1}`,
-        promptEs: `Pregunta ${i + 1}`,
-        options: tIdx === 2
-          ? []
-          : overrides[tIdx]?.options ? [...overrides[tIdx]!.options!] : ['Opción uno', 'Opción dos', 'Opción tres'],
-        correctIndex: tIdx === 2 ? i % 3 : 0,
-        explanationFa: 'توضیح کوتاه.',
-      })),
-    }));
+    [6, 6, 6, 7].map((cnt, tIdx) => {
+      const isSpeakerMatching = tIdx === 2;
+      const isMessageMatching = tIdx === 3;
+      return {
+        taskFormat: isSpeakerMatching || isMessageMatching ? 'matching' as const : 'multiple-choice' as const,
+        optionBankEs: isSpeakerMatching
+          ? ['HOMBRE', 'MUJER', 'NINGUNO DE LOS DOS']
+          : isMessageMatching
+            ? Array.from({ length: 10 }, (_, i) => `Enunciado ${i + 1}`)
+            : [],
+        stimulusEs:
+          overrides[tIdx]?.stimulusEs ??
+          (tIdx === 1 ? mkSpeakers(6) : tIdx === 3 ? mkSpeakers(7) : dialogueScript),
+        items: Array.from({ length: cnt }, (__, i) => ({
+          promptFa: `سؤال ${i + 1}`,
+          promptEs: `Pregunta ${i + 1}`,
+          options: isSpeakerMatching || isMessageMatching
+            ? []
+            : overrides[tIdx]?.options ? [...overrides[tIdx]!.options!] : ['Opción uno', 'Opción dos', 'Opción tres'],
+          correctIndex: isSpeakerMatching ? i % 3 : isMessageMatching ? i : 0,
+          explanationFa: 'توضیح کوتاه.',
+        })),
+      };
+    });
 
   // Rejects 8 speakers when DELE A2 Task 2 (multi_monologue) only has 6 items
   assert.throws(
