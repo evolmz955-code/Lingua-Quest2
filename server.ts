@@ -1540,7 +1540,7 @@ async function startServer() {
         (taskPrompt ? `Task prompt: "${taskPrompt}". ` : '') +
         (taskProtocol ? 'Task-specific exam protocol: ' + taskProtocol + '. ' : '') +
         (followUpsRaw ? (examFamily === 'SIELE' ? `Task prompts and required content cues (follow the task-specific protocol; not every cue is a question): ${followUpsRaw}. ` : `Suggested follow-up questions: ${followUpsRaw}. `) : '') +
-        `Rules: (1) Greet briefly and immediately ask the first opening question related to the task. ` +
+        `Rules: (1) Greet briefly and use the opening cue required by the task; ask a question only when that task format calls for one. ` +
         `(2) Listen patiently when the candidate pauses to think — do not rush or interrupt them. ` +
         `(3) Keep each of your turns brief (1-2 short natural sentences ending with ONE clear question) so the candidate speaks most of the time. ` +
         `(4) In interactive tasks, ask only task-relevant questions. In monologue tasks, do not ask follow-ups or interrupt the candidate. The task-specific exam protocol overrides any general behavior and must be followed exactly. ` +
