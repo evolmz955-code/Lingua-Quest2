@@ -333,16 +333,12 @@ function conjugateSpanishBaseOffline(verbInput: string, tense: VerbTenseKey): st
     const forms = REGULAR_ENDINGS[`Pretérito Indefinido_${ending}`].map((suffix) => stem + suffix);
     if (['reír', 'sonreír', 'freír'].includes(verb)) {
       const irregularStem = stem.slice(0, -1);
-      // These verbs retain the written accent in 1st/2nd person endings:
-      // reí, reíste, rió, reímos, reísteis, rieron.
+      // Third-person spelling differs: reír -> rio (no written accent),
+      // freír -> frió, and sonreír -> sonrió.
       forms[1] = stem + 'íste';
       forms[3] = stem + 'ímos';
       forms[4] = stem + 'ísteis';
-      forms[2] = verb === 'reír'
-        ? 'rio'
-        : verb === 'freír'
-          ? 'frio'
-          : irregularStem + 'ió';
+      forms[2] = verb === 'reír' ? 'rio' : irregularStem + 'ió';
       forms[5] = irregularStem + 'ieron';
     } else if (
       (ending === 'er' || ending === 'ir') &&
