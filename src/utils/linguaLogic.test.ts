@@ -2810,7 +2810,7 @@ test('SIELE matching formats, candidate selections and writing lengths follow th
   assert.match(getOfficialTaskBlueprint('SIELE', 'B2', 'listening', 4).formatNoteEs, /six clearly separated consecutive audio fragments/i);
   assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'listening', 5).formatNoteEs, /450-500 words/i);
   assert.match(getOfficialTaskBlueprint('SIELE', 'B1', 'writing', 0).formatNoteEs, /100-150 words/i);
-  assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'writing', 1).formatNoteEs, /200-250 words/i);
+  assert.match(getOfficialTaskBlueprint('SIELE', 'C1', 'writing', 1).formatNoteEs, /250-300 words/i);
 });
 
 test('DELE task formats and matching banks follow each official level blueprint', async () => {
