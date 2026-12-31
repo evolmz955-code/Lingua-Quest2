@@ -2083,7 +2083,7 @@ const TOPICS: Topic[] = [
         "meaningFa": "برای بیشتر فعل‌های باقاعده، شکل سوم‌شخص مفرد حال اخباری استفاده می‌شود."
       },
       {
-        "label": "هفت بی‌قاعدهٔ مهم tú",
+        "label": "هشت بی‌قاعدهٔ مهم tú",
         "formulaEs": "di · haz · ve · pon · sal · sé · ten · ven",
         "meaningFa": "به ترتیب از decir، hacer، ir، poner، salir، ser، tener و venir ساخته شده‌اند."
       },
