@@ -2615,6 +2615,7 @@ test('live oral examiner follows the task-specific DELE and SIELE speaking forma
   assert.match(siele2, /do not ask follow-up questions/i);
   assert.match(siele3, /exactly two simulated role-play situations/i);
   assert.match(siele4, /only the three questions belonging to that selected topic/i);
+  assert.match(siele4, /ask exactly these three questions and no extra follow-ups/i);
   assert.match(siele5, /3-4-minute argument/i);
   assert.match(siele5, /generic 4-6-exchange ending rule does not apply/i);
 
