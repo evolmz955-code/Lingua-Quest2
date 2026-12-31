@@ -81,10 +81,11 @@ function getFirebaseServices(): {
         ? firebaseConfig.firestoreDatabaseId.trim()
         : undefined;
     try {
-      // Force XHR long polling so buffering proxies/VPNs do not stall WebChannel past the 10s offline timeout.
+      // Auto-detect long polling so direct connections stream smoothly while buffering proxies
+      // fall back cleanly without prematurely closing hanging GET requests at 8 seconds.
       const firestoreSettings = {
-        experimentalForceLongPolling: true,
-        experimentalLongPollingOptions: { timeoutSeconds: 8 },
+        experimentalAutoDetectLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 25 },
         ignoreUndefinedProperties: true,
       };
       dbInstance = databaseId
@@ -121,31 +122,100 @@ export function getGoogleAuthProvider(): GoogleAuthProvider {
   return getFirebaseServices().googleProvider;
 }
 
-async function testConnection(): Promise<void> {
-  if (connectionTested || typeof window === 'undefined' || !isFirebaseConfigured()) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    window.addEventListener(
-      'online',
-      () => {
-        void testConnection();
-      },
-      { once: true }
-    );
-    return;
-  }
-  connectionTested = true;
-  try {
-    const { db } = getFirebaseServices();
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
-  }
-}
+let connectionProbeInFlight: Promise<void> | null = null;
+let connectionOnlineListenerAttached = false;
 
-if (typeof window !== 'undefined' && isFirebaseConfigured()) {
-  void testConnection();
+export function testConnection(options?: { retryOnTransient?: boolean }): Promise<void> {
+  if (connectionTested || typeof window === 'undefined' || !isFirebaseConfigured()) {
+    return Promise.resolve();
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (!connectionOnlineListenerAttached) {
+      connectionOnlineListenerAttached = true;
+      window.addEventListener(
+        'online',
+        () => {
+          connectionOnlineListenerAttached = false;
+          void testConnection({ retryOnTransient: false });
+        },
+        { once: true }
+      );
+    }
+    return Promise.resolve();
+  }
+  if (connectionProbeInFlight) {
+    return connectionProbeInFlight;
+  }
+
+  const runProbe = async (): Promise<void> => {
+    try {
+      const { db } = getFirebaseServices();
+      await getDocFromServer(doc(db, 'test', 'connection'));
+      connectionTested = true;
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error && 'code' in error
+          ? String((error as { code?: unknown }).code || '')
+          : '';
+      const message = error instanceof Error ? error.message : String(error || '');
+      const isPermissionDenied = code === 'permission-denied' || message.includes('Missing or insufficient permissions');
+
+      // A permission-denied response confirms the backend is reachable and enforcing rules.
+      if (isPermissionDenied) {
+        connectionTested = true;
+        return;
+      }
+
+      const isConfigError =
+        code === 'not-found' ||
+        code === 'invalid-argument' ||
+        code === 'failed-precondition';
+
+      if (isConfigError) {
+        connectionTested = true;
+        console.error('Please check your Firebase configuration.', code, message);
+        return;
+      }
+
+      const isTransientOffline =
+        code === 'unavailable' ||
+        message.toLowerCase().includes('the client is offline') ||
+        message.toLowerCase().includes('could not reach cloud firestore');
+
+      if (isTransientOffline) {
+        if (options?.retryOnTransient !== false) {
+          await new Promise((resolve) => window.setTimeout(resolve, 2500));
+          if (connectionProbeInFlight === thisPromise) {
+            connectionProbeInFlight = null;
+          }
+          await testConnection({ retryOnTransient: false });
+          return;
+        }
+        if (!connectionOnlineListenerAttached) {
+          connectionOnlineListenerAttached = true;
+          window.addEventListener(
+            'online',
+            () => {
+              connectionOnlineListenerAttached = false;
+              void testConnection({ retryOnTransient: false });
+            },
+            { once: true }
+          );
+        }
+        console.warn(
+          'Firestore backend is temporarily unreachable; continuing in offline/local mode until connection is restored.'
+        );
+      }
+    } finally {
+      if (connectionProbeInFlight === thisPromise) {
+        connectionProbeInFlight = null;
+      }
+    }
+  };
+
+  const thisPromise = runProbe();
+  connectionProbeInFlight = thisPromise;
+  return thisPromise;
 }
 
 export function handleFirestoreError(

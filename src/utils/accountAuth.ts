@@ -15,6 +15,7 @@ import {
   getGoogleAuthProvider,
   isFirebaseConfigured,
   saveFirebaseAccountData,
+  testConnection,
 } from './firebaseClient';
 
 export type AccountProviderKind = 'firebase' | 'server';
@@ -176,6 +177,7 @@ export function observeAccountAuth(
           activeFirebaseUser = fbUser;
           firebaseReady = true;
           if (fbUser) {
+            void testConnection();
             emitEffectiveAuthState();
           } else {
             maybeEmit();
@@ -242,6 +244,7 @@ export async function signInWithGoogleAccount(): Promise<AccountUserSummary> {
   const provider = getGoogleAuthProvider();
   const credential = await signInWithPopup(fbAuth, provider);
   activeFirebaseUser = credential.user;
+  void testConnection();
   emitEffectiveAuthState();
   return toFirebaseSummary(credential.user);
 }
