@@ -204,7 +204,7 @@ export function expectedMatchingBankSizeForCertification(
 
 export function isGroupedMatchingBankForCertification(params: {
   family: 'DELE' | 'SIELE';
-  section: 'reading' | 'listening' | 'writing' | 'speaking';
+  section?: 'reading' | 'listening' | 'writing' | 'speaking';
   taskNumber: number;
   taskFormat: CertificationTaskFormat;
   optionBankSize: number;
