@@ -2314,14 +2314,22 @@ test('complete grammar curriculum covers A1 through B2 with bilingual lessons an
 });
 
 
-test('irregular preterite forms of reír and sonreír follow standard accentuation', async () => {
+test('irregular preterite forms of reír, sonreír and freír follow standard accentuation', async () => {
   const { GRAMMAR_IRREGULAR_VERBS } = await import('../data/grammarIrregularVerbs');
   const source = JSON.stringify(GRAMMAR_IRREGULAR_VERBS);
-  assert.match(source, /reír.*rio.*sonreír.*sonrió.*freír.*frió/);
-  assert.ok(!source.includes('reír (rió)'), 'preterite reír form must be rio, without a written accent');
-  assert.ok(source.includes('sonreír and freír') || source.includes('sonreír y freír'), 'the guide must distinguish the two accented third-person forms');
-  assert.ok(source.includes('sonrió') && source.includes('frió'), 'sonreír and freír keep the written accent in third-person singular');
-});
+  assert.ok(source.includes('rio (بدون تکیه)'), 'preterite reír must be rio without a written accent');
+  assert.ok(source.includes('sonrió و frió'), 'preterite sonreír and freír keep their written accents');
+
+  assert.deepEqual(conjugateSpanishOffline('reír', 'Pretérito Indefinido'), [
+    'reí', 'reíste', 'rio', 'reímos', 'reísteis', 'rieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('sonreír', 'Pretérito Indefinido'), [
+    'sonreí', 'sonreíste', 'sonrió', 'sonreímos', 'sonreísteis', 'sonrieron',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('freír', 'Pretérito Indefinido'), [
+    'freí', 'freíste', 'frió', 'freímos', 'freísteis', 'frieron',
+  ]);
+});;
 
 
 test('B2 unknown-place clause quiz uses non-interrogative donde with subjunctive', () => {
