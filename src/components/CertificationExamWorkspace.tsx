@@ -7,6 +7,7 @@ import { getSpeakerPlaybackProfile, parseExamListeningScript } from '../utils/ex
 import {
   buildCertificationExamMistakes,
   isSpeakingPhotoTask,
+  isGroupedMatchingBankForCertification,
   type CertificationEvalMistake,
 } from '../utils/certificationExamValidation';
 import { ExamLiveSpeakingPanel } from './ExamLiveSpeakingPanel';
@@ -862,7 +863,13 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
 
   const answerItem = (task: ExamTask, item: ExamItem, itemIndex: number) => {
     const key = task.taskNumber + '-' + itemIndex;
-    const useGroupedBank = task.taskFormat === 'matching' && task.optionBankEs?.length === 10 && (item.optionGroup === 1 || item.optionGroup === 2);
+    const useGroupedBank = isGroupedMatchingBankForCertification({
+      family,
+      section: currentSection,
+      taskNumber: task.taskNumber,
+      taskFormat: task.taskFormat,
+      optionBankSize: task.optionBankEs?.length || 0,
+    }) && (item.optionGroup === 1 || item.optionGroup === 2);
   const options = useGroupedBank
     ? task.optionBankEs.slice((Number(item.optionGroup) - 1) * 5, Number(item.optionGroup) * 5)
     : task.taskFormat === 'matching' && task.optionBankEs?.length ? task.optionBankEs : item.options;
@@ -904,7 +911,13 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
       {task.taskFormat === 'matching' && task.optionBankEs?.length > 0 && (
         <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/25 p-3 space-y-2">
           <p className="text-[11px] font-bold text-indigo-900 dark:text-indigo-100">{isPersian ? 'بانک گزینه‌ها؛ ممکن است بعضی گزینه‌ها استفاده نشوند.' : 'Option bank; some options may remain unused.'}</p>
-          {task.optionBankEs.length === 10 ? (
+          {isGroupedMatchingBankForCertification({
+            family,
+            section: currentSection,
+            taskNumber: task.taskNumber,
+            taskFormat: task.taskFormat,
+            optionBankSize: task.optionBankEs.length,
+          }) ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" dir="ltr">
               {[0, 1].map((group) => (
                 <div key={group} className="space-y-1.5">
