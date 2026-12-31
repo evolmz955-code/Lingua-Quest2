@@ -72,6 +72,43 @@ test('saved custom verbs gain newly added tense tables without losing existing f
   ]);
 });
 
+test('reflexive vosotros affirmative imperatives preserve the correct -ar, -er and -ir endings', () => {
+  assert.equal(conjugateSpanishOffline('levantarse', 'Imperativo')[4], 'levantaos');
+  assert.equal(conjugateSpanishOffline('comerse', 'Imperativo')[4], 'comeos');
+  assert.equal(conjugateSpanishOffline('vestirse', 'Imperativo')[4], 'vestíos');
+  assert.equal(conjugateSpanishOffline('dormirse', 'Imperativo')[4], 'dormíos');
+});
+
+test('the expanded grammar catalogue includes dedicated lessons for all requested finite forms', () => {
+  const requiredIds = [
+    'gr-a2-preterito-indefinido',
+    'gr-a2-preterito-perfecto-indicativo',
+    'gr-b1-presente-subjuntivo',
+    'gr-b1-condicional-simple',
+    'gr-a2-imperativo-afirmativo',
+  ];
+  for (const id of requiredIds) {
+    const lesson = EXTENDED_GRAMMAR_LESSONS.find((item) => item.id === id);
+    assert.ok(lesson, `Missing grammar lesson: ${id}`);
+    assert.ok(lesson.titleFa.trim() && lesson.titleEs.trim());
+    assert.ok(lesson.summaryFa.trim() && lesson.explanationFa.trim());
+    assert.ok(lesson.rules.length >= 3 && lesson.examples.length >= 3);
+    assert.ok(lesson.quiz.length >= 3);
+    for (const example of lesson.examples) {
+      assert.ok(example.es.trim() && example.fa.trim() && example.noteFa.trim());
+    }
+    for (const question of lesson.quiz) {
+      assert.ok(question.options.length >= 2);
+      assert.ok(Number.isInteger(question.correctIndex));
+      assert.ok(question.correctIndex >= 0 && question.correctIndex < question.options.length);
+      assert.ok(question.explanationFa.trim());
+    }
+    assert.ok(EXTENDED_GRAMMAR_DEEP_DIVE[id]?.sections.length >= 3);
+    assert.ok(EXTENDED_GRAMMAR_DEEP_DIVE[id]?.commonMistakes.length >= 2);
+    assert.ok(EXTENDED_GRAMMAR_DEEP_DIVE[id]?.practice.length >= 2);
+  }
+});
+
 test('additional irregular verbs cover modern future, preterite and subjunctive forms', () => {
   assert.deepEqual(conjugateSpanishOffline('valer', 'Futuro Simple'), [
     'valdré', 'valdrás', 'valdrá', 'valdremos', 'valdréis', 'valdrán',
