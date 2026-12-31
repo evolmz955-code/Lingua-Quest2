@@ -2673,7 +2673,7 @@ test('DELE task formats and matching banks follow each official level blueprint'
   const expectedMatching: Array<[string, 'reading' | 'listening', number, number]> = [
     ['A1', 'reading', 1, 9], ['A1', 'reading', 2, 9],
     ['A1', 'listening', 1, 8], ['A1', 'listening', 2, 11], ['A1', 'listening', 3, 8],
-    ['A2', 'reading', 2, 3], ['A2', 'listening', 2, 3], ['A2', 'listening', 3, 10],
+    ['A2', 'reading', 2, 3], ['A2', 'listening', 2, 3], ['A2', 'listening', 3, 11],
     ['B1', 'reading', 0, 9], ['B1', 'reading', 2, 3], ['B1', 'reading', 3, 8],
     ['B1', 'listening', 3, 9], ['B1', 'listening', 4, 3],
     ['B2', 'reading', 1, 4], ['B2', 'reading', 2, 8],
