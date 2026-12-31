@@ -284,7 +284,7 @@ export function getOfficialTaskBlueprint(
         'Five independent short messages, emails or adapted informational/promotional texts (notices, advertisements, invitations, short blog/forum posts), each 40-80 words; one 3-option question per text. Two items test the main idea and three locate explicit details. Use personal or public contexts.',
         'One personal or public letter/email of 250-300 words, such as a request for information, booking, or clarification about deadlines, schedules or payment; five 3-option questions (two about the main idea and three about explicit details).',
         'Three related descriptive, narrative or informative public texts labeled Texto A, Texto B and Texto C, each 100-120 words; match eight statements/questions to the exact three labels in optionBankEs.',
-        'Two incomplete public/educational/professional texts, each 230-280 words and each with four numbered gaps [1]..[4]; optionBankEs holds 10 sentence fragments (first five for Text 1 and next five for Text 2), with four correct fragments plus one distractor per text. Each group is independent.',
+        'Two incomplete public/educational/professional texts, 230-280 words each, with four numbered gaps [1]..[4]; optionBankEs holds 10 sentence fragments (first five for Text 1 and next five for Text 2), with four correct fragments plus one distractor per text. Each group is independent.',
         'One specialized educational/professional text of 375-425 words with 12 lexical/grammatical/cohesion gaps and three local options per gap. The 12 items comprise four grammar items, four vocabulary items and four cohesion items; two items (one grammar and one vocabulary) are B2 and the other ten are C1.',
       ];
       return { formatNoteEs: notes[taskIndex] || notes[0] };
@@ -332,7 +332,7 @@ export function getOfficialTaskBlueprint(
         'SIELE Oral Task 2 (A2 expression): choose ONE of two everyday-life photographs and describe only the chosen scene, including people/relationships, appearance/clothing, actions/feelings, setting and objects/positions. Preparation: 1 minute 30 seconds. Speaking time: 1-2 minutes.',
         'SIELE Oral Task 3 (B1 expression): respond in two simulated situations, one personal and one public. For each situation, choose one of two scenarios and fulfil the communicative instructions (e.g. apologise, invite, arrange a meeting, explain, give directions, make a proposal or provide information). Total task time: 2-3 minutes. No preparation time.',
         'SIELE Oral Task 4 (B2 interaction): choose one of two topics, each with a separate written Spanish stimulus of 80-120 words and three spoken questions. The questions respectively elicit an opinion, information (often about the candidate’s country) and a hypothesis. Total task time: 2-3 minutes; no preparation.',
-        'SIELE Oral Task 5 (C1 expression): choose one of two argumentative statements linked to the topic chosen in Task 4, prepare for two minutes and deliver a structured 3-4-minute monologue with a clear position, arguments, examples and conclusion.',
+        'SIELE Oral Task 5 (C1 expression): choose one of two argumentative statements linked to the topic chosen in Task 4, two minutes to prepare and then deliver a structured 3-4-minute monologue with a clear position, arguments, examples and conclusion.',
       ];
       return { formatNoteEs: speakingNotes[taskIndex] || speakingNotes[0] };
     }
