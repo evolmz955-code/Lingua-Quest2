@@ -91,6 +91,12 @@ test('additional irregular verbs cover modern future, preterite and subjunctive 
   assert.deepEqual(conjugateSpanishOffline('satisfacer', 'Presente de Subjuntivo'), [
     'satisfaga', 'satisfagas', 'satisfaga', 'satisfagamos', 'satisfagáis', 'satisfagan',
   ]);
+  assert.deepEqual(conjugateSpanishOffline('satisfacer', 'Futuro Simple'), [
+    'satisfaré', 'satisfarás', 'satisfará', 'satisfaremos', 'satisfaréis', 'satisfarán',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('satisfacer', 'Condicional Simple'), [
+    'satisfaría', 'satisfarías', 'satisfaría', 'satisfaríamos', 'satisfaríais', 'satisfarían',
+  ]);
 });
 
 test('verb normalization removes obsolete tense keys and regenerates corrupted saved rows', () => {
