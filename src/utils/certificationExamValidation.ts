@@ -188,7 +188,7 @@ export function expectedMatchingBankSizeForCertification(
     'A1:listening-4': 8,
     'A2:reading-3': 3,
     'A2:listening-3': 3,
-    'A2:listening-4': 11,
+    'A2:listening-4': 10,
     'B1:reading-1': 9,
     'B1:reading-3': 3,
     'B1:reading-4': 8,
@@ -361,7 +361,7 @@ export function getOfficialTaskBlueprint(
         },
         {
           kind: 'multi_monologue',
-          note: 'Seven short messages ("MENSAJE 1:" through "MENSAJE 7:"); match each message to one of seven statements from a shared bank of eleven (four distractors).',
+          note: 'Seven short messages ("MENSAJE 1:" through "MENSAJE 7:"); match each message to one of seven statements from a shared bank of ten (three distractors).',
         },
       ],
       B1: [
