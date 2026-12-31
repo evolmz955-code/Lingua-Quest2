@@ -99,6 +99,26 @@ test('additional irregular verbs cover modern future, preterite and subjunctive 
   ]);
 });
 
+test('normalization refreshes legacy saved conjugations for corrected irregular verbs', () => {
+  for (const [verb, tense, oldForm, correctedForm] of [
+    ['valer', 'Presente', 'valo', 'valgo'],
+    ['caber', 'Presente', 'cabo', 'quepo'],
+    ['satisfacer', 'Futuro Simple', 'satisfaceré', 'satisfaré'],
+    ['haber', 'Pretérito Indefinido', 'habí', 'hube'],
+  ] as const) {
+    const complete = buildOfflineVerbEntry(verb, 'فعل');
+    const oldTenses = {
+      ...complete.tenses,
+      [tense]: complete.tenses[tense].map((row, index) =>
+        index === 0 ? { ...row, form: oldForm } : row
+      ),
+    };
+    const legacy = { ...complete, tenses: oldTenses } as typeof complete;
+    assert.equal(legacy.tenses[tense][0].form, oldForm);
+    assert.equal(normalizeVerbEntry(legacy).tenses[tense][0].form, correctedForm);
+  }
+});
+
 test('verb normalization removes obsolete tense keys and regenerates corrupted saved rows', () => {
   const complete = buildOfflineVerbEntry('hablar', 'صحبت کردن');
   const corrupt = {
