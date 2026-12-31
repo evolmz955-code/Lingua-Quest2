@@ -2663,6 +2663,20 @@ test('exam audio assigns 8 unique voices even for all-male or all-female casts, 
   assert.equal(chunks.join(' '), longSiele);
 });
 
+test('only the SIELE grouped reading task uses the two-part ten-option matching bank UI', async () => {
+  const { isGroupedMatchingBankForCertification } = await import('./certificationExamValidation');
+  const shared = { taskFormat: 'matching' as const, optionBankSize: 10 };
+  assert.equal(isGroupedMatchingBankForCertification({
+    family: 'SIELE', section: 'reading', taskNumber: 4, ...shared,
+  }), true);
+  assert.equal(isGroupedMatchingBankForCertification({
+    family: 'DELE', section: 'listening', taskNumber: 4, ...shared,
+  }), false);
+  assert.equal(isGroupedMatchingBankForCertification({
+    family: 'SIELE', section: 'listening', taskNumber: 4, ...shared,
+  }), false);
+});
+
 test('DELE task formats and matching banks follow each official level blueprint', async () => {
   const {
     expectedTaskFormatForCertification,
