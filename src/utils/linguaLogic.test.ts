@@ -2767,7 +2767,7 @@ test('DELE task formats and matching banks follow each official level blueprint'
     ['A1', 'listening', 1, 8], ['A1', 'listening', 2, 11], ['A1', 'listening', 3, 8],
     ['A2', 'reading', 2, 3], ['A2', 'listening', 2, 3], ['A2', 'listening', 3, 10],
     ['B1', 'reading', 0, 9], ['B1', 'reading', 2, 3], ['B1', 'reading', 3, 8],
-    ['B1', 'listening', 3, 9], ['B1', 'listening', 4, 3],
+    ['B1', 'listening', 3, 9],
     ['B2', 'reading', 1, 4], ['B2', 'reading', 2, 8],
     ['B2', 'listening', 1, 3], ['B2', 'listening', 3, 9],
   ];
@@ -2775,6 +2775,9 @@ test('DELE task formats and matching banks follow each official level blueprint'
     assert.equal(expectedTaskFormatForCertification('DELE', section, taskIndex, level), 'matching');
     assert.equal(expectedMatchingBankSizeForCertification('DELE', level, section, taskIndex), bankSize);
   }
+  assert.equal(expectedTaskFormatForCertification('DELE', 'reading', 3, 'A1'), 'gap-fill');
+  assert.equal(expectedTaskFormatForCertification('DELE', 'listening', 4, 'B1'), 'multiple-choice');
+  assert.equal(expectedMatchingBankSizeForCertification('DELE', 'B1', 'listening', 4), 0);
 
   const makeMcqTask = (count: number, number: number) => ({
     taskNumber: number,
