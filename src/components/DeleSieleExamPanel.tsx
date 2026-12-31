@@ -717,8 +717,8 @@ export const DeleSieleExamPanel: React.FC<DeleSieleExamPanelProps> = ({
                 <>
                   <p className="text-xs font-extrabold text-sky-700 dark:text-sky-300">
                     {uiLang === 'fa'
-                      ? `کارنامه رسمی SIELE · سطح برآوردشده: ${finalReport.estimatedBand}`
-                      : `Official SIELE Report · Estimated band: ${finalReport.estimatedBand}`}
+                      ? `گزارش تمرینی SIELE · سطح برآوردشده: ${finalReport.estimatedBand}`
+                      : `SIELE Practice Report · Estimated band: ${finalReport.estimatedBand}`}
                   </p>
                   <h3 className="text-xl sm:text-2xl font-extrabold text-purple-950 dark:text-white tabular-nums">
                     {finalReport.sieleTotalOutOf1000} / 1000
@@ -732,7 +732,9 @@ export const DeleSieleExamPanel: React.FC<DeleSieleExamPanelProps> = ({
               ) : (
                 <>
                   <p className="text-xs font-extrabold text-amber-700 dark:text-amber-300">
-                    {finalReport.apto ? 'APTO · قبول رسمی DELE' : 'NO APTO · نیازمند تمرین بیشتر برای DELE'}
+                    {finalReport.apto
+                      ? (uiLang === 'fa' ? 'برآورد تمرینی: APTO' : 'Practice estimate: APTO')
+                      : (uiLang === 'fa' ? 'برآورد تمرینی: NO APTO · نیازمند تمرین بیشتر' : 'Practice estimate: NO APTO · More practice recommended')}
                   </p>
                   <h3 className="text-xl sm:text-2xl font-extrabold text-purple-950 dark:text-white tabular-nums">
                     {finalReport.totalOutOf100} / 100
