@@ -306,7 +306,17 @@ export function getOfficialTaskBlueprint(
       const spec = specs[taskIndex] || specs[0];
       return { listeningAudioKind: spec.kind, formatNoteEs: spec.note };
     }
-    return { formatNoteEs: 'Official SIELE open-response communicative task.' };
+    if (section === 'speaking') {
+      const speakingNotes = [
+        'SIELE Oral Task 1 (A1/A2 interaction): four independent recorded personal questions. Questions 1-2 target A1 and allow up to 15 seconds each; Questions 3-4 target A2 and allow up to 30 seconds each. No preparation and no visual stimulus.',
+        'SIELE Oral Task 2 (A2 expression): describe ONE everyday-life photograph showing people, their relationship, clothing, actions, feelings, setting and surrounding objects. Officially the candidate chooses one of two photos, has 1 minute 30 seconds to prepare and speaks for 1-2 minutes.',
+        'SIELE Oral Task 3 (B1 expression): two separate simulated situations, one personal and one public. For each situation the candidate chooses one of two options and gives a 1 minute 30 second spoken response covering three practical communicative points. No preparation time.',
+        'SIELE Oral Task 4 (B2 interaction): offer two topic choices; after the candidate chooses, provide a related written stimulus of 80-120 Spanish words and three independent spoken questions. The candidate answers each question in up to one minute. The topic and stimulus should be appropriate to public, educational or professional contexts.',
+        'SIELE Oral Task 5 (C1 expression): provide two argumentative statements connected to the topic selected for Task 4. The candidate chooses one, has two minutes to prepare and delivers a structured 3-4 minute monologue arguing for or against it, with a clear position, reasons, examples and conclusion.',
+      ];
+      return { formatNoteEs: speakingNotes[taskIndex] || speakingNotes[0] };
+    }
+    return { formatNoteEs: 'SIELE Global open-response communicative task with a written stimulus and an original candidate response.' };
   }
 
   const lvl = inferExamLevelFromSpec('DELE', section, undefined, level);
