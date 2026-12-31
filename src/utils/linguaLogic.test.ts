@@ -2834,6 +2834,8 @@ test('DELE task formats and matching banks follow each official level blueprint'
     assert.equal(expectedMatchingBankSizeForCertification('DELE', level, section, taskIndex), bankSize);
   }
   assert.equal(expectedTaskFormatForCertification('DELE', 'reading', 3, 'A1'), 'multiple-choice');
+  assert.match(getOfficialTaskBlueprint('DELE', 'A1', 'reading', 3).formatNoteEs, /eight three-option factual questions/i);
+  assert.match(getOfficialTaskBlueprint('DELE', 'B1', 'listening', 4).formatNoteEs, /HOMBRE, MUJER, and NINGUNO DE LOS DOS/i);
   assert.equal(expectedTaskFormatForCertification('DELE', 'listening', 4, 'B1'), 'multiple-choice');
   assert.equal(expectedMatchingBankSizeForCertification('DELE', 'B1', 'listening', 4), 0);
 
