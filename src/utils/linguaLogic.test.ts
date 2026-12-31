@@ -2487,7 +2487,8 @@ test('SIELE speaking blueprints follow the five official interaction and express
   assert.match(notes[2], /two separate simulated situations/i);
   assert.match(notes[3], /80-120 (?:Spanish )?words/i);
   assert.match(notes[3], /three independent spoken questions/i);
-  assert.match(notes[4], /C1 argumentative monologue/i);
+  assert.match(notes[4], /C1 expression/i);
+  assert.match(notes[4], /structured 3-4 minute monologue/i);
   assert.match(notes[4], /two minutes to prepare/i);
 });
 
