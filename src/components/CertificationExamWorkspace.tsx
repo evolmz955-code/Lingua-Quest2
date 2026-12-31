@@ -8,6 +8,7 @@ import {
   buildCertificationExamMistakes,
   isSpeakingPhotoTask,
   isGroupedMatchingBankForCertification,
+  isMatchingOptionSelectedByAnotherItem,
   type CertificationEvalMistake,
 } from '../utils/certificationExamValidation';
 import { ExamLiveSpeakingPanel } from './ExamLiveSpeakingPanel';
@@ -874,6 +875,12 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
     ? task.optionBankEs.slice((Number(item.optionGroup) - 1) * 5, Number(item.optionGroup) * 5)
     : task.taskFormat === 'matching' && task.optionBankEs?.length ? task.optionBankEs : item.options;
     const selected = answers[key];
+    const requireUniqueBankSelection =
+      family === 'SIELE' &&
+      currentSection === 'listening' &&
+      task.taskNumber === 6 &&
+      task.taskFormat === 'matching' &&
+      task.optionBankEs?.length === 12;
     return (
       <div key={key} className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#18122E] p-3.5 space-y-3">
         <p className="text-sm font-semibold text-purple-950 dark:text-white">
@@ -886,7 +893,11 @@ export const CertificationExamWorkspace: React.FC<CertificationExamWorkspaceProp
             <button
               key={optionIndex}
               type="button"
-              disabled={stage !== 'running'}
+              disabled={
+                stage !== 'running' ||
+                (requireUniqueBankSelection &&
+                  isMatchingOptionSelectedByAnotherItem(answers, task.taskNumber, itemIndex, optionIndex))
+              }
               onClick={() => setAnswers((previous) => ({ ...previous, [key]: optionIndex }))}
               className={'min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-medium transition-colors ' +
                 (selected === optionIndex ? 'bg-purple-700 text-white border-purple-700' : 'bg-purple-50/60 dark:bg-[#21183A] text-purple-950 dark:text-white border-purple-200 dark:border-purple-800 hover:border-purple-500')}
