@@ -183,6 +183,7 @@ export const ExamLiveSpeakingPanel: React.FC<ExamLiveSpeakingPanelProps> = ({
       socketUrl.searchParams.set('examFamily', family);
       socketUrl.searchParams.set('level', level === 'ALL' ? 'B1' : level);
       socketUrl.searchParams.set('taskTitle', `${taskTitle} (${taskNumber})`);
+      socketUrl.searchParams.set('taskNumber', String(taskNumber));
       socketUrl.searchParams.set('taskPrompt', taskPrompt);
       if (followUpsEs && followUpsEs.length > 0) {
         socketUrl.searchParams.set('followUps', followUpsEs.join(' | '));
