@@ -108,6 +108,23 @@ test('verb normalization removes obsolete tense keys and regenerates corrupted s
   assert.deepEqual(normalized.tenses.Presente, complete.tenses.Presente);
 });
 
+test('caber and valer have their irregular present and subjunctive forms', () => {
+  assert.equal(isKnownIrregularVerb('caber'), true);
+  assert.equal(isKnownIrregularVerb('valer'), true);
+  assert.deepEqual(conjugateSpanishOffline('caber', 'Presente'), [
+    'quepo', 'cabes', 'cabe', 'cabemos', 'cabéis', 'caben',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('caber', 'Presente de Subjuntivo'), [
+    'quepa', 'quepas', 'quepa', 'quepamos', 'quepáis', 'quepan',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('valer', 'Presente'), [
+    'valgo', 'vales', 'vale', 'valemos', 'valéis', 'valen',
+  ]);
+  assert.deepEqual(conjugateSpanishOffline('valer', 'Presente de Subjuntivo'), [
+    'valga', 'valgas', 'valga', 'valgamos', 'valgáis', 'valgan',
+  ]);
+});
+
 test('common -zco verbs have correct present and present-subjunctive forms', () => {
   const cases = [
     {
