@@ -43,6 +43,52 @@ export function isSpeakingPhotoTask(
   );
 }
 
+
+export function getCertificationSpeakingExaminerProtocol(
+  family: 'DELE' | 'SIELE',
+  level: string,
+  taskNumber: number
+): string {
+  if (!Number.isInteger(taskNumber) || taskNumber < 1) return '';
+
+  if (family === 'SIELE') {
+    const protocols: Record<number, string> = {
+      1: 'Ask exactly four personal questions, one at a time: the first two at A1 level and the last two at A2 level. Use the supplied questions and finish after all four answers. The total task is 1 minute 30 seconds; do not turn it into an open-ended conversation.',
+      2: 'This is a candidate monologue, not an interview. Invite the candidate to choose ONE of the two photographs in the displayed diptych and describe ONLY that scene for 1-2 minutes. Give one short opening cue, then do not ask follow-up questions or interrupt the description. Allow the candidate to finish.',
+      3: 'Conduct exactly two simulated role-play situations: first one personal and then one public. In each situation, present the two alternatives and let the candidate choose ONE. Complete both situations in a combined 2-3 minutes. Do not replace either situation with a generic interview.',
+      4: 'Present the two topic choices and let the candidate choose ONE topic. Ask only the three questions belonging to that selected topic, one at a time: an opinion question, an information question and a hypothesis question. Do not mix questions from the unselected topic. The whole task lasts 2-3 minutes; no preparation.',
+      5: 'This is an uninterrupted C1 argumentative monologue, not a conversation. Present the two statements associated with the topic selected in Task 4 and ask the candidate to choose ONE. Allow two minutes for preparation, then invite a 3-4-minute argument for or against the statement, with a clear position, reasons, examples and conclusion. Do not interrupt or ask follow-up questions during the monologue. The generic 4-6-exchange ending rule does not apply.',
+    };
+    return protocols[taskNumber] || '';
+  }
+
+  const normalizedLevel = String(level || '').toUpperCase();
+  const deleProtocols: Record<string, string[]> = {
+    A1: [
+      'Personal presentation: invite the candidate to introduce themselves and provide basic personal information.',
+      'Prepared topic: invite the candidate to give a short presentation on the selected familiar topic, using their preparation notes.',
+      'Interviewer conversation: ask simple follow-up questions related to the candidate’s presentation and everyday life.',
+    ],
+    A2: [
+      'Prepared topic: invite the candidate to present the selected familiar topic using the preparation material.',
+      'Photograph description: ask the candidate to describe the photograph and the everyday situation shown; allow a sustained description before asking a brief follow-up.',
+      'Simulated dialogue: conduct the role-play described in the task prompt and respond naturally as the interlocutor.',
+    ],
+    B1: [
+      'Brief presentation: invite the candidate to give the prepared presentation on the selected topic.',
+      'Conversation: ask questions and sustain a natural conversation related to the candidate’s presentation.',
+      'Photograph description and conversation: invite a description of the photograph, then ask relevant questions about the scene and topic.',
+      'Simulated dialogue: conduct the role-play described in the prompt, allowing the candidate to complete the communicative goal.',
+    ],
+    B2: [
+      'Proposals and discussion: invite the candidate to assess the proposals, justify a preference and discuss them with the examiner.',
+      'Imagined situation from a photograph: invite the candidate to describe and interpret the imagined situation shown, then discuss it naturally.',
+      'Survey and opinion: ask the candidate to interpret the supplied survey information, express a position and justify it with reasons and examples.',
+    ],
+  };
+  return deleProtocols[normalizedLevel]?.[taskNumber - 1] || '';
+}
+
 function hashSeed(input: string): number {
   let h = 2166136261;
   for (let i = 0; i < input.length; i++) {
