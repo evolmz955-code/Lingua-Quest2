@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { tokenizeSpanishParagraph } from '../utils/linguaLogic';
 
 export type TapWordHandler = (word: string, contextSentence: string, sourceLabel?: string) => void;
@@ -12,7 +12,7 @@ interface ClickableSpanishTextProps {
   highlightWordIndex?: number;
 }
 
-export const ClickableSpanishText: React.FC<ClickableSpanishTextProps> = ({
+export const ClickableSpanishText: React.FC<ClickableSpanishTextProps> = memo(({
   text,
   onTapWord,
   sourceLabel,
@@ -20,6 +20,8 @@ export const ClickableSpanishText: React.FC<ClickableSpanishTextProps> = ({
   inverted = false,
   highlightWordIndex = -1,
 }) => {
+  const tokens = useMemo(() => (text && onTapWord ? tokenizeSpanishParagraph(text) : []), [text, onTapWord]);
+
   if (!text) return null;
   if (!onTapWord) {
     return (
@@ -29,7 +31,6 @@ export const ClickableSpanishText: React.FC<ClickableSpanishTextProps> = ({
     );
   }
 
-  const tokens = tokenizeSpanishParagraph(text);
   let wordIndex = 0;
   return (
     <span dir="ltr" lang="es" className={`font-es ${className}`}>
@@ -60,4 +61,4 @@ export const ClickableSpanishText: React.FC<ClickableSpanishTextProps> = ({
       })}
     </span>
   );
-};
+});

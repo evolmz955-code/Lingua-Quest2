@@ -1,4 +1,5 @@
 import { apiFetch } from './apiBase';
+import { extractCoreImageSearchTerms } from './pictureWordLogic';
 
 export interface OpenverseImage {
   id: string;
@@ -31,6 +32,16 @@ interface CommonsPage {
 interface CommonsSearchResponse {
   error?: { code?: string };
   query?: { pages?: Record<string, CommonsPage> };
+}
+export interface WikipediaPage {
+  pageid?: number;
+  title?: string;
+  missing?: boolean;
+  pageimage?: string;
+  fullurl?: string;
+  pageprops?: { disambiguation?: string };
+  thumbnail?: { source?: string; width?: number; height?: number };
+  original?: { source?: string; width?: number; height?: number };
 }
 interface CachedImageResults {
   savedAt: number; page: number; pageCount: number; images: OpenverseImage[]; seenIds: string[];
@@ -241,7 +252,7 @@ export function buildOpenverseSearchUrl(query: string, page = 1): string {
 export function buildCommonsSearchUrl(query: string): string {
   const params = new URLSearchParams({
     action: 'query', generator: 'search', gsrsearch: 'filetype:bitmap ' + query.trim().slice(0, 140),
-    gsrnamespace: '6', gsrlimit: '50', prop: 'imageinfo', iiprop: 'url|extmetadata',
+    gsrnamespace: '6', gsrlimit: '50', prop: 'imageinfo', iiprop: 'url|size|extmetadata',
     iiurlwidth: '640', format: 'json', formatversion: '2', origin: '*',
   });
   return COMMONS_API + '?' + params.toString();
@@ -310,8 +321,13 @@ const MULTI_CHARACTER_OR_NOISE_REGEX =
   /\b(people|person|persons|crowd|crowds|group|groups|family|families|friends|couple|team|teams|band|musician|musicians|player|players|celebrity|kardashian|actor|actress|singer|selfie|selfies|sexy|thong|lingerie|bikini|nude|nsfw|amateur|erotic|girl|girls|boy|boys|woman|women|man|men|lady|gentleman|child|children|kids|baby|bride|groom|wedding|party|festival|parade|concert|cook off|cookoff|photoshop|photoshopped|collage|diagram|chart|graph|infographic|map|poster|logo|meme|comic|cartoon|caricature|painting|drawing|sketch|bible|smiling|wearing|rocking|holding|cosplay|costume|statue|sculpture)\b/i;
 
 function findConceptKey(query: string): string | undefined {
-  const clean = query.toLowerCase();
-  return Object.keys(CONCEPT_TERMS).find((key) => new RegExp(`\\b${key}s?\\b`).test(clean) || clean.includes(key));
+  const clean = query.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean) return undefined;
+  const sortedKeys = Object.keys(CONCEPT_TERMS).sort((a, b) => b.length - a.length);
+  return sortedKeys.find((key) => {
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}(?:s|es)?\\b`).test(clean);
+  });
 }
 
 function getRequiredConceptTerms(query: string): string[] {
@@ -323,7 +339,14 @@ function getRequiredConceptTerms(query: string): string[] {
 
 function matchesConcept(title: string, query: string, tags: string[] = []): boolean {
   const combinedRaw = [title, ...tags].filter(Boolean).join(' ');
-  const normalized = combinedRaw.toLowerCase().replace(/[_-]+/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const normalized = combinedRaw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!normalized) return false;
   const words = new Set(normalized.split(' '));
   const key = findConceptKey(query);
@@ -348,6 +371,79 @@ function matchesConcept(title: string, query: string, tags: string[] = []): bool
     if (!hasPositiveTerm) return false;
   }
   return true;
+}
+
+const NON_PHOTO_WIKI_FILE_REGEX =
+  /(?:^|[\W_])(flag[_\s]of|coat[_\s]of[_\s]arms|locator[_\s]map|map[_\s]of|diagram|scheme|schematic|chart|graph|logo|icon|symbol|emblem|seal|ambox|wikibooks|wiktionary|commons-logo|question[_\s]book|silhouette)(?:$|[\W_])/i;
+
+function normalizeWikiTitleForRank(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function rankWikiPageTitle(pageTitle: string, preferredTitles: string[]): number {
+  if (!preferredTitles.length) return 0;
+  const titleNorm = normalizeWikiTitleForRank(pageTitle);
+  const exactIdx = preferredTitles.findIndex((t) => normalizeWikiTitleForRank(t) === titleNorm);
+  if (exactIdx === 0) return 0;
+  if (exactIdx > 0) return Math.min(exactIdx, 5);
+  const primary = normalizeWikiTitleForRank(preferredTitles[0]);
+  if (primary && titleNorm.includes(primary)) return 1;
+  return 10;
+}
+
+export function normalizeWikipediaPages(
+  pages: WikipediaPage[] | Record<string, WikipediaPage> | undefined,
+  query = '',
+  lang: 'en' | 'es' = 'en',
+  preferredTitles: string[] = []
+): OpenverseImage[] {
+  if (!pages) return [];
+  const list = Array.isArray(pages) ? pages : Object.values(pages);
+  const seen = new Set<string>();
+  const scored: Array<{ rank: number; image: OpenverseImage }> = [];
+
+  for (const page of list) {
+    if (!page || page.missing || page.pageprops?.disambiguation !== undefined) continue;
+    const thumb = page.thumbnail?.source;
+    const full = page.original?.source || thumb;
+    const width = Number(page.thumbnail?.width || page.original?.width || 0);
+    const height = Number(page.thumbnail?.height || page.original?.height || 0);
+    const id = String(page.pageid || page.title || '');
+    const pageTitle = String(page.title || '').trim();
+    const pageImageName = String(page.pageimage || '').trim();
+    if (!id || seen.has(id) || !isHttpsUrl(thumb) || !isHttpsUrl(full)) continue;
+    if ((width > 0 && width < 240) || (height > 0 && height < 180)) continue;
+    const combinedLabel = `${pageTitle} ${pageImageName}`.trim();
+    if (NON_PHOTO_WIKI_FILE_REGEX.test(pageImageName || pageTitle)) continue;
+    if (query && !matchesConcept(combinedLabel, query)) continue;
+
+    seen.add(id);
+    const isSvgThumb = /\.svg(?:[/?#]|$)/i.test(pageImageName || full || '');
+    const wikiHost = lang === 'es' ? 'es.wikipedia.org' : 'en.wikipedia.org';
+    const landingUrl = isHttpsUrl(page.fullurl)
+      ? page.fullurl
+      : `https://${wikiHost}/wiki/${encodeURIComponent(pageTitle.replace(/\s+/g, '_'))}`;
+
+    scored.push({
+      rank: (isSvgThumb ? 20 : 0) + rankWikiPageTitle(pageTitle, preferredTitles),
+      image: {
+        id: `wiki-${lang}-${id}`,
+        title: pageTitle || pageImageName || 'Wikipedia image',
+        thumbnail: thumb,
+        imageUrl: isSvgThumb ? thumb : full,
+        creator: 'Wikimedia Commons',
+        creatorUrl: '',
+        source: 'Wikimedia Commons',
+        landingUrl,
+        license: 'CC BY-SA 4.0',
+        licenseVersion: '',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      },
+    });
+  }
+
+  scored.sort((a, b) => a.rank - b.rank);
+  return scored.map((entry) => entry.image);
 }
 
 export function normalizeOpenverseImages(items: OpenverseApiImage[] | undefined, query = ''): OpenverseImage[] {
@@ -393,9 +489,17 @@ export function normalizeCommonsImages(pages: Record<string, CommonsPage> | unde
     const normalizedLicense = licenseName.toLowerCase().replace(/\s+/g, '');
     const isAllowed = /^(cc0(1\.0)?|publicdomain|pd|ccby([1-4](\.0)?)?|ccby-sa([1-4](\.0)?)?)$/.test(normalizedLicense);
     const id = String(page.pageid || page.title || '');
+    const descriptiveText = [
+      page.title || '',
+      stripHtml(meta.ImageDescription?.value || ''),
+      stripHtml(meta.ObjectName?.value || ''),
+    ].filter(Boolean).join(' ');
+    const widthKnown = typeof info?.width === 'number';
+    const heightKnown = typeof info?.height === 'number';
     if (!id || seen.has(id) || !isAllowed || !isHttpsUrl(thumb) || !isHttpsUrl(full)
-      || (info?.width || 0) < 360 || (info?.height || 0) < 260
-      || (query && !matchesConcept(page.title || '', query))) continue;
+      || (widthKnown && (info?.width || 0) < 360) || (heightKnown && (info?.height || 0) < 260)
+      || NON_PHOTO_WIKI_FILE_REGEX.test(page.title || '')
+      || (query && !matchesConcept(descriptiveText, query))) continue;
     seen.add(id);
     const creator = stripHtml(meta.Artist?.value || '');
     const licenseUrl = meta.LicenseUrl?.value || '';
@@ -414,12 +518,12 @@ export function normalizeCommonsImages(pages: Record<string, CommonsPage> | unde
 
 export function chooseUnseenOpenverseImage(images: OpenverseImage[], seenIds: string[]): OpenverseImage | null {
   const unseen = images.filter((item) => !seenIds.includes(item.id));
-  const candidates = unseen.length ? unseen : images;
-  if (!candidates.length) return null;
-  return candidates[Math.floor(Math.random() * candidates.length)];
+  if (unseen.length > 0) return unseen[0];
+  if (!images.length) return null;
+  return images[Math.floor(Math.random() * images.length)];
 }
 
-function cacheKey(wordId: string): string { return 'lq_openverse_images_v9_' + wordId; }
+function cacheKey(wordId: string): string { return 'lq_openverse_images_v12_' + wordId; }
 function readCache(wordId: string): CachedImageResults | null {
   try {
     const raw = window.localStorage.getItem(cacheKey(wordId));
@@ -433,57 +537,167 @@ function writeCache(wordId: string, cache: CachedImageResults): void {
   try { window.localStorage.setItem(cacheKey(wordId), JSON.stringify(cache)); } catch { /* storage is optional */ }
 }
 
-async function fetchPage(query: string, page: number): Promise<{ images: OpenverseImage[]; pageCount: number }> {
+function dedupeImageResults(list: OpenverseImage[]): OpenverseImage[] {
+  const seen = new Set<string>();
+  const out: OpenverseImage[] = [];
+  for (const item of list) {
+    if (!item?.id || !isHttpsUrl(item.thumbnail)) continue;
+    const dedupeKey = `${item.id}::${item.thumbnail}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    out.push(item);
+  }
+  return out;
+}
+
+async function fetchDirectWikipediaImages(
+  query: string,
+  wordEs: string,
+  signal: AbortSignal
+): Promise<OpenverseImage[]> {
+  const terms = extractCoreImageSearchTerms(query, wordEs);
+
+  const fetchWikiLang = async (lang: 'en' | 'es', titles: string[]): Promise<OpenverseImage[]> => {
+    if (!titles.length) return [];
+    try {
+      const params = new URLSearchParams({
+        action: 'query',
+        titles: titles.join('|'),
+        redirects: '1',
+        prop: 'pageimages|pageprops|info',
+        inprop: 'url',
+        piprop: 'thumbnail|original|name',
+        pithumbsize: '960',
+        format: 'json',
+        formatversion: '2',
+        origin: '*',
+      });
+      const resp = await fetch(`https://${lang}.wikipedia.org/w/api.php?${params.toString()}`, {
+        headers: { Accept: 'application/json' },
+        signal,
+      });
+      if (!resp.ok) return [];
+      const data = await resp.json() as { query?: { pages?: WikipediaPage[] } };
+      return normalizeWikipediaPages(data.query?.pages, terms.primaryEnglish || query, lang);
+    } catch {
+      return [];
+    }
+  };
+
+  const mergeWikiLanguages = (
+    wikiEn: OpenverseImage[],
+    wikiEs: OpenverseImage[],
+    enTitles: string[],
+    esTitles: string[]
+  ): OpenverseImage[] => {
+    const enExact = wikiEn.length > 0 && rankWikiPageTitle(wikiEn[0].title, enTitles) === 0;
+    const esExact = wikiEs.length > 0 && rankWikiPageTitle(wikiEs[0].title, esTitles) === 0;
+    if (!enExact && esExact) return [...wikiEs, ...wikiEn];
+    return [...wikiEn, ...wikiEs];
+  };
+
+  const [wikiEnPages, wikiEsPages] = await Promise.all([
+    terms.wikiEnTitles.length ? fetchWikiLang('en', terms.wikiEnTitles) : Promise.resolve([]),
+    terms.wikiEsTitles.length ? fetchWikiLang('es', terms.wikiEsTitles) : Promise.resolve([]),
+  ]);
+  return dedupeImageResults(mergeWikiLanguages(wikiEnPages, wikiEsPages, terms.wikiEnTitles, terms.wikiEsTitles));
+}
+
+async function fetchPage(
+  query: string,
+  page: number,
+  preferOpenverse = false,
+  wordEs = ''
+): Promise<{ images: OpenverseImage[]; pageCount: number }> {
   try {
+    const terms = extractCoreImageSearchTerms(query, wordEs);
     const controller = new AbortController();
-    // Allow the Commons-first request and the Openverse fallback to complete in sequence.
-    // The old 5.5s total deadline often aborted Openverse immediately after Commons timed out.
-    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    const timeout = window.setTimeout(() => controller.abort(), 14000);
     try {
       const params = new URLSearchParams({ q: query, page: String(page) });
+      if (wordEs.trim()) params.set('word', wordEs.trim());
+      if (preferOpenverse) params.set('source', 'openverse');
+
       const response = await apiFetch(`/api/image-search?${params.toString()}`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: controller.signal,
       });
-      if (!response.ok) return { images: [], pageCount: 1 };
-      const payload = await response.json() as {
-        source?: string;
-        pages?: Record<string, CommonsPage>;
-        results?: OpenverseApiImage[];
-        pageCount?: number;
-      };
-      if (payload.source === 'commons' && payload.pages) {
-        const commonsImages = normalizeCommonsImages(payload.pages, query);
-        if (commonsImages.length) return { images: commonsImages, pageCount: 1 };
 
-        // Commons often returns pages that later fail our strict license/size/concept
-        // checks. Do not treat that as a successful search: explicitly fall through
-        // to Openverse so dynamic Spanish vocabulary still gets usable images.
-        const fallbackParams = new URLSearchParams({ q: query, page: String(page), source: 'openverse' });
-        const fallbackResponse = await apiFetch(`/api/image-search?${fallbackParams.toString()}`, {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
-          signal: controller.signal,
-        });
-        if (!fallbackResponse.ok) return { images: [], pageCount: 1 };
-        const fallbackPayload = await fallbackResponse.json() as {
-          source?: string; results?: OpenverseApiImage[]; pageCount?: number;
+      if (response.ok) {
+        const payload = await response.json() as {
+          source?: string;
+          pages?: Record<string, CommonsPage>;
+          wikiEnPages?: WikipediaPage[];
+          wikiEsPages?: WikipediaPage[];
+          commonsPages?: Record<string, CommonsPage>;
+          openverseResults?: OpenverseApiImage[];
+          results?: OpenverseApiImage[];
+          pageCount?: number;
         };
-        if (fallbackPayload.source === 'openverse' && Array.isArray(fallbackPayload.results)) {
-          return {
-            images: normalizeOpenverseImages(fallbackPayload.results, query),
-            pageCount: Math.max(1, Number(fallbackPayload.pageCount) || 1),
-          };
+
+        if (payload.source === 'multi') {
+          const wikiEn = normalizeWikipediaPages(payload.wikiEnPages, query, 'en', terms.wikiEnTitles);
+          const wikiEs = normalizeWikipediaPages(payload.wikiEsPages, query, 'es', terms.wikiEsTitles);
+          const enExact = wikiEn.length > 0 && rankWikiPageTitle(wikiEn[0].title, terms.wikiEnTitles) === 0;
+          const esExact = wikiEs.length > 0 && rankWikiPageTitle(wikiEs[0].title, terms.wikiEsTitles) === 0;
+          const orderedWiki = !enExact && esExact ? [...wikiEs, ...wikiEn] : [...wikiEn, ...wikiEs];
+          const commons = normalizeCommonsImages(payload.commonsPages, query);
+          const openverse = normalizeOpenverseImages(payload.openverseResults, query);
+          const combined = dedupeImageResults(
+            preferOpenverse
+              ? [...openverse, ...commons, ...orderedWiki]
+              : [...orderedWiki, ...commons, ...openverse]
+          );
+          if (combined.length > 0) {
+            return { images: combined, pageCount: Math.max(1, Number(payload.pageCount) || 1) };
+          }
         }
-        return { images: [], pageCount: 1 };
+
+        if (payload.source === 'commons' && payload.pages) {
+          const commonsImages = normalizeCommonsImages(payload.pages, query);
+          if (commonsImages.length) return { images: commonsImages, pageCount: 1 };
+
+          const fallbackParams = new URLSearchParams({ q: query, page: String(page), source: 'openverse' });
+          if (wordEs.trim()) fallbackParams.set('word', wordEs.trim());
+          const fallbackResponse = await apiFetch(`/api/image-search?${fallbackParams.toString()}`, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+          });
+          if (fallbackResponse.ok) {
+            const fallbackPayload = await fallbackResponse.json() as {
+              source?: string;
+              results?: OpenverseApiImage[];
+              wikiEnPages?: WikipediaPage[];
+              wikiEsPages?: WikipediaPage[];
+              pageCount?: number;
+            };
+            const fallbackImages = dedupeImageResults([
+              ...normalizeOpenverseImages(fallbackPayload.results, query),
+              ...normalizeWikipediaPages(fallbackPayload.wikiEnPages, query, 'en'),
+              ...normalizeWikipediaPages(fallbackPayload.wikiEsPages, query, 'es'),
+            ]);
+            if (fallbackImages.length) {
+              return {
+                images: fallbackImages,
+                pageCount: Math.max(1, Number(fallbackPayload.pageCount) || 1),
+              };
+            }
+          }
+        }
+
+        if (payload.source === 'openverse' && Array.isArray(payload.results)) {
+          const ov = normalizeOpenverseImages(payload.results, query);
+          if (ov.length) {
+            return { images: ov, pageCount: Math.max(1, Number(payload.pageCount) || 1) };
+          }
+        }
       }
-      if (payload.source === 'openverse' && Array.isArray(payload.results)) {
-        return {
-          images: normalizeOpenverseImages(payload.results, query),
-          pageCount: Math.max(1, Number(payload.pageCount) || 1),
-        };
-      }
+
+      // Direct CORS browser fallback to Wikipedia pageimages if the app proxy returned none
+      const directWiki = await fetchDirectWikipediaImages(query, wordEs, controller.signal);
+      if (directWiki.length) return { images: directWiki, pageCount: 1 };
       return { images: [], pageCount: 1 };
     } finally {
       window.clearTimeout(timeout);
@@ -493,10 +707,14 @@ async function fetchPage(query: string, page: number): Promise<{ images: Openver
   }
 }
 
-export async function prefetchOpenverseImage(wordId: string, query: string): Promise<OpenverseImage | null> {
+export async function prefetchOpenverseImage(
+  wordId: string,
+  query: string,
+  wordEs = ''
+): Promise<OpenverseImage | null> {
   const ready = prefetched.get(wordId);
   if (ready) return ready;
-  const image = await getFreshOpenverseImage(wordId, query);
+  const image = await getFreshOpenverseImage(wordId, query, false, wordEs);
   if (image) prefetched.set(wordId, image);
   return image;
 }
@@ -504,7 +722,8 @@ export async function prefetchOpenverseImage(wordId: string, query: string): Pro
 export async function getFreshOpenverseImage(
   wordId: string,
   query: string,
-  preferAlternateOnline = false
+  preferAlternateOnline = false,
+  wordEs = ''
 ): Promise<OpenverseImage | null> {
   const curatedPool = CURATED_SINGLE_SUBJECT_IMAGES[wordId] || [];
   if (!preferAlternateOnline) {
@@ -525,12 +744,28 @@ export async function getFreshOpenverseImage(
   const promise = (async () => {
     let cache = readCache(wordId);
     if (!cache) {
-      const first = await fetchPage(query, 1);
+      const first = await fetchPage(query, 1, preferAlternateOnline, wordEs);
       cache = { savedAt: Date.now(), page: 1, pageCount: first.pageCount, images: first.images, seenIds: [] };
+    } else if (preferAlternateOnline) {
+      const unseenInCache = cache.images.filter((item) => !cache!.seenIds.includes(item.id));
+      if (unseenInCache.length === 0) {
+        const nextPageNum = cache.page < cache.pageCount ? cache.page + 1 : 1;
+        const fresh = await fetchPage(query, nextPageNum, true, wordEs);
+        if (fresh.images.length > 0) {
+          const merged = dedupeImageResults([...cache.images, ...fresh.images]);
+          cache = {
+            savedAt: Date.now(),
+            page: nextPageNum,
+            pageCount: Math.max(cache.pageCount, fresh.pageCount),
+            images: merged,
+            seenIds: cache.seenIds,
+          };
+        }
+      }
     }
     let image = chooseUnseenOpenverseImage(cache.images, cache.seenIds);
     if (!image && cache.page < cache.pageCount) {
-      const next = await fetchPage(query, cache.page + 1);
+      const next = await fetchPage(query, cache.page + 1, preferAlternateOnline, wordEs);
       cache = { savedAt: Date.now(), page: cache.page + 1, pageCount: next.pageCount, images: next.images, seenIds: [] };
       image = chooseUnseenOpenverseImage(cache.images, cache.seenIds);
     }

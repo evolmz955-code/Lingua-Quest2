@@ -1,15 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
-import { EXTENDED_STORIES } from './data/extendedStories';
-import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from './data/expandedVocabulary';
-import { MORE_STORIES } from './data/moreStories';
-import { EXTENDED_GRAMMAR_LESSONS } from './data/grammarExtended';
-import { FOUNDATION_GRAMMAR_LESSONS } from './data/grammarFoundations';
-import {
-  isAcademicLibraryItem,
-  mergeAcademicLibraryTexts,
-  SCIENTIFIC_LITERARY_TEXTS,
-} from './data/scientificLiteraryTexts';
 import {
   AlertCircle,
   BookOpen,
@@ -91,8 +81,7 @@ import {
   type AppThemeId,
 } from './utils/appThemes';
 import { loadStatsStorage, loadStorage, saveStorage, STORAGE_KEYS } from './utils/storage';
-import { SettingsModal } from './components/SettingsModal';
-import { WordLookupModal } from './components/WordLookupModal';
+import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from './data/expandedVocabulary';
 import { HomeView } from './views/HomeView';
 const GamesView = lazy(() => import('./views/GamesView').then((module) => ({ default: module.GamesView })));
 const VocabView = lazy(() => import('./views/VocabView').then((module) => ({ default: module.VocabView })));
@@ -101,7 +90,9 @@ const ConversationView = lazy(() => import('./views/ConversationView').then((mod
 const AudioStudioView = lazy(() => import('./views/AudioStudioView').then((module) => ({ default: module.AudioStudioView })));
 const LibraryView = lazy(() => import('./views/LibraryView').then((module) => ({ default: module.LibraryView })));
 const MistakesView = lazy(() => import('./views/MistakesView').then((module) => ({ default: module.MistakesView })));
-import { AccountModal } from './components/AccountModal';
+const SettingsModal = lazy(() => import('./components/SettingsModal').then((module) => ({ default: module.SettingsModal })));
+const WordLookupModal = lazy(() => import('./components/WordLookupModal').then((module) => ({ default: module.WordLookupModal })));
+const AccountModal = lazy(() => import('./components/AccountModal').then((module) => ({ default: module.AccountModal })));
 import {
   fetchAccountAppData,
   isAccountAuthConfigured,
@@ -122,6 +113,52 @@ import {
 
 const LAST_ACCOUNT_UID_KEY = 'lq_last_account_uid_v1';
 const LAST_ACCOUNT_EMAIL_KEY = 'lq_last_account_email_v1';
+
+interface ExtendedContentPack {
+  extendedStories: StoryItem[];
+  moreStories: StoryItem[];
+  scientificLiteraryTexts: StoryItem[];
+  extendedGrammar: GrammarLesson[];
+  foundationGrammar: GrammarLesson[];
+}
+
+const EMPTY_EXTENDED_CONTENT: ExtendedContentPack = {
+  extendedStories: [],
+  moreStories: [],
+  scientificLiteraryTexts: [],
+  extendedGrammar: [],
+  foundationGrammar: [],
+};
+
+function isAcademicLibraryItem(item: Pick<StoryItem, 'genre'>): boolean {
+  return item.genre === 'scientific' || item.genre === 'literary';
+}
+
+function mergeAcademicLibraryTexts(
+  builtInTexts: StoryItem[],
+  customItems: StoryItem[],
+  hiddenIds: string[] = []
+): StoryItem[] {
+  const hiddenSet = new Set(hiddenIds);
+  const builtInIds = new Set(builtInTexts.map((item) => item.id));
+  const customAcademic = customItems.filter(isAcademicLibraryItem);
+  const overrideMap = new Map<string, StoryItem>();
+  const standaloneCustom: StoryItem[] = [];
+
+  for (const item of customAcademic) {
+    if (builtInIds.has(item.id)) {
+      overrideMap.set(item.id, item);
+    } else if (!hiddenSet.has(item.id)) {
+      standaloneCustom.push(item);
+    }
+  }
+
+  const mergedBuiltIns = builtInTexts
+    .filter((item) => !hiddenSet.has(item.id))
+    .map((item) => overrideMap.get(item.id) ?? item);
+
+  return [...standaloneCustom, ...mergedBuiltIns];
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
@@ -227,69 +264,135 @@ export default function App() {
   const lastTapRef = useRef<{ cleanWord: string; contextSentence: string; sourceLabel?: string } | null>(null);
   const lookupRequestSeqRef = useRef(0);
 
-  const t = getUiStrings(uiLang);
-  const userLevel = resolveUserLevel(stats.currentLevel, stats.xp);
+  const t = useMemo(() => getUiStrings(uiLang), [uiLang]);
+  const userLevel = useMemo(
+    () => resolveUserLevel(stats.currentLevel, stats.xp),
+    [stats.currentLevel, stats.xp]
+  );
 
-  const [savedWritingsTick, setSavedWritingsTick] = useState(0);
+  const [savedWritings, setSavedWritings] = useState<SavedWritingEntry[]>(() =>
+    loadStorage<SavedWritingEntry[]>(STORAGE_KEYS.savedWritings, [])
+  );
+  const [extendedData, setExtendedData] = useState<ExtendedContentPack>(EMPTY_EXTENDED_CONTENT);
+  const extendedDataPromiseRef = useRef<Promise<ExtendedContentPack> | null>(null);
   const hydratedUidRef = useRef<string | null>(null);
   const syncTimerRef = useRef<number | null>(null);
   const lastSyncedSignatureRef = useRef<string>('');
 
-  const buildCurrentSnapshot = useCallback((): UserAccountSnapshot => ({
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    customVocab,
-    customVocabCategories,
-    vocabCategoryOverrides,
-    customSlangs,
-    customVerbs,
-    customGrammar,
-    customStories,
-    hiddenVocabIds,
-    hiddenSlangIds,
-    hiddenGrammarIds,
-    hiddenStoryIds,
-    learnedVocabIds,
-    learnedSlangIds,
-    learnedVerbInfinitives,
-    savedDialogues,
-    savedAiChats,
-    savedClips,
-    savedWritings: loadStorage<SavedWritingEntry[]>(STORAGE_KEYS.savedWritings, []),
-    mistakes,
-    stats,
-    theme,
-    uiLanguage: uiLang,
-    playbackRate,
-    mascot,
-  }), [
-    customVocab,
-    customVocabCategories,
-    vocabCategoryOverrides,
-    customSlangs,
-    customVerbs,
-    customGrammar,
-    customStories,
-    hiddenVocabIds,
-    hiddenSlangIds,
-    hiddenGrammarIds,
-    hiddenStoryIds,
-    learnedVocabIds,
-    learnedSlangIds,
-    learnedVerbInfinitives,
-    savedDialogues,
-    savedAiChats,
-    savedClips,
-    mistakes,
-    stats,
-    theme,
-    uiLang,
-    playbackRate,
-    mascot,
-  ]);
+  const ensureExtendedContentLoaded = useCallback((): Promise<ExtendedContentPack> => {
+    if (extendedDataPromiseRef.current) return extendedDataPromiseRef.current;
+    extendedDataPromiseRef.current = Promise.all([
+      import('./data/extendedStories'),
+      import('./data/moreStories'),
+      import('./data/scientificLiteraryTexts'),
+      import('./data/grammarExtended'),
+      import('./data/grammarFoundations'),
+    ])
+      .then(([extStoriesMod, moreStoriesMod, sciLitMod, extGrammarMod, foundGrammarMod]) => {
+        const loaded: ExtendedContentPack = {
+          extendedStories: extStoriesMod.EXTENDED_STORIES,
+          moreStories: moreStoriesMod.MORE_STORIES,
+          scientificLiteraryTexts: sciLitMod.SCIENTIFIC_LITERARY_TEXTS,
+          extendedGrammar: extGrammarMod.EXTENDED_GRAMMAR_LESSONS,
+          foundationGrammar: foundGrammarMod.FOUNDATION_GRAMMAR_LESSONS,
+        };
+        setExtendedData(loaded);
+        return loaded;
+      })
+      .catch(() => {
+        extendedDataPromiseRef.current = null;
+        return EMPTY_EXTENDED_CONTENT;
+      });
+    return extendedDataPromiseRef.current;
+  }, []);
 
-  const latestSnapshotRef = useRef<UserAccountSnapshot>(buildCurrentSnapshot());
-  latestSnapshotRef.current = buildCurrentSnapshot();
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void ensureExtendedContentLoaded();
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [ensureExtendedContentLoaded]);
+
+  useEffect(() => {
+    if (settingsOpen || activeTab !== 'home') {
+      void ensureExtendedContentLoaded();
+    }
+  }, [settingsOpen, activeTab, ensureExtendedContentLoaded]);
+
+  const currentSnapshotCore = useMemo(
+    () => ({
+      version: 1 as const,
+      customVocab,
+      customVocabCategories,
+      vocabCategoryOverrides,
+      customSlangs,
+      customVerbs,
+      customGrammar,
+      customStories,
+      hiddenVocabIds,
+      hiddenSlangIds,
+      hiddenGrammarIds,
+      hiddenStoryIds,
+      learnedVocabIds,
+      learnedSlangIds,
+      learnedVerbInfinitives,
+      savedDialogues,
+      savedAiChats,
+      savedClips,
+      savedWritings,
+      mistakes,
+      stats,
+      theme,
+      uiLanguage: uiLang,
+      playbackRate,
+      mascot,
+    }),
+    [
+      customVocab,
+      customVocabCategories,
+      vocabCategoryOverrides,
+      customSlangs,
+      customVerbs,
+      customGrammar,
+      customStories,
+      hiddenVocabIds,
+      hiddenSlangIds,
+      hiddenGrammarIds,
+      hiddenStoryIds,
+      learnedVocabIds,
+      learnedSlangIds,
+      learnedVerbInfinitives,
+      savedDialogues,
+      savedAiChats,
+      savedClips,
+      savedWritings,
+      mistakes,
+      stats,
+      theme,
+      uiLang,
+      playbackRate,
+      mascot,
+    ]
+  );
+
+  const buildCurrentSnapshot = useCallback(
+    (): UserAccountSnapshot => ({
+      ...currentSnapshotCore,
+      updatedAt: new Date().toISOString(),
+    }),
+    [currentSnapshotCore]
+  );
+
+  const latestSnapshotRef = useRef<UserAccountSnapshot | null>(null);
+  if (latestSnapshotRef.current === null) {
+    latestSnapshotRef.current = {
+      ...currentSnapshotCore,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  useEffect(() => {
+    latestSnapshotRef.current = buildCurrentSnapshot();
+  }, [buildCurrentSnapshot]);
 
   const applySnapshotToApp = useCallback((snapshot: UserAccountSnapshot) => {
     const clean = sanitizeAccountSnapshot(snapshot, INITIAL_DIALOGUES);
@@ -312,6 +415,7 @@ export default function App() {
     setSavedDialogues(clean.savedDialogues);
     setSavedAiChats(clean.savedAiChats);
     setSavedClips(clean.savedClips);
+    setSavedWritings(clean.savedWritings);
     setMistakes(clean.mistakes);
     setStats(clean.stats);
     if (clean.theme) setTheme(clean.theme);
@@ -345,7 +449,7 @@ export default function App() {
 
   useEffect(() => {
     const onSavedWritingsChanged = () => {
-      setSavedWritingsTick((n) => n + 1);
+      setSavedWritings(loadStorage<SavedWritingEntry[]>(STORAGE_KEYS.savedWritings, []));
     };
     window.addEventListener('lq-saved-writings-changed', onSavedWritingsChanged);
     return () => window.removeEventListener('lq-saved-writings-changed', onSavedWritingsChanged);
@@ -395,7 +499,7 @@ export default function App() {
         if (cancelled) return;
         const lastUid = loadStorage<string>(LAST_ACCOUNT_UID_KEY, '');
         const lastEmail = loadStorage<string>(LAST_ACCOUNT_EMAIL_KEY, '');
-        const local = latestSnapshotRef.current;
+        const local = latestSnapshotRef.current ?? buildCurrentSnapshot();
         const vault = loadAccountVaultSnapshot(email, INITIAL_DIALOGUES);
         const sanitizedRemote = remote ? sanitizeAccountSnapshot(remote, INITIAL_DIALOGUES) : null;
 
@@ -434,17 +538,19 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [accountUser?.uid, accountUser?.email, applySnapshotToApp]);
+  }, [accountUser?.uid, accountUser?.email, applySnapshotToApp, buildCurrentSnapshot]);
 
   // Debounced auto-save (>= 1s) to cloud/server + per-email local device vault whenever user edits data
   useEffect(() => {
     const uid = accountUser?.uid;
     const email = accountUser?.email;
+    const snapNow = buildCurrentSnapshot();
+    latestSnapshotRef.current = snapNow;
     if (email) {
-      saveAccountVaultSnapshot(email, latestSnapshotRef.current);
+      saveAccountVaultSnapshot(email, snapNow);
     }
     if (!uid || hydratedUidRef.current !== uid) return;
-    const { updatedAt: _ignored, ...currentCore } = latestSnapshotRef.current;
+    const { updatedAt: _ignored, ...currentCore } = snapNow;
     const nextSignature = `${uid}:${JSON.stringify(currentCore)}`;
     if (nextSignature === lastSyncedSignatureRef.current) return;
 
@@ -453,7 +559,7 @@ export default function App() {
     }
     syncTimerRef.current = window.setTimeout(() => {
       syncTimerRef.current = null;
-      const snap = latestSnapshotRef.current;
+      const snap = latestSnapshotRef.current ?? buildCurrentSnapshot();
       const { updatedAt: _u2, ...snapCore } = snap;
       const sig = `${uid}:${JSON.stringify(snapCore)}`;
       if (sig === lastSyncedSignatureRef.current) return;
@@ -473,29 +579,7 @@ export default function App() {
   }, [
     accountUser?.uid,
     accountUser?.email,
-    customVocab,
-    customVocabCategories,
-    vocabCategoryOverrides,
-    customSlangs,
-    customVerbs,
-    customGrammar,
-    customStories,
-    hiddenVocabIds,
-    hiddenSlangIds,
-    hiddenGrammarIds,
-    hiddenStoryIds,
-    learnedVocabIds,
-    learnedSlangIds,
-    learnedVerbInfinitives,
-    savedDialogues,
-    savedAiChats,
-    savedClips,
-    savedWritingsTick,
-    mistakes,
-    stats,
-    theme,
-    uiLang,
-    playbackRate,
+    buildCurrentSnapshot,
   ]);
 
   useEffect(() => {
@@ -597,6 +681,7 @@ export default function App() {
     });
   }, []);
   useEffect(() => {
+    if (!isAndroidWidgetNativeAvailable()) return;
     const currentAllVocab = [
       ...customVocab,
       ...INITIAL_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
@@ -605,8 +690,8 @@ export default function App() {
     const currentAllGrammar = [
       ...customGrammar,
       ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
-      ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
-      ...FOUNDATION_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
+      ...extendedData.extendedGrammar.filter((item) => !hiddenGrammarIds.includes(item.id)),
+      ...extendedData.foundationGrammar.filter((item) => !hiddenGrammarIds.includes(item.id)),
     ];
     void syncFlashcardWidgetCards({
       vocab: currentAllVocab,
@@ -623,6 +708,8 @@ export default function App() {
     hiddenVocabIds,
     customGrammar,
     hiddenGrammarIds,
+    extendedData.extendedGrammar,
+    extendedData.foundationGrammar,
     userLevel,
     learnedVocabIds,
     stats.completedLessons,
@@ -659,28 +746,34 @@ export default function App() {
   useEffect(() => saveStorage(STORAGE_KEYS.mistakes, mistakes), [mistakes]);
   useEffect(() => saveStorage(STORAGE_KEYS.stats, stats), [stats]);
 
-  const pendingMistakesCount = mistakes.reduce((acc, item) => acc + (item.reviewed ? 0 : 1), 0);
+  const pendingMistakesCount = useMemo(
+    () => mistakes.reduce((acc, item) => acc + (item.reviewed ? 0 : 1), 0),
+    [mistakes]
+  );
 
-  const navItems: Array<{ id: AppTab; label: string; shortLabel: string; icon: React.ReactNode }> = [
-    { id: 'home', label: t.nav.home, shortLabel: t.nav.homeShort, icon: <Home className="h-4.5 w-4.5" /> },
-    { id: 'games', label: t.nav.games, shortLabel: t.nav.gamesShort, icon: <Gamepad2 className="h-4.5 w-4.5" /> },
-    { id: 'vocab', label: t.nav.vocab, shortLabel: t.nav.vocabShort, icon: <BookOpen className="h-4.5 w-4.5" /> },
-    { id: 'grammar', label: t.nav.grammar, shortLabel: t.nav.grammarShort, icon: <GraduationCap className="h-4.5 w-4.5" /> },
-    {
-      id: 'conversation',
-      label: t.nav.conversation,
-      shortLabel: t.nav.conversationShort,
-      icon: <MessageSquare className="h-4.5 w-4.5" />,
-    },
-    { id: 'audio', label: t.nav.audio, shortLabel: t.nav.audioShort, icon: <Mic className="h-4.5 w-4.5" /> },
-    { id: 'library', label: t.nav.library, shortLabel: t.nav.libraryShort, icon: <Library className="h-4.5 w-4.5" /> },
-    {
-      id: 'mistakes',
-      label: t.nav.mistakes,
-      shortLabel: t.nav.mistakesShort,
-      icon: <BookOpenCheck className="h-4.5 w-4.5" />,
-    },
-  ];
+  const navItems = useMemo<Array<{ id: AppTab; label: string; shortLabel: string; icon: React.ReactNode }>>(
+    () => [
+      { id: 'home', label: t.nav.home, shortLabel: t.nav.homeShort, icon: <Home className="h-4.5 w-4.5" /> },
+      { id: 'games', label: t.nav.games, shortLabel: t.nav.gamesShort, icon: <Gamepad2 className="h-4.5 w-4.5" /> },
+      { id: 'vocab', label: t.nav.vocab, shortLabel: t.nav.vocabShort, icon: <BookOpen className="h-4.5 w-4.5" /> },
+      { id: 'grammar', label: t.nav.grammar, shortLabel: t.nav.grammarShort, icon: <GraduationCap className="h-4.5 w-4.5" /> },
+      {
+        id: 'conversation',
+        label: t.nav.conversation,
+        shortLabel: t.nav.conversationShort,
+        icon: <MessageSquare className="h-4.5 w-4.5" />,
+      },
+      { id: 'audio', label: t.nav.audio, shortLabel: t.nav.audioShort, icon: <Mic className="h-4.5 w-4.5" /> },
+      { id: 'library', label: t.nav.library, shortLabel: t.nav.libraryShort, icon: <Library className="h-4.5 w-4.5" /> },
+      {
+        id: 'mistakes',
+        label: t.nav.mistakes,
+        shortLabel: t.nav.mistakesShort,
+        icon: <BookOpenCheck className="h-4.5 w-4.5" />,
+      },
+    ],
+    [t]
+  );
   const allStoredVocab = useMemo(
     () => [...customVocab, ...INITIAL_VOCAB, ...EXPANDED_VOCAB],
     [customVocab]
@@ -714,30 +807,60 @@ export default function App() {
   const allGrammar = useMemo(() => [
     ...customGrammar,
     ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
-    ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
-    ...FOUNDATION_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
-  ], [customGrammar, hiddenGrammarIds]);
+    ...extendedData.extendedGrammar.filter((item) => !hiddenGrammarIds.includes(item.id)),
+    ...extendedData.foundationGrammar.filter((item) => !hiddenGrammarIds.includes(item.id)),
+  ], [customGrammar, hiddenGrammarIds, extendedData.extendedGrammar, extendedData.foundationGrammar]);
   // Memoize the larger library collections so unrelated state updates do not rebuild them.
   const allStories = useMemo(() => {
     const storyById = new Map<string, StoryItem>();
     for (const story of [
       ...INITIAL_STORIES,
-      ...EXTENDED_STORIES,
-      ...MORE_STORIES,
+      ...extendedData.extendedStories,
+      ...extendedData.moreStories,
       ...customStories.filter((item) => !isAcademicLibraryItem(item)),
     ]) {
       storyById.set(story.id, story);
     }
     return Array.from(storyById.values()).filter((item) => !hiddenStoryIds.includes(item.id));
-  }, [customStories, hiddenStoryIds]);
+  }, [customStories, hiddenStoryIds, extendedData.extendedStories, extendedData.moreStories]);
   const allAcademicTexts = useMemo(
-    () => mergeAcademicLibraryTexts(SCIENTIFIC_LITERARY_TEXTS, customStories, hiddenStoryIds),
-    [customStories, hiddenStoryIds]
+    () =>
+      mergeAcademicLibraryTexts(
+        extendedData.scientificLiteraryTexts,
+        customStories,
+        hiddenStoryIds
+      ),
+    [extendedData.scientificLiteraryTexts, customStories, hiddenStoryIds]
   );
   const allKnownLibraryItems = useMemo(
-    () => [...INITIAL_STORIES, ...EXTENDED_STORIES, ...MORE_STORIES, ...SCIENTIFIC_LITERARY_TEXTS, ...customStories],
-    [customStories]
+    () => [
+      ...INITIAL_STORIES,
+      ...extendedData.extendedStories,
+      ...extendedData.moreStories,
+      ...extendedData.scientificLiteraryTexts,
+      ...customStories,
+    ],
+    [
+      extendedData.extendedStories,
+      extendedData.moreStories,
+      extendedData.scientificLiteraryTexts,
+      customStories,
+    ]
   );
+
+  const customCounts = useMemo(
+    () => ({
+      vocab: customVocab.length,
+      grammar: customGrammar.length,
+      stories: customStories.length,
+    }),
+    [customVocab.length, customGrammar.length, customStories.length]
+  );
+
+  const handleOpenSettings = useCallback(() => {
+    playSfx('pop');
+    setSettingsOpen(true);
+  }, []);
 
   const handleImportVocabItems = (items: VocabItem[]): number => {
     const seen = new Set(allStoredVocab.map((item) => normalizeSpanishEntry(item.es)));
@@ -751,12 +874,18 @@ export default function App() {
     return accepted.length;
   };
 
-  const handleSelectTab = (tab: AppTab) => {
-    playSfx('pop');
-    setActiveTab(tab);
-    setSelectedWordInfo(null);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
+  const handleSelectTab = useCallback(
+    (tab: AppTab) => {
+      playSfx('pop');
+      if (tab !== 'home') {
+        void ensureExtendedContentLoaded();
+      }
+      setActiveTab(tab);
+      setSelectedWordInfo(null);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [ensureExtendedContentLoaded]
+  );
 
   const handleChangeUserLevel = (nextLevel: CefrLevel) => {
     setStats((prev) => ({ ...prev, currentLevel: nextLevel }));
@@ -927,6 +1056,7 @@ export default function App() {
 
   const handleTapWord = useCallback(
     async (cleanWord: string, contextSentence: string, sourceLabel?: string) => {
+      void ensureExtendedContentLoaded();
       const normalized = cleanWord.trim();
       if (!normalized) return;
       const requestSeq = ++lookupRequestSeqRef.current;
@@ -1130,15 +1260,15 @@ export default function App() {
         }
       }
     },
-    [allVocab, allSlangs, allVerbs, allStories, allAcademicTexts, findLocalSentenceTranslation, ensureExampleTranslation]
+    [allVocab, allSlangs, allVerbs, allStories, allAcademicTexts, findLocalSentenceTranslation, ensureExampleTranslation, ensureExtendedContentLoaded]
   );
 
-  const handleToggleLearnedVocab = (id: string) => {
+  const handleToggleLearnedVocab = useCallback((id: string) => {
     playSfx('correct');
     setLearnedVocabIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
-  };
+  }, []);
 
   const handleToggleLearnedSlang = (id: string) => {
     playSfx('correct');
@@ -1235,9 +1365,9 @@ export default function App() {
     playSfx('pop');
     const isBuiltInStory = [
       ...INITIAL_STORIES,
-      ...EXTENDED_STORIES,
-      ...MORE_STORIES,
-      ...SCIENTIFIC_LITERARY_TEXTS,
+      ...extendedData.extendedStories,
+      ...extendedData.moreStories,
+      ...extendedData.scientificLiteraryTexts,
     ].some((story) => story.id === id);
     if (isBuiltInStory) {
       // Removing a replaced-cover override must also hide the underlying built-in story;
@@ -1361,7 +1491,7 @@ export default function App() {
       {/* Compact Sticky Fantasy Top Bar */}
       <header
         data-theme-shell="header"
-        className="sticky top-0 z-30 pt-safe px-safe backdrop-blur-md border-b dark:shadow-[0_4px_24px_-8px_rgba(4,2,14,0.75)]"
+        className="sticky top-0 z-30 pt-safe px-safe border-b dark:shadow-[0_4px_24px_-8px_rgba(4,2,14,0.75)]"
       >
         <div className="max-w-7xl mx-auto h-14 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <button
@@ -1639,15 +1769,11 @@ export default function App() {
             userLevel={userLevel}
             vocab={allVocab}
             learnedVocabIds={learnedVocabIds}
-            customCounts={{
-              vocab: customVocab.length,
-              grammar: customGrammar.length,
-              stories: customStories.length,
-            }}
+            customCounts={customCounts}
             mistakesPendingCount={pendingMistakesCount}
             onNavigate={handleSelectTab}
             onToggleLearnedVocab={handleToggleLearnedVocab}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={handleOpenSettings}
             onTapWord={handleTapWord}
             onAudioError={setToastError}
           />
@@ -1814,125 +1940,139 @@ export default function App() {
         </Suspense>
       </main>
 
-      <WordLookupModal
-        uiLang={uiLang}
-        loading={lookupLoading}
-        exampleLoading={lookupExampleLoading}
-        error={lookupError}
-        wordInfo={selectedWordInfo}
-        sourceLabel={lookupSource}
-        vocab={allVocab}
-        slangs={allSlangs}
-        verbs={allVerbs}
-        onClose={() => {
-          lookupRequestSeqRef.current += 1;
-          setLookupLoading(false);
-          setLookupExampleLoading(false);
-          setLookupError(null);
-          setSelectedWordInfo(null);
-        }}
-        onRetry={() => {
-          const last = lastTapRef.current;
-          if (last) {
-            void handleTapWord(last.cleanWord, last.contextSentence, last.sourceLabel);
-          }
-        }}
-        onAddToVocab={(item) => {
-          if (!allVocab.some((v) => v.es.toLowerCase() === item.es.toLowerCase())) {
-            setCustomVocab((prev) => [item, ...prev]);
-          }
-        }}
-        onAddToSlang={(item) => {
-          if (!allSlangs.some((s) => s.es.toLowerCase() === item.es.toLowerCase())) {
-            setCustomSlangs((prev) => [item, ...prev]);
-          }
-        }}
-        onAddToVerbs={handleAddVerbEntry}
-        onAudioError={setToastError}
-      />
+      {Boolean(selectedWordInfo) && (
+        <Suspense fallback={null}>
+          <WordLookupModal
+            uiLang={uiLang}
+            loading={lookupLoading}
+            exampleLoading={lookupExampleLoading}
+            error={lookupError}
+            wordInfo={selectedWordInfo}
+            sourceLabel={lookupSource}
+            vocab={allVocab}
+            slangs={allSlangs}
+            verbs={allVerbs}
+            onClose={() => {
+              lookupRequestSeqRef.current += 1;
+              setLookupLoading(false);
+              setLookupExampleLoading(false);
+              setLookupError(null);
+              setSelectedWordInfo(null);
+            }}
+            onRetry={() => {
+              const last = lastTapRef.current;
+              if (last) {
+                void handleTapWord(last.cleanWord, last.contextSentence, last.sourceLabel);
+              }
+            }}
+            onAddToVocab={(item) => {
+              if (!allVocab.some((v) => v.es.toLowerCase() === item.es.toLowerCase())) {
+                setCustomVocab((prev) => [item, ...prev]);
+              }
+            }}
+            onAddToSlang={(item) => {
+              if (!allSlangs.some((s) => s.es.toLowerCase() === item.es.toLowerCase())) {
+                setCustomSlangs((prev) => [item, ...prev]);
+              }
+            }}
+            onAddToVerbs={handleAddVerbEntry}
+            onAudioError={setToastError}
+          />
+        </Suspense>
+      )}
 
-      <SettingsModal
-        isOpen={settingsOpen}
-        uiLang={uiLang}
-        theme={theme}
-        appTheme={appTheme}
-        sfxOn={sfxOn}
-        userLevel={userLevel}
-        vocab={allVocab}
-        grammar={allGrammar}
-        learnedVocabIds={learnedVocabIds}
-        completedLessons={stats.completedLessons}
-        widgetTheme={widgetTheme}
-        widgetSource={widgetSource}
-        widgetCustomColor={widgetCustomColor}
-        widgetNotice={widgetNotice}
-        onClose={() => setSettingsOpen(false)}
-        onChangeUiLang={setUiLang}
-        onToggleTheme={() => setTheme((curr) => (curr === 'dark' ? 'light' : 'dark'))}
-        onSelectAppTheme={setAppTheme}
-        onToggleSfx={() => {
-          const next = !sfxOn;
-          setSfxEnabled(next);
-          setSfxOn(next);
-          if (next) playSfx('pop');
-        }}
-        onChangeUserLevel={handleChangeUserLevel}
-        onSelectWidgetTheme={(nextTheme) => void handleSelectWidgetTheme(nextTheme)}
-        onSelectWidgetCustomColor={(hex) => {
-          setWidgetCustomColor(hex);
-          setSavedWidgetCustomColor(hex);
-          void syncFlashcardWidgetCustomColor(hex);
-        }}
-        onSelectWidgetSource={(nextSource) => void handleSelectWidgetSource(nextSource)}
-        onPinWidget={() => void handlePinWidget()}
-        onAudioError={setToastError}
-      />
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={settingsOpen}
+            uiLang={uiLang}
+            theme={theme}
+            appTheme={appTheme}
+            sfxOn={sfxOn}
+            userLevel={userLevel}
+            vocab={allVocab}
+            grammar={allGrammar}
+            learnedVocabIds={learnedVocabIds}
+            completedLessons={stats.completedLessons}
+            widgetTheme={widgetTheme}
+            widgetSource={widgetSource}
+            widgetCustomColor={widgetCustomColor}
+            widgetNotice={widgetNotice}
+            onClose={() => setSettingsOpen(false)}
+            onChangeUiLang={setUiLang}
+            onToggleTheme={() => setTheme((curr) => (curr === 'dark' ? 'light' : 'dark'))}
+            onSelectAppTheme={setAppTheme}
+            onToggleSfx={() => {
+              const next = !sfxOn;
+              setSfxEnabled(next);
+              setSfxOn(next);
+              if (next) playSfx('pop');
+            }}
+            onChangeUserLevel={handleChangeUserLevel}
+            onSelectWidgetTheme={(nextTheme) => void handleSelectWidgetTheme(nextTheme)}
+            onSelectWidgetCustomColor={(hex) => {
+              setWidgetCustomColor(hex);
+              setSavedWidgetCustomColor(hex);
+              void syncFlashcardWidgetCustomColor(hex);
+            }}
+            onSelectWidgetSource={(nextSource) => void handleSelectWidgetSource(nextSource)}
+            onPinWidget={() => void handlePinWidget()}
+            onAudioError={setToastError}
+          />
+        </Suspense>
+      )}
 
-      <AccountModal
-        isOpen={accountOpen}
-        uiLang={uiLang}
-        authReady={accountReady}
-        user={accountUser}
-        onClose={() => setAccountOpen(false)}
-        onOpenSettings={() => {
-          setAccountOpen(false);
-          setSettingsOpen(true);
-        }}
-        onGetBackupSnapshot={() => latestSnapshotRef.current}
-        onImportBackupSnapshot={async (importedSnapshot) => {
-          const merged = mergeAccountSnapshots(latestSnapshotRef.current, importedSnapshot);
-          applySnapshotToApp(merged);
-          if (accountUser?.email) {
-            saveAccountVaultSnapshot(accountUser.email, merged);
-          } else {
-            const lastEmail = loadStorage<string>(LAST_ACCOUNT_EMAIL_KEY, '');
-            if (lastEmail) saveAccountVaultSnapshot(lastEmail, merged);
-          }
-          if (accountUser?.uid) {
-            await saveAccountAppData(merged).catch(() => undefined);
-          }
-        }}
-        onSignOut={async () => {
-          if (syncTimerRef.current) {
-            window.clearTimeout(syncTimerRef.current);
-            syncTimerRef.current = null;
-          }
-          if (accountUser?.email) {
-            saveAccountVaultSnapshot(accountUser.email, latestSnapshotRef.current);
-            const normalized = normalizeVaultEmail(accountUser.email);
-            if (normalized) saveStorage(LAST_ACCOUNT_EMAIL_KEY, normalized);
-          }
-          if (accountUser && hydratedUidRef.current === accountUser.uid) {
-            try {
-              await saveAccountAppData(latestSnapshotRef.current);
-            } catch {
-              // Proceed with sign-out; local copy also stays preserved
-            }
-          }
-          hydratedUidRef.current = null;
-          await signOutAccount();
-        }}
-      />
+      {accountOpen && (
+        <Suspense fallback={null}>
+          <AccountModal
+            isOpen={accountOpen}
+            uiLang={uiLang}
+            authReady={accountReady}
+            user={accountUser}
+            onClose={() => setAccountOpen(false)}
+            onOpenSettings={() => {
+              setAccountOpen(false);
+              setSettingsOpen(true);
+            }}
+            onGetBackupSnapshot={() => latestSnapshotRef.current ?? buildCurrentSnapshot()}
+            onImportBackupSnapshot={async (importedSnapshot) => {
+              const currentSnap = latestSnapshotRef.current ?? buildCurrentSnapshot();
+              const merged = mergeAccountSnapshots(currentSnap, importedSnapshot);
+              applySnapshotToApp(merged);
+              if (accountUser?.email) {
+                saveAccountVaultSnapshot(accountUser.email, merged);
+              } else {
+                const lastEmail = loadStorage<string>(LAST_ACCOUNT_EMAIL_KEY, '');
+                if (lastEmail) saveAccountVaultSnapshot(lastEmail, merged);
+              }
+              if (accountUser?.uid) {
+                await saveAccountAppData(merged).catch(() => undefined);
+              }
+            }}
+            onSignOut={async () => {
+              if (syncTimerRef.current) {
+                window.clearTimeout(syncTimerRef.current);
+                syncTimerRef.current = null;
+              }
+              const currentSnap = latestSnapshotRef.current ?? buildCurrentSnapshot();
+              if (accountUser?.email) {
+                saveAccountVaultSnapshot(accountUser.email, currentSnap);
+                const normalized = normalizeVaultEmail(accountUser.email);
+                if (normalized) saveStorage(LAST_ACCOUNT_EMAIL_KEY, normalized);
+              }
+              if (accountUser && hydratedUidRef.current === accountUser.uid) {
+                try {
+                  await saveAccountAppData(currentSnap);
+                } catch {
+                  // Proceed with sign-out; local copy also stays preserved
+                }
+              }
+              hydratedUidRef.current = null;
+              await signOutAccount();
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Mobile Thumb-Zone Bottom Navigation Bar — Soft Gentle Gradient */}
       <nav
@@ -1944,7 +2084,7 @@ export default function App() {
               : 'Mobile navigation'
         }
         data-theme-shell="nav"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md border-t pb-safe"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t pb-safe"
       >
         <div className="grid grid-cols-8 h-[64px]">
           {navItems.map((item) => {

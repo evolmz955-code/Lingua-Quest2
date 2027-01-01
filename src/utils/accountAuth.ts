@@ -1,22 +1,36 @@
 import { Capacitor } from '@capacitor/core';
-import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut as firebaseSignOut,
-  type User as FirebaseUser,
-} from 'firebase/auth';
+import type { User as FirebaseUser } from 'firebase/auth';
+import firebaseConfig from '../../firebase-applet-config.json';
 import type { UiLanguage } from '../types';
 import type { UserAccountSnapshot } from './accountSync';
 import { apiFetch, getApiBaseUrl } from './apiBase';
-import {
-  clearFirebaseSessionCache,
-  fetchFirebaseAccountData,
-  getFirebaseAuth,
-  getGoogleAuthProvider,
-  isFirebaseConfigured,
-  saveFirebaseAccountData,
-  testConnection,
-} from './firebaseClient';
+
+type FirebaseDeps = {
+  authMod: typeof import('firebase/auth');
+  clientMod: typeof import('./firebaseClient');
+};
+
+let firebaseDepsPromise: Promise<FirebaseDeps> | null = null;
+function loadFirebaseDeps(): Promise<FirebaseDeps> {
+  if (!firebaseDepsPromise) {
+    firebaseDepsPromise = Promise.all([
+      import('firebase/auth'),
+      import('./firebaseClient'),
+    ]).then(([authMod, clientMod]) => ({ authMod, clientMod }));
+  }
+  return firebaseDepsPromise;
+}
+
+function isFirebaseConfigPresent(): boolean {
+  return Boolean(
+    firebaseConfig &&
+      typeof firebaseConfig.projectId === 'string' &&
+      firebaseConfig.projectId &&
+      firebaseConfig.projectId !== 'remixed-project-id' &&
+      typeof firebaseConfig.apiKey === 'string' &&
+      firebaseConfig.apiKey
+  );
+}
 
 export type AccountProviderKind = 'firebase' | 'server';
 
@@ -69,7 +83,7 @@ function emitEffectiveAuthState(): void {
 }
 
 export function isFirebaseCloudAvailable(): boolean {
-  return typeof window !== 'undefined' && isFirebaseConfigured();
+  return typeof window !== 'undefined' && isFirebaseConfigPresent();
 }
 
 export function isServerAuthAvailable(): boolean {
@@ -130,7 +144,8 @@ async function authFetchJson<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function refreshAccountSession(): Promise<AccountUserSummary | null> {
   if (isFirebaseCloudAvailable()) {
-    const fbAuth = getFirebaseAuth();
+    const { clientMod } = await loadFirebaseDeps();
+    const fbAuth = clientMod.getFirebaseAuth();
     if (fbAuth.currentUser) {
       activeFirebaseUser = fbAuth.currentUser;
       emitEffectiveAuthState();
@@ -159,40 +174,47 @@ export function observeAccountAuth(
 ): () => void {
   authListeners.add(onChange);
 
-  let firebaseReady = !isFirebaseCloudAvailable();
+  let disposed = false;
   let serverReady = !isServerAuthAvailable();
   const maybeEmit = () => {
-    if (firebaseReady && serverReady) {
+    if (serverReady) {
       onChange(getEffectiveAccountUser());
     }
   };
 
   let unsubFirebase: (() => void) | null = null;
+  let firebaseTimer: number | null = null;
   if (isFirebaseCloudAvailable()) {
-    try {
-      const fbAuth = getFirebaseAuth();
-      unsubFirebase = onAuthStateChanged(
-        fbAuth,
-        (fbUser) => {
-          activeFirebaseUser = fbUser;
-          firebaseReady = true;
-          if (fbUser) {
-            void testConnection();
-            emitEffectiveAuthState();
-          } else {
-            maybeEmit();
+    firebaseTimer = window.setTimeout(() => {
+      firebaseTimer = null;
+      if (disposed) return;
+      void loadFirebaseDeps()
+        .then(({ authMod, clientMod }) => {
+          if (disposed) return;
+          const fbAuth = clientMod.getFirebaseAuth();
+          unsubFirebase = authMod.onAuthStateChanged(
+            fbAuth,
+            (fbUser) => {
+              const hadFbUser = Boolean(activeFirebaseUser);
+              activeFirebaseUser = fbUser;
+              if (fbUser) {
+                void clientMod.testConnection();
+              }
+              if (fbUser || hadFbUser) {
+                emitEffectiveAuthState();
+              }
+            },
+            (error) => {
+              onError?.(error instanceof Error ? error : new Error(String(error)));
+            }
+          );
+        })
+        .catch((error) => {
+          if (!disposed) {
+            onError?.(error instanceof Error ? error : new Error(String(error)));
           }
-        },
-        (error) => {
-          firebaseReady = true;
-          maybeEmit();
-          onError?.(error instanceof Error ? error : new Error(String(error)));
-        }
-      );
-    } catch (error) {
-      firebaseReady = true;
-      onError?.(error instanceof Error ? error : new Error(String(error)));
-    }
+        });
+    }, 150);
   }
 
   if (isServerAuthAvailable()) {
@@ -225,6 +247,11 @@ export function observeAccountAuth(
   }
 
   return () => {
+    disposed = true;
+    if (firebaseTimer !== null) {
+      window.clearTimeout(firebaseTimer);
+      firebaseTimer = null;
+    }
     authListeners.delete(onChange);
     unsubFirebase?.();
     if (typeof window !== 'undefined') {
@@ -240,11 +267,12 @@ export async function signInWithGoogleAccount(): Promise<AccountUserSummary> {
       'ورود ابری گوگل هنوز روی این نسخه فعال نشده است.'
     );
   }
-  const fbAuth = getFirebaseAuth();
-  const provider = getGoogleAuthProvider();
-  const credential = await signInWithPopup(fbAuth, provider);
+  const { authMod, clientMod } = await loadFirebaseDeps();
+  const fbAuth = clientMod.getFirebaseAuth();
+  const provider = clientMod.getGoogleAuthProvider();
+  const credential = await authMod.signInWithPopup(fbAuth, provider);
   activeFirebaseUser = credential.user;
-  void testConnection();
+  void clientMod.testConnection();
   emitEffectiveAuthState();
   return toFirebaseSummary(credential.user);
 }
@@ -321,9 +349,9 @@ export async function changeAccountPassword(
 }
 
 export async function fetchAccountAppData(): Promise<UserAccountSnapshot | null> {
-  const fbUser = activeFirebaseUser ?? (isFirebaseCloudAvailable() ? getFirebaseAuth().currentUser : null);
-  if (fbUser) {
-    return fetchFirebaseAccountData(fbUser);
+  if (isFirebaseCloudAvailable() && activeFirebaseUser) {
+    const { clientMod } = await loadFirebaseDeps();
+    return clientMod.fetchFirebaseAccountData(activeFirebaseUser);
   }
   if (!isServerAuthAvailable()) return null;
   const res = await authFetchJson<{ data: UserAccountSnapshot | null }>('/api/account/data', {
@@ -335,9 +363,9 @@ export async function fetchAccountAppData(): Promise<UserAccountSnapshot | null>
 export async function saveAccountAppData(
   snapshot: UserAccountSnapshot
 ): Promise<{ ok: boolean; updatedAt: string }> {
-  const fbUser = activeFirebaseUser ?? (isFirebaseCloudAvailable() ? getFirebaseAuth().currentUser : null);
-  if (fbUser) {
-    return saveFirebaseAccountData(fbUser, snapshot);
+  if (isFirebaseCloudAvailable() && activeFirebaseUser) {
+    const { clientMod } = await loadFirebaseDeps();
+    return clientMod.saveFirebaseAccountData(activeFirebaseUser, snapshot);
   }
   return authFetchJson<{ ok: boolean; updatedAt: string }>('/api/account/data', {
     method: 'PUT',
@@ -348,11 +376,12 @@ export async function saveAccountAppData(
 export async function signOutAccount(): Promise<void> {
   try {
     if (isFirebaseCloudAvailable()) {
-      const fbAuth = getFirebaseAuth();
+      const { authMod, clientMod } = await loadFirebaseDeps();
+      const fbAuth = clientMod.getFirebaseAuth();
       if (fbAuth.currentUser) {
-        await firebaseSignOut(fbAuth);
+        await authMod.signOut(fbAuth);
       }
-      clearFirebaseSessionCache();
+      clientMod.clearFirebaseSessionCache();
       activeFirebaseUser = null;
     }
     if (isServerAuthAvailable() && activeServerUser) {

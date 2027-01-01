@@ -5279,5 +5279,168 @@ test('buildExamDeck avoids repeating questions across 3 consecutive runs when ex
   }
 });
 
+test('extractCoreImageSearchTerms strips prompt filler/adjectives and extracts EN/ES Wikipedia candidates', async () => {
+  const { extractCoreImageSearchTerms } = await import('./pictureWordLogic');
+
+  const accordion = extractCoreImageSearchTerms(
+    'wooden accordion isolated on white background',
+    'el acordeón'
+  );
+  assert.equal(accordion.primaryEnglish, 'accordion');
+  assert.ok(accordion.wikiEnTitles.includes('Accordion'));
+  assert.equal(accordion.wikiEnTitles.some((t) => /^wood/i.test(t)), false);
+  assert.ok(accordion.wikiEsTitles.includes('Acordeón'));
+  assert.equal(accordion.wikiEsTitles.some((t) => /^el\s+/i.test(t)), false);
+
+  const wateringCan = extractCoreImageSearchTerms(
+    'metal watering can studio shot single isolated',
+    'la regadera'
+  );
+  assert.equal(wateringCan.primaryEnglish, 'watering can');
+  assert.ok(wateringCan.wikiEnTitles.includes('Watering can'));
+  assert.ok(wateringCan.wikiEsTitles.includes('Regadera'));
+  assert.ok(wateringCan.commonsQueries.includes('watering can'));
+
+  const hourglass = extractCoreImageSearchTerms('glass hourglass high resolution', 'el reloj de arena');
+  assert.equal(hourglass.primaryEnglish, 'hourglass');
+  assert.ok(hourglass.wikiEnTitles.includes('Hourglass'));
+  assert.ok(hourglass.wikiEsTitles.includes('Reloj de arena'));
+
+  const artichoke = extractCoreImageSearchTerms('fresh green globe artichoke vegetable isolated', 'la alcachofa');
+  assert.ok(artichoke.wikiEnTitles.includes('Artichoke'));
+  assert.equal(artichoke.wikiEnTitles.includes('Globe'), false);
+
+  const padlock = extractCoreImageSearchTerms('metal padlock with a key locked on a chain', 'el candado');
+  assert.equal(padlock.primaryEnglish, 'padlock');
+  assert.deepEqual(padlock.wikiEnTitles, ['Padlock']);
+});
+
+test('normalizeOpenverseImages avoids substring concept collisions and normalizeWikipediaPages filters/ranks cleanly', async () => {
+  const { normalizeOpenverseImages, normalizeWikipediaPages } = await import('./openverseImages');
+
+  const base = {
+    thumbnail: 'https://example.test/thumb.jpg',
+    url: 'https://example.test/full.jpg',
+    license: 'cc0',
+    width: 1000,
+    height: 800,
+  };
+
+  // Substring collision check: "train" != "rain", "carrot" != "car", "monkey" != "key"
+  const carrotResults = normalizeOpenverseImages(
+    [{ id: 'car1', title: 'Fresh orange carrot vegetable', ...base }],
+    'fresh carrot'
+  );
+  assert.deepEqual(carrotResults.map((r) => r.id), ['car1']);
+
+  const monkeyResults = normalizeOpenverseImages(
+    [{ id: 'mon1', title: 'Capuchin monkey on branch', ...base }],
+    'monkey'
+  );
+  assert.deepEqual(monkeyResults.map((r) => r.id), ['mon1']);
+
+  const trainFiltered = normalizeOpenverseImages(
+    [
+      { id: 'rain-only', title: 'Raindrops falling on window', ...base },
+      { id: 'train-1', title: 'Red passenger train at station', ...base },
+    ],
+    'passenger train'
+  );
+  assert.deepEqual(trainFiltered.map((r) => r.id), ['train-1']);
+
+  // Wikipedia PageImages normalization: drops missing, disambiguation, tiny thumbs, flags/maps/diagrams, and ranks raster before SVG
+  const wikiResults = normalizeWikipediaPages(
+    [
+      { pageid: 1, title: 'Missing', missing: true, thumbnail: { source: 'https://upload.wikimedia.org/a.jpg', width: 900, height: 600 } },
+      { pageid: 2, title: 'Disambig', pageprops: { disambiguation: '' }, thumbnail: { source: 'https://upload.wikimedia.org/b.jpg', width: 900, height: 600 } },
+      { pageid: 3, title: 'Tiny', thumbnail: { source: 'https://upload.wikimedia.org/c.jpg', width: 120, height: 120 } },
+      { pageid: 4, title: 'Spain', pageimage: 'Flag_of_Spain.svg', thumbnail: { source: 'https://upload.wikimedia.org/flag.png', width: 800, height: 500 } },
+      { pageid: 5, title: 'MapPage', pageimage: 'Locator_map_accordion.svg', thumbnail: { source: 'https://upload.wikimedia.org/map.png', width: 800, height: 500 } },
+      { pageid: 6, title: 'Acordeón', pageimage: 'Accordion_vector.svg', thumbnail: { source: 'https://upload.wikimedia.org/acc.png', width: 800, height: 600 } },
+      { pageid: 7, title: 'Accordion', pageimage: 'Accordion_photo.jpg', thumbnail: { source: 'https://thumb.wikimedia.org/acc_real.jpg', width: 960, height: 720 }, original: { source: 'https://upload.wikimedia.org/acc_orig.jpg', width: 2000, height: 1500 } },
+    ],
+    'accordion',
+    'en'
+  );
+  assert.deepEqual(wikiResults.map((r) => r.id), ['wiki-en-7', 'wiki-en-6']);
+  assert.equal(wikiResults[0].imageUrl, 'https://upload.wikimedia.org/acc_orig.jpg');
+
+  // Accented Spanish Wikipedia page title matches NFD-normalized English/Spanish concept terms cleanly
+  const spanishLamp = normalizeWikipediaPages(
+    [
+      {
+        pageid: 99,
+        title: 'Lámpara',
+        pageimage: 'Lampara_mesa.jpg',
+        thumbnail: { source: 'https://thumb.wikimedia.org/lampara.jpg', width: 800, height: 600 },
+      },
+    ],
+    'desk lamp',
+    'es'
+  );
+  assert.equal(spanishLamp.length, 1);
+  assert.equal(spanishLamp[0].id, 'wiki-es-99');
+
+  // Preferred exact title ranks before generic/partial title regardless of API pageid order
+  const rankedSandglass = normalizeWikipediaPages(
+    [
+      { pageid: 10, title: 'Reloj', pageimage: 'Clock.jpg', thumbnail: { source: 'https://thumb.wikimedia.org/clock.jpg', width: 800, height: 600 } },
+      { pageid: 500, title: 'Reloj de arena', pageimage: 'Hourglass.jpg', thumbnail: { source: 'https://thumb.wikimedia.org/sand.jpg', width: 800, height: 600 } },
+    ],
+    'hourglass',
+    'es',
+    ['Reloj de arena', 'Reloj']
+  );
+  assert.deepEqual(rankedSandglass.map((r) => r.title), ['Reloj de arena', 'Reloj']);
+});
+
+test('picture-word theme rotation, exclusion stem normalization, and multi-batch filtering prevent stale word exhaustion', async () => {
+  const {
+    normalizeSpanishWordStem,
+    selectPictureWordThemes,
+    buildPictureWordExcludePromptList,
+    mergeUniqueGeneratedPictureWords,
+  } = await import('./pictureWordLogic');
+
+  assert.equal(normalizeSpanishWordStem('El Acordeón'), 'acordeon');
+  assert.equal(normalizeSpanishWordStem('la alcachofa'), 'alcachofa');
+  assert.equal(normalizeSpanishWordStem('los zapatos'), 'zapatos');
+  assert.equal(normalizeSpanishWordStem('la montaña'), 'montaña');
+
+  const themes0 = selectPictureWordThemes(42, 0, 3);
+  const themes1 = selectPictureWordThemes(42, 1, 3);
+  assert.equal(themes0.length, 3);
+  assert.equal(themes1.length, 3);
+  assert.notDeepEqual(themes0, themes1);
+
+  const promptList = buildPictureWordExcludePromptList(
+    ['la manzana', 'el perro', 'la alcachofa'],
+    ['La Alcachofa', 'el erizo', 'el colador'],
+    10
+  );
+  // Deduplicates across savedWords and excludeWords cleanly using bare stems
+  assert.deepEqual(promptList, ['colador', 'erizo', 'alcachofa', 'perro', 'manzana']);
+
+  const blocked = new Set(['alcachofa', 'erizo']);
+  const merged = mergeUniqueGeneratedPictureWords(
+    [
+      [
+        { es: 'la alcachofa', fa: 'کنگر فرنگی', level: 'B1', category: 'غذا', imageQuery: 'artichoke', sceneCategory: 'food', emoji: '🥬' },
+        { es: 'el dedال', fa: 'انگشتانه', level: 'B1', category: 'اشیا', imageQuery: 'thimble', sceneCategory: 'object', emoji: '🧵' },
+        { es: 'el yunque', fa: 'سندان', level: 'B1', category: 'اشیا', imageQuery: 'anvil', sceneCategory: 'object', emoji: '🔨' },
+      ],
+      [
+        { es: 'EL YUNQUE', fa: 'سندان', level: 'B1', category: 'اشیا', imageQuery: 'anvil', sceneCategory: 'object', emoji: '🔨' },
+        { es: 'la veleta', fa: 'بادنما', level: 'B1', category: 'طبیعت', imageQuery: 'weather vane', sceneCategory: 'nature', emoji: '🐓' },
+      ],
+    ],
+    blocked,
+    10
+  );
+  assert.deepEqual(merged.map((m) => m.es), ['el yunque', 'la veleta']);
+});
+
+
+
 
 

@@ -21,7 +21,7 @@ import {
   generateCertificationListeningAudio,
   generateDialogueTts,
   generateDynamicDetectiveCases,
-  generateDynamicPictureWords,
+  generatePictureWordIllustration,
   generateDynamicExamQuestions,
   generateCertificationExamSection,
   generateCertificationSpeakingPhoto,
@@ -44,6 +44,8 @@ import {
   translateText,
 } from './server/gemini.ts';
 import { getCertificationSpeakingExaminerProtocol } from './src/utils/certificationExamValidation.ts';
+import { extractCoreImageSearchTerms } from './src/utils/pictureWordLogic.ts';
+import { generateThemedPictureWords } from './server/pictureWords.ts';
 import {
   AccountServiceError,
   SESSION_COOKIE_NAME,
@@ -439,11 +441,17 @@ async function startServer() {
       host === 'upload.wikimedia.org' ||
       host === 'thumb.wikimedia.org' ||
       host === 'commons.wikimedia.org' ||
+      host === 'en.wikipedia.org' ||
+      host === 'es.wikipedia.org' ||
       host === 'api.openverse.org' ||
       host.endsWith('.openverse.org') ||
       host === 'images.unsplash.com' ||
       host === 'images.pexels.com' ||
       host === 'cdn.pixabay.com' ||
+      host === 'static.inaturalist.org' ||
+      host === 'inaturalist-open-data.s3.amazonaws.com' ||
+      host === 'images.rawpixel.com' ||
+      host === 'cdn.stocksnap.io' ||
       host === 'live.staticflickr.com' ||
       /^farm[0-9]+[.]staticflickr[.]com$/.test(host)
     );
@@ -542,55 +550,110 @@ async function startServer() {
     }
   });
 
-  // Search openly licensed image metadata server-side to avoid browser CORS blocks on Openverse/Commons.
+  // Search openly licensed image metadata server-side across Wikipedia PageImages, Commons, and Openverse.
   app.get('/api/image-search', async (req, res) => {
     const rawQuery = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 180) : '';
+    const rawWordEs = typeof req.query.word === 'string' ? req.query.word.trim().slice(0, 100) : '';
     const page = Math.max(1, Math.min(10, Math.floor(Number(req.query.page) || 1)));
-    if (!rawQuery) {
+    if (!rawQuery && !rawWordEs) {
       res.json({ source: 'none', results: [], pages: {}, pageCount: 1 });
       return;
     }
 
+    const terms = extractCoreImageSearchTerms(rawQuery, rawWordEs);
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), 9500);
     const headers = {
       Accept: 'application/json',
       'User-Agent': 'LinguaQuest/1.0 (https://linguaquest.app)',
     };
 
-    try {
-      if (page === 1 && req.query.source !== 'openverse') {
-        const commonsParams = new URLSearchParams({
-          action: 'query',
-          generator: 'search',
-          gsrsearch: 'filetype:bitmap ' + rawQuery.slice(0, 140),
-          gsrnamespace: '6',
-          gsrlimit: '30',
-          prop: 'imageinfo',
-          iiprop: 'url|extmetadata',
-          iiurlwidth: '640',
-          format: 'json',
-          formatversion: '2',
-        });
-        const commonsResp = await fetch(`https://commons.wikimedia.org/w/api.php?${commonsParams.toString()}`, {
-          method: 'GET',
-          headers,
-          signal: controller.signal,
-        }).catch(() => null);
-        if (commonsResp?.ok) {
-          const commonsData = await commonsResp.json().catch(() => null) as {
-            error?: { code?: string };
-            query?: { pages?: Record<string, unknown> };
-          } | null;
-          if (!commonsData?.error && commonsData?.query?.pages) {
-            res.json({ source: 'commons', pages: commonsData.query.pages, pageCount: 1 });
-            return;
-          }
-        }
+    const fetchJsonWithTimeout = async <T,>(url: string, subMs = 4500): Promise<T | null> => {
+      const subController = new AbortController();
+      const onParentAbort = () => subController.abort();
+      controller.signal.addEventListener('abort', onParentAbort, { once: true });
+      const subTimer = setTimeout(() => subController.abort(), subMs);
+      try {
+        const resp = await fetch(url, { method: 'GET', headers, signal: subController.signal }).catch(() => null);
+        if (!resp?.ok) return null;
+        return (await resp.json().catch(() => null)) as T | null;
+      } finally {
+        clearTimeout(subTimer);
+        controller.signal.removeEventListener('abort', onParentAbort);
       }
+    };
 
+    type WikiQueryResponse = {
+      query?: {
+        pages?: Array<{
+          pageid?: number;
+          title?: string;
+          missing?: boolean;
+          pageimage?: string;
+          fullurl?: string;
+          pageprops?: { disambiguation?: string };
+          thumbnail?: { source?: string; width?: number; height?: number };
+          original?: { source?: string; width?: number; height?: number };
+        }>;
+      };
+    };
+
+    const fetchWikiPages = async (lang: 'en' | 'es', titles: string[]) => {
+      if (!titles.length) return [];
+      const params = new URLSearchParams({
+        action: 'query',
+        titles: titles.join('|'),
+        redirects: '1',
+        prop: 'pageimages|pageprops|info',
+        inprop: 'url',
+        piprop: 'thumbnail|original|name',
+        pithumbsize: '960',
+        format: 'json',
+        formatversion: '2',
+      });
+      const data = await fetchJsonWithTimeout<WikiQueryResponse>(
+        `https://${lang}.wikipedia.org/w/api.php?${params.toString()}`,
+        4500
+      );
+      const rawPages = Array.isArray(data?.query?.pages) ? data.query.pages : [];
+      return rawPages.filter((p) => {
+        if (!p || p.missing || p.pageprops?.disambiguation !== undefined) return false;
+        const thumb = p.thumbnail?.source;
+        const orig = p.original?.source || '';
+        if (typeof thumb !== 'string' || !thumb) return false;
+        if (/\.(svg)(\?|$)/i.test(orig) || /\.(svg)(\?|$)/i.test(thumb)) return false;
+        return true;
+      });
+    };
+
+    const fetchCommonsPages = async (qStr: string): Promise<Record<string, unknown>> => {
+      if (!qStr) return {};
+      const commonsParams = new URLSearchParams({
+        action: 'query',
+        generator: 'search',
+        gsrsearch: 'filetype:bitmap ' + qStr.slice(0, 140),
+        gsrnamespace: '6',
+        gsrlimit: '30',
+        prop: 'imageinfo',
+        iiprop: 'url|size|extmetadata',
+        iiurlwidth: '640',
+        format: 'json',
+        formatversion: '2',
+      });
+      const commonsData = await fetchJsonWithTimeout<{
+        error?: { code?: string };
+        query?: { pages?: Record<string, unknown> };
+      }>(`https://commons.wikimedia.org/w/api.php?${commonsParams.toString()}`, 4500);
+      if (!commonsData?.error && commonsData?.query?.pages) {
+        return commonsData.query.pages;
+      }
+      return {};
+    };
+
+    const fetchOpenverse = async (qStr: string): Promise<{ results: unknown[]; pageCount: number }> => {
+      if (!qStr) return { results: [], pageCount: 1 };
       const ovParams = new URLSearchParams({
-        q: rawQuery,
+        q: qStr.slice(0, 180),
         page: String(page),
         page_size: '20',
         license_type: 'commercial',
@@ -599,24 +662,77 @@ async function startServer() {
         filter_dead: 'true',
         mature: 'false',
       });
-      const ovResp = await fetch(`https://api.openverse.org/v1/images/?${ovParams.toString()}`, {
-        method: 'GET',
-        headers,
-        signal: controller.signal,
-      }).catch(() => null);
-      if (ovResp?.ok) {
-        const ovData = await ovResp.json().catch(() => null) as {
-          results?: unknown[];
-          page_count?: number;
-        } | null;
-        if (Array.isArray(ovData?.results) && ovData.results.length > 0) {
+      const ovData = await fetchJsonWithTimeout<{
+        results?: unknown[];
+        page_count?: number;
+      }>(`https://api.openverse.org/v1/images/?${ovParams.toString()}`, 4500);
+      if (Array.isArray(ovData?.results) && ovData.results.length > 0) {
+        return {
+          results: ovData.results,
+          pageCount: Math.max(1, Number(ovData.page_count) || 1),
+        };
+      }
+      return { results: [], pageCount: 1 };
+    };
+
+    try {
+      const preferOpenverse = req.query.source === 'openverse';
+      const commonsQuery = terms.commonsQueries[0] || terms.primaryEnglish || rawQuery;
+      const ovQuery = terms.primaryEnglish || rawQuery;
+
+      if (page === 1 && !preferOpenverse) {
+        const [wikiEnPages, wikiEsPages] = await Promise.all([
+          fetchWikiPages('en', terms.wikiEnTitles),
+          fetchWikiPages('es', terms.wikiEsTitles),
+        ]);
+        if (wikiEnPages.length > 0 || wikiEsPages.length > 0) {
           res.json({
-            source: 'openverse',
-            results: ovData.results,
-            pageCount: Math.max(1, Number(ovData.page_count) || 1),
+            source: 'multi',
+            wikiEnPages,
+            wikiEsPages,
+            commonsPages: {},
+            openverseResults: [],
+            pageCount: 1,
           });
           return;
         }
+        const commonsPages = await fetchCommonsPages(commonsQuery);
+        const hasCommons = Array.isArray(commonsPages)
+          ? commonsPages.length > 0
+          : Object.keys(commonsPages).length > 0;
+        if (hasCommons) {
+          res.json({
+            source: 'multi',
+            wikiEnPages: [],
+            wikiEsPages: [],
+            commonsPages,
+            openverseResults: [],
+            pageCount: 1,
+          });
+          return;
+        }
+      }
+
+      const [ov, wikiEnPages, wikiEsPages, commonsPages] = await Promise.all([
+        fetchOpenverse(ovQuery),
+        page === 1 && preferOpenverse ? fetchWikiPages('en', terms.wikiEnTitles) : Promise.resolve([]),
+        page === 1 && preferOpenverse ? fetchWikiPages('es', terms.wikiEsTitles) : Promise.resolve([]),
+        page === 1 && preferOpenverse ? fetchCommonsPages(commonsQuery) : Promise.resolve({}),
+      ]);
+
+      const hasCommons = Array.isArray(commonsPages)
+        ? commonsPages.length > 0
+        : Object.keys(commonsPages).length > 0;
+      if (ov.results.length > 0 || wikiEnPages.length > 0 || wikiEsPages.length > 0 || hasCommons) {
+        res.json({
+          source: 'multi',
+          wikiEnPages,
+          wikiEsPages,
+          commonsPages,
+          openverseResults: ov.results,
+          pageCount: ov.pageCount,
+        });
+        return;
       }
 
       res.json({ source: 'none', results: [], pages: {}, pageCount: 1 });
@@ -799,53 +915,32 @@ async function startServer() {
           ? value.filter((item): item is string => typeof item === 'string' && !!item.trim())
               .map((item) => item.trim().slice(0, 100)).slice(-limit)
           : [];
-      const savedWords = cleanList(req.body?.savedWords, 250);
-      const excludeWords = cleanList(req.body?.excludeWords, 500);
-      const normalize = (value: string) => value.normalize('NFD')
-        .replace(/n\u0303/gi, 'ñ').replace(/[\u0300-\u036f]/g, '')
-        .toLocaleLowerCase().replace(/^(el|la|los|las|un|una|unos|unas)\s+/, '')
-        .replace(/[^a-zñ\s-]/g, '').replace(/\s+/g, ' ').trim();
-      const blocked = new Set([...savedWords, ...excludeWords].map(normalize).filter(Boolean));
+      const savedWords = cleanList(req.body?.savedWords, 400);
+      const excludeWords = cleanList(req.body?.excludeWords, 600);
       if (!process.env.GEMINI_API_KEY?.trim()) {
         res.status(503).json({ error: 'کلید هوش مصنوعی روی سرور تنظیم نشده است.' });
         return;
       }
 
-      // Reuse the app's model-fallback, retry, and structured-output pipeline.
-      // Bound the request so the game can never remain in a permanent loading state.
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
       try {
-        const generated = await Promise.race([
-          generateDynamicPictureWords({
+        const safeWords = await Promise.race([
+          generateThemedPictureWords({
             level,
             count,
-            excludeWords: [...blocked].slice(-500),
+            savedWords,
+            excludeWords,
+            deadlineMs: 25000,
           }),
           new Promise<never>((_, reject) => {
-            timeoutId = setTimeout(() => reject(new Error('PICTURE_WORD_GENERATION_TIMEOUT')), 22000);
+            timeoutId = setTimeout(() => reject(new Error('PICTURE_WORD_GENERATION_TIMEOUT')), 27000);
           }),
         ]);
-        const unique = new Set<string>();
-        const safeWords = (Array.isArray(generated) ? generated : []).flatMap((entry: any) => {
-          if (!entry || typeof entry !== 'object') return [];
-          const es = typeof entry.es === 'string' ? entry.es.trim().slice(0, 80) : '';
-          const fa = typeof entry.fa === 'string' ? entry.fa.trim().slice(0, 100) : '';
-          const key = normalize(es);
-          if (!key || !fa || blocked.has(key) || unique.has(key)) return [];
-          unique.add(key);
-          return [{
-            es,
-            fa,
-            level: validLevels.includes(entry.level) ? entry.level : 'A2',
-            category: typeof entry.category === 'string' ? entry.category.trim().slice(0, 40) : 'واژگان',
-            imageQuery: typeof entry.imageQuery === 'string' ? entry.imageQuery.trim().slice(0, 120) : es,
-          }];
-        }).slice(0, count);
         if (safeWords.length < 4) {
           res.status(503).json({ error: 'این بار واژه‌های تازهٔ کافی تولید نشد. دوباره تلاش کن.' });
           return;
         }
-        res.json({ words: safeWords });
+        res.json({ words: safeWords.slice(0, count) });
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
       }
@@ -855,6 +950,51 @@ async function startServer() {
         return;
       }
       const info = formatServerError(err, 'ساخت واژه‌های تازه برای بازی ناموفق بود.');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+  const pictureImageDailyQuota = new Map<string, { day: string; count: number }>();
+  app.post('/api/games/picture-image', async (req, res) => {
+    try {
+      if (!process.env.GEMINI_API_KEY?.trim()) {
+        res.status(503).json({ error: 'کلید هوش مصنوعی روی سرور تنظیم نشده است.' });
+        return;
+      }
+      const wordEs = typeof req.body?.wordEs === 'string' ? req.body.wordEs.trim().slice(0, 80) : '';
+      const wordFa = typeof req.body?.wordFa === 'string' ? req.body.wordFa.trim().slice(0, 100) : '';
+      const sceneCategory = typeof req.body?.sceneCategory === 'string' ? req.body.sceneCategory.trim().slice(0, 32) : 'object';
+      if (!wordEs) {
+        res.status(400).json({ error: 'کلمه اسپانیایی برای ساخت تصویر ارسال نشده است.' });
+        return;
+      }
+
+      const day = new Date().toISOString().slice(0, 10);
+      const clientKey = String(req.ip || req.socket?.remoteAddress || 'anon').slice(0, 80);
+      if (pictureImageDailyQuota.size > 2000) {
+        for (const [k, v] of pictureImageDailyQuota.entries()) {
+          if (v.day !== day) pictureImageDailyQuota.delete(k);
+        }
+      }
+      const usage = pictureImageDailyQuota.get(clientKey);
+      const currentCount = usage && usage.day === day ? usage.count : 0;
+      if (currentCount >= 25) {
+        res.status(429).json({
+          error: 'سهمیه روزانه تولید تصویر هوش مصنوعی تکمیل شده است.',
+          code: 'QUOTA_EXCEEDED',
+        });
+        return;
+      }
+      pictureImageDailyQuota.set(clientKey, { day, count: currentCount + 1 });
+
+      const result = await generatePictureWordIllustration({
+        wordEs,
+        wordFa: wordFa || undefined,
+        sceneCategory,
+      });
+      res.json(result);
+    } catch (err) {
+      const info = formatServerError(err, 'ساخت تصویر واژه ناموفق بود.');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });

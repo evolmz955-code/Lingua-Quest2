@@ -204,6 +204,8 @@ function AcademicCoverArt({ story, uiLang }: { story: StoryItem; uiLang: UiLangu
         <img
           src={coverSrc}
           alt={`${story.titleFa || story.titleEs} — ${categoryLabel}`}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setImageError(true)}
           className={`w-full h-full object-cover transition-transform duration-700 ease-out ${
@@ -304,6 +306,8 @@ function StoryCoverArt({ story }: { story: StoryItem }) {
       <img
         src={chosen.src}
         alt={story.titleFa || story.titleEs}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
       />
@@ -1314,6 +1318,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         <img
                           src={ACADEMIC_COVER_IMAGES[liveCategory]}
                           alt={liveLabel}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className={`w-full h-full object-cover ${
                             ACADEMIC_PLATE_HAS_PAPER_MARGIN[liveCategory] ? 'scale-[1.08]' : ''
@@ -1388,6 +1394,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                               <img
                                 src={ACADEMIC_COVER_IMAGES[category]}
                                 alt={label}
+                                loading="lazy"
+                                decoding="async"
                                 referrerPolicy="no-referrer"
                                 className={`w-full h-full object-cover ${
                                   ACADEMIC_PLATE_HAS_PAPER_MARGIN[category] ? 'scale-[1.08]' : ''
@@ -1488,6 +1496,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           <img
                             src={coverUrls[story.id] || story.coverImage}
                             alt={story.titleFa}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
                           />

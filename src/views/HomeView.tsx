@@ -42,7 +42,7 @@ interface HomeViewProps {
   onAudioError: (msg: string) => void;
 }
 
-export const HomeView: React.FC<HomeViewProps> = ({
+export const HomeView: React.FC<HomeViewProps> = React.memo(({
   uiLang,
   stats,
   userLevel,
@@ -187,7 +187,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 title={`${t.home.statStreak}: ${stats.streakDays} ${t.home.daysUnit}`}
                 aria-label={`${t.home.statStreak}: ${stats.streakDays} ${t.home.daysUnit}`}
               >
-                <Flame className="h-4 w-4 text-amber-600 dark:text-amber-400 fill-amber-500 shrink-0 animate-pulse" />
+                <Flame className="h-4 w-4 text-amber-600 dark:text-amber-400 fill-amber-500 shrink-0" />
                 <span className="truncate">
                   {isFa
                     ? `زنجیره: ${stats.streakDays} ${t.home.daysUnit}`
@@ -377,4 +377,4 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </section>
     </div>
   );
-};
+});

@@ -629,6 +629,17 @@ export const GamesView: React.FC<GamesViewProps> = ({
     setActiveGameOpen(false);
   };
 
+  useEffect(() => {
+    if (!activeGameOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        closeGameScreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeGameOpen, mode]);
+
   const activeDeck = mode === 'exam' ? examDeck : deck;
   const currentQ = activeDeck[quizIndex];
   const currentTypingWord = typingDeck[quizIndex];
@@ -1753,7 +1764,7 @@ const handleCrosswordCheck = () => {
           className="fixed inset-0 z-[65] flex flex-col bg-[#FBF9FF] dark:bg-[#0D081D] overflow-y-auto"
         >
           {/* Sticky Top Bar */}
-          <header className="sticky top-0 z-20 shrink-0 border-b border-purple-200/80 dark:border-purple-800/70 bg-white/95 dark:bg-[#140E29]/95 backdrop-blur-md px-3.5 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3">
+          <header className="sticky top-0 z-20 shrink-0 border-b border-purple-200/80 dark:border-purple-800/70 bg-white/95 dark:bg-[#140E29]/95 px-3.5 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3">
             <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 <button

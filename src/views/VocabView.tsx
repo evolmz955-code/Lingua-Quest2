@@ -192,14 +192,22 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const [verbQuery, setVerbQuery] = useState('');
   const [slangQuery, setSlangQuery] = useState('');
   const [rabbitHop, setRabbitHop] = useState(false);
+  const [visibleVocabLimit, setVisibleVocabLimit] = useState(36);
+  const [visibleSlangLimit, setVisibleSlangLimit] = useState(36);
+  const [visibleVerbLimit, setVisibleVerbLimit] = useState(36);
+  const vocabLoadMoreRef = useRef<HTMLDivElement | null>(null);
   const verbBoxRef = useRef<HTMLDivElement | null>(null);
 
-  const isVocabLearned = (id: string) => learnedVocabIds.includes(id);
-  const isSlangLearned = (id: string) => learnedSlangIds.includes(id);
-  const isVerbLearned = (infinitive: string) => {
-    const key = infinitive.trim().toLowerCase();
-    return learnedVerbInfinitives.some((v) => v.trim().toLowerCase() === key);
-  };
+  const learnedVocabSet = useMemo(() => new Set(learnedVocabIds), [learnedVocabIds]);
+  const learnedSlangSet = useMemo(() => new Set(learnedSlangIds), [learnedSlangIds]);
+  const learnedVerbSet = useMemo(
+    () => new Set(learnedVerbInfinitives.map((v) => v.trim().toLowerCase())),
+    [learnedVerbInfinitives]
+  );
+
+  const isVocabLearned = (id: string) => learnedVocabSet.has(id);
+  const isSlangLearned = (id: string) => learnedSlangSet.has(id);
+  const isVerbLearned = (infinitive: string) => learnedVerbSet.has(infinitive.trim().toLowerCase());
 
   const allCategories = useMemo(() => {
     const seen = new Set<string>();
@@ -230,7 +238,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
     return vocab.filter((item) => {
       if (levelFilter !== 'ALL' && item.level !== levelFilter) return false;
       if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
-      const learned = learnedVocabIds.includes(item.id);
+      const learned = learnedVocabSet.has(item.id);
       if (learnedFilter === 'learned' && !learned) return false;
       if (learnedFilter === 'unlearned' && learned) return false;
       if (!q) return true;
@@ -240,12 +248,12 @@ export const VocabView: React.FC<VocabViewProps> = ({
         item.category.toLowerCase().includes(q)
       );
     });
-  }, [vocab, levelFilter, categoryFilter, learnedFilter, learnedVocabIds, query]);
+  }, [vocab, levelFilter, categoryFilter, learnedFilter, learnedVocabSet, query]);
 
   const filteredSlangs = useMemo(() => {
     const q = slangQuery.trim().toLowerCase();
     return slangs.filter((s: SlangItem) => {
-      const learned = learnedSlangIds.includes(s.id);
+      const learned = learnedSlangSet.has(s.id);
       if (learnedFilter === 'learned' && !learned) return false;
       if (learnedFilter === 'unlearned' && learned) return false;
       if (!q) return true;
@@ -255,13 +263,13 @@ export const VocabView: React.FC<VocabViewProps> = ({
         s.region.toLowerCase().includes(q)
       );
     });
-  }, [slangs, slangQuery, learnedFilter, learnedSlangIds]);
+  }, [slangs, slangQuery, learnedFilter, learnedSlangSet]);
 
   const filteredVerbs = useMemo(() => {
     const q = verbQuery.trim().toLowerCase();
     return verbs.filter((v) => {
       const key = v.infinitive.trim().toLowerCase();
-      const learned = learnedVerbInfinitives.some((item) => item.trim().toLowerCase() === key);
+      const learned = learnedVerbSet.has(key);
       if (learnedFilter === 'learned' && !learned) return false;
       if (learnedFilter === 'unlearned' && learned) return false;
       if (!q) return true;
@@ -271,7 +279,60 @@ export const VocabView: React.FC<VocabViewProps> = ({
         v.type.toLowerCase().includes(q)
       );
     });
-  }, [verbs, verbQuery, learnedFilter, learnedVerbInfinitives]);
+  }, [verbs, verbQuery, learnedFilter, learnedVerbSet]);
+
+  useEffect(() => {
+    setVisibleVocabLimit(36);
+  }, [levelFilter, categoryFilter, learnedFilter, query, subTab]);
+
+  useEffect(() => {
+    setVisibleSlangLimit(36);
+  }, [learnedFilter, slangQuery, subTab]);
+
+  useEffect(() => {
+    setVisibleVerbLimit(36);
+  }, [learnedFilter, verbQuery, subTab]);
+
+  useEffect(() => {
+    const el = vocabLoadMoreRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (subTab === 'words') {
+          setVisibleVocabLimit((n) => (n < filteredVocab.length ? n + 36 : n));
+        } else if (subTab === 'slang') {
+          setVisibleSlangLimit((n) => (n < filteredSlangs.length ? n + 36 : n));
+        } else {
+          setVisibleVerbLimit((n) => (n < filteredVerbs.length ? n + 36 : n));
+        }
+      },
+      { rootMargin: '400px' }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [
+    subTab,
+    filteredVocab.length,
+    filteredSlangs.length,
+    filteredVerbs.length,
+    visibleVocabLimit,
+    visibleSlangLimit,
+    visibleVerbLimit,
+  ]);
+
+  const visibleVocab = useMemo(
+    () => filteredVocab.slice(0, visibleVocabLimit),
+    [filteredVocab, visibleVocabLimit]
+  );
+  const visibleSlangs = useMemo(
+    () => filteredSlangs.slice(0, visibleSlangLimit),
+    [filteredSlangs, visibleSlangLimit]
+  );
+  const visibleVerbs = useMemo(
+    () => filteredVerbs.slice(0, visibleVerbLimit),
+    [filteredVerbs, visibleVerbLimit]
+  );
 
   const safeVerbIdx = selectedVerbIdx < verbs.length ? selectedVerbIdx : 0;
   const activeVerb: VerbEntry | null = customVerbEntry || verbs[safeVerbIdx] || verbs[0] || null;
@@ -1153,7 +1214,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {filteredVocab.map((item) => {
+            {visibleVocab.map((item) => {
               const learned = isVocabLearned(item.id);
               return (
                 <article
@@ -1244,13 +1305,26 @@ export const VocabView: React.FC<VocabViewProps> = ({
               );
             })}
           </div>
+          {filteredVocab.length > visibleVocab.length && (
+            <div ref={vocabLoadMoreRef} className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleVocabLimit((n) => n + 36)}
+                className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-4 py-1.5 text-xs font-bold text-purple-800 dark:text-amber-300 hover:border-purple-400"
+              >
+                {uiLang === 'fa'
+                  ? `نمایش واژه‌های بیشتر (${filteredVocab.length - visibleVocab.length})`
+                  : `Show more (${filteredVocab.length - visibleVocab.length})`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       {subTab === 'slang' && (
         <div className="space-y-2.5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {filteredSlangs.map((item) => {
+            {visibleSlangs.map((item) => {
               const learned = isSlangLearned(item.id);
               return (
                 <article
@@ -1329,6 +1403,19 @@ export const VocabView: React.FC<VocabViewProps> = ({
               );
             })}
           </div>
+          {filteredSlangs.length > visibleSlangs.length && (
+            <div ref={vocabLoadMoreRef} className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleSlangLimit((n) => n + 36)}
+                className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-4 py-1.5 text-xs font-bold text-purple-800 dark:text-amber-300 hover:border-purple-400"
+              >
+                {uiLang === 'fa'
+                  ? `نمایش اصطلاحات بیشتر (${filteredSlangs.length - visibleSlangs.length})`
+                  : `Show more (${filteredSlangs.length - visibleSlangs.length})`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1711,7 +1798,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {filteredVerbs.map((v) => {
+              {visibleVerbs.map((v) => {
                 const isSelected =
                   !customVerbEntry &&
                   Boolean(activeVerb) &&
@@ -1823,6 +1910,19 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 );
               })}
             </div>
+            {filteredVerbs.length > visibleVerbs.length && (
+              <div ref={vocabLoadMoreRef} className="pt-2 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleVerbLimit((n) => n + 36)}
+                  className="min-h-[38px] rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] px-4 py-1.5 text-xs font-bold text-purple-800 dark:text-amber-300 hover:border-purple-400"
+                >
+                  {uiLang === 'fa'
+                    ? `نمایش افعال بیشتر (${filteredVerbs.length - visibleVerbs.length})`
+                    : `Show more (${filteredVerbs.length - visibleVerbs.length})`}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

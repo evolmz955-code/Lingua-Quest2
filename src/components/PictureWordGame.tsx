@@ -13,6 +13,7 @@ import { apiFetch, getApiBaseUrl } from '../utils/apiBase';
 import { playNaturalTts, stopActiveAudio } from '../utils/audioPlayer';
 import { playSfx } from '../utils/soundEffects';
 import { getPictureWordPronunciationOnAnswer } from '../utils/pictureWordLogic';
+import { getCachedPictureImage, setCachedPictureImage } from '../utils/pictureImageCache';
 import { SpeakButton } from './SpeakButton';
 import { renderA1A2PictureScene } from './PictureScenesA1A2';
 import picParaguasFantasy from '../assets/images/pic_paraguas_fantasy_1797921219767.jpg';
@@ -39,6 +40,8 @@ type PictureWord = {
   category: string;
   palette: number;
   imageQuery?: string;
+  emoji?: string;
+  sceneCategory?: string;
 };
 
 type PicturePrompt = PictureWord & { options: string[] };
@@ -195,21 +198,41 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   const palette = useMemo(() => PALETTES[current?.palette ?? 0], [current?.palette]);
   const PictureIcon = current?.icon;
   const [onlineImage, setOnlineImage] = useState<OpenverseImage | null>(null);
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  const [aiGeneratedImageUrl, setAiGeneratedImageUrl] = useState<string | null>(null);
+  const [aiFallbackAttempted, setAiFallbackAttempted] = useState(false);
+  const [aiGeneratingImage, setAiGeneratingImage] = useState(false);
   const [imageLoading, setImageLoading] = useState(false);
   const [imageRetry, setImageRetry] = useState(0);
   const imageSearchTerm = current ? current.imageQuery || IMAGE_SEARCH_TERMS[current.id] || current.es : '';
 
+  const imageCandidates = useMemo(() => {
+    if (!onlineImage) return [] as string[];
+    const list = [
+      onlineImage.thumbnail ? imageProxyUrl(onlineImage.thumbnail) : '',
+      onlineImage.imageUrl && onlineImage.imageUrl !== onlineImage.thumbnail ? imageProxyUrl(onlineImage.imageUrl) : '',
+      onlineImage.thumbnail || '',
+      onlineImage.imageUrl && onlineImage.imageUrl !== onlineImage.thumbnail ? onlineImage.imageUrl : '',
+    ].filter(Boolean);
+    return Array.from(new Set(list));
+  }, [onlineImage]);
+
+  const activeCandidateUrl = candidateIndex < imageCandidates.length ? imageCandidates[candidateIndex] : null;
+  const activeDisplayUrl = activeCandidateUrl || aiGeneratedImageUrl;
+
   useEffect(() => {
-    const nextWord = round[index + 1];
-    if (!nextWord) return;
+    const upcoming = [round[index + 1], round[index + 2]].filter((item): item is PicturePrompt => Boolean(item));
+    if (!upcoming.length) return;
     let active = true;
-    const query = nextWord.imageQuery || IMAGE_SEARCH_TERMS[nextWord.id] || nextWord.es;
-    void prefetchOpenverseImage(nextWord.id, query).then((image) => {
-      if (active && image && typeof Image !== 'undefined') {
-        const preload = new Image();
-        preload.decoding = 'async';
-        preload.src = imageProxyUrl(image.thumbnail);
-      }
+    upcoming.forEach((nextWord) => {
+      const query = nextWord.imageQuery || IMAGE_SEARCH_TERMS[nextWord.id] || nextWord.es;
+      void prefetchOpenverseImage(nextWord.id, query, nextWord.es).then((image) => {
+        if (active && image && typeof Image !== 'undefined') {
+          const preload = new Image();
+          preload.decoding = 'async';
+          preload.src = imageProxyUrl(image.thumbnail);
+        }
+      });
     });
     return () => { active = false; };
   }, [round, index]);
@@ -217,12 +240,16 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   useEffect(() => {
     let active = true;
     setOnlineImage(null);
+    setCandidateIndex(0);
+    setAiGeneratedImageUrl(null);
+    setAiFallbackAttempted(false);
+    setAiGeneratingImage(false);
     if (!current || !imageSearchTerm) {
       setImageLoading(false);
       return;
     }
     setImageLoading(true);
-    void getFreshOpenverseImage(current.id, imageSearchTerm, imageRetry > 0)
+    void getFreshOpenverseImage(current.id, imageSearchTerm, imageRetry > 0, current.es)
       .then((image) => {
         if (active) setOnlineImage(image);
       })
@@ -232,7 +259,68 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     return () => {
       active = false;
     };
-  }, [current?.id, imageSearchTerm, imageRetry]);
+  }, [current?.id, current?.es, imageSearchTerm, imageRetry]);
+
+  useEffect(() => {
+    if (!current || imageLoading || aiGeneratedImageUrl || aiFallbackAttempted) return;
+    const hasBundledArt = Boolean(BUNDLED_WORD_FALLBACKS[current.id]);
+    if (hasBundledArt && imageRetry === 0) return;
+    const stockExhausted = !onlineImage || candidateIndex >= imageCandidates.length;
+    if (!stockExhausted) return;
+
+    let active = true;
+    setAiGeneratingImage(true);
+    void (async () => {
+      try {
+        const cached = imageRetry === 0 ? await getCachedPictureImage(current.es) : null;
+        if (!active) return;
+        if (cached) {
+          setAiGeneratedImageUrl(cached);
+          return;
+        }
+        const res = await apiFetch('/api/games/picture-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            wordEs: current.es,
+            wordFa: current.fa,
+            sceneCategory: current.sceneCategory || 'object',
+          }),
+        });
+        if (!active || !res.ok) return;
+        const data = (await res.json().catch(() => null)) as { imageBase64?: string; mimeType?: string } | null;
+        if (!active || !data?.imageBase64) return;
+        const dataUrl = `data:${data.mimeType || 'image/jpeg'};base64,${data.imageBase64}`;
+        await setCachedPictureImage(current.es, dataUrl);
+        if (active) {
+          setAiGeneratedImageUrl(dataUrl);
+        }
+      } catch {
+        // Gracefully fall back to emoji/icon without noisy errors
+      } finally {
+        if (active) {
+          setAiFallbackAttempted(true);
+          setAiGeneratingImage(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [
+    current?.id,
+    current?.es,
+    current?.fa,
+    current?.sceneCategory,
+    imageLoading,
+    onlineImage,
+    imageCandidates.length,
+    candidateIndex,
+    aiGeneratedImageUrl,
+    aiFallbackAttempted,
+    imageRetry,
+  ]);
 
 
   useEffect(() => {
@@ -268,7 +356,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
           signal: controller.signal,
           body: JSON.stringify({
             level: 'MIXED',
-            count: 20,
+            count: 12,
             savedWords: vocab.map((item) => item.es),
             excludeWords: [...seenTerms, ...round.map((item) => item.es)],
           }),
@@ -284,8 +372,8 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
         new Promise<never>((_, reject) => {
           timeout = window.setTimeout(() => {
             controller.abort();
-            reject(new Error('ساخت واژه‌های تازه بیش از ۲۴ ثانیه طول کشید؛ دوباره تلاش کن.'));
-          }, 24000);
+            reject(new Error('ساخت واژه‌های تازه بیش از ۳۰ ثانیه طول کشید؛ دوباره تلاش کن.'));
+          }, 30000);
         }),
       ]);
       const generated = Array.isArray(body?.words) ? body.words : [];
@@ -294,12 +382,24 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
         if (!entry || typeof entry.es !== 'string' || typeof entry.fa !== 'string') return [];
         const es = entry.es.trim();
         const fa = entry.fa.trim();
+        if (/[\u0600-\u06FF]/.test(es)) return [];
         const key = es.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/^(el|la|los|las|un|una|unos|unas)\s+/, '').trim();
         if (!key || !fa || unique.has(key)) return [];
         unique.add(key);
         const level = ['A1', 'A2', 'B1', 'B2'].includes(entry.level) ? entry.level as CefrLevel : 'A2';
         const id = 'ai-' + key.replace(/[^a-zñ0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
-        return [{ id, es, fa, level, icon: Sparkles, category: typeof entry.category === 'string' ? entry.category : 'واژگان', palette: i % PALETTES.length, imageQuery: typeof entry.imageQuery === 'string' ? entry.imageQuery.trim() : '' }];
+        return [{
+          id,
+          es,
+          fa,
+          level,
+          icon: Sparkles,
+          category: typeof entry.category === 'string' ? entry.category : 'واژگان',
+          palette: i % PALETTES.length,
+          imageQuery: typeof entry.imageQuery === 'string' ? entry.imageQuery.trim() : '',
+          emoji: typeof entry.emoji === 'string' && entry.emoji.trim() ? entry.emoji.trim() : undefined,
+          sceneCategory: typeof entry.sceneCategory === 'string' && entry.sceneCategory.trim() ? entry.sceneCategory.trim() : 'object',
+        }];
       });
       if (dynamicWords.length < 4) throw new Error('کمتر از چهار واژهٔ تازه دریافت شد؛ دوباره تلاش کن.');
       const answerPool = [...dynamicWords, ...WORDS];
@@ -437,40 +537,28 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
 
       <div className="space-y-2">
         <div className={'relative overflow-hidden rounded-[26px] border border-white/70 dark:border-white/10 bg-gradient-to-br ' + palette.bg + ' h-[250px] sm:h-[300px] flex items-center justify-center shadow-[0_18px_50px_-28px_rgba(38,25,67,0.45)]'}>
-          {onlineImage ? (
-            <>
-              <img
-                src={imageProxyUrl(onlineImage.thumbnail)}
-                alt=""
-                aria-hidden="true"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                className="absolute inset-0 h-full w-full object-cover blur-2xl scale-110 opacity-40 pointer-events-none"
-              />
-              <img
-                key={onlineImage.id}
-                src={imageProxyUrl(onlineImage.thumbnail)}
-                alt={current?.es || 'Spanish vocabulary image'}
-                loading="eager"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                onError={(event) => {
-                  const image = event.currentTarget;
-                  const fallbackUrl = onlineImage.imageUrl;
-                  if (fallbackUrl && fallbackUrl !== onlineImage.thumbnail && image.dataset.fallbackAttempted !== 'true') {
-                    image.dataset.fallbackAttempted = 'true';
-                    image.src = imageProxyUrl(fallbackUrl);
-                  } else {
-                    setOnlineImage(null);
-                  }
-                }}
-                className="relative z-[1] h-full w-full object-contain p-2 drop-shadow-[0_12px_24px_rgba(15,23,42,0.3)]"
-              />
-            </>
+          {activeDisplayUrl ? (
+            <img
+              key={`${current?.id || 'img'}-${imageRetry}-${aiGeneratedImageUrl ? 'ai' : candidateIndex}`}
+              src={activeDisplayUrl}
+              alt={current?.es || 'Spanish vocabulary image'}
+              loading="eager"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => {
+                if (activeCandidateUrl) {
+                  setCandidateIndex((value) => value + 1);
+                } else if (aiGeneratedImageUrl) {
+                  setAiGeneratedImageUrl(null);
+                }
+              }}
+              className="relative z-[1] h-full w-full object-contain p-2 drop-shadow-[0_12px_24px_rgba(15,23,42,0.3)]"
+            />
           ) : (() => {
+            const isBusy = imageLoading || aiGeneratingImage;
             const bundledMeta = current ? BUNDLED_WORD_FALLBACKS[current.id] : undefined;
             const bundledSvg = bundledMeta?.sceneKey ? renderA1A2PictureScene(bundledMeta.sceneKey) : null;
-            if (bundledMeta?.src && !imageLoading) {
+            if (bundledMeta?.src && !isBusy) {
               return (
                 <img
                   src={bundledMeta.src}
@@ -479,17 +567,25 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
                 />
               );
             }
-            if (bundledSvg && !imageLoading) {
+            if (bundledSvg && !isBusy) {
               return <div className="absolute inset-0 h-full w-full">{bundledSvg}</div>;
             }
             return (
               <div className="relative flex flex-col items-center gap-3 px-5 py-7">
                 <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-[34px] bg-white/75 shadow-[0_20px_55px_-25px_rgba(54,34,86,0.42)] ring-1 ring-white/80 flex items-center justify-center">
-                  {PictureIcon && <PictureIcon className={'h-[78px] w-[78px] sm:h-[96px] sm:w-[96px] ' + palette.ink} strokeWidth={1.35} />}
+                  {current?.emoji ? (
+                    <span className="text-[64px] sm:text-[78px] leading-none select-none" role="img" aria-label={current.es}>
+                      {current.emoji}
+                    </span>
+                  ) : (
+                    PictureIcon && <PictureIcon className={'h-[78px] w-[78px] sm:h-[96px] sm:w-[96px] ' + palette.ink} strokeWidth={1.35} />
+                  )}
                 </div>
-                {imageLoading && (
+                {isBusy && (
                   <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-bold text-purple-800 animate-pulse">
-                    {uiLang === 'fa' ? 'در حال بارگذاری تصویر…' : uiLang === 'es' ? 'Cargando imagen…' : 'Loading image…'}
+                    {aiGeneratingImage
+                      ? (uiLang === 'fa' ? 'در حال ساخت تصویر…' : uiLang === 'es' ? 'Generando imagen…' : 'Generating image…')
+                      : (uiLang === 'fa' ? 'در حال بارگذاری تصویر…' : uiLang === 'es' ? 'Cargando imagen…' : 'Loading image…')}
                   </span>
                 )}
               </div>
@@ -500,28 +596,9 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
           <div className="absolute bottom-4 right-4 z-[3]">
             <span className="rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-extrabold text-slate-800 shadow">{current?.category}</span>
           </div>
-          <div className="absolute bottom-4 left-4 z-[3] text-white/85 text-[10px] font-bold tracking-wide">{onlineImage?.source?.toUpperCase() || 'IMAGE'}</div>
         </div>
-        <div className="flex items-center justify-between gap-2 min-h-[28px]">
-          <p className="min-w-0 text-[10px] leading-relaxed text-slate-500 dark:text-purple-300">
-            {onlineImage ? (
-              <>
-                {onlineImage.creator ? (uiLang === 'fa' ? 'تصویر از ' : 'Photo by ') : ''}
-                {onlineImage.creator && onlineImage.creatorUrl ? (
-                  <a href={onlineImage.creatorUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{onlineImage.creator}</a>
-                ) : onlineImage.creator}
-                {onlineImage.creator ? ' · ' : ''}
-                <a href={onlineImage.landingUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{onlineImage.source}</a>
-                {' · '}
-                {onlineImage.licenseUrl ? (
-                  <a href={onlineImage.licenseUrl} target="_blank" rel="noopener noreferrer" className="uppercase underline underline-offset-2">{onlineImage.license}{onlineImage.licenseVersion ? ' ' + onlineImage.licenseVersion : ''}</a>
-                ) : <span className="uppercase">{onlineImage.license}</span>}
-              </>
-            ) : (
-              uiLang === 'fa' ? 'تصاویر آنلاین از منابع دارای مجوز آزاد دریافت می‌شوند.' : 'Online images are sourced from openly licensed media.'
-            )}
-          </p>
-          <button type="button" onClick={() => setImageRetry((value) => value + 1)} disabled={imageLoading} className="shrink-0 rounded-lg border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#21183A] px-2.5 py-1.5 text-[10px] font-bold text-purple-800 dark:text-purple-200 disabled:opacity-40">
+        <div className="flex items-center justify-end gap-2 min-h-[28px]">
+          <button type="button" onClick={() => setImageRetry((value) => value + 1)} disabled={imageLoading || aiGeneratingImage} className="shrink-0 rounded-lg border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#21183A] px-2.5 py-1.5 text-[10px] font-bold text-purple-800 dark:text-purple-200 disabled:opacity-40">
             {uiLang === 'fa' ? 'عکس دیگر' : uiLang === 'es' ? 'Otra foto' : 'Another photo'}
           </button>
         </div>
