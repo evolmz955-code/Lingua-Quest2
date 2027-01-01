@@ -10,7 +10,7 @@ import {
 import type { CefrLevel, NewMistakeInput, UiLanguage, VocabItem } from '../types';
 import { normalizeSpanishEntry } from '../utils/contentDedup';
 import { getFreshOpenverseImage, prefetchOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
-import { getApiBaseUrl } from '../utils/apiBase';
+import { apiFetch, getApiBaseUrl } from '../utils/apiBase';
 import { playNaturalTts, stopActiveAudio } from '../utils/audioPlayer';
 import { playSfx } from '../utils/soundEffects';
 import { getPictureWordPronunciationOnAnswer } from '../utils/pictureWordLogic';
@@ -175,7 +175,7 @@ function makeWordId(es: string): string {
 }
 async function generatePictureRound(vocab: VocabItem[], excludeTerms: string[]): Promise<PicturePrompt[]> {
   const savedWords = vocab.map((item) => item.es).filter(Boolean);
-  const response = await fetch('/api/picture-words/generate', {
+  const response = await apiFetch('/api/picture-words/generate', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ level: 'MIXED', count: 10, savedWords: savedWords.slice(-250), excludeWords: excludeTerms.slice(-500) }),
     signal: AbortSignal.timeout(25000),
