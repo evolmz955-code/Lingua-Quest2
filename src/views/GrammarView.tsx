@@ -21,9 +21,10 @@ import {
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
 import { normalizeComparableText, normalizeSpanishEntry } from '../utils/contentDedup';
+import { INITIAL_GRAMMAR_LESSONS } from '../data/curriculum';
 import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
-import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
-import { FOUNDATION_GRAMMAR_DEEP_DIVE } from '../data/grammarFoundations';
+import { EXTENDED_GRAMMAR_DEEP_DIVE, EXTENDED_GRAMMAR_LESSONS } from '../data/grammarExtended';
+import { FOUNDATION_GRAMMAR_DEEP_DIVE, FOUNDATION_GRAMMAR_LESSONS } from '../data/grammarFoundations';
 import { GRAMMAR_IRREGULAR_VERBS } from '../data/grammarIrregularVerbs';
 import otterMascotImg from '../assets/images/character_grammar_otter_1797662854587.jpg';
 
