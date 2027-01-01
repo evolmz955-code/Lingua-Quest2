@@ -165,16 +165,17 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
       }
       const acceptedCount = onImported(data);
       const itemCount = typeof acceptedCount === 'number' ? acceptedCount : inferredCount;
-      if (itemCount <= 0) throw new Error('محتوای فایل به برنامه اضافه نشد.');
+      if (itemCount <= 0) throw new Error('محتوای جدیدی برای افزودن پیدا نشد؛ همه موارد قبلاً در برنامه وجود دارند.');
+      const skippedCount = Math.max(0, inferredCount - itemCount);
       playSfx('fanfare');
       setMessage({
         type: 'success',
         text:
           uiLang === 'fa'
-            ? `فایل «${file.name}» پردازش شد و ${itemCount} مورد به برنامه اضافه شد.`
+            ? `فایل «${file.name}» پردازش شد؛ ${itemCount} مورد جدید اضافه شد${skippedCount ? ` و ${skippedCount} مورد تکراری رد شد.` : '.'}`
             : uiLang === 'es'
-              ? `"${file.name}" procesado: ${itemCount} elemento(s) añadido(s).`
-              : `"${file.name}" processed: ${itemCount} item(s) added.`,
+              ? `"${file.name}" procesado: ${itemCount} elemento(s) nuevo(s) añadido(s)${skippedCount ? `; ${skippedCount} duplicado(s) omitido(s).` : '.'}`
+              : `"${file.name}" processed: ${itemCount} new item(s) added${skippedCount ? `; ${skippedCount} duplicate(s) skipped.` : '.'}`,
       });
     } catch (err) {
       playSfx('wrong');
