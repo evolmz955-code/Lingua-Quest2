@@ -838,7 +838,7 @@ async function startServer() {
             fa,
             level: validLevels.includes(entry.level) ? entry.level : 'A2',
             category: typeof entry.category === 'string' ? entry.category.trim().slice(0, 40) : 'واژگان',
-            imageQuery: es,
+            imageQuery: typeof entry.imageQuery === 'string' ? entry.imageQuery.trim().slice(0, 120) : es,
           }];
         }).slice(0, count);
         if (safeWords.length < 4) {
