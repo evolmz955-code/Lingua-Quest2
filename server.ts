@@ -559,7 +559,7 @@ async function startServer() {
     };
 
     try {
-      if (page === 1) {
+      if (page === 1 && req.query.source !== 'openverse') {
         const commonsParams = new URLSearchParams({
           action: 'query',
           generator: 'search',
