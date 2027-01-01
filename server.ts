@@ -798,7 +798,7 @@ async function startServer() {
           .map((item) => item.trim().slice(0, 100)).slice(-limit) : [];
       const savedWords = cleanList(req.body?.savedWords, 250);
       const excludeWords = cleanList(req.body?.excludeWords, 500);
-      const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      const normalize = (value: string) => value.normalize('NFD').replace(/n\u0303/gi, 'ñ').replace(/[\u0300-\u036f]/g, '')
         .toLocaleLowerCase().replace(/^(el|la|los|las|un|una|unos|unas)\s+/, '')
         .replace(/[^a-zñ\s-]/g, '').replace(/\s+/g, ' ').trim();
       const blocked = new Set([...savedWords, ...excludeWords].map(normalize).filter(Boolean));
