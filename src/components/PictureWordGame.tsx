@@ -38,6 +38,7 @@ type PictureWord = {
   icon: LucideIcon;
   category: string;
   palette: number;
+  imageQuery?: string;
 };
 
 type PicturePrompt = PictureWord & { options: string[] };
@@ -196,13 +197,13 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   const [onlineImage, setOnlineImage] = useState<OpenverseImage | null>(null);
   const [imageLoading, setImageLoading] = useState(false);
   const [imageRetry, setImageRetry] = useState(0);
-  const imageSearchTerm = current ? IMAGE_SEARCH_TERMS[current.id] || current.es : '';
+  const imageSearchTerm = current ? current.imageQuery || IMAGE_SEARCH_TERMS[current.id] || current.es : '';
 
   useEffect(() => {
     const nextWord = round[index + 1];
     if (!nextWord) return;
     let active = true;
-    const query = IMAGE_SEARCH_TERMS[nextWord.id] || nextWord.es;
+    const query = nextWord.imageQuery || IMAGE_SEARCH_TERMS[nextWord.id] || nextWord.es;
     void prefetchOpenverseImage(nextWord.id, query).then((image) => {
       if (active && image && typeof Image !== 'undefined') {
         const preload = new Image();
@@ -298,7 +299,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
         unique.add(key);
         const level = ['A1', 'A2', 'B1', 'B2'].includes(entry.level) ? entry.level as CefrLevel : 'A2';
         const id = 'ai-' + key.replace(/[^a-zñ0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
-        return [{ id, es, fa, level, icon: Sparkles, category: typeof entry.category === 'string' ? entry.category : 'واژگان', palette: i % PALETTES.length }];
+        return [{ id, es, fa, level, icon: Sparkles, category: typeof entry.category === 'string' ? entry.category : 'واژگان', palette: i % PALETTES.length, imageQuery: typeof entry.imageQuery === 'string' ? entry.imageQuery.trim() : '' }];
       });
       if (dynamicWords.length < 4) throw new Error('کمتر از چهار واژهٔ تازه دریافت شد؛ دوباره تلاش کن.');
       const answerPool = [...dynamicWords, ...WORDS];
