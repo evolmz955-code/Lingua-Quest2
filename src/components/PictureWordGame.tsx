@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { CefrLevel, NewMistakeInput, UiLanguage } from '../types';
 import { getFreshOpenverseImage, prefetchOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
-import { getApiBaseUrl } from '../utils/apiBase';
+import { apiFetch, getApiBaseUrl } from '../utils/apiBase';
 import { playNaturalTts, stopActiveAudio } from '../utils/audioPlayer';
 import { playSfx } from '../utils/soundEffects';
 import { getPictureWordPronunciationOnAnswer } from '../utils/pictureWordLogic';
@@ -257,25 +257,36 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     const previousIds = [...seen, ...round.map((item) => item.id)];
     let next: PicturePrompt[] | null = null;
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 26000);
+    let timeout: number | undefined;
     try {
       const base = getApiBaseUrl() || window.location.origin;
-      const response = await fetch(new URL('/api/picture-words/generate', base).toString(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          level: 'MIXED',
-          count: 14,
-          savedWords: vocab.map((item) => item.es),
-          excludeWords: [...seenTerms, ...round.map((item) => item.es)],
+      const request = (async () => {
+        const response = await apiFetch(new URL('/api/picture-words/generate', base), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            level: 'MIXED',
+            count: 14,
+            savedWords: vocab.map((item) => item.es),
+            excludeWords: [...seenTerms, ...round.map((item) => item.es)],
+          }),
+        });
+        if (!response.ok) {
+          const errorBody = await response.json().catch(() => ({}));
+          throw new Error(typeof errorBody?.error === 'string' ? errorBody.error : 'ساخت واژه‌های تازه ناموفق بود.');
+        }
+        return await response.json();
+      })();
+      const body = await Promise.race([
+        request,
+        new Promise<never>((_, reject) => {
+          timeout = window.setTimeout(() => {
+            controller.abort();
+            reject(new Error('ساخت واژه‌های تازه بیش از ۲۴ ثانیه طول کشید؛ دوباره تلاش کن.'));
+          }, 24000);
         }),
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(typeof body?.error === 'string' ? body.error : 'ساخت واژه‌های تازه ناموفق بود.');
-      }
-      const body = await response.json();
+      ]);
       const generated = Array.isArray(body?.words) ? body.words : [];
       const unique = new Set<string>();
       const dynamicWords: PictureWord[] = generated.flatMap((entry: any, i: number) => {
@@ -300,7 +311,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
       setRoundError(message.includes('aborted') ? 'ساخت واژه‌ها طول کشید؛ این دور با واژه‌های ذخیره‌شده شروع شد.' : (message || 'اتصال به سرویس واژه‌های تازه برقرار نشد؛ این دور با واژه‌های ذخیره‌شده شروع شد.'));
       next = createRound(previousIds);
     } finally {
-      window.clearTimeout(timeout);
+      if (timeout !== undefined) window.clearTimeout(timeout);
     }
 
     if (next?.length) {
