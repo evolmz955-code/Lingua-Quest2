@@ -4,6 +4,7 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
+import { GoogleGenAI } from '@google/genai';
 import {
   EndSensitivity,
   LiveServerMessage,
@@ -782,6 +783,68 @@ async function startServer() {
       res.json(result);
     } catch (err) {
       const info = formatServerError(err, 'خطا در جستجوی معنی کلمه');
+      res.status(info.status).json({ error: info.error, code: info.code });
+    }
+  });
+
+
+  app.post('/api/picture-words/generate', async (req, res) => {
+    try {
+      const validLevels = ['A1', 'A2', 'B1', 'B2'];
+      const level = validLevels.includes(req.body?.level) ? req.body.level : 'MIXED';
+      const count = Math.max(8, Math.min(18, Math.floor(Number(req.body?.count) || 14)));
+      const cleanList = (value: unknown, limit: number): string[] =>
+        Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim())
+          .map((item) => item.trim().slice(0, 100)).slice(-limit) : [];
+      const savedWords = cleanList(req.body?.savedWords, 250);
+      const excludeWords = cleanList(req.body?.excludeWords, 120);
+      const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase().replace(/^(el|la|los|las|un|una|unos|unas)\s+/, '')
+        .replace(/[^a-zñ\s-]/g, '').replace(/\s+/g, ' ').trim();
+      const blocked = new Set([...savedWords, ...excludeWords].map(normalize).filter(Boolean));
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) { res.status(503).json({ error: 'کلید هوش مصنوعی روی سرور تنظیم نشده است.' }); return; }
+      const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
+      const nonce = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+      const prompt = `Create ${count} genuinely NEW Spanish vocabulary entries for a Persian-speaking learner, using Peninsular Spanish (Spain, es-ES).
+Difficulty: ${level === 'MIXED' ? 'a varied mix of A1, A2, B1 and B2' : level}.
+Each entry must be a concrete, clearly photographable object, animal, place, food, nature item or everyday concept that can be represented by one unambiguous photo. Prefer useful words beyond the most basic beginner vocabulary. Use the correct Spanish article in "es" for nouns.
+Return ONLY valid JSON in this exact shape:
+{"words":[{"es":"el faro","fa":"فانوس دریایی","level":"A2","category":"مکان‌ها","imageQuery":"single lighthouse on a rocky coast, clear isolated subject"}]}
+Rules:
+- Every Spanish entry must be distinct, natural, correctly spelled and useful.
+- "fa" must be a concise, accurate Persian translation.
+- "imageQuery" must be a short English photo-search description of the exact target.
+- Never return any item in this saved or previously shown list, including article-free equivalents: ${JSON.stringify([...blocked].slice(-300))}
+- Do not return translations, synonyms or near-duplicates of blocked items.
+- Do not invent words. Do not include verbs, grammar terms or abstract emotions.
+- Return up to ${count} entries. Unique generation key: ${nonce}.`;
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.8-flash', contents: prompt,
+        config: { responseMimeType: 'application/json', temperature: 0.9 },
+      });
+      const raw = String(response.text || '').trim().replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '');
+      const parsed = JSON.parse(raw) as { words?: unknown };
+      const words = Array.isArray(parsed.words) ? parsed.words : [];
+      const unique = new Set<string>();
+      const safeWords = words.flatMap((entry: any) => {
+        if (!entry || typeof entry !== 'object') return [];
+        const es = typeof entry.es === 'string' ? entry.es.trim().slice(0, 80) : '';
+        const fa = typeof entry.fa === 'string' ? entry.fa.trim().slice(0, 100) : '';
+        const key = normalize(es);
+        if (!key || !fa || blocked.has(key) || unique.has(key)) return [];
+        unique.add(key);
+        return [{
+          es, fa,
+          level: validLevels.includes(entry.level) ? entry.level : 'A2',
+          category: typeof entry.category === 'string' ? entry.category.trim().slice(0, 40) : 'واژگان',
+          imageQuery: typeof entry.imageQuery === 'string' ? entry.imageQuery.trim().slice(0, 140) : es,
+        }];
+      }).slice(0, count);
+      if (safeWords.length < 4) { res.status(503).json({ error: 'این بار واژه‌های تازهٔ کافی تولید نشد. دوباره تلاش کن.' }); return; }
+      res.json({ words: safeWords });
+    } catch (err) {
+      const info = formatServerError(err, 'ساخت واژه‌های تازه برای بازی ناموفق بود.');
       res.status(info.status).json({ error: info.error, code: info.code });
     }
   });
