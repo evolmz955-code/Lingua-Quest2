@@ -77,6 +77,7 @@ import {
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
+import { normalizeComparableText, normalizeSpanishEntry } from '../utils/contentDedup';
 import { ReadingQuizPage } from '../components/ReadingQuizPage';
 import { WebLibrarySearchModal } from '../components/WebLibrarySearchModal';
 import { getReadingQuestionsForStory } from '../data/readingQuestions';
@@ -1029,6 +1030,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   id,
                   isCustom: true,
                 };
+                const knownLibraryItems = [...stories, ...(academicTexts || [])];
+                const duplicate = knownLibraryItems.some((existing) => {
+                  const sameSpanishTitle = normalizeSpanishEntry(existing.titleEs) === normalizeSpanishEntry(newStory.titleEs);
+                  const samePersianTitle = normalizeComparableText(existing.titleFa) === normalizeComparableText(newStory.titleFa);
+                  const sameContent =
+                    existing.paragraphs.length === newStory.paragraphs.length &&
+                    existing.paragraphs.every((paragraph, index) =>
+                      normalizeSpanishEntry(paragraph.es) === normalizeSpanishEntry(newStory.paragraphs[index]?.es) &&
+                      normalizeComparableText(paragraph.fa) === normalizeComparableText(newStory.paragraphs[index]?.fa)
+                    );
+                  return sameSpanishTitle || samePersianTitle || sameContent;
+                });
+                if (duplicate) {
+                  throw new Error('این داستان یا متن قبلاً در کتابخانه ذخیره شده است؛ نسخه تکراری اضافه نشد.');
+                }
                 onAddStory(newStory);
                 if (levelFilter !== 'ALL' && levelFilter !== newStory.level) {
                   setLevelFilter('ALL');
