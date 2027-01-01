@@ -797,7 +797,7 @@ async function startServer() {
         Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim())
           .map((item) => item.trim().slice(0, 100)).slice(-limit) : [];
       const savedWords = cleanList(req.body?.savedWords, 250);
-      const excludeWords = cleanList(req.body?.excludeWords, 120);
+      const excludeWords = cleanList(req.body?.excludeWords, 500);
       const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .toLocaleLowerCase().replace(/^(el|la|los|las|un|una|unos|unas)\s+/, '')
         .replace(/[^a-zñ\s-]/g, '').replace(/\s+/g, ' ').trim();
@@ -815,7 +815,7 @@ Rules:
 - Every Spanish entry must be distinct, natural, correctly spelled and useful.
 - "fa" must be a concise, accurate Persian translation.
 - "imageQuery" must be a short English photo-search description of the exact target.
-- Never return any item in this saved or previously shown list, including article-free equivalents: ${JSON.stringify([...blocked].slice(-300))}
+- Never return any item in this saved or previously shown list, including article-free equivalents: ${JSON.stringify([...blocked].slice(-500))}
 - Do not return translations, synonyms or near-duplicates of blocked items.
 - Do not invent words. Do not include verbs, grammar terms or abstract emotions.
 - Return up to ${count} entries. Unique generation key: ${nonce}.`;
