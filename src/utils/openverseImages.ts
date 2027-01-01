@@ -425,7 +425,7 @@ function readCache(wordId: string): CachedImageResults | null {
     const raw = window.localStorage.getItem(cacheKey(wordId));
     if (!raw) return null;
     const cache = JSON.parse(raw) as CachedImageResults;
-    if (!cache || !Array.isArray(cache.images) || Date.now() - cache.savedAt > CACHE_TTL_MS) return null;
+    if (!cache || !Array.isArray(cache.images) || cache.images.length === 0 || Date.now() - cache.savedAt > CACHE_TTL_MS) return null;
     return cache;
   } catch { return null; }
 }
@@ -452,7 +452,29 @@ async function fetchPage(query: string, page: number): Promise<{ images: Openver
         pageCount?: number;
       };
       if (payload.source === 'commons' && payload.pages) {
-        return { images: normalizeCommonsImages(payload.pages, query), pageCount: 1 };
+        const commonsImages = normalizeCommonsImages(payload.pages, query);
+        if (commonsImages.length) return { images: commonsImages, pageCount: 1 };
+
+        // Commons often returns pages that later fail our strict license/size/concept
+        // checks. Do not treat that as a successful search: explicitly fall through
+        // to Openverse so dynamic Spanish vocabulary still gets usable images.
+        const fallbackParams = new URLSearchParams({ q: query, page: String(page), source: 'openverse' });
+        const fallbackResponse = await apiFetch(`/api/image-search?${fallbackParams.toString()}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        });
+        if (!fallbackResponse.ok) return { images: [], pageCount: 1 };
+        const fallbackPayload = await fallbackResponse.json() as {
+          source?: string; results?: OpenverseApiImage[]; pageCount?: number;
+        };
+        if (fallbackPayload.source === 'openverse' && Array.isArray(fallbackPayload.results)) {
+          return {
+            images: normalizeOpenverseImages(fallbackPayload.results, query),
+            pageCount: Math.max(1, Number(fallbackPayload.pageCount) || 1),
+          };
+        }
+        return { images: [], pageCount: 1 };
       }
       if (payload.source === 'openverse' && Array.isArray(payload.results)) {
         return {
