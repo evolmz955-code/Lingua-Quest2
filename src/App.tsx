@@ -734,6 +734,10 @@ export default function App() {
     () => mergeAcademicLibraryTexts(SCIENTIFIC_LITERARY_TEXTS, customStories, hiddenStoryIds),
     [customStories, hiddenStoryIds]
   );
+  const allKnownLibraryItems = useMemo(
+    () => [...INITIAL_STORIES, ...EXTENDED_STORIES, ...MORE_STORIES, ...SCIENTIFIC_LITERARY_TEXTS, ...customStories],
+    [customStories]
+  );
 
   const handleImportVocabItems = (items: VocabItem[]): number => {
     const seen = new Set(allStoredVocab.map((item) => normalizeSpanishEntry(item.es)));
@@ -1773,6 +1777,7 @@ export default function App() {
             uiLang={uiLang}
             stories={allStories}
             academicTexts={allAcademicTexts}
+            knownLibraryItems={allKnownLibraryItems}
             hiddenCount={hiddenStoryIds.length}
             onAddStory={(story) => setCustomStories((prev) => [story, ...prev])}
             onUpdateStory={(story) => setCustomStories((prev) => {
