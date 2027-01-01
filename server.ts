@@ -793,7 +793,7 @@ async function startServer() {
     try {
       const validLevels = ['A1', 'A2', 'B1', 'B2'];
       const level = validLevels.includes(req.body?.level) ? req.body.level : 'MIXED';
-      const count = Math.max(8, Math.min(14, Math.floor(Number(req.body?.count) || 10)));
+      const count = Math.max(8, Math.min(20, Math.floor(Number(req.body?.count) || 20)));
       const cleanList = (value: unknown, limit: number): string[] =>
         Array.isArray(value)
           ? value.filter((item): item is string => typeof item === 'string' && !!item.trim())
