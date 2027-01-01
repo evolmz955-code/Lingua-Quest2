@@ -266,7 +266,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
         signal: controller.signal,
         body: JSON.stringify({
           level: 'MIXED',
-          count: 10,
+          count: 14,
           savedWords: vocab.map((item) => item.es),
           excludeWords: [...seenTerms, ...round.map((item) => item.es)],
         }),
