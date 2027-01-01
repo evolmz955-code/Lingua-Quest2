@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { EXTENDED_STORIES } from './data/extendedStories';
 import { EXPANDED_SLANGS, EXPANDED_VERBS, EXPANDED_VOCAB } from './data/expandedVocabulary';
@@ -81,6 +81,7 @@ import { getUiStrings } from './utils/i18n';
 import { resolveUserLevel } from './utils/linguaLogic';
 import { upsertMistake, upsertMistakesBatch } from './utils/mistakeLog';
 import { normalizeVerbEntry } from './utils/spanishConjugator';
+import { normalizeSpanishEntry } from './utils/contentDedup';
 import { isSfxEnabled, playSfx, setSfxEnabled } from './utils/soundEffects';
 import {
   APP_THEMES,
@@ -93,13 +94,13 @@ import { loadStatsStorage, loadStorage, saveStorage, STORAGE_KEYS } from './util
 import { SettingsModal } from './components/SettingsModal';
 import { WordLookupModal } from './components/WordLookupModal';
 import { HomeView } from './views/HomeView';
-import { GamesView } from './views/GamesView';
-import { VocabView } from './views/VocabView';
-import { GrammarView } from './views/GrammarView';
-import { ConversationView } from './views/ConversationView';
-import { AudioStudioView } from './views/AudioStudioView';
-import { LibraryView } from './views/LibraryView';
-import { MistakesView } from './views/MistakesView';
+const GamesView = lazy(() => import('./views/GamesView').then((module) => ({ default: module.GamesView })));
+const VocabView = lazy(() => import('./views/VocabView').then((module) => ({ default: module.VocabView })));
+const GrammarView = lazy(() => import('./views/GrammarView').then((module) => ({ default: module.GrammarView })));
+const ConversationView = lazy(() => import('./views/ConversationView').then((module) => ({ default: module.ConversationView })));
+const AudioStudioView = lazy(() => import('./views/AudioStudioView').then((module) => ({ default: module.AudioStudioView })));
+const LibraryView = lazy(() => import('./views/LibraryView').then((module) => ({ default: module.LibraryView })));
+const MistakesView = lazy(() => import('./views/MistakesView').then((module) => ({ default: module.MistakesView })));
 import { AccountModal } from './components/AccountModal';
 import {
   fetchAccountAppData,
@@ -680,7 +681,7 @@ export default function App() {
       icon: <BookOpenCheck className="h-4.5 w-4.5" />,
     },
   ];
-  const allVocab = [
+  const allVocab = useMemo(() => [
     ...customVocab,
     ...INITIAL_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
     ...EXPANDED_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
@@ -688,13 +689,13 @@ export default function App() {
     vocabCategoryOverrides[item.id]
       ? { ...item, category: vocabCategoryOverrides[item.id] }
       : item
-  );
-  const allSlangs = [
+  ), [customVocab, hiddenVocabIds, vocabCategoryOverrides]);
+  const allSlangs = useMemo(() => [
     ...customSlangs,
     ...INITIAL_SLANGS.filter((item) => !hiddenSlangIds.includes(item.id)),
     ...EXPANDED_SLANGS.filter((item) => !hiddenSlangIds.includes(item.id)),
-  ];
-  const allVerbs = [
+  ], [customSlangs, hiddenSlangIds]);
+  const allVerbs = useMemo(() => [
     ...customVerbs,
     ...INITIAL_VERBS.filter(
       (item) =>
@@ -705,32 +706,42 @@ export default function App() {
         !customVerbs.some((cv) => cv.infinitive.toLowerCase() === item.infinitive.toLowerCase()) &&
         !INITIAL_VERBS.some((base) => base.infinitive.toLowerCase() === item.infinitive.toLowerCase())
     ),
-  ];
-  const allGrammar = [
+  ], [customVerbs]);
+  const allGrammar = useMemo(() => [
     ...customGrammar,
     ...INITIAL_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
     ...EXTENDED_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
     ...FOUNDATION_GRAMMAR_LESSONS.filter((item) => !hiddenGrammarIds.includes(item.id)),
-  ];
-  // Merge default readers with saved overrides by id. Updating a built-in story
-  // (for example, replacing its cover) must replace that reader, not duplicate it.
-  const storyById = new Map<string, StoryItem>();
-  for (const story of [
-    ...INITIAL_STORIES,
-    ...EXTENDED_STORIES,
-    ...MORE_STORIES,
-    ...customStories.filter((item) => !isAcademicLibraryItem(item)),
-  ]) {
-    storyById.set(story.id, story);
-  }
-  const allStories = Array.from(storyById.values()).filter(
-    (item) => !hiddenStoryIds.includes(item.id)
+  ], [customGrammar, hiddenGrammarIds]);
+  // Memoize the larger library collections so unrelated state updates do not rebuild them.
+  const allStories = useMemo(() => {
+    const storyById = new Map<string, StoryItem>();
+    for (const story of [
+      ...INITIAL_STORIES,
+      ...EXTENDED_STORIES,
+      ...MORE_STORIES,
+      ...customStories.filter((item) => !isAcademicLibraryItem(item)),
+    ]) {
+      storyById.set(story.id, story);
+    }
+    return Array.from(storyById.values()).filter((item) => !hiddenStoryIds.includes(item.id));
+  }, [customStories, hiddenStoryIds]);
+  const allAcademicTexts = useMemo(
+    () => mergeAcademicLibraryTexts(SCIENTIFIC_LITERARY_TEXTS, customStories, hiddenStoryIds),
+    [customStories, hiddenStoryIds]
   );
-  const allAcademicTexts = mergeAcademicLibraryTexts(
-    SCIENTIFIC_LITERARY_TEXTS,
-    customStories,
-    hiddenStoryIds
-  );
+
+  const handleImportVocabItems = (items: VocabItem[]): number => {
+    const seen = new Set(allVocab.map((item) => normalizeSpanishEntry(item.es)));
+    const accepted = items.filter((item) => {
+      const key = normalizeSpanishEntry(item.es);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (accepted.length > 0) setCustomVocab((prev) => [...accepted, ...prev]);
+    return accepted.length;
+  };
 
   const handleSelectTab = (tab: AppTab) => {
     playSfx('pop');
@@ -1612,6 +1623,7 @@ export default function App() {
       )}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-3 sm:pt-5 pb-main-safe lg:pb-10">
+        <Suspense fallback={<div className="min-h-[220px] flex items-center justify-center text-sm text-purple-700 dark:text-purple-200">{uiLang === 'fa' ? 'در حال بارگذاری بخش…' : 'Loading section…'}</div>}>
         {activeTab === 'home' && (
           <HomeView
             uiLang={uiLang}
@@ -1646,6 +1658,7 @@ export default function App() {
             completedLessons={stats.completedLessons}
             mascot={mascot}
             onEarnXp={handleEarnXp}
+            onSaveWord={(item) => handleImportVocabItems([item])}
             onLogMistake={handleLogMistake}
             onLogMistakes={handleLogMistakes}
             onTapWord={handleTapWord}
@@ -1669,7 +1682,7 @@ export default function App() {
             onToggleLearnedVocab={handleToggleLearnedVocab}
             onToggleLearnedSlang={handleToggleLearnedSlang}
             onToggleLearnedVerb={handleToggleLearnedVerb}
-            onImportVocabItems={(items) => setCustomVocab((prev) => [...items, ...prev])}
+            onImportVocabItems={handleImportVocabItems}
             onAddSlangItem={(item) => setCustomSlangs((prev) => [item, ...prev])}
             onAddVerbEntry={handleAddVerbEntry}
             onDeleteVerbEntry={handleDeleteVerbEntry}
@@ -1788,6 +1801,7 @@ export default function App() {
             onAudioError={setToastError}
           />
         )}
+        </Suspense>
       </main>
 
       <WordLookupModal
