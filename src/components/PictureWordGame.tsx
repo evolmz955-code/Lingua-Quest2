@@ -177,7 +177,7 @@ async function generatePictureRound(vocab: VocabItem[], excludeTerms: string[]):
   const savedWords = vocab.map((item) => item.es).filter(Boolean);
   const response = await fetch('/api/picture-words/generate', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ level: 'MIXED', count: 14, savedWords: savedWords.slice(-250), excludeWords: excludeTerms.slice(-120) }),
+    body: JSON.stringify({ level: 'MIXED', count: 14, savedWords: savedWords.slice(-250), excludeWords: excludeTerms.slice(-500) }),
   });
   const payload = await response.json().catch(() => ({})) as {
     words?: Array<{ es?: string; fa?: string; level?: string; category?: string; imageQuery?: string }>;
