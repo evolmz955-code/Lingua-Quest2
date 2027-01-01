@@ -336,6 +336,12 @@ function matchesConcept(title: string, query: string, tags: string[] = []): bool
     return false;
   }
 
+  // Dynamic AI-generated vocabulary has IDs and Spanish search terms that are not
+  // present in the curated English concept dictionary. In that case, trust the
+  // upstream Openverse/Commons query relevance instead of rejecting every result
+  // because an English title does not contain the Spanish word.
+  if (!key) return true;
+
   const terms = getRequiredConceptTerms(query);
   if (terms.length > 0) {
     const hasPositiveTerm = terms.some((term) => (term.includes(' ') ? normalized.includes(term) : words.has(term)));
