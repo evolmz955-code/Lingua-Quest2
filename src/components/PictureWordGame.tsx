@@ -289,7 +289,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
         const id = 'ai-' + key.replace(/[^a-zñ0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
         return [{ id, es, fa, level, icon: Sparkles, category: typeof entry.category === 'string' ? entry.category : 'واژگان', palette: i % PALETTES.length }];
       });
-      if (dynamicWords.length < 8) throw new Error('تعداد واژه‌های تازه کافی نبود؛ دوباره تلاش کن.');
+      if (dynamicWords.length < 4) throw new Error('کمتر از چهار واژهٔ تازه دریافت شد؛ دوباره تلاش کن.');
       const answerPool = [...dynamicWords, ...WORDS];
       next = dynamicWords.slice(0, 10).map((item) => ({
         ...item,
