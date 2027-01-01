@@ -681,6 +681,10 @@ export default function App() {
       icon: <BookOpenCheck className="h-4.5 w-4.5" />,
     },
   ];
+  const allStoredVocab = useMemo(
+    () => [...customVocab, ...INITIAL_VOCAB, ...EXPANDED_VOCAB],
+    [customVocab]
+  );
   const allVocab = useMemo(() => [
     ...customVocab,
     ...INITIAL_VOCAB.filter((item) => !hiddenVocabIds.includes(item.id)),
@@ -732,7 +736,7 @@ export default function App() {
   );
 
   const handleImportVocabItems = (items: VocabItem[]): number => {
-    const seen = new Set(allVocab.map((item) => normalizeSpanishEntry(item.es)));
+    const seen = new Set(allStoredVocab.map((item) => normalizeSpanishEntry(item.es)));
     const accepted = items.filter((item) => {
       const key = normalizeSpanishEntry(item.es);
       if (!key || seen.has(key)) return false;
@@ -1649,6 +1653,7 @@ export default function App() {
           <GamesView
             uiLang={uiLang}
             vocab={allVocab}
+            savedVocab={allStoredVocab}
             slangs={allSlangs}
             grammar={allGrammar}
             verbs={allVerbs}
