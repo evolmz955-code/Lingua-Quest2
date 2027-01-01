@@ -86,6 +86,7 @@ const ALL_GRAMMAR_DEEP_DIVE: Record<string, GrammarDeepDivePoolEntry> = {
 interface GamesViewProps {
   uiLang: UiLanguage;
   vocab: VocabItem[];
+  savedVocab: VocabItem[];
   slangs: SlangItem[];
   grammar: GrammarLesson[];
   verbs: VerbEntry[];
@@ -180,6 +181,7 @@ function nextFreshSeed(prev = 0): number {
 export const GamesView: React.FC<GamesViewProps> = ({
   uiLang,
   vocab,
+  savedVocab,
   slangs,
   grammar,
   verbs,
@@ -1817,7 +1819,7 @@ const handleCrosswordCheck = () => {
               <PictureWordGame
                 key={'picture-' + roundSeed}
                 uiLang={uiLang}
-                vocab={vocab}
+                vocab={savedVocab}
                 onSaveWord={onSaveWord}
                 onEarnXp={onEarnXp}
                 onLogMistake={onLogMistake}
