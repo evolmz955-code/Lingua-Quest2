@@ -7,6 +7,19 @@ import { getUiStrings } from '../utils/i18n';
 import { playSfx } from '../utils/soundEffects';
 import { getApiBaseUrl } from '../utils/apiBase';
 
+function validItemsCount(items: unknown[]): number {
+  return items.filter((item) =>
+    Boolean(
+      item &&
+      typeof item === 'object' &&
+      typeof (item as Record<string, unknown>).es === 'string' &&
+      String((item as Record<string, unknown>).es).trim() &&
+      typeof (item as Record<string, unknown>).fa === 'string' &&
+      String((item as Record<string, unknown>).fa).trim()
+    )
+  ).length;
+}
+
 interface PdfImportCardProps {
   targetModule: 'vocab' | 'slang' | 'grammar' | 'library';
   availableCategories?: string[];
@@ -140,7 +153,7 @@ export const PdfImportCard: React.FC<PdfImportCardProps> = ({
         if (!Array.isArray(data.items) || data.items.length === 0) {
           throw new Error('از فایل هیچ واژه یا اصطلاح معتبری استخراج نشد.');
         }
-        inferredCount = data.items.length;
+        inferredCount = validItemsCount(data.items);
       } else if (targetModule === 'grammar') {
         if (
           typeof data.titleFa !== 'string' || !data.titleFa.trim() ||
