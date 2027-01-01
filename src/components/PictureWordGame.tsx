@@ -411,6 +411,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
         <div className="space-y-1">
           <h3 className="text-lg font-extrabold text-purple-950 dark:text-white">{labels.heading}</h3>
           <p className="text-xs text-slate-600 dark:text-purple-200/80">{labels.subtitle}</p>
+          {roundError && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{roundError}</p>}
         </div>
         <div className="rounded-xl bg-purple-50 dark:bg-purple-950/50 px-3 py-2 text-right shrink-0">
           <p className="text-[10px] text-slate-500 dark:text-purple-300">{labels.progress}</p>
