@@ -5,9 +5,10 @@ import {
   House, KeyRound, LampDesk, Moon, Mountain, Palette, Plane, Shirt, ShoppingBag,
   Snowflake, Smartphone, Sun, TrainFront, TreePine, Umbrella, Waves, Watch,
   Wind, Utensils, Fish, Pill, Stethoscope, DoorOpen, Pencil, type LucideIcon,
-  Trophy, Sparkles, RotateCcw, ArrowRight, CheckCircle2, XCircle,
+  Trophy, Sparkles, RotateCcw, ArrowRight, CheckCircle2, XCircle, Bookmark, BookmarkCheck,
 } from 'lucide-react';
-import type { CefrLevel, NewMistakeInput, UiLanguage } from '../types';
+import type { CefrLevel, NewMistakeInput, UiLanguage, VocabItem } from '../types';
+import { normalizeSpanishEntry } from '../utils/contentDedup';
 import { getFreshOpenverseImage, prefetchOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
 import { getApiBaseUrl } from '../utils/apiBase';
 import { playNaturalTts, stopActiveAudio } from '../utils/audioPlayer';
@@ -155,17 +156,23 @@ function shuffle<T,>(items: T[]): T[] {
   return result;
 }
 
-function createRound(exclude: string[] = []): PicturePrompt[] {
-  const unseen = WORDS.filter((item) => !exclude.includes(item.id));
-  const source = unseen.length >= 10 ? unseen : WORDS;
+function createRound(vocab: VocabItem[], exclude: string[] = []): PicturePrompt[] {
+  const savedWords = new Set(vocab.map((item) => normalizeSpanishEntry(item.es)));
+  const available = WORDS.filter((item) => !savedWords.has(normalizeSpanishEntry(item.es)));
+  if (available.length === 0) return [];
+  const unseen = available.filter((item) => !exclude.includes(item.id));
+  // Once all unsaved words have appeared, rotate the unsaved bank without ever showing saved words.
+  const source = unseen.length > 0 ? unseen : available;
   return shuffle(source).slice(0, 10).map((item) => ({
     ...item,
-    options: shuffle([item, ...shuffle(WORDS.filter((candidate) => candidate.id !== item.id)).slice(0, 3)]).map((option) => option.es),
+    options: shuffle([item, ...shuffle(available.filter((candidate) => candidate.id !== item.id)).slice(0, 3)]).map((option) => option.es),
   }));
 }
 
 interface PictureWordGameProps {
   uiLang: UiLanguage;
+  vocab: VocabItem[];
+  onSaveWord: (item: VocabItem) => number | void;
   onEarnXp: (xp: number) => void;
   onLogMistake?: (item: NewMistakeInput) => void;
   onAudioError?: (msg: string) => void;
@@ -173,11 +180,14 @@ interface PictureWordGameProps {
 
 export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   uiLang,
+  vocab,
+  onSaveWord,
   onEarnXp,
   onLogMistake,
   onAudioError,
 }) => {
-  const [round, setRound] = useState<PicturePrompt[]>(() => createRound());
+  const [round, setRound] = useState<PicturePrompt[]>(() => createRound(vocab));
+  const [savedWordIds, setSavedWordIds] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [score, setScore] = useState(0);
@@ -241,7 +251,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     try {
       seen = JSON.parse(window.localStorage.getItem('lq_picture_word_seen_v1') || '[]') as string[];
     } catch { /* ignore invalid history */ }
-    const next = createRound([...seen, ...round.map((item) => item.id)]);
+    const next = createRound(vocab, [...seen, ...round.map((item) => item.id)]);
     const ids = next.map((item) => item.id);
     try {
       window.localStorage.setItem('lq_picture_word_seen_v1', JSON.stringify([...seen, ...round.map((item) => item.id), ...ids].slice(-30)));
@@ -293,6 +303,29 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     }
   };
 
+  const saveCurrentWord = () => {
+    if (!current || savedWordIds.includes(current.id)) return;
+    if (vocab.some((item) => normalizeSpanishEntry(item.es) === normalizeSpanishEntry(current.es))) {
+      setSavedWordIds((prev) => [...prev, current.id]);
+      return;
+    }
+    const item: VocabItem = {
+      id: `custom-v-game-${Date.now()}-${current.id}`,
+      es: current.es,
+      fa: current.fa,
+      pronunciation: 'تلفظ اسپانیا (es-ES)',
+      level: current.level,
+      category: current.category,
+      exampleEs: `${current.es} en una frase cotidiana.`,
+      exampleFa: current.fa,
+      isCustom: true,
+    };
+    const acceptedCount = onSaveWord(item);
+    if (typeof acceptedCount === 'number' && acceptedCount <= 0) return;
+    setSavedWordIds((prev) => [...prev, current.id]);
+    playSfx('save');
+  };
+
   const next = () => {
     stopActiveAudio();
     if (index + 1 >= round.length) {
@@ -319,6 +352,24 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     result: uiLang === 'fa' ? 'پاسخ درست' : 'Correct answers',
     category: uiLang === 'fa' ? 'دسته' : uiLang === 'es' ? 'Categoría' : 'Category',
   };
+
+  if (round.length === 0) {
+    return (
+      <section className="rounded-[28px] border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] p-5 sm:p-7 text-center space-y-3">
+        <div className="mx-auto h-16 w-16 rounded-2xl bg-purple-50 dark:bg-purple-950/50 flex items-center justify-center">
+          <CheckCircle2 className="h-8 w-8 text-purple-700 dark:text-amber-300" />
+        </div>
+        <h3 className="text-lg font-extrabold text-purple-950 dark:text-white">
+          {uiLang === 'fa' ? 'فعلاً واژهٔ جدیدی باقی نمانده' : 'No new words available right now'}
+        </h3>
+        <p className="text-sm text-slate-600 dark:text-purple-200/80">
+          {uiLang === 'fa'
+            ? 'همهٔ واژه‌های فعلی این بازی در بخش واژگان ذخیره شده‌اند. با گسترش بانک بازی، واژه‌های تازه‌تری اضافه می‌شوند.'
+            : 'All current game words are already saved in your vocabulary. More words can be added to the game bank later.'}
+        </p>
+      </section>
+    );
+  }
 
   if (finished) {
     return (
@@ -492,10 +543,25 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
               </span>
               <SpeakButton text={current.es} compact onError={onAudioError} />
             </div>
-            <button type="button" onClick={next} className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 inline-flex items-center gap-2 text-xs font-bold">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={saveCurrentWord}
+                disabled={savedWordIds.includes(current.id) || vocab.some((item) => normalizeSpanishEntry(item.es) === normalizeSpanishEntry(current.es))}
+                className="min-h-[42px] rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 px-3 inline-flex items-center gap-1.5 text-xs font-bold disabled:opacity-70"
+              >
+                {savedWordIds.includes(current.id) || vocab.some((item) => normalizeSpanishEntry(item.es) === normalizeSpanishEntry(current.es))
+                  ? <BookmarkCheck className="h-4 w-4" />
+                  : <Bookmark className="h-4 w-4" />}
+                {savedWordIds.includes(current.id) || vocab.some((item) => normalizeSpanishEntry(item.es) === normalizeSpanishEntry(current.es))
+                  ? (uiLang === 'fa' ? 'ذخیره شد' : 'Saved')
+                  : (uiLang === 'fa' ? 'ذخیره در واژگان' : 'Save to vocabulary')}
+              </button>
+              <button type="button" onClick={next} className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 inline-flex items-center gap-2 text-xs font-bold">
               {index + 1 === round.length ? labels.finish : labels.next}
               <ArrowRight className="h-4 w-4" />
-            </button>
+              </button>
+            </div>
           </div>
         </div>
       )}
