@@ -95,6 +95,7 @@ interface GamesViewProps {
   completedLessons: string[];
   mascot: MascotId;
   onEarnXp: (xp: number) => void;
+  onSaveWord: (item: VocabItem) => number | void;
   onLogMistake?: (item: NewMistakeInput) => void;
   onLogMistakes?: (items: NewMistakeInput[]) => void;
   onTapWord: TapWordHandler;
@@ -187,6 +188,7 @@ export const GamesView: React.FC<GamesViewProps> = ({
   learnedVerbInfinitives,
   completedLessons,
   onEarnXp,
+  onSaveWord,
   onLogMistake,
   onLogMistakes,
   onTapWord,
@@ -1815,6 +1817,8 @@ const handleCrosswordCheck = () => {
               <PictureWordGame
                 key={'picture-' + roundSeed}
                 uiLang={uiLang}
+                vocab={vocab}
+                onSaveWord={onSaveWord}
                 onEarnXp={onEarnXp}
                 onLogMistake={onLogMistake}
                 onAudioError={onAudioError}
