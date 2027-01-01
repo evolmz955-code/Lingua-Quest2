@@ -436,7 +436,9 @@ function writeCache(wordId: string, cache: CachedImageResults): void {
 async function fetchPage(query: string, page: number): Promise<{ images: OpenverseImage[]; pageCount: number }> {
   try {
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 5500);
+    // Allow the Commons-first request and the Openverse fallback to complete in sequence.
+    // The old 5.5s total deadline often aborted Openverse immediately after Commons timed out.
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
       const params = new URLSearchParams({ q: query, page: String(page) });
       const response = await apiFetch(`/api/image-search?${params.toString()}`, {
