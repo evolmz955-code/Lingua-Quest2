@@ -104,6 +104,7 @@ interface LibraryViewProps {
   uiLang: UiLanguage;
   stories: StoryItem[];
   academicTexts?: StoryItem[];
+  knownLibraryItems?: StoryItem[];
   hiddenCount: number;
   onAddStory: (story: StoryItem) => void;
   onUpdateStory: (story: StoryItem) => void;
@@ -320,6 +321,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   uiLang,
   stories,
   academicTexts = SCIENTIFIC_LITERARY_TEXTS,
+  knownLibraryItems = [],
   hiddenCount,
   onAddStory,
   onUpdateStory,
@@ -1030,8 +1032,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   id,
                   isCustom: true,
                 };
-                const knownLibraryItems = [...stories, ...(academicTexts || [])];
-                const duplicate = knownLibraryItems.some((existing) => {
+                const duplicatePool = knownLibraryItems.length > 0
+                  ? knownLibraryItems
+                  : [...stories, ...(academicTexts || [])];
+                const duplicate = duplicatePool.some((existing) => {
                   const sameSpanishTitle = normalizeSpanishEntry(existing.titleEs) === normalizeSpanishEntry(newStory.titleEs);
                   const samePersianTitle = normalizeComparableText(existing.titleFa) === normalizeComparableText(newStory.titleFa);
                   const sameContent =
