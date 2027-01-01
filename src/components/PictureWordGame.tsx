@@ -176,7 +176,6 @@ interface PictureWordGameProps {
 export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   uiLang,
   vocab = [],
-  onSaveWord,
   onEarnXp,
   onLogMistake,
   onAudioError,
@@ -247,10 +246,13 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     setGeneratingRound(true);
     setRoundError('');
     let seen: string[] = [];
+    let seenTerms: string[] = [];
     try {
       seen = JSON.parse(window.localStorage.getItem('lq_picture_word_seen_v1') || '[]') as string[];
       if (!Array.isArray(seen)) seen = [];
-    } catch { seen = []; }
+      seenTerms = JSON.parse(window.localStorage.getItem('lq_picture_word_seen_terms_v1') || '[]') as string[];
+      if (!Array.isArray(seenTerms)) seenTerms = [];
+    } catch { seen = []; seenTerms = []; }
 
     const previousIds = [...seen, ...round.map((item) => item.id)];
     let next: PicturePrompt[] | null = null;
@@ -266,7 +268,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
           level: 'MIXED',
           count: 10,
           savedWords: vocab.map((item) => item.es),
-          excludeWords: [...seen, ...round.map((item) => item.es)],
+          excludeWords: [...seenTerms, ...round.map((item) => item.es)],
         }),
       });
       if (!response.ok) {
@@ -305,6 +307,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
       const ids = next.map((item) => item.id);
       try {
         window.localStorage.setItem('lq_picture_word_seen_v1', JSON.stringify([...seen, ...round.map((item) => item.id), ...ids].slice(-500)));
+        window.localStorage.setItem('lq_picture_word_seen_terms_v1', JSON.stringify([...seenTerms, ...round.map((item) => item.es), ...next.map((item) => item.es)].slice(-1000)));
       } catch { /* ignore storage quota errors */ }
       setRound(next);
       setIndex(0);
