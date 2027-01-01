@@ -175,6 +175,8 @@ interface PictureWordGameProps {
 
 export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   uiLang,
+  vocab = [],
+  onSaveWord,
   onEarnXp,
   onLogMistake,
   onAudioError,
@@ -186,6 +188,8 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   const [correct, setCorrect] = useState(0);
   const [mistakes, setMistakes] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [generatingRound, setGeneratingRound] = useState(false);
+  const [roundError, setRoundError] = useState('');
 
   const current = round[index];
   const palette = useMemo(() => PALETTES[current?.palette ?? 0], [current?.palette]);
@@ -237,25 +241,81 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     };
   }, []);
 
-  const startNewRound = () => {
+  const startNewRound = async () => {
+    if (generatingRound) return;
     stopActiveAudio();
+    setGeneratingRound(true);
+    setRoundError('');
     let seen: string[] = [];
     try {
       seen = JSON.parse(window.localStorage.getItem('lq_picture_word_seen_v1') || '[]') as string[];
-    } catch { /* ignore invalid history */ }
-    const next = createRound([...seen, ...round.map((item) => item.id)]);
-    const ids = next.map((item) => item.id);
+      if (!Array.isArray(seen)) seen = [];
+    } catch { seen = []; }
+
+    const previousIds = [...seen, ...round.map((item) => item.id)];
+    let next: PicturePrompt[] | null = null;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 26000);
     try {
-      window.localStorage.setItem('lq_picture_word_seen_v1', JSON.stringify([...seen, ...round.map((item) => item.id), ...ids].slice(-30)));
-    } catch { /* ignore storage quota errors */ }
-    setRound(next);
-    setIndex(0);
-    setSelected(null);
-    setScore(0);
-    setCorrect(0);
-    setMistakes(0);
-    setFinished(false);
-    setImageRetry(0);
+      const base = getApiBaseUrl() || window.location.origin;
+      const response = await fetch(new URL('/api/picture-words/generate', base).toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          level: 'MIXED',
+          count: 10,
+          savedWords: vocab.map((item) => item.es),
+          excludeWords: [...seen, ...round.map((item) => item.es)],
+        }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(typeof body?.error === 'string' ? body.error : 'ساخت واژه‌های تازه ناموفق بود.');
+      }
+      const body = await response.json();
+      const generated = Array.isArray(body?.words) ? body.words : [];
+      const unique = new Set<string>();
+      const dynamicWords: PictureWord[] = generated.flatMap((entry: any, i: number) => {
+        if (!entry || typeof entry.es !== 'string' || typeof entry.fa !== 'string') return [];
+        const es = entry.es.trim();
+        const fa = entry.fa.trim();
+        const key = es.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/^(el|la|los|las|un|una|unos|unas)\s+/, '').trim();
+        if (!key || !fa || unique.has(key)) return [];
+        unique.add(key);
+        const level = ['A1', 'A2', 'B1', 'B2'].includes(entry.level) ? entry.level as CefrLevel : 'A2';
+        const id = 'ai-' + key.replace(/[^a-zñ0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+        return [{ id, es, fa, level, icon: Sparkles, category: typeof entry.category === 'string' ? entry.category : 'واژگان', palette: i % PALETTES.length }];
+      });
+      if (dynamicWords.length < 8) throw new Error('تعداد واژه‌های تازه کافی نبود؛ دوباره تلاش کن.');
+      const answerPool = [...dynamicWords, ...WORDS];
+      next = dynamicWords.slice(0, 10).map((item) => ({
+        ...item,
+        options: shuffle([item, ...shuffle(answerPool.filter((candidate) => candidate.id !== item.id && candidate.es !== item.es)).slice(0, 3)]).map((option) => option.es),
+      }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      setRoundError(message.includes('aborted') ? 'ساخت واژه‌ها طول کشید؛ این دور با واژه‌های ذخیره‌شده شروع شد.' : (message || 'اتصال به سرویس واژه‌های تازه برقرار نشد؛ این دور با واژه‌های ذخیره‌شده شروع شد.'));
+      next = createRound(previousIds);
+    } finally {
+      window.clearTimeout(timeout);
+    }
+
+    if (next?.length) {
+      const ids = next.map((item) => item.id);
+      try {
+        window.localStorage.setItem('lq_picture_word_seen_v1', JSON.stringify([...seen, ...round.map((item) => item.id), ...ids].slice(-500)));
+      } catch { /* ignore storage quota errors */ }
+      setRound(next);
+      setIndex(0);
+      setSelected(null);
+      setScore(0);
+      setCorrect(0);
+      setMistakes(0);
+      setFinished(false);
+      setImageRetry(0);
+    }
+    setGeneratingRound(false);
   };
 
   const answer = (choice: string) => {
@@ -334,9 +394,10 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
           <p className="text-3xl font-black text-purple-800 dark:text-amber-300 tabular-nums">{score} XP</p>
           <p className="text-xs text-slate-500 dark:text-purple-300">{uiLang === 'fa' ? 'خطاها' : 'Mistakes'}: {mistakes}</p>
         </div>
-        <button type="button" onClick={startNewRound} className="min-h-[46px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-6 inline-flex items-center gap-2 font-bold text-sm">
-          <RotateCcw className="h-4 w-4" /> {labels.new}
+        <button type="button" onClick={startNewRound} disabled={generatingRound} className="min-h-[46px] rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-60 text-white px-6 inline-flex items-center gap-2 font-bold text-sm">
+          <RotateCcw className={"h-4 w-4 " + (generatingRound ? "animate-spin" : "")} /> {generatingRound ? (uiLang === "fa" ? "در حال ساخت واژه‌های تازه..." : "Generating new words...") : labels.new}
         </button>
+        {roundError && <p className="text-xs text-amber-700 dark:text-amber-300">{roundError}</p>}
       </section>
     );
   }
