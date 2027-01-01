@@ -5,12 +5,11 @@ import {
   House, KeyRound, LampDesk, Moon, Mountain, Palette, Plane, Shirt, ShoppingBag,
   Snowflake, Smartphone, Sun, TrainFront, TreePine, Umbrella, Waves, Watch,
   Wind, Utensils, Fish, Pill, Stethoscope, DoorOpen, Pencil, type LucideIcon,
-  Trophy, Sparkles, RotateCcw, ArrowRight, CheckCircle2, XCircle, Bookmark, BookmarkCheck,
+  Trophy, Sparkles, RotateCcw, ArrowRight, CheckCircle2, XCircle,
 } from 'lucide-react';
-import type { CefrLevel, NewMistakeInput, UiLanguage, VocabItem } from '../types';
-import { normalizeSpanishEntry } from '../utils/contentDedup';
+import type { CefrLevel, NewMistakeInput, UiLanguage } from '../types';
 import { getFreshOpenverseImage, prefetchOpenverseImage, type OpenverseImage } from '../utils/openverseImages';
-import { apiFetch, getApiBaseUrl } from '../utils/apiBase';
+import { getApiBaseUrl } from '../utils/apiBase';
 import { playNaturalTts, stopActiveAudio } from '../utils/audioPlayer';
 import { playSfx } from '../utils/soundEffects';
 import { getPictureWordPronunciationOnAnswer } from '../utils/pictureWordLogic';
@@ -39,7 +38,6 @@ type PictureWord = {
   icon: LucideIcon;
   category: string;
   palette: number;
-  imageQuery?: string;
 };
 
 type PicturePrompt = PictureWord & { options: string[] };
@@ -157,57 +155,19 @@ function shuffle<T,>(items: T[]): T[] {
   return result;
 }
 
-function loadSeenPictureWordIds(): string[] {
-  try {
-    const value = JSON.parse(window.localStorage.getItem('lq_picture_word_seen_v1') || '[]');
-    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
-  } catch { return []; }
-}
-function loadSeenPictureWordTerms(): string[] {
-  try {
-    const value = JSON.parse(window.localStorage.getItem('lq_picture_word_seen_terms_v1') || '[]');
-    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
-  } catch { return []; }
-}
-function makeWordId(es: string): string {
-  const slug = normalizeSpanishEntry(es).replace(/[^a-zñ0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
-  return 'ai-pw-' + slug;
-}
-async function generatePictureRound(vocab: VocabItem[], excludeTerms: string[]): Promise<PicturePrompt[]> {
-  const savedWords = vocab.map((item) => item.es).filter(Boolean);
-  const response = await apiFetch('/api/picture-words/generate', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ level: 'MIXED', count: 10, savedWords: savedWords.slice(-250), excludeWords: excludeTerms.slice(-500) }),
-    signal: AbortSignal.timeout(25000),
-  });
-  const payload = await response.json().catch(() => ({})) as {
-    words?: Array<{ es?: string; fa?: string; level?: string; category?: string; imageQuery?: string }>;
-    error?: string;
-  };
-  if (!response.ok) throw new Error(payload.error || 'ساخت واژه‌های تازه ناموفق بود.');
-  const saved = new Set(savedWords.map(normalizeSpanishEntry));
-  const excluded = new Set(excludeTerms.map(normalizeSpanishEntry));
-  const fresh = (payload.words || []).filter((item) =>
-    typeof item.es === 'string' && typeof item.fa === 'string' &&
-    !saved.has(normalizeSpanishEntry(item.es)) && !excluded.has(normalizeSpanishEntry(item.es))
-  );
-  if (fresh.length < 4) throw new Error('واژهٔ تازهٔ کافی دریافت نشد؛ دوباره تلاش کن.');
-  const words: PictureWord[] = fresh.map((item, index) => ({
-    id: makeWordId(item.es!), es: item.es!, fa: item.fa!,
-    level: (['A1', 'A2', 'B1', 'B2'].includes(item.level || '') ? item.level : 'A2') as CefrLevel,
-    icon: Sparkles, category: item.category || 'واژگان',
-    palette: index % PALETTES.length, imageQuery: item.imageQuery || item.es!,
-  }));
-  return shuffle(words).slice(0, 10).map((item) => ({
+function createRound(exclude: string[] = []): PicturePrompt[] {
+  const unseen = WORDS.filter((item) => !exclude.includes(item.id));
+  const source = unseen.length >= 10 ? unseen : WORDS;
+  return shuffle(source).slice(0, 10).map((item) => ({
     ...item,
-    options: shuffle([item.es, ...shuffle(words.filter((candidate) => candidate.id !== item.id)).slice(0, 3).map((candidate) => candidate.es)]),
+    options: shuffle([item, ...shuffle(WORDS.filter((candidate) => candidate.id !== item.id)).slice(0, 3)]).map((option) => option.es),
   }));
 }
 
 interface PictureWordGameProps {
   uiLang: UiLanguage;
-  vocab: VocabItem[];
-  onSaveWord: (item: VocabItem) => number | void;
+  vocab?: import('../types').VocabItem[];
+  onSaveWord?: (item: import('../types').VocabItem) => number | void;
   onEarnXp: (xp: number) => void;
   onLogMistake?: (item: NewMistakeInput) => void;
   onAudioError?: (msg: string) => void;
@@ -215,16 +175,11 @@ interface PictureWordGameProps {
 
 export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   uiLang,
-  vocab,
-  onSaveWord,
   onEarnXp,
   onLogMistake,
   onAudioError,
 }) => {
-  const [round, setRound] = useState<PicturePrompt[]>([]);
-  const [isGenerating, setIsGenerating] = useState(true);
-  const [generationError, setGenerationError] = useState('');
-  const [savedWordIds, setSavedWordIds] = useState<string[]>([]);
+  const [round, setRound] = useState<PicturePrompt[]>(() => createRound());
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [score, setScore] = useState(0);
@@ -232,51 +187,19 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   const [mistakes, setMistakes] = useState(0);
   const [finished, setFinished] = useState(false);
 
-  useEffect(() => {
-    if (round.length === 0) return;
-    try {
-      const previous = loadSeenPictureWordIds();
-      const updated = Array.from(new Set([...previous, ...round.map((item) => item.id)])).slice(-500);
-      window.localStorage.setItem('lq_picture_word_seen_v1', JSON.stringify(updated));
-      const previousTerms = loadSeenPictureWordTerms();
-      const updatedTerms = Array.from(new Set([...previousTerms, ...round.map((item) => item.es)])).slice(-120);
-      window.localStorage.setItem('lq_picture_word_seen_terms_v1', JSON.stringify(updatedTerms));
-    } catch {
-      // Ignore unavailable local storage.
-    }
-  }, [round]);
-
-  useEffect(() => {
-    let active = true;
-    const loadFirstRound = async () => {
-      setIsGenerating(true);
-      setGenerationError('');
-      try {
-        const next = await generatePictureRound(vocab, loadSeenPictureWordTerms());
-        if (active) setRound(next);
-      } catch (error) {
-        if (active) setGenerationError(error instanceof Error ? error.message : 'ساخت واژه‌های تازه ناموفق بود.');
-      } finally {
-        if (active) setIsGenerating(false);
-      }
-    };
-    void loadFirstRound();
-    return () => { active = false; };
-  }, []); 
-
   const current = round[index];
   const palette = useMemo(() => PALETTES[current?.palette ?? 0], [current?.palette]);
   const PictureIcon = current?.icon;
   const [onlineImage, setOnlineImage] = useState<OpenverseImage | null>(null);
   const [imageLoading, setImageLoading] = useState(false);
   const [imageRetry, setImageRetry] = useState(0);
-  const imageSearchTerm = current ? current.imageQuery || IMAGE_SEARCH_TERMS[current.id] || current.es : '';
+  const imageSearchTerm = current ? IMAGE_SEARCH_TERMS[current.id] || current.es : '';
 
   useEffect(() => {
     const nextWord = round[index + 1];
     if (!nextWord) return;
     let active = true;
-    const query = nextWord.imageQuery || IMAGE_SEARCH_TERMS[nextWord.id] || nextWord.es;
+    const query = IMAGE_SEARCH_TERMS[nextWord.id] || nextWord.es;
     void prefetchOpenverseImage(nextWord.id, query).then((image) => {
       if (active && image && typeof Image !== 'undefined') {
         const preload = new Image();
@@ -314,11 +237,18 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     };
   }, []);
 
-  const startNewRound = async () => {
+  const startNewRound = () => {
     stopActiveAudio();
-    setIsGenerating(true);
-    setGenerationError('');
-    setRound([]);
+    let seen: string[] = [];
+    try {
+      seen = JSON.parse(window.localStorage.getItem('lq_picture_word_seen_v1') || '[]') as string[];
+    } catch { /* ignore invalid history */ }
+    const next = createRound([...seen, ...round.map((item) => item.id)]);
+    const ids = next.map((item) => item.id);
+    try {
+      window.localStorage.setItem('lq_picture_word_seen_v1', JSON.stringify([...seen, ...round.map((item) => item.id), ...ids].slice(-30)));
+    } catch { /* ignore storage quota errors */ }
+    setRound(next);
     setIndex(0);
     setSelected(null);
     setScore(0);
@@ -326,12 +256,6 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     setMistakes(0);
     setFinished(false);
     setImageRetry(0);
-    try {
-      const next = await generatePictureRound(vocab, loadSeenPictureWordTerms());
-      setRound(next);
-    } catch (error) {
-      setGenerationError(error instanceof Error ? error.message : 'ساخت واژه‌های تازه ناموفق بود.');
-    } finally { setIsGenerating(false); }
   };
 
   const answer = (choice: string) => {
@@ -371,29 +295,6 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     }
   };
 
-  const saveCurrentWord = () => {
-    if (!current || savedWordIds.includes(current.id)) return;
-    if (vocab.some((item) => normalizeSpanishEntry(item.es) === normalizeSpanishEntry(current.es))) {
-      setSavedWordIds((prev) => [...prev, current.id]);
-      return;
-    }
-    const item: VocabItem = {
-      id: `custom-v-game-${Date.now()}-${current.id}`,
-      es: current.es,
-      fa: current.fa,
-      pronunciation: 'تلفظ اسپانیا (es-ES)',
-      level: current.level,
-      category: current.category,
-      exampleEs: `${current.es} en una frase cotidiana.`,
-      exampleFa: current.fa,
-      isCustom: true,
-    };
-    const acceptedCount = onSaveWord(item);
-    if (typeof acceptedCount === 'number' && acceptedCount <= 0) return;
-    setSavedWordIds((prev) => [...prev, current.id]);
-    playSfx('save');
-  };
-
   const next = () => {
     stopActiveAudio();
     if (index + 1 >= round.length) {
@@ -420,27 +321,6 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
     result: uiLang === 'fa' ? 'پاسخ درست' : 'Correct answers',
     category: uiLang === 'fa' ? 'دسته' : uiLang === 'es' ? 'Categoría' : 'Category',
   };
-
-  if (isGenerating || round.length === 0) {
-    return (
-      <section className="rounded-[28px] border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#17112E] p-5 sm:p-7 text-center space-y-3">
-        <div className="mx-auto h-16 w-16 rounded-2xl bg-purple-50 dark:bg-purple-950/50 flex items-center justify-center">
-          {isGenerating ? <Sparkles className="h-8 w-8 text-purple-700 dark:text-amber-300 animate-pulse" /> : <RotateCcw className="h-8 w-8 text-purple-700 dark:text-amber-300" />}
-        </div>
-        <h3 className="text-lg font-extrabold text-purple-950 dark:text-white">
-          {isGenerating ? (uiLang === 'fa' ? 'در حال ساخت واژه‌های تازه…' : 'Generating fresh words…') : (uiLang === 'fa' ? 'فعلاً نتوانستم واژه‌های تازه بسازم' : 'Could not generate fresh words')}
-        </h3>
-        <p className="text-sm text-slate-600 dark:text-purple-200/80">
-          {isGenerating ? (uiLang === 'fa' ? 'هوش مصنوعی در حال انتخاب واژه‌های جدید و تصویرپذیر است.' : 'AI is preparing new, image-friendly vocabulary.') : (generationError || (uiLang === 'fa' ? 'دوباره تلاش کن.' : 'Please try again.'))}
-        </p>
-        {!isGenerating && (
-          <button type="button" onClick={startNewRound} className="min-h-[46px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-6 inline-flex items-center gap-2 font-bold text-sm">
-            <RotateCcw className="h-4 w-4" /> {uiLang === 'fa' ? 'تلاش دوباره' : 'Try again'}
-          </button>
-        )}
-      </section>
-    );
-  }
 
   if (finished) {
     return (
@@ -614,25 +494,10 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
               </span>
               <SpeakButton text={current.es} compact onError={onAudioError} />
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={saveCurrentWord}
-                disabled={savedWordIds.includes(current.id) || vocab.some((item) => normalizeSpanishEntry(item.es) === normalizeSpanishEntry(current.es))}
-                className="min-h-[42px] rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 px-3 inline-flex items-center gap-1.5 text-xs font-bold disabled:opacity-70"
-              >
-                {savedWordIds.includes(current.id) || vocab.some((item) => normalizeSpanishEntry(item.es) === normalizeSpanishEntry(current.es))
-                  ? <BookmarkCheck className="h-4 w-4" />
-                  : <Bookmark className="h-4 w-4" />}
-                {savedWordIds.includes(current.id) || vocab.some((item) => normalizeSpanishEntry(item.es) === normalizeSpanishEntry(current.es))
-                  ? (uiLang === 'fa' ? 'ذخیره شد' : 'Saved')
-                  : (uiLang === 'fa' ? 'ذخیره در واژگان' : 'Save to vocabulary')}
-              </button>
-              <button type="button" onClick={next} className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 inline-flex items-center gap-2 text-xs font-bold">
+            <button type="button" onClick={next} className="min-h-[42px] rounded-xl bg-purple-700 hover:bg-purple-800 text-white px-5 inline-flex items-center gap-2 text-xs font-bold">
               {index + 1 === round.length ? labels.finish : labels.next}
               <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
+            </button>
           </div>
         </div>
       )}
