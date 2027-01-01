@@ -802,9 +802,9 @@ async function startServer() {
       const savedWords = cleanList(req.body?.savedWords, 250);
       const excludeWords = cleanList(req.body?.excludeWords, 500);
       const normalize = (value: string) => value.normalize('NFD')
-        .replace(/n\\u0303/gi, 'ñ').replace(/[\\u0300-\\u036f]/g, '')
-        .toLocaleLowerCase().replace(/^(el|la|los|las|un|una|unos|unas)\\s+/, '')
-        .replace(/[^a-zñ\\s-]/g, '').replace(/\\s+/g, ' ').trim();
+        .replace(/n\u0303/gi, 'ñ').replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase().replace(/^(el|la|los|las|un|una|unos|unas)\s+/, '')
+        .replace(/[^a-zñ\s-]/g, '').replace(/\s+/g, ' ').trim();
       const blocked = new Set([...savedWords, ...excludeWords].map(normalize).filter(Boolean));
       if (!process.env.GEMINI_API_KEY?.trim()) {
         res.status(503).json({ error: 'کلید هوش مصنوعی روی سرور تنظیم نشده است.' });
@@ -838,9 +838,7 @@ async function startServer() {
             fa,
             level: validLevels.includes(entry.level) ? entry.level : 'A2',
             category: typeof entry.category === 'string' ? entry.category.trim().slice(0, 40) : 'واژگان',
-            imageQuery: typeof entry.visualHintFa === 'string' && entry.visualHintFa.trim()
-              ? es
-              : es,
+            imageQuery: es,
           }];
         }).slice(0, count);
         if (safeWords.length < 4) {
