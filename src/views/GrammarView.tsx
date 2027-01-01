@@ -401,7 +401,13 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     quiz: cleanQuiz,
                     isCustom: true,
                   };
-                  const duplicate = lessons.some((lesson) =>
+                  const knownLessons = [
+                    ...lessons,
+                    ...INITIAL_GRAMMAR_LESSONS,
+                    ...EXTENDED_GRAMMAR_LESSONS,
+                    ...FOUNDATION_GRAMMAR_LESSONS,
+                  ];
+                  const duplicate = knownLessons.some((lesson) =>
                     normalizeSpanishEntry(lesson.titleEs) === normalizeSpanishEntry(newLesson.titleEs) ||
                     normalizeComparableText(lesson.titleFa) === normalizeComparableText(newLesson.titleFa)
                   );
