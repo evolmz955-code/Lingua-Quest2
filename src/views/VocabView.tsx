@@ -39,6 +39,7 @@ import {
 } from '../components/ClickableSpanishText';
 import { SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
+import { normalizeSpanishEntry } from '../utils/contentDedup';
 
 interface VocabViewProps {
   uiLang: UiLanguage;
@@ -55,7 +56,7 @@ interface VocabViewProps {
   onToggleLearnedVocab: (id: string) => void;
   onToggleLearnedSlang: (id: string) => void;
   onToggleLearnedVerb: (infinitive: string) => void;
-  onImportVocabItems: (items: VocabItem[]) => void;
+  onImportVocabItems: (items: VocabItem[]) => number | void;
   onAddSlangItem: (item: SlangItem) => void;
   onAddVerbEntry: (entry: VerbEntry) => void;
   onDeleteVerbEntry?: (infinitive: string) => void;
@@ -645,7 +646,14 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       }
                       const batchId = Date.now();
                       if (subTab === 'slang') {
-                        validItems.slice().reverse().forEach((item, idx) => {
+                        const seen = new Set(slangs.map((item) => normalizeSpanishEntry(item.es)));
+                        const uniqueItems = validItems.filter((item) => {
+                          const key = normalizeSpanishEntry(item.es);
+                          if (!key || seen.has(key)) return false;
+                          seen.add(key);
+                          return true;
+                        });
+                        uniqueItems.slice().reverse().forEach((item, idx) => {
                           onAddSlangItem({
                             es: item.es.trim(),
                             fa: item.fa.trim(),
@@ -657,26 +665,40 @@ export const VocabView: React.FC<VocabViewProps> = ({
                             isCustom: true,
                           });
                         });
-                      } else {
-                        const mapped: VocabItem[] = validItems.map((item, idx) => ({
-                          es: item.es.trim(),
-                          fa: item.fa.trim(),
-                          pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
-                          level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
-                          category: classifyVocabularyEntry({
-                            es: item.es,
-                            fa: item.fa,
-                            serverCategory: item.category,
-                            availableCategories: allCategories,
-                          }),
-                          exampleEs: item.exampleEs?.trim() || item.es.trim(),
-                          exampleFa: item.exampleFa?.trim() || item.fa.trim(),
-                          id: 'custom-v-' + batchId + '-' + idx,
-                          isCustom: true,
-                        }));
-                        onImportVocabItems(mapped);
+                        if (uniqueItems.length === 0) {
+                          throw new Error('همه اصطلاحات این فایل قبلاً در برنامه ذخیره شده‌اند.');
+                        }
+                        return uniqueItems.length;
                       }
-                      return validItems.length;
+
+                      const seen = new Set(vocab.map((item) => normalizeSpanishEntry(item.es)));
+                      const uniqueItems = validItems.filter((item) => {
+                        const key = normalizeSpanishEntry(item.es);
+                        if (!key || seen.has(key)) return false;
+                        seen.add(key);
+                        return true;
+                      });
+                      const mapped: VocabItem[] = uniqueItems.map((item, idx) => ({
+                        es: item.es.trim(),
+                        fa: item.fa.trim(),
+                        pronunciation: item.pronunciation?.trim() || 'تلفظ اسپانیا (es-ES)',
+                        level: (['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'A2') as CefrLevel,
+                        category: classifyVocabularyEntry({
+                          es: item.es,
+                          fa: item.fa,
+                          serverCategory: item.category,
+                          availableCategories: allCategories,
+                        }),
+                        exampleEs: item.exampleEs?.trim() || item.es.trim(),
+                        exampleFa: item.exampleFa?.trim() || item.fa.trim(),
+                        id: 'custom-v-' + batchId + '-' + idx,
+                        isCustom: true,
+                      }));
+                      if (mapped.length === 0) {
+                        throw new Error('همه واژه‌های این فایل قبلاً در برنامه ذخیره شده‌اند.');
+                      }
+                      const acceptedCount = onImportVocabItems(mapped);
+                      return typeof acceptedCount === 'number' ? acceptedCount : mapped.length;
                     }}
                   />
                 </div>
