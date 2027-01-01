@@ -20,6 +20,7 @@ import {
 } from '../components/ClickableSpanishText';
 import { AudioPauseBar, SpeakButton } from '../components/SpeakButton';
 import { PdfImportCard } from '../components/PdfImportCard';
+import { normalizeComparableText, normalizeSpanishEntry } from '../utils/contentDedup';
 import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 import { EXTENDED_GRAMMAR_DEEP_DIVE } from '../data/grammarExtended';
 import { FOUNDATION_GRAMMAR_DEEP_DIVE } from '../data/grammarFoundations';
@@ -400,6 +401,13 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     quiz: cleanQuiz,
                     isCustom: true,
                   };
+                  const duplicate = lessons.some((lesson) =>
+                    normalizeSpanishEntry(lesson.titleEs) === normalizeSpanishEntry(newLesson.titleEs) ||
+                    normalizeComparableText(lesson.titleFa) === normalizeComparableText(newLesson.titleFa)
+                  );
+                  if (duplicate) {
+                    throw new Error('این درس گرامر قبلاً در برنامه ذخیره شده است؛ نسخه تکراری اضافه نشد.');
+                  }
                   onAddGrammarLesson(newLesson);
                   setSelectedId(newLesson.id);
                   setLessonOpen(true);
