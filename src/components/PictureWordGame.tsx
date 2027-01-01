@@ -156,6 +156,15 @@ function shuffle<T,>(items: T[]): T[] {
   return result;
 }
 
+function loadSeenPictureWordIds(): string[] {
+  try {
+    const value = JSON.parse(window.localStorage.getItem('lq_picture_word_seen_v1') || '[]');
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 function createRound(vocab: VocabItem[], exclude: string[] = []): PicturePrompt[] {
   const savedWords = new Set(vocab.map((item) => normalizeSpanishEntry(item.es)));
   const available = WORDS.filter((item) => !savedWords.has(normalizeSpanishEntry(item.es)));
@@ -186,7 +195,7 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   onLogMistake,
   onAudioError,
 }) => {
-  const [round, setRound] = useState<PicturePrompt[]>(() => createRound(vocab));
+  const [round, setRound] = useState<PicturePrompt[]>(() => createRound(vocab, loadSeenPictureWordIds()));
   const [savedWordIds, setSavedWordIds] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -194,6 +203,17 @@ export const PictureWordGame: React.FC<PictureWordGameProps> = ({
   const [correct, setCorrect] = useState(0);
   const [mistakes, setMistakes] = useState(0);
   const [finished, setFinished] = useState(false);
+
+  useEffect(() => {
+    if (round.length === 0) return;
+    try {
+      const previous = loadSeenPictureWordIds();
+      const updated = Array.from(new Set([...previous, ...round.map((item) => item.id)])).slice(-100);
+      window.localStorage.setItem('lq_picture_word_seen_v1', JSON.stringify(updated));
+    } catch {
+      // Ignore unavailable local storage.
+    }
+  }, [round]);
 
   const current = round[index];
   const palette = useMemo(() => PALETTES[current?.palette ?? 0], [current?.palette]);
